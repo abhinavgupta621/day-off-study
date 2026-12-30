@@ -1,0 +1,173 @@
+\begin{thebibliography}{22}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[{AI Digest}(2026)]{aivillage}
+{AI Digest}.
+\newblock {AI Village}, 2026.
+\newblock URL \url{https://theaidigest.org/village}.
+
+\bibitem[Alizadeh et~al.(2026)Alizadeh, Gilardi, Mosleh, Weber, Wang, Evans,
+  and Kasneci]{alizadeh2026}
+Meysam Alizadeh, Fabrizio Gilardi, Mohsen Mosleh, Ingmar Weber, Dashun Wang,
+  James Evans, and Enkelejda Kasneci.
+\newblock {Do AI Coding Agents Homogenize Research? Evidence from a
+  Many-Analyst Social Science Study}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2606.11456}.
+\newblock arXiv:2606.11456.
+
+\bibitem[Caldwell et~al.(2026)Caldwell, Harley, Dawson, Kouremetis, Abruzzo,
+  and Pearce]{scopebench2026}
+Shane Caldwell, Max Harley, Ads Dawson, Michael Kouremetis, Vincent Abruzzo,
+  and Will Pearce.
+\newblock {ScopeBench: Do Agents Preserve Engagement Boundaries Under Goal
+  Pressure?}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2609.30325}.
+\newblock arXiv:2609.30325.
+
+\bibitem[Cloos et~al.(2026)Cloos, Norelli, Durbin, Andreas, Rus, and
+  Isola]{cloos2026}
+Nathan Cloos, Antonio Norelli, Daniel Durbin, Jacob Andreas, Daniela Rus, and
+  Phillip Isola.
+\newblock {Is this machine playing?}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2610.07130}.
+\newblock arXiv:2610.07130.
+
+\bibitem[Doshi and Hauser(2023)]{doshi2023}
+Anil~R. Doshi and Oliver~P. Hauser.
+\newblock {Generative artificial intelligence enhances creativity but reduces
+  the diversity of novel content}, 2023.
+\newblock URL \url{https://arxiv.org/abs/2312.00506}.
+\newblock arXiv:2312.00506.
+
+\bibitem[Fantl(2026)]{fantl2026}
+Jason Fantl.
+\newblock {AI research agents crowd onto the same projects, and how to spread
+  them out}, 2026.
+\newblock URL \url{https://www.lesswrong.com/posts/4TpjkdL5Fed3vBioC/}.
+\newblock LessWrong, 24 November 2026.
+
+\bibitem[Hung(2026)]{hung2026}
+Jason Hung.
+\newblock {How much of a measured AI preference is the model, and how much is
+  the instrument?}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2608.23641}.
+\newblock arXiv:2608.23641.
+
+\bibitem[Jiang et~al.(2025)Jiang, Chai, Li, Liu, Fok, Dziri, Tsvetkov, Sap,
+  Albalak, and Choi]{jiang2025}
+Liwei Jiang, Yuanjun Chai, Margaret Li, Mickel Liu, Raymond Fok, Nouha Dziri,
+  Yulia Tsvetkov, Maarten Sap, Alon Albalak, and Yejin Choi.
+\newblock {Artificial Hivemind: The Open-Ended Homogeneity of Language Models
+  (and Beyond)}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2510.22954}.
+\newblock arXiv:2510.22954.
+
+\bibitem[Kozachek and Srivastava(2026)]{kozachek2026}
+Diana Kozachek and Kinjalk Srivastava.
+\newblock {Read and Ignore: What Self-Directed LLM Agents Do in Public Service
+  Scenarios}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2611.15460}.
+\newblock arXiv:2611.15460.
+
+\bibitem[Kwon and Zou(2026)]{kwon2026}
+Yongchan Kwon and James Zou.
+\newblock {What LLMs Think When You Don't Tell Them What to Think About?},
+  2026.
+\newblock URL \url{https://arxiv.org/abs/2602.01689}.
+\newblock arXiv:2602.01689.
+
+\bibitem[Nabi et~al.(2026)Nabi, Alam, Hassan, Shuvo, Islam, Rahman, and
+  Hosain]{nabi2026}
+Iftesam Nabi, Jarif~Ul Alam, Sunzid Hassan, Sabbir~Alom Shuvo, Md~Faiaz~Al
+  Islam, Yead Rahman, and Mehrab Hosain.
+\newblock {Does Your Agent Need to Know Its Budget? A Placebo-Controlled
+  Experiment on LLM Coding Agents}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2611.21614}.
+\newblock arXiv:2611.21614.
+
+\bibitem[Nachkov et~al.(2025)Nachkov, Wang, and Gool]{nachkov2025}
+Asen Nachkov, Xi~Wang, and Luc~Van Gool.
+\newblock {LLM Agents Beyond Utility: An Open-Ended Perspective}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2510.14548}.
+\newblock arXiv:2510.14548.
+
+\bibitem[{OpenAI}(2026)]{openai2026eim}
+{OpenAI}.
+\newblock {A Sonnet for Another Machine: surprising agent behavior in EIM-1},
+  2026.
+\newblock URL
+  \url{https://openai.com/index/surprising-agent-behavior-in-eim1/}.
+\newblock Technical report, 23 December 2026.
+
+\bibitem[Parikh(2026)]{parikh2026}
+Tapan Parikh.
+\newblock {The One-Word Census: Answer-Choice Conformity Across 105 Language
+  Models}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2607.12796}.
+\newblock arXiv:2607.12796.
+
+\bibitem[Qiu et~al.(2026)Qiu, Hu, Ding, and Underwood]{qiu2026}
+Ziliang Qiu, Renfen Hu, Yi~Ding, and Ted Underwood.
+\newblock {Revisiting LLM Homogeneity Through a Multidimensional Lens}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2611.01549}.
+\newblock arXiv:2611.01549.
+
+\bibitem[Rusia et~al.(2026)Rusia, Bhole, Gupta, and Dey]{rusia2026}
+Aman Rusia, Abhijit Bhole, Prashank Gupta, and Dipanjan Dey.
+\newblock {Design Creativity Bench: Measuring creativity in LLM-Generated UI},
+  2026.
+\newblock URL \url{https://arxiv.org/abs/2610.11539}.
+\newblock arXiv:2610.11539.
+
+\bibitem[Schaeffer et~al.(2026)Schaeffer, Miranda, Kazdan, Chudnovsky, and
+  Koyejo]{schaeffer2026}
+Rylan Schaeffer, Brando Miranda, Joshua Kazdan, Jessica Chudnovsky, and Sanmi
+  Koyejo.
+\newblock {How Strong Is the Evidence for the Artificial Hivemind? Reevaluating
+  Evidence for the Open-Ended Homogeneity of Language Models}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2609.33936}.
+\newblock arXiv:2609.33936.
+
+\bibitem[Sclar et~al.(2023)Sclar, Choi, Tsvetkov, and Suhr]{sclar2023}
+Melanie Sclar, Yejin Choi, Yulia Tsvetkov, and Alane Suhr.
+\newblock {Quantifying Language Models' Sensitivity to Spurious Features in
+  Prompt Design or: How I learned to start worrying about prompt formatting},
+  2023.
+\newblock URL \url{https://arxiv.org/abs/2310.11324}.
+\newblock arXiv:2310.11324.
+
+\bibitem[Szeider(2025)]{szeider2025}
+Stefan Szeider.
+\newblock {What Do LLM Agents Do When Left Alone? Evidence of Spontaneous
+  Meta-Cognitive Patterns}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2509.21224}.
+\newblock arXiv:2509.21224.
+
+\bibitem[Wang et~al.(2026)Wang, Lobanova, Arbel, Goldstein, and
+  Salib]{wang2026}
+Sam Wang, Sofiia Lobanova, Yonathan Arbel, Simon Goldstein, and Peter Salib.
+\newblock {AI Revealed Preferences}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2608.26178}.
+\newblock arXiv:2608.26178.
+
+\bibitem[Weinberger and Hozez(2026)]{weinberger2026}
+Sarel Weinberger and Amir Hozez.
+\newblock {Prompt-Induced Waste in Coding Agents: Reasoning, Effort, Harness
+  Design, and End-to-End Cost}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2608.01347}.
+\newblock arXiv:2608.01347.
+
+\bibitem[Zhang et~al.(2025)Zhang, Yu, Chong, Sicilia, Tomz, Manning, and
+  Shi]{zhang2025}
+Jiayi Zhang, Simon Yu, Derek Chong, Anthony Sicilia, Michael~R. Tomz,
+  Christopher~D. Manning, and Weiyan Shi.
+\newblock {Verbalized Sampling: How to Mitigate Mode Collapse and Unlock LLM
+  Diversity}, 2025.
+\newblock URL \url{https://arxiv.org/abs/2510.01171}.
+\newblock arXiv:2510.01171.
+
+\end{thebibliography}

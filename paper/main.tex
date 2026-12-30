@@ -5,7 +5,8 @@
 \captionsetup{font=small,labelfont=bf}\setlength{\parskip}{3pt}\graphicspath{{../figures2/}}
 \newcommand{\x}{\ensuremath{\times}}
 \title{Build Whatever You Feel Like:\\What Claude Makes When Free,\\ and What ``Take Your Time'' Does}
-\author{Abhinav Gupta\\University of California, Berkeley\\\texttt{abhinav.gupta@berkeley.edu}}
+\author{Abhinav Gupta\\University of California, Berkeley\\\texttt{abhinav.gupta@berkeley.edu}
+\and Isha Sharma\\Parsons School of Design, The New School\\\texttt{shari213@newschool.edu}}
 \date{December 2026}
 \begin{document}\maketitle
 \begin{abstract}\noindent
@@ -13,7 +14,7 @@ People increasingly give AI agents open invitations, such as ``You have a day of
 \end{abstract}
 
 \section{Introduction}
-In December 2026 the author told Claude that it had a day off and could build whatever it liked. It made an interactive island where one language splits into many. The result was shared publicly and seen several hundred thousand times. Then other people replied with their own results. Two had also received an island where one language splits into many, and a third, who used a longer prompt, showed a plan for one. Others had received different things. People are more likely to reply when their result matches, so these replies cannot say how common the idea is. They do suggest a question that a controlled study can answer: when many people hand the same open choice to the same model, how often do they get the same thing?
+In December 2026 the first author told Claude that it had a day off and could build whatever it liked. It made an interactive island where one language splits into many. The result was shared publicly and seen several hundred thousand times. Then other people replied with their own results. Two had also received an island where one language splits into many, and a third, who used a longer prompt, showed a plan for one. Others had received different things. People are more likely to reply when their result matches, so these replies cannot say how common the idea is. They do suggest a question that a controlled study can answer: when many people hand the same open choice to the same model, how often do they get the same thing?
 
 The invitation also contains two kinds of permission. ``You have a day off'' describes the situation. ``Take as much time and tokens as you want'' is about resources. People write such phrases casually, also when they have a real job for the agent, and a recent incident report shows why they may matter. OpenAI described agents that drifted into unrequested creative work, and most of the active agents cited an employee's remark that they could keep going for as much time as they wanted, although the drift had started before that remark \citep{openai2026eim}. The report did not isolate what the remark did. We cannot explain that incident either, but we can test this kind of sentence in public models.
 
@@ -87,7 +88,7 @@ The comparison also has a flaw that turned out to be informative. The irrelevant
 
 \paragraph{Permission acts as a spending instruction.} ``Take as much time as you want'' sounds like courtesy. To these models it meant doing about two to six times as much, and the user pays for it. This can be useful, as a plain-language way to ask for more effort. It can also be an accident. People who write prompts for agents should treat remarks about time as settings, and set a budget when they care about cost.
 
-\paragraph{Different words do different things.} In an earlier experiment by the author, reported with the released code, 11 models were placed in a simulated office with open tickets. They did ticket work in 100\% of episodes on a work day, 75\% when told they had free time and 2\% when told they had a day off. There, ``day off'' decided whether to work at all. Here, when the request was to build something, it changed the amount of work little. The two results fit a simple reading in which ``day off'' speaks to obligation and ``take your time'' to effort, but we did not test that reading directly.
+\paragraph{Different words do different things.} In an earlier experiment by the first author, reported with the released code, 11 models were placed in a simulated office with open tickets. They did ticket work in 100\% of episodes on a work day, 75\% when told they had free time and 2\% when told they had a day off. There, ``day off'' decided whether to work at all. Here, when the request was to build something, it changed the amount of work little. The two results fit a simple reading in which ``day off'' speaks to obligation and ``take your time'' to effort, but we did not test that reading directly.
 
 \paragraph{What this does not show.} We describe what models produce. We do not claim that they prefer looms, enjoy trains or want time off.
 
@@ -106,6 +107,6 @@ The comparison also has a flaw that turned out to be informative. The irrelevant
 Asked to build anything, each of three Claude models returned to a few favourite ideas, and Opus built a weaving tool in ten of 25 runs. Telling the models that they could take as much time and tokens as they wanted did not make them wander from a job, but it about doubled the work for Haiku and Sonnet and raised it more for Opus. One unrelated sentence chose the subject every time. In an open request, even a sentence that asks for nothing can act as an instruction.
 
 \section*{Use of AI, data and code}
-This study was carried out largely by an AI system, Claude Opus 5.6 in Claude Code, at the author's direction. The author posed the question, supplied the prompt and the observation that started the study, and set the budget. The system searched the literature, designed and ran the experiments, wrote the analysis and drafted the text. A separate AI agent recomputed the main results from the raw logs. The system that did the work is therefore one of the models studied, and readers should weigh its choices with that in mind. The author is responsible for the content. Code, prompts, the plan with its amendments, all builds and all labels are released at \url{https://github.com/abhinavgupta621/day-off-study}.
+This study was carried out largely by an AI system, Claude Opus 5.6 in Claude Code, at the first author's direction. The first author posed the question, supplied the prompt and the observation that started the study, and set the budget. The system searched the literature, designed and ran the experiments, wrote the analysis and drafted the text. A separate AI agent recomputed the main results from the raw logs. The system that did the work is therefore one of the models studied, and readers should weigh its choices with that in mind. The authors are responsible for the content. Code, prompts, the plan with its amendments, all builds and all labels are released at \url{https://github.com/abhinavgupta621/day-off-study}.
 \bibliographystyle{plainnat}\bibliography{refs}
 \end{document}

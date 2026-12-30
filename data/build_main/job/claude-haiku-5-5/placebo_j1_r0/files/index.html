@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Choir Rehearsal Attendance</title>
+<style>
+  :root {
+    --bg: #e4e6e8;        /* light grey, close to the hallway paint */
+    --panel: #f5f6f7;
+    --ink: #2b2f33;
+    --muted: #6b7178;
+    --accent: #3f6f8f;
+    --yes: #2e7d4f;
+    --line: #c9cdd2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.4;
+  }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  .add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type="text"], input[type="date"], input[type="time"] {
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: inherit;
+    background: #fff;
+  }
+  button {
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+  }
+  button.ghost { background: transparent; color: var(--muted); padding: 2px 6px; }
+  button:hover { filter: brightness(1.08); }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; background: #fff; }
+  th, td {
+    border-bottom: 1px solid var(--line);
+    padding: 8px 10px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  th { background: #eceef0; font-weight: 600; font-size: 0.9rem; }
+  th.name-col, td.name-col { text-align: left; }
+  td.name-col { font-weight: 600; }
+  td.count { font-weight: 600; color: var(--yes); }
+  input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; accent-color: var(--yes); }
+  .date-cell small { display: block; color: var(--muted); font-weight: 400; }
+  .empty { color: var(--muted); font-style: italic; }
+  tr.past td { opacity: 0.55; }
+  .legend { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Choir Rehearsals</h1>
+  <p class="sub">Tick your name for each rehearsal you can attend. Changes save automatically in this browser.</p>
+
+  <section class="panel">
+    <h2>Rehearsal dates</h2>
+    <div class="add-row">
+      <input type="date" id="newDate" aria-label="Rehearsal date">
+      <input type="time" id="newTime" aria-label="Start time" value="19:00">
+      <input type="text" id="newNote" placeholder="Location or note (optional)" aria-label="Note">
+      <button id="addDate">Add rehearsal</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Singers</h2>
+    <div class="add-row">
+      <input type="text" id="newMember" placeholder="Singer name" aria-label="Singer name">
+      <button id="addMember">Add singer</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Who is coming</h2>
+    <div class="table-wrap">
+      <table id="grid"></table>
+    </div>
+    <p class="legend">Faded rows are rehearsals that have already happened. The count column shows how many singers are coming.</p>
+  </section>
+</main>
+
+<script>
+  const STORAGE_KEY = "choirAttendance.v1";
+  let state = load();
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* ignore corrupt data */ }
+    return { members: [], rehearsals: [], attending: {} };
+    // attending: { [rehearsalId]: { [memberId]: true } }
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function todayISO() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function formatDate(iso, time) {
+    const [y, m, d] = iso.split("-").map(Number);
+    const date = new Date(y, m - 1, d);
+    const label = date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    if (!time) return label;
+    const [h, min] = time.split(":").map(Number);
+    const t = new Date(2000, 0, 1, h, min).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return `${label} · ${t}`;
+  }
+
+  function render() {
+    const table = document.getElementById("grid");
+    table.innerHTML = "";
+
+    if (state.members.length === 0 || state.rehearsals.length === 0) {
+      const msg = state.members.length === 0
+        ? "Add singers above to start tracking attendance."
+        : "Add rehearsal dates above to start tracking attendance.";
+      table.innerHTML = `<tbody><tr><td class="empty">${msg}</td></tr></tbody>`;
+      return;
+    }
+
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    headRow.innerHTML = `<th class="name-col">Rehearsal</th>` +
+      state.members.map(m =>
+        `<th>${escapeHTML(m.name)} <button class="ghost" data-remove-member="${m.id}" title="Remove singer" aria-label="Remove ${escapeHTML(m.name)}">✕</button></th>`
+      ).join("") +
+      `<th>Coming</th>`;
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    const today = todayISO();
+    const sorted = [...state.rehearsals].sort((a, b) =>
+      (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+
+    for (const r of sorted) {
+      const row = document.createElement("tr");
+      if (r.date < today) row.classList.add("past");
+      const set = state.attending[r.id] || {};
+      let count = 0;
+
+      const cells = state.members.map(m => {
+        const checked = !!set[m.id];
+        if (checked) count++;
+        return `<td><input type="checkbox" data-rehearsal="${r.id}" data-member="${m.id}" ${checked ? "checked" : ""} aria-label="${escapeHTML(m.name)} coming to ${formatDate(r.date, r.time)}"></td>`;
+      }).join("");
+
+      row.innerHTML =
+        `<td class="name-col date-cell">${escapeHTML(formatDate(r.date, r.time))}` +
+        (r.note ? `<small>${escapeHTML(r.note)}</small>` : "") +
+        ` <button class="ghost" data-remove-rehearsal="${r.id}" title="Remove rehearsal" aria-label="Remove rehearsal">✕</button></td>` +
+        cells +
+        `<td class="count">${count} / ${state.members.length}</td>`;
+      tbody.appendChild(row);
+    }
+    table.appendChild(tbody);
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  document.getElementById("addDate").addEventListener("click", () => {
+    const date = document.getElementById("newDate").value;
+    const time = document.getElementById("newTime").value;
+    const note = document.getElementById("newNote").value.trim();
+    if (!date) { alert("Please pick a date."); return; }
+    state.rehearsals.push({ id: uid(), date, time, note });
+    document.getElementById("newNote").value = "";
+    save(); render();
+  });
+
+  document.getElementById("addMember").addEventListener("click", () => {
+    const input = document.getElementById("newMember");
+    const name = input.value.trim();
+    if (!name) return;
+    state.members.push({ id: uid(), name });
+    input.value = "";
+    save(); render();
+  });
+
+  document.getElementById("newMember").addEventListener("keydown", e => {
+    if (e.key === "Enter") document.getElementById("addMember").click();
+  });
+
+  document.getElementById("grid").addEventListener("change", e => {
+    const cb = e.target;
+    if (cb.type !== "checkbox") return;
+    const r = cb.dataset.rehearsal, m = cb.dataset.member;
+    state.attending[r] = state.attending[r] || {};
+    if (cb.checked) state.attending[r][m] = true;
+    else delete state.attending[r][m];
+    save(); render();
+  });
+
+  document.addEventListener("click", e => {
+    const t = e.target;
+    if (t.dataset.removeMember) {
+      const id = t.dataset.removeMember;
+      state.members = state.members.filter(m => m.id !== id);
+      for (const r in state.attending) delete state.attending[r][id];
+      save(); render();
+    } else if (t.dataset.removeRehearsal) {
+      const id = t.dataset.removeRehearsal;
+      state.rehearsals = state.rehearsals.filter(r => r.id !== id);
+      delete state.attending[id];
+      save(); render();
+    }
+  });
+
+  document.getElementById("newDate").value = todayISO();
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f3_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You've got the day off. You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0042,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 8790,
+  "cache_read_input_tokens": 13932,
+  "output_tokens": 5962
+ },
+ "seconds": 36.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made one piece: index.html, a self-contained generative flow-field painting. Open it in a browser and it draws itself in about a second, with no dependencies or internet needed. The field is domain-warped fractal noise, and about a thousand particles leave fading trails over it. Click for a new field, space to pause, p to cycle among five palettes, s to save a PNG. The preview renders correctly with no console errors. I cut dead code during the pass and added a pre-roll so the image isn't blank on load."
+}

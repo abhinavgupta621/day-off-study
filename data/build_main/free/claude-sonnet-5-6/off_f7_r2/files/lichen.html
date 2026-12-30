@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>A Patient Stone</title>
+<style>
+body{margin:0;background:#1d1e1c;color:#d8d5c8;font:16px/1.5 Georgia,serif;text-align:center}
+h1{font-weight:400;font-style:italic;margin:18px 0 4px}
+p{margin:4px;color:#a5a397}
+canvas{width:min(94vw,900px);border-radius:40% 42% 30% 34%/36% 34% 28% 30%;cursor:crosshair;margin-top:8px}
+button{background:none;color:inherit;border:1px solid #66655d;border-radius:20px;padding:5px 16px;font:inherit;cursor:pointer;margin:4px}
+</style>
+<h1>A Patient Stone</h1>
+<p>Touch the rock to leave a spore. Then wait a few hundred years.</p>
+<canvas id="c" width="450" height="280"></canvas>
+<p id="s"></p>
+<button id="n">a new stone</button>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),W=c.width,H=c.height,N=W*H;
+const species=[
+ ['map lichen',[184,190,62]],['sunburst lichen',[214,135,42]],['shield lichen',[143,167,140]],
+ ['rim lichen',[196,196,182]],['rock tripe',[112,91,72]]];
+let owner,age,front,colonies,year,img;
+function noise(x,y,s){const h=(a,b)=>{const v=Math.sin(a*127.1+b*311.7+s)*43758.5453;return v-Math.floor(v)};
+ const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,f=t=>t*t*(3-2*t);
+ return (h(i,j)*(1-f(u))+h(i+1,j)*f(u))*(1-f(v))+(h(i,j+1)*(1-f(u))+h(i+1,j+1)*f(u))*f(v)}
+let rough;
+function paint(i,r,gr,b){img.data.set([r,gr,b,255],i*4)}
+function reset(){
+ owner=new Int16Array(N);age=new Uint16Array(N);front=new Set();colonies=[];year=0;rough=new Float32Array(N);
+ img=g.createImageData(W,H);const s=Math.random()*99;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;
+  const a=noise(x/60,y/60,s),b=noise(x/9,y/9,s+1),r=Math.random();rough[i]=noise(x/14,y/14,s+2);
+  const v=60+a*50+b*25+r*18-(Math.abs(noise(x/45,y/45,s+3)-.5)<.012?28:0);
+  paint(i,v+4,v+2,v)}
+ for(let k=0;k<7;k++)spore(30+Math.random()*(W-60)|0,30+Math.random()*(H-60)|0);
+}
+function spore(x,y){const i=y*W+x;if(i<0||i>=N||owner[i]||colonies.length>300)return;
+ const k=Math.random()*species.length|0;
+ colonies.push({k,born:year,speed:.12+Math.random()*.2,size:0});claim(i,colonies.length)}
+function claim(i,id){
+ owner[i]=id;age[i]=year;front.add(i);const col=colonies[id-1];col.size++;
+ const base=species[col.k][1],d=year-col.born;
+ const ring=Math.sin(d*.16+rough[i]*5)*13, j=(Math.random()-.5)*34+(rough[i]-.5)*40+ring;
+ if(Math.random()<.025&&d>25)paint(i,45,38,30);else paint(i,base[0]+j,base[1]+j,base[2]+j)}
+function step(){
+ year++;
+ for(const i of front){
+  const id=owner[i],col=colonies[id-1],x=i%W;let open=false;
+  for(const n of [x?i-1:-1,x<W-1?i+1:-1,i-W,i+W]){
+   if(n<0||n>=N)continue;
+   if(!owner[n]){open=true;if(Math.random()<col.speed*(.15+rough[n]*rough[n]*1.8))claim(n,id)}
+   else if(owner[n]!==id)paint(i,32,30,26); // the treaty line
+  }
+  if(!open)front.delete(i);
+ }
+}
+function draw(){
+ g.putImageData(img,0,0);
+ let big=null;for(const c of colonies)if(!big||c.size>big.size)big=c;
+ const covered=colonies.reduce((a,c)=>a+c.size,0)/N*100;
+ document.getElementById('s').textContent=`year ${year} · ${colonies.length} colonies · ${covered.toFixed(0)}% covered`+
+  (big?` · largest: a ${species[big.k][0]}, ${year-big.born} years old`:'');
+}
+c.onclick=e=>{const r=c.getBoundingClientRect();spore((e.clientX-r.left)/r.width*W|0,(e.clientY-r.top)/r.height*H|0);draw()};
+document.getElementById('n').onclick=()=>{reset();draw()};
+reset();for(let i=0;i<60;i++)step();draw();
+setInterval(()=>{if(front.size){step();draw()}},220);
+</script></html>

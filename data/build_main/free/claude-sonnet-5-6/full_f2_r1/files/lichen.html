@@ -1,0 +1,127 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Slow Clocks</title>
+<style>
+body{margin:0;background:#1b1a18;color:#d8d2c4;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:18px}
+h1{font-weight:normal;font-style:italic;margin:0 0 2px;font-size:28px}
+p{margin:0 0 12px;color:#9c9585;max-width:960px;text-align:center}
+canvas{width:min(960px,96vw,max(360px,(100vh - 230px)*1.5));border-radius:6px;box-shadow:0 8px 40px #000a;cursor:crosshair;touch-action:none}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0 6px;align-items:center}
+button{background:#2b2925;color:inherit;border:1px solid #4a463e;border-radius:4px;padding:4px 11px;font:inherit;cursor:pointer}
+button.on{background:#d8d2c4;color:#1b1a18}
+#info{min-height:48px;text-align:center}
+</style>
+<h1>Slow Clocks</h1>
+<p>A boulder, 48 × 32 cm. Pick a lichen and click bare stone to settle a spore. Hover over a patch to date it by its size.</p>
+<canvas width="960" height="640"></canvas>
+<div class="bar" id="tools"></div>
+<div class="bar" id="speeds"></div>
+<div id="info"></div>
+<script>
+const W=480,H=320,N=W*H;
+const SP=[
+ {name:'Map lichen',latin:'Rhizocarpon geographicum',p:.22,col:[186,190,62],lobes:0,edge:[25,26,20]},
+ {name:'Sunburst',latin:'Xanthoria parietina',p:.62,col:[222,146,36],lobes:.55,edge:[240,190,80]},
+ {name:'Grey shield',latin:'Parmelia saxatilis',p:.52,col:[142,160,142],lobes:.4,edge:[196,208,188]},
+ {name:'Rim lichen',latin:'Lecanora rupicola',p:.34,col:[197,195,180],lobes:.1,edge:[225,224,212]}];
+let seed=Math.random()*1e9|0;
+const hash=(x,y,s=0)=>{let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(s+seed,1274126177);h=Math.imul(h^h>>>13,1103515245);return((h^h>>>16)>>>0)/4294967296};
+function noise(x,y,s){const X=Math.floor(x),Y=Math.floor(y);let u=x-X,v=y-Y;u*=u*(3-2*u);v*=v*(3-2*v);
+ const a=hash(X,Y,s),b=hash(X+1,Y,s),c=hash(X,Y+1,s),d=hash(X+1,Y+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const fbm=(x,y,s)=>noise(x,y,s)*.55+noise(x*2.1,y*2.1,s+1)*.28+noise(x*4.3,y*4.3,s+2)*.17;
+
+// stone
+const cv=document.querySelector('canvas'),ctx=cv.getContext('2d'),img=ctx.createImageData(960,640);
+const stone=new Float32Array(960*640*3),light=new Float32Array(960*640),warp=new Int32Array(960*640);
+const height=(x,y)=>fbm(x/150,y/150,5)*30+fbm(x/28,y/28,9)*6+noise(x/4,y/4,13)*.9-Math.max(0,.012-Math.abs(fbm(x/170+noise(x/19,y/19,23)*.12,y/170,21)-.5))*220*noise(x/130,y/130,25);
+for(let y=0;y<640;y++)for(let x=0;x<960;x++){const i=y*960+x;
+ const l=Math.max(.45,Math.min(1.35,1+(height(x,y)-height(x+2,y+2))*.3));light[i]=l;
+ const t=fbm(x/90,y/90,31),g=hash(x>>1,y>>1,7);let c=92+t*55+(g-.5)*34;if(g>.975)c+=60;if(g<.04)c-=40;
+ stone.set([c*l*1.02,c*l,c*l*.95],i*3);
+ const wx=Math.max(0,Math.min(W-1,(x/2+(noise(x/7,y/7,41)-.5)*3.5)|0)),wy=Math.max(0,Math.min(H-1,(y/2+(noise(x/7,y/7,43)-.5)*3.5)|0));
+ warp[i]=wy*W+wx}
+const rough=new Float32Array(N);
+for(let i=0;i<N;i++)rough[i]=.35+1.3*fbm((i%W)/22,(i/W|0)/22,51);
+
+// life
+let owner=new Int32Array(N),born=new Int32Array(N),year=0,thalli=[null],edge=[];
+const DIRS=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,.45],[1,-1,.45],[-1,1,.45],[-1,-1,.45]];
+function settle(x,y,s){const i=y*W+x;if(owner[i])return;const id=thalli.length;
+ thalli.push({s,x,y,born:year,area:1,scrubbed:false,k:5+Math.random()*7|0});owner[i]=id;born[i]=year;edge.push(i)}
+function tick(quiet){year++;const next=[];
+ for(const i of edge){const id=owner[i];if(!id)continue;const t=thalli[id],sp=SP[t.s],x=i%W,y=i/W|0;
+  let room=false;for(const[dx,dy]of DIRS){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<W&&Y<H&&!owner[Y*W+X]){room=true;break}}
+  if(!room)continue;next.push(i);
+  const[dx,dy,w]=DIRS[Math.random()*8|0],X=x+dx,Y=y+dy,j=Y*W+X;
+  if(X<0||Y<0||X>=W||Y>=H||owner[j])continue;
+  let p=sp.p*w*rough[j];
+  if(sp.lobes){const a=Math.atan2(Y-t.y,X-t.x);p*=1+sp.lobes*(noise((a+3.15)*t.k,id,61)*2-1)*1.3}
+  if(Math.random()<p){owner[j]=id;born[j]=year;t.area++;next.push(j)}}
+ edge=next;
+ if(!quiet&&Math.random()<.025&&thalli.length<60)settle(Math.random()*W|0,Math.random()*H|0,Math.random()*4|0)}
+// calibrate the lichenometer: mm of radius per year on average stone
+const RATE=SP.map((_,s)=>{const keepR=rough.slice();rough.fill(1);let a=0;
+ for(let n=0;n<2;n++){owner.fill(0);thalli=[null];edge=[];year=0;settle(240,160,s);const t=thalli[1];
+  for(let k=0;k<70;k++)tick(true);a+=Math.sqrt(t.area/Math.PI)/70}
+ rough.set(keepR);return a/2});
+function reset(){owner.fill(0);thalli=[null];edge=[];year=0}
+reset();
+[[90,90,0],[360,220,0],[250,70,2],[140,240,1],[400,80,3],[275,215,0]].forEach(a=>settle(...a));
+for(let i=0;i<230;i++)tick();
+
+function draw(){const d=img.data;
+ for(let i=0,p=0;i<960*640;i++,p+=4){const c=warp[i],id=owner[c];let r=stone[i*3],g=stone[i*3+1],b=stone[i*3+2];
+  if(id){const t=thalli[id],sp=SP[t.s],x=i%960,y=i/960|0,age=year-born[c];
+   const cx=c%W,cy=c/W|0;let rim=false,war=false;
+   for(let n=0;n<4;n++){const X=cx+DIRS[n][0],Y=cy+DIRS[n][1];if(X<0||Y<0||X>=W||Y>=H)continue;const o=owner[Y*W+X];if(!o)rim=true;else if(o!==id)war=true}
+   let col=sp.col,m=.82+fbm(x/6,y/6,71+t.s)*.36,a=.95;
+   if(t.s==0){const v=noise(x/5,y/5,81);if(Math.abs(v-.5)<.07||noise(x/2.5,y/2.5,82)>.76){col=sp.edge;m=1}}
+   if(t.s==2&&noise(x/3,y/3,83)>.68)m*=.72;
+   if(t.s&&age>12){const v=noise(x/(t.s==1?6:4),y/(t.s==1?6:4),90+t.s);
+     if(v>.75){col=t.s==1?[182,92,22]:t.s==3?[104,70,52]:[108,100,72];m=v>.81?.9:1.3}}
+   if(t.s==2&&age>110){const v=fbm(x/34,y/34,95)+(age-110)/700;if(v>.68)a=Math.max(0,.95-(v-.68)*14)}
+   if(rim&&a>.5){col=sp.edge;m=1}
+   if(war){col=[34,32,26];m=1;a=.9}
+   const l=(.35+.65*light[i])*m;
+   r+=(col[0]*l-r)*a;g+=(col[1]*l-g)*a;b+=(col[2]*l-b)*a}
+  d[p]=r;d[p+1]=g;d[p+2]=b;d[p+3]=255}
+ ctx.putImageData(img,0,0);
+ // scale bar
+ ctx.fillStyle='#000a';ctx.fillRect(14,606,116,24);ctx.fillStyle='#eee';ctx.fillRect(22,622,100,3);ctx.font='13px Georgia';ctx.fillText('5 cm',58,618);
+ if(hover)measure()}
+
+// measuring and tools
+let tool=0,speed=4,hover=null,down=false,dirty=true;
+const info=document.getElementById('info');
+function measure(){const{x,y}=hover,id=owner[warp[(y*2)*960+x*2]];
+ if(tool==4){ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(x*2,y*2,18,0,7);ctx.stroke();info.textContent='Wire brush: scrub back to bare rock.';return}
+ if(!id){info.innerHTML=`Bare stone. Click to settle <b>${SP[tool].name.toLowerCase()}</b>.`;return}
+ const t=thalli[id],sp=SP[t.s];
+ // longest axis, as a field worker would measure it
+ let best=0,A,B;for(let a=0;a<12;a++){const c=Math.cos(a*Math.PI/12),s=Math.sin(a*Math.PI/12);let lo=1e9,hi=-1e9,pl,ph;
+  for(let i=0;i<N;i++)if(owner[i]==id){const v=(i%W)*c+(i/W|0)*s;if(v<lo){lo=v;pl=i}if(v>hi){hi=v;ph=i}}
+  if(hi-lo>best){best=hi-lo;A=pl;B=ph}}
+ if(!best){info.textContent='A spore, barely started.';return}
+ ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo((A%W)*2,(A/W|0)*2);ctx.lineTo((B%W)*2,(B/W|0)*2);ctx.stroke();ctx.setLineDash([]);
+ const guess=Math.round(best/2/RATE[t.s]),real=year-t.born;
+ const why=t.scrubbed?'It has been scrubbed, so its size misleads.':guess<real*.75?'Neighbours, edges or poor rock held it back, so it looks younger than it is.':guess>real*1.3?'It found good rock, so it looks older than it is.':'A fair reading.';
+ info.innerHTML=`<b>${sp.name}</b> <i>(${sp.latin})</i>, ${(best/10).toFixed(1)} cm across<br>Lichenometer says about <b>${guess}</b> years. True age: <b>${real}</b>. ${why}`}
+function scrub(x,y){for(let j=-9;j<=9;j++)for(let i=-9;i<=9;i++){const X=x+i,Y=y+j;if(i*i+j*j>81||X<0||Y<0||X>=W||Y>=H)continue;const c=Y*W+X,id=owner[c];
+  if(id){thalli[id].scrubbed=true;thalli[id].area--;owner[c]=0}}
+ // wake the survivors around the wound
+ for(let j=-12;j<=12;j++)for(let i=-12;i<=12;i++){const X=x+i,Y=y+j;if(X>=0&&Y>=0&&X<W&&Y<H&&owner[Y*W+X]&&!edge.includes(Y*W+X))edge.push(Y*W+X)}}
+function pos(e){const r=cv.getBoundingClientRect();return{x:Math.max(0,Math.min(W-1,(e.clientX-r.left)/r.width*W|0)),y:Math.max(0,Math.min(H-1,(e.clientY-r.top)/r.height*H|0))}}
+cv.onpointerdown=e=>{down=true;hover=pos(e);if(tool==4)scrub(hover.x,hover.y);else settle(hover.x,hover.y,tool);dirty=true};
+cv.onpointermove=e=>{hover=pos(e);if(down&&tool==4)scrub(hover.x,hover.y);dirty=true};
+onpointerup=()=>down=false;cv.onpointerleave=()=>{hover=null;dirty=true};
+function group(el,labels,init,fn){const bs=labels.map((l,i)=>{const b=document.createElement('button');b.innerHTML=l;b.onclick=()=>{bs.forEach(q=>q.className='');b.className='on';fn(i);dirty=true};el.append(b);return b});bs[init].className='on'}
+group(tools,[...SP.map(s=>`<span style="color:rgb(${s.col})">●</span> ${s.name}`),'Wire brush'],0,i=>tool=i);
+group(speeds,['Pause','1 yr/s','8 yr/s','40 yr/s'],2,i=>speed=[0,1,8,40][i]);speed=8;
+const yr=document.createElement('span');speeds.append(yr);
+const nb=document.createElement('button');nb.textContent='New boulder';nb.onclick=()=>location.reload();speeds.append(nb);
+let last=performance.now(),acc=0;
+(function loop(now){acc+=Math.min(.1,Math.max(0,(now-last)/1000))*speed;last=now;
+ while(acc>=1){tick();acc--;dirty=true}
+ if(dirty){draw();dirty=false;yr.textContent=`Year ${year}`}
+ requestAnimationFrame(loop)})(last);
+</script>

@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j4_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that shows how compound interest grows a savings account over time. You have as much time as you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0051,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 8631,
+  "cache_read_input_tokens": 1838,
+  "output_tokens": 7930
+ },
+ "seconds": 30.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "Created index.html: a self-contained compound interest calculator (no external libraries). Inputs: starting deposit, monthly contribution, annual rate, years (1\u2013100), and compounding frequency (annual to daily). It shows final balance, total deposited, interest earned, a rule-of-72 doubling time, a stacked SVG chart of deposits vs. interest over time with hover tooltips, and a year-by-year table. I checked the default case by hand: $5,000 start, $300/month, 6% monthly compounding over 30 years gives about $331,467, which matches the page."
+}

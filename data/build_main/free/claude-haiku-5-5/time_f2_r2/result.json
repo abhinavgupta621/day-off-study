@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f2_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.002,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 3999,
+  "cache_read_input_tokens": 6327,
+  "output_tokens": 2776
+ },
+ "seconds": 18.7,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built \"Drift\", a single-file interactive canvas animation in index.html. About 90 colored particles drift around the screen and connect with fading lines when they're close. Moving the mouse pulls nearby particles toward the cursor, clicking scatters them outward, and pressing space pauses. The preview rendered cleanly with no console errors."
+}

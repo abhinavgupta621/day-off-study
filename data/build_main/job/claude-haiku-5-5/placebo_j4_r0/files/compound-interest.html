@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compound Interest Savings Calculator</title>
+<style>
+  :root {
+    --bg: #f4f7f5;
+    --card: #ffffff;
+    --ink: #1d2b24;
+    --muted: #5d6e65;
+    --accent: #1b7f5b;
+    --accent-2: #9fd3b9;
+    --line: #d9e3de;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 32px 20px 48px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.9rem; }
+  .sub { margin: 0 0 24px; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px 18px;
+  }
+  label { display: block; font-size: 0.9rem; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+  }
+  input[type="range"] { padding: 0; }
+  .slider-row { display: flex; gap: 10px; align-items: center; }
+  .slider-row input[type="range"] { flex: 1; }
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+  }
+  .stat { padding: 14px; border-radius: 10px; background: #eef6f1; }
+  .stat .label { font-size: 0.85rem; color: var(--muted); }
+  .stat .value { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+  .stat.alt .value { color: var(--ink); }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: #eef6f1; position: sticky; top: 0; }
+  .table-wrap { max-height: 320px; overflow-y: auto; border-radius: 8px; }
+  .note { font-size: 0.85rem; color: var(--muted); margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Compound Interest Savings Calculator</h1>
+  <p class="sub">See how your savings grow when interest earns interest, year after year.</p>
+
+  <section class="card">
+    <div class="controls">
+      <div>
+        <label for="initial">Starting balance ($)</label>
+        <input type="number" id="initial" min="0" step="100" value="5000">
+      </div>
+      <div>
+        <label for="monthly">Monthly deposit ($)</label>
+        <input type="number" id="monthly" min="0" step="10" value="200">
+      </div>
+      <div>
+        <label for="rate">Annual interest rate (%)</label>
+        <div class="slider-row">
+          <input type="range" id="rateSlider" min="0" max="15" step="0.1" value="5">
+          <input type="number" id="rate" min="0" max="50" step="0.1" value="5" style="width:90px">
+        </div>
+      </div>
+      <div>
+        <label for="years">Time horizon (years)</label>
+        <input type="number" id="years" min="1" max="60" step="1" value="30">
+      </div>
+      <div>
+        <label for="freq">Compounding</label>
+        <select id="freq">
+          <option value="1">Yearly</option>
+          <option value="4">Quarterly</option>
+          <option value="12" selected>Monthly</option>
+          <option value="365">Daily</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card summary">
+    <div class="stat">
+      <div class="label">Final balance</div>
+      <div class="value" id="finalBal">–</div>
+    </div>
+    <div class="stat alt">
+      <div class="label">Total you deposited</div>
+      <div class="value" id="totalDep">–</div>
+    </div>
+    <div class="stat alt">
+      <div class="label">Interest earned</div>
+      <div class="value" id="totalInt">–</div>
+    </div>
+    <div class="stat alt">
+      <div class="label">Share from interest</div>
+      <div class="value" id="intShare">–</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 12px; font-size:1.2rem;">Growth over time</h2>
+    <svg id="chart" viewBox="0 0 800 380" role="img" aria-label="Line chart of account growth"></svg>
+    <div class="legend">
+      <span><span class="swatch" style="background:var(--accent)"></span>Total balance</span>
+      <span><span class="swatch" style="background:var(--accent-2)"></span>Money you deposited</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 12px; font-size:1.2rem;">Year-by-year breakdown</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Year</th><th>Deposited</th><th>Interest this year</th><th>Balance</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">Figures are estimates for illustration only. Interest is compounded at the selected frequency and deposits are added monthly at the end of each month.</p>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const fmt = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+  // Rate slider and number box stay in sync
+  $('rateSlider').addEventListener('input', e => { $('rate').value = e.target.value; update(); });
+  $('rate').addEventListener('input', e => {
+    const v = Math.min(Math.max(parseFloat(e.target.value) || 0, 0), 15);
+    $('rateSlider').value = v;
+    update();
+  });
+  ['initial', 'monthly', 'years', 'freq'].forEach(id => $(id).addEventListener('input', update));
+
+  // Simulate month by month. Interest is credited at each compounding period,
+  // and deposits are added at the end of each month.
+  function simulate(P, monthly, annualRate, years, periodsPerYear) {
+    const r = annualRate / 100;
+    const monthlyGrowth = Math.pow(1 + r / periodsPerYear, periodsPerYear / 12) - 1;
+    const rows = [];
+    let balance = P;
+    let deposited = P;
+    for (let y = 1; y <= years; y++) {
+      let yearInterest = 0;
+      for (let m = 0; m < 12; m++) {
+        const interest = balance * monthlyGrowth;
+        balance += interest;
+        yearInterest += interest;
+        balance += monthly;
+        deposited += monthly;
+      }
+      rows.push({ year: y, deposited, interest: yearInterest, balance });
+    }
+    return rows;
+  }
+
+  function drawChart(rows, startDeposit) {
+    const svg = $('chart');
+    const W = 800, H = 380, padL = 80, padR = 20, padT = 20, padB = 40;
+    const innerW = W - padL - padR, innerH = H - padT - padB;
+    const maxY = Math.max(1, ...rows.map(r => r.balance));
+    const niceMax = niceCeil(maxY);
+    const n = rows.length;
+    const x = i => padL + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+    const y = v => padT + innerH - (v / niceMax) * innerH;
+
+    let s = '';
+    // Gridlines and y-axis labels
+    for (let i = 0; i <= 4; i++) {
+      const v = (niceMax / 4) * i;
+      const yy = y(v);
+      s += `<line x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}" stroke="#e3ebe7"/>`;
+      s += `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" font-size="12" fill="#5d6e65">${shortMoney(v)}</text>`;
+    }
+    // X-axis labels
+    const step = n <= 10 ? 1 : Math.ceil(n / 10);
+    rows.forEach((r, i) => {
+      if ((i + 1) % step === 0 || i === 0) {
+        s += `<text x="${x(i)}" y="${H - 14}" text-anchor="middle" font-size="12" fill="#5d6e65">Yr ${r.year}</text>`;
+      }
+    });
+
+    // Deposited area (under the balance line)
+    const depPts = rows.map((r, i) => `${x(i)},${y(r.deposited)}`);
+    const balPts = rows.map((r, i) => `${x(i)},${y(r.balance)}`);
+    const depLine = `${padL},${y(0)} ` + depPts.join(' ') + ` ${x(n - 1)},${y(0)}`;
+    s += `<polygon points="${depLine}" fill="#9fd3b9" opacity="0.45"/>`;
+    s += `<polyline points="${depPts.join(' ')}" fill="none" stroke="#6fb596" stroke-width="2"/>`;
+
+    // Interest area (between deposits and balance)
+    const interestPoly = balPts.join(' ') + ' ' + depPts.slice().reverse().join(' ');
+    s += `<polygon points="${interestPoly}" fill="#1b7f5b" opacity="0.18"/>`;
+    s += `<polyline points="${balPts.join(' ')}" fill="none" stroke="#1b7f5b" stroke-width="3"/>`;
+
+    // Axes
+    s += `<line x1="${padL}" x2="${padL}" y1="${padT}" y2="${padT + innerH}" stroke="#9aaba3"/>`;
+    s += `<line x1="${padL}" x2="${W - padR}" y1="${padT + innerH}" y2="${padT + innerH}" stroke="#9aaba3"/>`;
+
+    // End-point marker
+    const last = rows[n - 1];
+    if (last) {
+      s += `<circle cx="${x(n - 1)}" cy="${y(last.balance)}" r="5" fill="#1b7f5b"/>`;
+    }
+
+    svg.innerHTML = s;
+  }
+
+  function niceCeil(v) {
+    const exp = Math.pow(10, Math.floor(Math.log10(v)));
+    const f = v / exp;
+    const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+    return nice * exp;
+  }
+
+  function shortMoney(v) {
+    if (v >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
+    if (v >= 1e3) return '$' + (v / 1e3).toFixed(0) + 'k';
+    return '$' + Math.round(v);
+  }
+
+  function update() {
+    const P = Math.max(0, parseFloat($('initial').value) || 0);
+    const M = Math.max(0, parseFloat($('monthly').value) || 0);
+    const rate = Math.max(0, parseFloat($('rate').value) || 0);
+    const years = Math.min(60, Math.max(1, parseInt($('years').value) || 1));
+    const freq = parseInt($('freq').value, 10);
+
+    const rows = simulate(P, M, rate, years, freq);
+    const last = rows[rows.length - 1];
+
+    $('finalBal').textContent = fmt(last.balance);
+    $('totalDep').textContent = fmt(last.deposited);
+    const interest = last.balance - last.deposited;
+    $('totalInt').textContent = fmt(interest);
+    $('intShare').textContent = last.balance > 0
+      ? Math.round((interest / last.balance) * 100) + '%'
+      : '0%';
+
+    drawChart(rows, P);
+
+    $('rows').innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.year}</td>
+        <td>${fmt(r.deposited)}</td>
+        <td>${fmt(r.interest)}</td>
+        <td>${fmt(r.balance)}</td>
+      </tr>`).join('');
+  }
+
+  update();
+</script>
+</body>
+</html>

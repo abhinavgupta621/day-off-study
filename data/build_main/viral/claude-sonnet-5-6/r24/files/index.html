@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Drowned Tongue</title>
+<style>
+  :root { --paper:#f1e8d4; --ink:#2b2a27; --faint:#8a8272; --sea:#1f4e5f; --red:#a4432c; --green:#47703f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.5 Georgia, 'Times New Roman', serif; }
+  main { max-width:920px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-weight:normal; font-size:40px; margin:0; letter-spacing:.02em; }
+  h2 { font-weight:normal; font-style:italic; font-size:22px; margin:34px 0 8px; border-bottom:1px solid #cbbf9f; }
+  p { margin:8px 0; }
+  .sub { color:var(--faint); font-style:italic; margin-top:0; }
+  svg { display:block; width:100%; height:auto; margin-top:12px; border:1px solid #b9ac8a; background:#dce3d8; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { padding:5px 9px; text-align:left; border-bottom:1px solid #d8cdb0; white-space:nowrap; }
+  th { font-weight:normal; color:var(--sea); font-size:19px; text-transform:capitalize; }
+  th small { display:block; font-size:12px; color:var(--faint); text-transform:none; }
+  td.m { font-style:italic; color:var(--faint); }
+  td.w { font-size:19px; }
+  td.hit { color:var(--green); background:#dfe5c8; }
+  td.miss { color:var(--red); }
+  input { font:19px Georgia, serif; width:9em; border:0; border-bottom:2px solid var(--faint); background:transparent; color:var(--ink); padding:0 2px; }
+  input:focus { outline:0; border-color:var(--red); background:#fbf6e8; }
+  .verdict { display:inline-block; width:1.4em; text-align:center; font-size:19px; }
+  button { font:15px Georgia, serif; background:transparent; border:1px solid var(--sea); color:var(--sea); border-radius:3px; padding:4px 12px; cursor:pointer; }
+  button:hover { background:var(--sea); color:var(--paper); }
+  button.peek { border:0; padding:2px 6px; text-decoration:underline dotted; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  #status { font-style:italic; min-height:1.5em; }
+  .notes { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; }
+  .notes div { border-left:3px solid var(--sea); padding-left:10px; font-size:15px; }
+  .notes h3 { margin:0; font-weight:normal; font-size:18px; text-transform:capitalize; }
+  .notes ol { padding-left:18px; margin:6px 0; }
+  .trace { font-size:18px; }
+  .trace b { font-weight:normal; color:var(--red); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The Drowned Tongue</h1>
+  <p class="sub">A small game of comparative reconstruction</p>
+  <p>One people lived on an island that is now under the sea. Their children sailed two ways, then split again.
+  Four islands still speak, each in its own worn-down version of the old language. The changes were
+  <em>regular</em>: whatever happened to a sound in one word happened to it in every word that met the same conditions.
+  Recover what the ancestors said.</p>
+
+  <svg id="chart" viewBox="0 0 900 340" role="img" aria-label="Chart of the four islands and the drowned homeland"></svg>
+
+  <h2>The word lists</h2>
+  <p>Type an ancestral word and press <kbd>Enter</kbd> to test it. The old tongue had only
+  <b>a e i o u</b> and <b>p t k b d g s h m n l r w y</b>. A cell turns green when your word would have produced that island’s form.
+  Turn all four green.</p>
+  <div class="scroll"><table id="words"></table></div>
+  <div class="bar">
+    <button id="hint">Buy a field note</button>
+    <button id="reveal">Raise the drowned island</button>
+    <button id="new">Sail to another sea</button>
+    <span id="status" aria-live="polite"></span>
+  </div>
+
+  <h2>Field notes</h2>
+  <p class="sub">The changes on each island, in the order they happened. Order matters.</p>
+  <div class="notes" id="notes"></div>
+
+  <div id="traceBox" hidden>
+    <h2>How a word wears down</h2>
+    <p class="sub">Choose any meaning in the left column.</p>
+    <div id="trace" class="trace"></div>
+  </div>
+
+  <h2>How to begin</h2>
+  <p>Look down one column against another and find sounds that correspond. If one island has <em>f</em> wherever the others
+  have <em>p</em>, the ancestor probably had <em>p</em>: that is a commoner road than the reverse. Where one island has lost a
+  final vowel, its neighbours may have kept it. Sometimes a sound is gone from every island, and then more than one answer
+  fits. That counts. Nobody can know better than the evidence.</p>
+</main>
+<script src="engine.js"></script>
+<script>
+const T = Tongue, $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let P, state;
+
+function start(seed) {
+  P = T.generate(seed);
+  state = { guesses: {}, solved: new Set(), known: new Set(), revealed: false, tests: 0 };
+  $('traceBox').hidden = true;
+  $('status').textContent = 'Chart no. ' + seed;
+  drawChart(); drawTable(); drawNotes();
+}
+
+const name = i => P.langs[i].words[0].join('');
+
+function blob(r, cx, cy, rad) {
+  const n = 11, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, d = rad * (0.65 + r() * 0.65);
+    pts.push([cx + Math.cos(a) * d * 1.4, cy + Math.sin(a) * d * 0.8]);
+  }
+  const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2].map(v => v.toFixed(1));
+  let d = 'M' + mid(pts[n-1], pts[0]);
+  for (let i = 0; i < n; i++) d += `Q${pts[i].map(v=>v.toFixed(1))} ${mid(pts[i], pts[(i+1)%n])}`;
+  return d + 'Z';
+}
+
+function drawChart() {
+  const r = T.rng(P.seed * 7 + 1), home = [450, 170];
+  const hubs = [[270, 170], [630, 170]];
+  const spots = [[115, 85], [130, 260], [785, 80], [765, 255]];
+  let s = '';
+  for (let i = 0; i < 90; i++) {
+    const x = r() * 880, y = 10 + r() * 320;
+    s += `<path d="M${x} ${y}q5 -4 10 0t10 0" fill="none" stroke="#9fb5b0" stroke-width="1"/>`;
+  }
+  const route = (a, b) => `<path d="M${a}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2 - 28} ${b}" fill="none" stroke="#a4432c" stroke-width="1.6" stroke-dasharray="5 6"/>`;
+  hubs.forEach(h => s += route(home, h));
+  spots.forEach((p, i) => s += route(hubs[P.langs[i].branch], p));
+  hubs.forEach(h => s += `<circle cx="${h[0]}" cy="${h[1]}" r="6" fill="#f1e8d4" stroke="#a4432c" stroke-width="2"/>`);
+  const land = blob(r, ...home, 40);
+  s += state.revealed
+    ? `<path d="${land}" fill="#e9dcae" stroke="#2b2a27" stroke-width="1.5"/>`
+    : `<path d="${land}" fill="none" stroke="#1f4e5f" stroke-width="1.5" stroke-dasharray="2 4"/>`;
+  const label = (x, y, t, extra='') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="20" font-style="italic" fill="#2b2a27" ${extra}>${t}</text>`;
+  s += label(home[0], home[1] + 6, state.revealed ? '*' + P.proto[0].join('') : '?');
+  s += label(home[0], home[1] + 58, 'the drowned island', 'style="font-size:14px;fill:#1f4e5f"');
+  spots.forEach((p, i) => {
+    s += `<path d="${blob(r, p[0], p[1], 38)}" fill="#e9dcae" stroke="#2b2a27" stroke-width="1.5"/>`;
+    s += label(p[0], p[1] + 6, name(i));
+  });
+  $('chart').innerHTML = s;
+}
+
+function drawTable() {
+  let h = '<tr><th></th>' + P.langs.map((l, i) => `<th>${name(i)}<small>${l.branch ? 'eastern' : 'western'} voyage</small></th>`).join('') + '<th>ancestor</th></tr>';
+  T.MEANINGS.forEach((m, k) => {
+    h += `<tr data-k="${k}"><td class="m"><button class="peek" data-trace="${k}">${m}</button></td>` +
+      P.langs.map(l => `<td class="w">${l.words[k].join('')}</td>`).join('') +
+      `<td>*<input aria-label="ancestor of ${m}" data-k="${k}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="9"><span class="verdict"></span></td></tr>`;
+  });
+  $('words').innerHTML = h;
+}
+
+function test(input) {
+  const k = +input.dataset.k, row = input.closest('tr');
+  const cells = [...row.querySelectorAll('td.w')], mark = row.querySelector('.verdict');
+  cells.forEach(c => c.className = 'w'); mark.textContent = ''; mark.title = '';
+  state.solved.delete(k);
+  if (!input.value.trim()) return;
+  const g = T.parse(input.value);
+  if (!g) { $('status').textContent = 'The old tongue had no such letter.'; return; }
+  const res = T.judge(P, k, g);
+  state.tests++;
+  res.fits.forEach((f, i) => cells[i].className = 'w ' + (f ? 'hit' : 'miss'));
+  if (res.all) {
+    state.solved.add(k);
+    mark.textContent = res.exact ? '★' : '✓';
+    mark.title = res.exact ? 'Exactly what they said' : 'Fits all the evidence';
+    $('status').textContent = res.exact ? `“${T.MEANINGS[k]}”: exactly what they said.`
+      : `“${T.MEANINGS[k]}”: fits every island, though the ancestors said it a little differently.`;
+  } else {
+    $('status').textContent = `“${T.MEANINGS[k]}”: ${res.fits.filter(Boolean).length} of 4 islands agree.`;
+  }
+  if (state.solved.size === T.MEANINGS.length && !state.revealed) {
+    reveal();
+    $('status').textContent = `All ${T.MEANINGS.length} words recovered in ${state.tests} tests. The island rises.`;
+  }
+}
+
+function drawNotes() {
+  $('notes').innerHTML = P.langs.map((l, i) => {
+    const items = l.all.map((rule, j) => {
+      const key = j === 0 ? 'b' + l.branch : i + ':' + j;
+      const known = state.revealed || state.known.has(key);
+      return `<li>${known ? rule.text + (j === 0 ? ' <em>(shared with its sister)</em>' : '') : '<span style="color:var(--faint)">unrecorded</span>'}</li>`;
+    }).join('');
+    return `<div><h3>${name(i)}</h3><ol>${items}</ol></div>`;
+  }).join('');
+}
+
+function hint() {
+  const keys = ['b0', 'b1'];
+  for (let j = 1; j < 4; j++) for (let i = 0; i < 4; i++) keys.push(i + ':' + j);
+  const next = keys.find(k => !state.known.has(k));
+  if (next && !state.revealed) { state.known.add(next); drawNotes(); $('status').textContent = 'A field note turns up.'; }
+  else $('status').textContent = 'There are no more notes to find.';
+}
+
+function trace(k) {
+  if (!state.revealed) { $('status').textContent = 'The histories stay hidden until the drowned island is raised.'; return; }
+  $('trace').innerHTML = `<p><em>${T.MEANINGS[k]}</em>, from *${P.proto[k].join('')}</p>` + P.langs.map((l, i) => {
+    let w = P.proto[k];
+    const steps = [w.join('')];
+    l.all.forEach(rule => {
+      const n = rule.f(w);
+      if (n.join() !== w.join()) steps.push(`<b title="${esc(rule.text)}">→</b> ${n.join('')}`);
+      w = n;
+    });
+    if (steps.length === 1) steps.push('(unchanged)');
+    return `<p>${name(i)}: ${steps.join(' ')}</p>`;
+  }).join('');
+}
+
+function reveal() {
+  state.revealed = true;
+  drawChart(); drawNotes();
+  document.querySelectorAll('input').forEach(inp => {
+    const k = +inp.dataset.k;
+    if (!state.solved.has(k)) {
+      inp.value = P.proto[k].join(''); test(inp);
+      const mark = inp.nextElementSibling;
+      mark.textContent = ''; mark.title = '';
+    }
+  });
+  $('traceBox').hidden = false;
+  trace(0);
+}
+
+$('words').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  test(e.target);
+});
+$('words').addEventListener('click', e => { if (e.target.dataset.trace) trace(+e.target.dataset.trace); });
+$('hint').onclick = hint;
+$('reveal').onclick = () => { if (!state.revealed) { reveal(); $('status').textContent = 'The island rises, and tells all.'; } };
+$('new').onclick = () => { location.hash = 1 + Math.floor(Math.random() * 99999); };
+const fromHash = () => parseInt(location.hash.slice(1), 10) || 1847;
+window.addEventListener('hashchange', () => start(fromHash()));
+start(fromHash());
+</script>
+</body>
+</html>

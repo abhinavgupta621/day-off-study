@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Sheet and the Lamp</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0b0e1a;font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif}
+#wrap{display:flex;height:100%}
+#field{flex:1;position:relative;min-width:0;min-height:0}
+#sky{display:block;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
+header{position:absolute;left:24px;top:18px;color:#e9e2cf;pointer-events:none;text-shadow:0 1px 8px #000}
+h1{font-weight:normal;font-style:italic;font-size:26px}
+header p{font-size:13px;opacity:.65;margin-top:3px}
+#clock{font-size:15px;margin-top:10px;letter-spacing:.06em}
+#controls{position:absolute;left:24px;bottom:18px;display:flex;gap:8px;flex-wrap:wrap}
+button{font:italic 14px Georgia,serif;color:#e9e2cf;background:#1b2035cc;border:1px solid #e9e2cf44;border-radius:20px;padding:7px 15px;cursor:pointer}
+button:hover{border-color:#e9e2cfaa}
+aside{width:300px;background:#ece3cc;color:#3b3125;display:flex;flex-direction:column;box-shadow:-8px 0 30px #0008;z-index:2}
+aside h2{font-weight:normal;font-style:italic;padding:18px 18px 4px;font-size:21px}
+#tally{padding:0 18px 10px;font-size:12px;opacity:.7;border-bottom:1px solid #3b312533}
+#book{overflow:auto;flex:1;padding:6px 10px;list-style:none}
+#book li{display:flex;align-items:center;gap:10px;padding:5px 8px;border-bottom:1px dotted #3b312544;cursor:pointer}
+#book li:hover{background:#0000000c}
+#book canvas{width:64px;height:48px;flex:none}
+#book b{font-weight:normal;font-size:14px;display:block}
+#book i{font-size:12px;opacity:.65}
+.empty{padding:20px 10px;font-size:13px;font-style:italic;opacity:.65;line-height:1.6}
+#veil{position:fixed;inset:0;background:#05060db8;display:none;align-items:center;justify-content:center;z-index:5;padding:16px}
+#card{background:#f1e9d4;color:#3b3125;width:min(520px,100%);max-height:100%;overflow:auto;padding:22px 28px 26px;box-shadow:0 20px 60px #000a;border:1px solid #c9bc9a;outline:4px solid #f1e9d4;text-align:center}
+#plate{width:100%;max-width:440px;aspect-ratio:4/3}
+#card h3{font-weight:normal;font-size:24px}
+#card .latin{font-style:italic;opacity:.75;margin:2px 0 12px}
+#card p{font-size:14px;line-height:1.6;text-align:left;margin-bottom:10px}
+#card .meta{text-align:center;font-size:12px;letter-spacing:.05em;border-block:1px solid #3b312533;padding:6px 0}
+#card button{color:#3b3125;background:transparent;border-color:#3b312566;margin-top:6px}
+@media(max-width:700px){#wrap{flex-direction:column}aside{width:100%;height:32%}header p{display:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="field">
+    <canvas id="sky"></canvas>
+    <header>
+      <h1>The Sheet and the Lamp</h1>
+      <p>Wait for moths. Touch one to look closer.</p>
+      <div id="clock"></div>
+    </header>
+    <div id="controls">
+      <button id="lamp">Lamp: warm</button>
+      <button id="speed">Time: unhurried</button>
+      <button id="new">Next night</button>
+    </div>
+  </div>
+  <aside>
+    <h2>Notebook</h2>
+    <div id="tally"></div>
+    <ul id="book"></ul>
+  </aside>
+</div>
+<div id="veil"><div id="card" role="dialog" aria-modal="true">
+  <canvas id="plate" width="880" height="660"></canvas>
+  <h3 id="cname"></h3>
+  <div class="latin" id="latin"></div>
+  <div class="meta" id="meta"></div>
+  <p id="desc" style="margin-top:12px"></p>
+  <p id="habit"></p>
+  <button id="close">Let it be</button>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=(r,a)=>a[r()*a.length|0];
+const range=(r,a,b)=>a+r()*(b-a);
+
+/* ---------- species ---------- */
+// ground, dark, accent, pale, adjective
+const PALETTES=[
+ ['#8a7560','#3d2f26','#c4703a','#e3d5b8','Umber'],
+ ['#b9b4a8','#4a4844','#8d877a','#eeeae0','Ashen'],
+ ['#a8c99a','#4f6b4a','#c98a9b','#eef3d8','Jade'],
+ ['#d99a3d','#5a3218','#a8412a','#f6dfa2','Amber'],
+ ['#c77d8a','#5b2a3c','#e5b04c','#f4d9d2','Rosy'],
+ ['#3f4466','#171a2e','#d9a441','#c9c6e0','Indigo'],
+ ['#e8e2d0','#2e2a26','#b5482f','#fffaf0','Ermine'],
+ ['#7a8550','#2f361f','#d3b35a','#dfe0b4','Mossy'],
+ ['#a4482f','#35160f','#e0893a','#f0c8a0','Russet'],
+ ['#6d8f99','#213a44','#e2c58b','#d5e6e4','Slate'],
+ ['#e6cf5a','#6b5212','#7b4a86','#fbf0b8','Primrose'],
+];
+const GEN=['Noct','Vesper','Lun','Umbr','Cer','Plus','Hel','Aster','Morph','Crep','Sel','Phal','Erebi','Lich','Somn'];
+const GEN2=['ula','ina','ista','ella','odes','ia','aria','opsis','ura','ix'];
+const EPI=['vigilans','dubitans','serotina','patiens','lucernae','tacita','errabunda','linteata','nebulosa','furtiva','modesta','ignota','somniculosa','roscida','clandestina','mirabilis','pluvialis','hortensis','fenestralis','antelucana','silens','morosa','festiva','aurorae','vagans','pudica','scriptor','cineraria'];
+
+function makeSpecies(seed,index){
+  const r=rng(seed);
+  const s={seed,index,pal:PALETTES[(index+(seed>>>5))%PALETTES.length]};
+  s.rarity=index<8?'common':index<15?'uncommon':'rare';
+  s.weight={common:10,uncommon:4,rare:1}[s.rarity];
+  s.span=Math.round(s.rarity==='rare'?range(r,55,104):range(r,24,66));
+  s.fw={len:range(r,.86,1),tip:range(r,-.72,-.34),width:range(r,.34,.6),hook:r()<.22?range(r,.06,.14):0,scallop:r()<.2?range(r,.02,.045):0};
+  s.hw={len:range(r,.52,.74),drop:range(r,.42,.68),tail:s.rarity!=='common'&&r()<.35?range(r,.25,.55):0,scallop:r()<.3?range(r,.02,.04):0};
+  s.bands=r()*4|0;
+  s.zig=r()<.5?range(r,.02,.06):0;
+  s.eyeF=r()<(s.rarity==='rare'?.4:.12);
+  s.eyeH=r()<(s.rarity==='rare'?.6:.22);
+  s.hindBright=!s.eyeH&&r()<.3;
+  s.kidney=!s.eyeF&&r()<.6;
+  s.veins=r()<.3;
+  s.margin=r()<.55;
+  s.patch=r()<.35;
+  s.feather=r()<.45;
+  s.peak=s.index%8+range(r,.1,.9); // hours after 21:00
+  s.latin=pick(r,GEN)+pick(r,GEN2)+' '+EPI[(index*5+(seed-index*7919))%EPI.length];
+  const feat=s.eyeH||s.eyeF?['Watcher','Peacock','Sentry']:s.hw.tail?['Streamer','Swallowtail','Ribbon']:s.hindBright?['Underwing','Petticoat']:s.zig&&s.bands?['Zigzag','Chevron','Stitcher']:s.bands>1?['Carpet','Ripple','Tidemark']:s.kidney?['Thumbprint','Comma','Quaker']:['Drab','Wanderer','Footman'];
+  s.common=s.pal[4]+' '+pick(r,feat);
+  return s;
+}
+
+function wingPath(s,hind){ // unit coords, right side, body at origin
+  const p=new Path2D(), pts=[];
+  const bez=(a,b,c,d,n)=>{for(let i=0;i<=n;i++){const t=i/n,u=1-t;pts.push([0,1].map(k=>u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]))}};
+  const scallop=(from,to,amt)=>{if(!amt)return;for(let i=from;i<to;i++){const k=1-amt*Math.abs(Math.sin((i-from)/(to-from)*Math.PI*6));pts[i][0]*=k;pts[i][1]*=k}};
+  if(!hind){
+    const f=s.fw,tip=[f.len,f.tip];
+    bez([.03,-.12],[.25,-.34],[.6,f.tip-.12],tip,30);
+    const a=pts.length;
+    bez(tip,[f.len-.02-f.hook*2,f.tip+.15],[f.len*.92,f.tip+f.width*.8],[f.len*.64,f.tip+f.width+.2],30);
+    scallop(a,pts.length,f.scallop);
+    bez([f.len*.64,f.tip+f.width+.2],[.4,f.tip+f.width+.24],[.15,.1],[.03,.06],20);
+  }else{
+    const h=s.hw;
+    bez([.03,-.02],[.25,-.1],[h.len*.9,-.08],[h.len,.14],20);
+    const a=pts.length;
+    bez([h.len,.14],[h.len+.04,h.drop*.7],[h.len*.75,h.drop],[h.len*.48,h.drop+.04],30);
+    scallop(a,pts.length,h.scallop);
+    if(h.tail){
+      bez([h.len*.48,h.drop+.04],[h.len*.5,h.drop+h.tail*.6],[h.len*.62,h.drop+h.tail],[h.len*.46,h.drop+h.tail+.05],15);
+      bez([h.len*.46,h.drop+h.tail+.05],[h.len*.3,h.drop+h.tail],[h.len*.4,h.drop+.15],[h.len*.3,h.drop+.02],15);
+      bez([h.len*.3,h.drop+.02],[.14,h.drop],[.05,.25],[.02,.1],20);
+    }else bez([h.len*.48,h.drop+.04],[.14,h.drop+.08],[.05,.25],[.02,.1],20);
+  }
+  pts.forEach((q,i)=>i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1]));p.closePath();
+  return p;
+}
+
+function eyespot(c,x,y,rad,pal){
+  [[1,pal[1]],[.78,pal[3]],[.6,pal[2]],[.4,'#15110f']].forEach(([k,col])=>{c.fillStyle=col;c.beginPath();c.arc(x,y,rad*k,0,TAU);c.fill()});
+  c.fillStyle='#fff';c.beginPath();c.arc(x-rad*.13,y-rad*.13,rad*.09,0,TAU);c.fill();
+}
+function paintWing(c,s,hind){
+  const r=rng(s.seed+(hind?77:11)),pal=s.pal,path=wingPath(s,hind);
+  c.save();
+  c.fillStyle=hind?(s.hindBright?pal[2]:pal[0]):pal[0];c.fill(path);
+  c.clip(path);
+  // mottling
+  for(let i=0;i<90;i++){
+    const x=r()*1.1,y=range(r,-.9,1.1),rad=range(r,.03,.15);
+    const g=c.createRadialGradient(x,y,0,x,y,rad);
+    const col=pick(r,[pal[1],pal[3],hind&&s.hindBright?pal[2]:pal[0]]);
+    g.addColorStop(0,col+'55');g.addColorStop(1,col+'00');
+    c.fillStyle=g;c.fillRect(x-rad,y-rad,rad*2,rad*2);
+  }
+  if(s.patch&&!hind){c.fillStyle=pal[2]+'aa';c.beginPath();c.ellipse(s.fw.len*.55,s.fw.tip*.5,.2,.09,-.6,0,TAU);c.fill()}
+  if(s.veins){c.strokeStyle=pal[1]+'77';c.lineWidth=.009;const L=hind?s.hw.len:s.fw.len;
+    for(let i=0;i<8;i++){const a=hind?-.1+i*.22:-.75+i*.18;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(Math.cos(a)*L*.5,Math.sin(a-.12)*L*.5,Math.cos(a)*L*1.2,Math.sin(a)*L*1.2);c.stroke()}}
+  // transverse bands: arcs about the wing root
+  const L=hind?s.hw.len:s.fw.len;
+  for(let b=0;b<s.bands;b++){
+    const rad=L*(.32+b*.56/Math.max(1,s.bands))+range(r,-.04,.04),ph=r()*9;
+    const trace=off=>{c.beginPath();for(let i=0;i<=80;i++){const a=-1.6+i/80*3.3,z=s.zig?(i%4<2?1:-1)*s.zig*.6:0,q=rad+off+z+.035*Math.sin(a*7+ph);i?c.lineTo(Math.cos(a)*q,Math.sin(a)*q):c.moveTo(Math.cos(a)*q,Math.sin(a)*q)}c.stroke()};
+    c.strokeStyle=pal[1]+(hind?'99':'dd');c.lineWidth=range(r,.014,.045);trace(0);
+    c.strokeStyle=pal[3]+'bb';c.lineWidth=.014;trace(.035);
+  }
+  if(s.margin){c.strokeStyle=pal[1]+'99';c.lineWidth=.13;c.stroke(path);c.strokeStyle=pal[3];c.lineWidth=.013;c.setLineDash([.03,.035]);c.save();c.scale(.94,.94);c.stroke(path);c.restore();c.setLineDash([])}
+  if(!hind&&s.kidney){const x=s.fw.len*.5,y=s.fw.tip*.4;c.fillStyle=pal[3];c.strokeStyle=pal[1];c.lineWidth=.018;c.beginPath();c.ellipse(x,y,.07,.045,.7,0,TAU);c.fill();c.stroke();c.fillStyle=pal[1];c.beginPath();c.arc(x+.015,y+.005,.022,0,TAU);c.fill()}
+  if(!hind&&s.eyeF)eyespot(c,s.fw.len*.62,s.fw.tip*.52,.11,pal);
+  if(hind&&s.eyeH)eyespot(c,s.hw.len*.57,s.hw.drop*.48,.15,pal);
+  // scales
+  for(let i=0;i<1500;i++){c.fillStyle=(r()<.5?pal[1]:pal[3])+'66';c.fillRect(r()*1.1,range(r,-.95,1.25),.012,.006)}
+  // shade at root
+  const g=c.createRadialGradient(0,0,0,0,0,.45);g.addColorStop(0,pal[1]+'cc');g.addColorStop(1,pal[1]+'00');c.fillStyle=g;c.fillRect(0,-.5,.5,1);
+  c.restore();
+  c.strokeStyle=pal[1]+'cc';c.lineWidth=.008;c.stroke(path);
+  // fringe
+  c.strokeStyle=pal[0]+'aa';c.lineWidth=.022;c.setLineDash([.006,.009]);c.stroke(path);c.setLineDash([]);
+}
+const SPR=260; // pixels per unit
+function spriteHalf(s){
+  const cv=document.createElement('canvas');cv.width=SPR*1.2;cv.height=SPR*2.4;
+  const c=cv.getContext('2d');c.translate(0,SPR);c.scale(SPR,SPR);
+  paintWing(c,s,true);
+  c.shadowColor='#0005';c.shadowBlur=8;c.shadowOffsetY=3;c.fillStyle=s.pal[0];c.fill(wingPath(s,false));c.shadowColor='transparent';
+  paintWing(c,s,false);
+  return cv;
+}
+function drawBody(c,s){
+  const r=rng(s.seed+5),pal=s.pal;
+  c.lineCap='round';
+  // antennae
+  for(const d of[-1,1]){
+    const a=[d*.03,-.19],b=[d*.14,-.5],e=[d*.34,-.62];
+    c.strokeStyle=pal[1];c.lineWidth=.014;c.beginPath();c.moveTo(...a);c.quadraticCurveTo(...b,...e);c.stroke();
+    if(s.feather){c.lineWidth=.007;for(let i=2;i<22;i++){const t=i/23,u=1-t,x=u*u*a[0]+2*u*t*b[0]+t*t*e[0],y=u*u*a[1]+2*u*t*b[1]+t*t*e[1],l=.07*Math.sin(t*Math.PI)+.01;
+      c.beginPath();c.moveTo(x-d*l*.8,y-l*.2);c.lineTo(x,y+.015);c.lineTo(x+d*l,y+l*.6);c.stroke()}}
+  }
+  c.fillStyle=pal[0];c.beginPath();c.ellipse(0,.19,.065,.27,0,0,TAU);c.fill();
+  c.strokeStyle=pal[1];c.lineWidth=.018;for(let i=0;i<6;i++){const y=.08+i*.06;c.beginPath();c.moveTo(-.055+i*.006,y);c.quadraticCurveTo(0,y+.03,.055-i*.006,y);c.stroke()}
+  c.fillStyle=pal[1];c.beginPath();c.ellipse(0,-.07,.085,.14,0,0,TAU);c.fill();
+  c.lineWidth=.006;for(let i=0;i<220;i++){const a=r()*TAU,q=Math.sqrt(r()),x=Math.cos(a)*q*.085,y=-.07+Math.sin(a)*q*.14;c.strokeStyle=pick(r,[pal[0],pal[3],pal[1]]);c.beginPath();c.moveTo(x,y);c.lineTo(x*1.3,y+.035);c.stroke()}
+  for(const d of[-1,1]){c.fillStyle='#120d0b';c.beginPath();c.arc(d*.045,-.19,.028,0,TAU);c.fill();c.fillStyle='#fff9';c.beginPath();c.arc(d*.045-.008,-.198,.007,0,TAU);c.fill()}
+}
+// draw a whole moth, `size` = half-span in pixels
+function drawMoth(c,s,x,y,size,angle,flap){
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
+  for(const d of[-1,1]){c.save();c.scale(d*flap,1);c.drawImage(s.sprite,0,-1,1.2,2.4);c.restore()}
+  drawBody(c,s);c.restore();
+}
+
+/* ---------- night ---------- */
+const sky=$('sky'),ctx=sky.getContext('2d');
+let W,H,DPR,species,moths,notebook,hour,night,uv=false,speed=1,paused=false,spawnT,stars,seedBase;
+const DAWN=8, SPEEDS=[['unhurried',1],['brisk',3],['still',0]];
+let speedI=0;
+
+function newNight(n){
+  night=n;
+  if(!species){ // the same garden, and the same notebook, from night to night
+    seedBase=Date.now()&0xffffff;
+    species=Array.from({length:22},(_,i)=>makeSpecies(seedBase+i*7919,i));
+    species.forEach(s=>s.sprite=spriteHalf(s));
+    notebook=new Map();
+  }
+  moths=[];hour=0;spawnT=.5;
+  const r=rng(seedBase);stars=Array.from({length:160},()=>[r(),r()*.8,r()*1.3+.3,r()*TAU]);
+  renderBook();
+}
+function resize(){
+  const b=sky.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);
+  const oW=W,oH=H;W=b.width;H=b.height;sky.width=W*DPR;sky.height=H*DPR;
+  if(oW&&moths)moths.forEach(m=>{m.x*=W/oW;m.y*=H/oH;m.tx*=W/oW;m.ty*=H/oH});
+}
+const sheet=()=>{const w=Math.min(W*.74,680),h=Math.min(H*.66,540);return{x:(W-w)/2,y:Math.max(110,(H-h)/2+20),w,h}};
+const lampPos=()=>{const s=sheet();return{x:s.x+s.w/2,y:s.y+30}};
+
+function choose(){
+  const w=species.map(s=>{const d=(hour-s.peak)/1.3;return s.weight*(Math.exp(-d*d)+.04)*(uv&&s.rarity!=='common'?1.8:1)});
+  let t=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<w.length;i++)if((t-=w[i])<=0)return species[i];
+  return species[0];
+}
+function target(){
+  const s=sheet(),l=lampPos();let best,bd=-1;
+  for(let k=0;k<12;k++){
+    const x=s.x+40+Math.random()*(s.w-80),y=s.y+40+Math.random()*(s.h-70);
+    let d=Math.hypot(x-l.x,y-l.y)-50;
+    for(const m of moths)d=Math.min(d,Math.hypot(x-m.tx,y-m.ty)-60);
+    if(d>bd){bd=d;best=[x,y]}
+  }
+  return best;
+}
+function spawn(sp){
+  const side=Math.random()<.5,[tx,ty]=target();
+  const m={s:sp||choose(),x:side?-60:W+60,y:Math.random()*H*.8,tx,ty,state:'fly',t:Math.random()*9,
+    circle:2+Math.random()*4,stay:25+Math.random()*60,angle:0,rest:(Math.random()-.5)*1.4,v:0,flap:1,age:0};
+  moths.push(m);return m;
+}
+const size=s=>(16+s.span*.42)*Math.max(.7,Math.min(1,W/800));
+
+function update(dt){
+  const rate=speed; // night clock and arrivals
+  const prev=hour;
+  hour=Math.min(DAWN,hour+dt*rate*DAWN/300);
+  const dawn=hour>=DAWN-.4;
+  spawnT-=dt*rate;
+  if(spawnT<=0&&!dawn&&rate){
+    if(moths.length<18)spawn();
+    spawnT=(uv?2:3.4)*(.4+Math.random()*1.2);
+  }
+  const l=lampPos();
+  for(const m of moths){
+    m.t+=dt;m.age+=dt;
+    if(m.state==='rest'){
+      m.flap+=((.97+.03*Math.sin(m.t*.8))-m.flap)*.1;
+      m.stay-=dt*rate;
+      if(m.stay<0||dawn){m.state='leave';m.tx=Math.random()<.5?-120:W+120;m.ty=-80+Math.random()*H*.5}
+      continue;
+    }
+    let gx=m.tx,gy=m.ty;
+    if(m.state==='fly'&&m.circle>0){
+      gx=l.x+Math.cos(m.t*2.3)*90;gy=l.y+40+Math.sin(m.t*3.1)*55;
+      if(Math.hypot(gx-m.x,gy-m.y)<130)m.circle-=dt;
+    }
+    const dx=gx-m.x,dy=gy-m.y,d=Math.hypot(dx,dy)||1;
+    const want=m.state==='leave'?230:Math.min(240,d*2+25);
+    m.v+=(want-m.v)*dt*3;
+    const landing=m.state==='fly'&&m.circle<=0&&d<50;
+    const wob=landing?0:70;
+    m.x+=(dx/d*m.v+Math.sin(m.t*7.3)*wob)*dt;
+    m.y+=(dy/d*m.v+Math.cos(m.t*9.1)*wob)*dt;
+    const heading=landing?m.rest:Math.atan2(dy,dx)+Math.PI/2;
+    let da=((heading-m.angle+Math.PI*3)%TAU)-Math.PI;
+    m.angle+=da*Math.min(1,dt*5);
+    m.flap=.25+.75*Math.abs(Math.cos(m.t*17));
+    if(landing&&d<4){m.state='rest';m.x=m.tx;m.y=m.ty;m.angle=m.rest}
+  }
+  moths=moths.filter(m=>!(m.state==='leave'&&(m.x<-90||m.x>W+90||m.y<-60)));
+}
+
+function mix(a,b,t){const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return`rgb(${x.map((v,i)=>v+(y[i]-v)*t|0)})`}
+function draw(now){
+  const c=ctx;c.setTransform(DPR,0,0,DPR,0,0);
+  const d=Math.max(0,(hour-6.3)/(DAWN-6.3));
+  const g=c.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,mix('#080b18','#4b5a86',d));g.addColorStop(1,mix('#141a2c','#e0a088',d));
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.fillStyle='#fff';
+  for(const[x,y,r,p]of stars){c.globalAlpha=(1-d)*(.35+.3*Math.sin(now/900+p));c.beginPath();c.arc((x*W+hour*12)%W,y*H,r*.8,0,TAU);c.fill()}
+  c.globalAlpha=1;
+  // moon crosses the sky
+  const mx=W*(.08+.84*hour/DAWN),my=110-Math.sin(hour/DAWN*Math.PI)*70;
+  c.fillStyle='#e8e4d066';c.beginPath();c.arc(mx,my,16,0,TAU);c.fill();
+  // treeline
+  c.fillStyle=mix('#05070d','#2c2a3a',d);c.beginPath();c.moveTo(0,H);
+  for(let x=0;x<=W+10;x+=10)c.lineTo(x,H*.8-Math.abs(Math.sin(x*.021)+Math.sin(x*.0073+2))*38-Math.sin(x*.13)*6);
+  c.lineTo(W,H);c.fill();
+  // sheet on a line
+  const s=sheet(),l=lampPos();
+  c.strokeStyle='#8c806a';c.lineWidth=2;c.beginPath();c.moveTo(0,s.y-26);c.quadraticCurveTo(W/2,s.y+4,W,s.y-26);c.stroke();
+  const wave=Math.sin(now/1700)*5;
+  const cloth=new Path2D();
+  cloth.moveTo(s.x,s.y-8);cloth.quadraticCurveTo(l.x,s.y+2,s.x+s.w,s.y-8);
+  cloth.quadraticCurveTo(s.x+s.w-12+wave,s.y+s.h*.5,s.x+s.w+8,s.y+s.h);
+  cloth.quadraticCurveTo(l.x+wave*3,s.y+s.h+22,s.x-8,s.y+s.h);
+  cloth.quadraticCurveTo(s.x+12+wave,s.y+s.h*.5,s.x,s.y-8);
+  c.fillStyle=uv?'#c9cdf0':'#e9e3d2';c.fill(cloth);
+  c.save();c.clip(cloth);
+  for(let i=1;i<7;i++){const x=s.x+s.w*i/7+wave*(i%3);const f=c.createLinearGradient(x-30,0,x+30,0);f.addColorStop(0,'#0000');f.addColorStop(.5,'#3a305014');f.addColorStop(1,'#0000');c.fillStyle=f;c.fillRect(x-30,s.y-20,60,s.h+50)}
+  const R=Math.max(s.w,s.h)*.8;
+  const v=c.createRadialGradient(l.x,l.y,10,l.x,l.y,R);
+  v.addColorStop(0,uv?'#d8d0ff88':'#fff6c888');v.addColorStop(.35,uv?'#6a55c800':'#ffd87a00');
+  v.addColorStop(1,uv?'#1c1060cc':'#1b1430b0');
+  c.fillStyle=v;c.fillRect(s.x-20,s.y-20,s.w+40,s.h+50);
+  if(d>0){c.fillStyle=`rgba(255,215,190,${d*.3})`;c.fill(cloth)}
+  c.restore();
+  // pegs
+  c.fillStyle='#a57c4f';for(const x of[s.x+6,s.x+s.w-12])c.fillRect(x,s.y-22,7,24);
+  // moth shadows then moths
+  for(const m of moths){
+    const rest=m.state==='rest',z=size(m.s);
+    c.fillStyle=rest?'#2a1d3033':'#2a1d3018';
+    c.beginPath();c.ellipse(m.x+(m.x-l.x)*.03+(rest?0:14),m.y+(rest?6:30),z*.7*m.flap,z*.3,m.angle,0,TAU);c.fill();
+    drawMoth(c,m.s,m.x,m.y,z,m.angle,m.flap);
+    if(rest&&!notebook.has(m.s)){ // unrecorded: a small pencil tick
+      c.fillStyle=`rgba(190,80,40,${.5+.4*Math.sin(now/300+m.t)})`;c.beginPath();c.arc(m.x+z*.75,m.y-z*.7,3,0,TAU);c.fill();
+    }
+  }
+  // lamp
+  const glow=c.createRadialGradient(l.x,l.y,2,l.x,l.y,110);
+  glow.addColorStop(0,uv?'#efeaffee':'#fffbe0ee');glow.addColorStop(.15,uv?'#9a7cff88':'#ffd56a77');glow.addColorStop(1,'#0000');
+  c.globalCompositeOperation='screen';c.fillStyle=glow;c.fillRect(l.x-110,l.y-110,220,220);c.globalCompositeOperation='source-over';
+  c.strokeStyle='#3a332b';c.lineWidth=2;c.beginPath();c.moveTo(l.x,s.y-12);c.lineTo(l.x,l.y-14);c.stroke();
+  c.fillStyle='#3a332b';c.beginPath();c.moveTo(l.x-16,l.y-6);c.quadraticCurveTo(l.x,l.y-24,l.x+16,l.y-6);c.fill();
+  c.fillStyle=uv?'#e6ddff':'#fff3bf';c.beginPath();c.arc(l.x,l.y,8,0,Math.PI);c.fill();
+}
+
+function timeStr(h){const m=Math.floor(h*60/5)*5;return String((21+Math.floor(m/60))%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+let last,clockText='';
+function frame(now){
+  const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  if(!paused)update(dt);
+  draw(now);
+  const t='Night '+night+' · '+timeStr(hour)+(hour>=DAWN?' · dawn. You recorded '+notebook.size+' kinds.':hour>7?' · the sky is greying':'');
+  if(t!==clockText)$('clock').textContent=clockText=t;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- notebook & plate ---------- */
+function thumb(s){
+  const cv=document.createElement('canvas');cv.width=128;cv.height=96;
+  drawMoth(cv.getContext('2d'),s,64,42,58,0,1);return cv;
+}
+function renderBook(){
+  const ul=$('book');ul.innerHTML='';
+  const n=notebook.size;
+  $('tally').textContent=n+(n===1?' kind':' kinds')+' recorded of '+species.length+' said to live here';
+  if(!n){ul.innerHTML='<li class="empty" style="cursor:default">The page is blank.<br>When a moth settles on the sheet, touch it to write it down.</li>';return}
+  [...notebook].reverse().forEach(([s,e])=>{
+    const li=document.createElement('li');li.tabIndex=0;li.append(thumb(s));
+    const d=document.createElement('div');
+    d.innerHTML=`<b>${s.common}</b><i>${s.latin}</i><br><i>${e.time}${e.seen.size>1?' · ×'+e.seen.size:''} · ${s.rarity}</i>`;
+    li.append(d);li.onclick=()=>show(s);li.onkeydown=ev=>{if(ev.key==='Enter')show(s)};ul.append(li);
+  });
+}
+function describe(s){
+  const bits=[];
+  bits.push(s.bands?`Forewing crossed by ${['a single','two','three'][s.bands-1]} ${s.zig?'zigzag':'wavering'} line${s.bands>1?'s':''}, each edged in pale`:'Forewing without cross-lines, finely mottled');
+  if(s.kidney)bits.push('a pale thumbprint near the middle');
+  if(s.eyeF)bits.push('an eyespot toward each forewing tip');
+  if(s.eyeH)bits.push('a large eye on each hindwing');
+  if(s.hindBright)bits.push('hindwings a surprising, brighter colour');
+  if(s.hw.tail)bits.push('long trailing tails');
+  if(s.fw.hook)bits.push('wingtips slightly hooked');
+  bits.push(s.feather?'antennae like small ferns':'antennae fine as thread');
+  return bits.join('; ')+'.';
+}
+const HABITS=['Said to feed on the sap of damaged plum trees.','Its caterpillar pretends, with some success, to be a twig.','Adults have no mouthparts and live about a week, on what they ate as caterpillars.','Often found the next morning asleep in a gumboot.','Prefers damp nights with no wind.','Shivers for a full minute to warm its flight muscles before leaving.','The caterpillar stitches itself a tent of bramble leaves.','Visits honeysuckle, and departs dusted in yellow.','When disturbed, it drops and lies very still, offended.','Overwinters as a pupa under moss, sometimes for two years.','Navigates, or tries to, by the moon.','Has been recorded resting on laundry left out overnight.'];
+function show(s){
+  paused=true;
+  const c=$('plate').getContext('2d');c.clearRect(0,0,880,660);
+  drawMoth(c,s,440,295,390,0,1);
+  // scale bar
+  const px=10/(s.span/2)*390;
+  c.strokeStyle='#3b3125';c.lineWidth=2;c.beginPath();c.moveTo(30,620);c.lineTo(30+px,620);c.moveTo(30,610);c.lineTo(30,630);c.moveTo(30+px,610);c.lineTo(30+px,630);c.stroke();
+  c.fillStyle='#3b3125';c.font='italic 24px Georgia';c.fillText('1 cm',30,600);
+  $('cname').textContent='The '+s.common;
+  $('latin').textContent=s.latin;
+  const e=notebook.get(s);
+  $('meta').textContent=`wingspan ${s.span} mm · ${s.rarity} · first seen ${e.time}, night ${e.night}`;
+  $('desc').textContent=describe(s);
+  $('habit').textContent=HABITS[(s.index*5+seedBase)%HABITS.length]+` Flies mostly around ${timeStr(Math.floor(s.peak*2)/2)}.`;
+  $('veil').style.display='flex';$('close').focus();
+}
+function record(m){
+  let e=notebook.get(m.s);
+  if(!e)notebook.set(m.s,e={time:timeStr(hour),night,seen:new Set()});
+  e.seen.add(m);renderBook();
+}
+function hide(){$('veil').style.display='none';paused=false}
+$('close').onclick=hide;
+$('veil').onclick=e=>{if(e.target===$('veil'))hide()};
+addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+sky.addEventListener('pointerdown',e=>{
+  const b=sky.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
+  for(let i=moths.length-1;i>=0;i--){const m=moths[i];
+    if(Math.hypot(x-m.x,y-m.y)<size(m.s)*(m.state==='rest'?.9:1.2)){record(m);show(m.s);return}}
+});
+$('lamp').onclick=()=>{uv=!uv;$('lamp').textContent='Lamp: '+(uv?'ultraviolet':'warm')};
+$('speed').onclick=()=>{speedI=(speedI+1)%3;speed=SPEEDS[speedI][1];$('speed').textContent='Time: '+SPEEDS[speedI][0]};
+$('new').onclick=()=>newNight(night+1);
+
+new ResizeObserver(resize).observe(sky);
+resize();newNight(1);
+// a few early arrivals are already waiting
+for(let i=0;i<5;i++){const m=spawn(species[i]);m.x=m.tx;m.y=m.ty;m.state='rest';m.angle=m.rest}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

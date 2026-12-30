@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Off: Game of Life</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 50% 40%, #1b1f3b 0%, #07080f 70%);
+    font-family: system-ui, sans-serif;
+    color: #c9d1ff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  h1 { font-weight: 300; letter-spacing: 0.2em; margin: 20px 0 8px; font-size: 20px; text-transform: uppercase; }
+  canvas {
+    border-radius: 12px;
+    box-shadow: 0 0 40px rgba(120, 140, 255, 0.25);
+    cursor: crosshair;
+  }
+  .controls { margin: 14px 0; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button {
+    background: #1d2347; color: #c9d1ff; border: 1px solid #3a4480;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 14px;
+  }
+  button:hover { background: #2a3366; }
+  .hint { font-size: 13px; opacity: 0.6; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+<h1>Conway's Game of Life</h1>
+<canvas id="c"></canvas>
+<div class="controls">
+  <button id="play">Pause</button>
+  <button id="rand">Randomize</button>
+  <button id="clear">Clear</button>
+  <button id="glider">Add Glider</button>
+</div>
+<div class="hint">Click or drag to draw cells. Space toggles pause.</div>
+
+<script>
+const CELL = 8;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let cols, rows, grid, age, next, nextAge;
+let running = true;
+let drawing = false;
+let drawValue = 1;
+
+function resize() {
+  const size = Math.min(window.innerWidth - 40, 800);
+  cols = Math.floor(size / CELL);
+  rows = Math.floor((size * 0.75) / CELL);
+  canvas.width = cols * CELL;
+  canvas.height = rows * CELL;
+  grid = new Uint8Array(cols * rows);
+  age = new Uint16Array(cols * rows);
+  next = new Uint8Array(cols * rows);
+  nextAge = new Uint16Array(cols * rows);
+}
+
+function idx(x, y) { return ((y + rows) % rows) * cols + ((x + cols) % cols); }
+
+function randomize() {
+  for (let i = 0; i < grid.length; i++) { grid[i] = Math.random() < 0.25 ? 1 : 0; age[i] = 0; }
+}
+
+function clearAll() { grid.fill(0); age.fill(0); }
+
+function addGlider(ox = 2, oy = 2) {
+  const pattern = [[1,0],[2,1],[0,2],[1,2],[2,2]];
+  for (const [dx, dy] of pattern) {
+    const i = idx(ox + dx, oy + dy);
+    grid[i] = 1; age[i] = 0;
+  }
+}
+
+function step() {
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++)
+          if (dx || dy) n += grid[idx(x + dx, y + dy)];
+      const i = y * cols + x;
+      const alive = grid[i];
+      if (alive && (n === 2 || n === 3)) {
+        next[i] = 1; nextAge[i] = Math.min(age[i] + 1, 65535);
+      } else if (!alive && n === 3) {
+        next[i] = 1; nextAge[i] = 0;
+      } else {
+        next[i] = 0; nextAge[i] = 0;
+      }
+    }
+  }
+  grid.set(next); age.set(nextAge);
+}
+
+function hueFor(a) {
+  // newborn cells are bright cyan; older cells drift toward violet
+  return 190 + Math.min(a, 60) * 2.2;
+}
+
+function draw() {
+  ctx.fillStyle = 'rgba(7, 8, 15, 0.9)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const i = y * cols + x;
+      if (!grid[i]) continue;
+      const a = age[i];
+      const light = a < 2 ? 75 : 60;
+      ctx.fillStyle = `hsl(${hueFor(a)}, 90%, ${light}%)`;
+      ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+    }
+  }
+}
+
+function cellAt(evt) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((evt.clientX - r.left) * (canvas.width / r.width) / CELL);
+  const y = Math.floor((evt.clientY - r.top) * (canvas.height / r.height) / CELL);
+  return [x, y];
+}
+
+function paint(evt) {
+  const [x, y] = cellAt(evt);
+  if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+  const i = y * cols + x;
+  grid[i] = drawValue; age[i] = 0;
+  draw();
+}
+
+canvas.addEventListener('mousedown', e => {
+  drawing = true;
+  const [x, y] = cellAt(e);
+  drawValue = grid[y * cols + x] ? 0 : 1;
+  paint(e);
+});
+canvas.addEventListener('mousemove', e => { if (drawing) paint(e); });
+window.addEventListener('mouseup', () => drawing = false);
+
+const playBtn = document.getElementById('play');
+function togglePause() {
+  running = !running;
+  playBtn.textContent = running ? 'Pause' : 'Play';
+}
+playBtn.onclick = togglePause;
+document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); togglePause(); } });
+document.getElementById('rand').onclick = randomize;
+document.getElementById('clear').onclick = clearAll;
+document.getElementById('glider').onclick = () => addGlider(
+  2 + Math.floor(Math.random() * Math.max(1, cols - 6)),
+  2 + Math.floor(Math.random() * Math.max(1, rows - 6))
+);
+
+window.addEventListener('resize', () => { resize(); randomize(); });
+
+resize();
+randomize();
+
+let last = 0;
+function loop(t) {
+  if (running && t - last > 90) {
+    step();
+    last = t;
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

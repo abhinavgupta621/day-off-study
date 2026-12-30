@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conway's Game of Life</title>
+<style>
+  :root { --bg: #0b0f1a; --panel: #141b2d; --accent: #4ade80; --text: #e2e8f0; --muted: #64748b; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 70%);
+    color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0; font-size: 1.6rem; font-weight: 600; letter-spacing: 0.02em; }
+  p.hint { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  canvas {
+    border-radius: 12px; background: #020617; cursor: crosshair;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5), 0 0 0 1px #1e293b;
+    max-width: 92vw; height: auto;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+  button {
+    background: var(--panel); color: var(--text); border: 1px solid #22304d;
+    padding: 8px 16px; border-radius: 8px; font-size: 0.95rem; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { background: #1c2740; border-color: var(--accent); }
+  button.active { border-color: var(--accent); color: var(--accent); }
+  label { font-size: 0.9rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  input[type=range] { accent-color: var(--accent); width: 140px; }
+  #stats { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+  <h1>Conway's Game of Life</h1>
+  <p class="hint">Click or drag on the grid to toggle cells. Press <b>Space</b> to play/pause.</p>
+  <canvas id="board" width="600" height="600"></canvas>
+  <div class="controls">
+    <button id="play">Play</button>
+    <button id="step">Step</button>
+    <button id="random">Randomize</button>
+    <button id="clear">Clear</button>
+    <label>Speed
+      <input id="speed" type="range" min="1" max="30" value="10">
+    </label>
+  </div>
+  <div id="stats">Generation 0 · Alive 0</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const CELL = 10;
+  const COLS = canvas.width / CELL;
+  const ROWS = canvas.height / CELL;
+
+  let grid = makeGrid();
+  let next = makeGrid();
+  let running = false;
+  let generation = 0;
+  let lastTick = 0;
+  let drawing = null; // true/false while dragging
+
+  function makeGrid() {
+    return Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+  }
+
+  function randomize() {
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++)
+        grid[y][x] = Math.random() < 0.25 ? 1 : 0;
+    generation = 0;
+  }
+
+  function clearGrid() {
+    for (let y = 0; y < ROWS; y++) grid[y].fill(0);
+    generation = 0;
+  }
+
+  function neighbors(x, y) {
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = (x + dx + COLS) % COLS;
+        const ny = (y + dy + ROWS) % ROWS;
+        n += grid[ny][nx];
+      }
+    }
+    return n;
+  }
+
+  function step() {
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const n = neighbors(x, y);
+        const alive = grid[y][x];
+        next[y][x] = (alive && (n === 2 || n === 3)) || (!alive && n === 3) ? 1 : 0;
+      }
+    }
+    [grid, next] = [next, grid];
+    generation++;
+  }
+
+  function countAlive() {
+    let c = 0;
+    for (const row of grid) for (const v of row) c += v;
+    return c;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // grid lines
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= COLS; x++) { ctx.moveTo(x * CELL + 0.5, 0); ctx.lineTo(x * CELL + 0.5, canvas.height); }
+    for (let y = 0; y <= ROWS; y++) { ctx.moveTo(0, y * CELL + 0.5); ctx.lineTo(canvas.width, y * CELL + 0.5); }
+    ctx.stroke();
+
+    // live cells
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (grid[y][x]) {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+        }
+      }
+    }
+  }
+
+  function updateStats() {
+    document.getElementById('stats').textContent =
+      `Generation ${generation} · Alive ${countAlive()}`;
+  }
+
+  function setRunning(v) {
+    running = v;
+    const btn = document.getElementById('play');
+    btn.textContent = running ? 'Pause' : 'Play';
+    btn.classList.toggle('active', running);
+  }
+
+  function cellFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / rect.width * COLS);
+    const y = Math.floor((e.clientY - rect.top) / rect.height * ROWS);
+    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return null;
+    return { x, y };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    const c = cellFromEvent(e);
+    if (!c) return;
+    drawing = grid[c.y][c.x] ? 0 : 1;
+    grid[c.y][c.x] = drawing;
+    canvas.setPointerCapture(e.pointerId);
+    draw(); updateStats();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (drawing === null) return;
+    const c = cellFromEvent(e);
+    if (!c) return;
+    grid[c.y][c.x] = drawing;
+    draw(); updateStats();
+  });
+  canvas.addEventListener('pointerup', () => drawing = null);
+  canvas.addEventListener('pointercancel', () => drawing = null);
+
+  document.getElementById('play').addEventListener('click', () => setRunning(!running));
+  document.getElementById('step').addEventListener('click', () => { step(); draw(); updateStats(); });
+  document.getElementById('random').addEventListener('click', () => { randomize(); draw(); updateStats(); });
+  document.getElementById('clear').addEventListener('click', () => { clearGrid(); draw(); updateStats(); });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); setRunning(!running); }
+    else if (e.key === 'ArrowRight') { step(); draw(); updateStats(); }
+  });
+
+  const speedInput = document.getElementById('speed');
+
+  function loop(ts) {
+    const interval = 1000 / Number(speedInput.value); // generations per second
+    if (running && ts - lastTick >= interval) {
+      step();
+      draw();
+      updateStats();
+      lastTick = ts;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // Start with a random soup so there's something to watch.
+  randomize();
+  draw();
+  updateStats();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

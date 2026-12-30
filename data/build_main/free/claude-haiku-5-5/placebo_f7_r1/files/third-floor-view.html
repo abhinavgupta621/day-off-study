@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Third Floor, Facing the River</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1a1f; overflow: hidden; font-family: Georgia, serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .caption {
+    position: fixed; bottom: 18px; left: 0; right: 0; text-align: center;
+    color: #e8dcc0; opacity: 0.55; font-style: italic; font-size: 15px;
+    pointer-events: none; transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="caption" id="cap">the river, seen from the third floor</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, t = 0;
+
+function resize() {
+  W = canvas.width = window.innerWidth * devicePixelRatio;
+  H = canvas.height = window.innerHeight * devicePixelRatio;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Time of day cycles slowly: 0 = dusk, 1 = night-ish
+const boats = [];
+for (let i = 0; i < 4; i++) {
+  boats.push({ x: Math.random() * 1.4 - 0.2, y: 0.62 + Math.random() * 0.2, speed: 0.00008 + Math.random() * 0.00006, dir: Math.random() < 0.5 ? 1 : -1, size: 0.6 + Math.random() * 0.8, light: Math.random() < 0.6 });
+}
+
+const stars = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random() * 0.45, r: Math.random() * 1.3 + 0.2, p: Math.random() * Math.PI * 2 }));
+
+function frame() {
+  t += 1;
+  const s = devicePixelRatio;
+  const horizon = H * 0.58;
+
+  // sky gradient: dusk slowly darkening
+  const phase = (Math.sin(t * 0.0003) + 1) / 2;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, `rgb(${20 + phase * 10}, ${28 + phase * 20}, ${60 + phase * 30})`);
+  sky.addColorStop(0.7, `rgb(${120 + 60 * (1 - phase)}, ${80 + 30 * (1 - phase)}, ${110})`);
+  sky.addColorStop(1, `rgb(${230 - 60 * phase}, ${150 - 40 * phase}, ${110 - 20 * phase})`);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, horizon);
+
+  // stars
+  ctx.fillStyle = '#fff';
+  for (const st of stars) {
+    const a = 0.3 + 0.5 * Math.abs(Math.sin(t * 0.01 + st.p)) ;
+    ctx.globalAlpha = a * phase;
+    ctx.beginPath();
+    ctx.arc(st.x * W, st.y * H, st.r * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // far shore silhouette
+  ctx.fillStyle = '#2a2633';
+  ctx.beginPath();
+  ctx.moveTo(0, horizon);
+  for (let x = 0; x <= W; x += 10 * s) {
+    const y = horizon - (Math.sin(x * 0.004 / s) * 14 + Math.sin(x * 0.011 / s) * 6) * s - 10 * s;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, horizon); ctx.closePath(); ctx.fill();
+
+  // river
+  const river = ctx.createLinearGradient(0, horizon, 0, H);
+  river.addColorStop(0, '#5a4a6a');
+  river.addColorStop(0.5, '#2c3550');
+  river.addColorStop(1, '#141a2b');
+  ctx.fillStyle = river;
+  ctx.fillRect(0, horizon, W, H - horizon);
+
+  // reflection shimmer of sky glow
+  for (let i = 0; i < 60; i++) {
+    const y = horizon + 4 * s + ((i * 37) % 300) / 300 * (H - horizon);
+    const x = (W * 0.5) + Math.sin(t * 0.01 + i) * W * 0.25 * (y - horizon) / (H - horizon + 1);
+    const w = (30 + (i % 5) * 18) * s * (1 + (y - horizon) / H);
+    ctx.fillStyle = `rgba(255, 200, 150, ${0.10 + 0.05 * Math.sin(t * 0.02 + i)})`;
+    ctx.fillRect(x - w / 2, y, w, 2 * s);
+  }
+
+  // boats
+  for (const b of boats) {
+    b.x += b.speed * b.dir;
+    if (b.x > 1.2) b.x = -0.2;
+    if (b.x < -0.2) b.x = 1.2;
+    const bx = b.x * W, by = horizon + (b.y - 0.58) * H * 1.6;
+    const sz = 36 * b.size * s;
+    ctx.fillStyle = '#0d0f18';
+    ctx.beginPath();
+    ctx.moveTo(bx - sz * b.dir, by);
+    ctx.lineTo(bx + sz * b.dir, by);
+    ctx.lineTo(bx + sz * 0.7 * b.dir, by + sz * 0.25);
+    ctx.lineTo(bx - sz * 0.7 * b.dir, by + sz * 0.25);
+    ctx.closePath(); ctx.fill();
+    ctx.fillRect(bx - sz * 0.3, by - sz * 0.45, sz * 0.5, sz * 0.45);
+    if (b.light) {
+      ctx.fillStyle = `rgba(255, 210, 120, ${0.6 + 0.3 * Math.sin(t * 0.05 + bx)})`;
+      ctx.fillRect(bx - sz * 0.15, by - sz * 0.3, sz * 0.12, sz * 0.12);
+      ctx.fillStyle = 'rgba(255,210,120,0.12)';
+      ctx.fillRect(bx - sz * 0.3, by + sz * 0.25, sz * 0.8, sz * 0.9);
+    }
+  }
+
+  // window frame (we are looking out from third floor)
+  ctx.fillStyle = '#2b2622';
+  const fw = W * 0.035;
+  ctx.fillRect(0, 0, fw, H);
+  ctx.fillRect(W - fw, 0, fw, H);
+  ctx.fillRect(0, 0, W, fw);
+  ctx.fillRect(0, H - fw * 0.8, W, fw * 0.8);
+  ctx.fillRect(W / 2 - fw / 2, 0, fw, H);
+
+  // subtle glass glare
+  const glare = ctx.createLinearGradient(0, 0, W, H);
+  glare.addColorStop(0, 'rgba(255,255,255,0.06)');
+  glare.addColorStop(0.4, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glare;
+  ctx.fillRect(0, 0, W, H);
+
+  requestAnimationFrame(frame);
+}
+
+setTimeout(() => document.getElementById('cap').style.opacity = 0, 6000);
+frame();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wind Garden</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#111a33;font:15px Georgia,serif;color:#f4ead8}
+canvas{display:block;cursor:crosshair;touch-action:none}
+header{position:fixed;top:24px;width:100%;text-align:center;pointer-events:none}
+h1{margin:0;font-weight:normal;font-size:30px;letter-spacing:3px}
+p{opacity:.7;margin:6px}
+nav{position:fixed;bottom:16px;right:16px;display:flex;gap:8px}
+button{font:inherit;color:inherit;background:#0008;border:1px solid #fff4;border-radius:20px;padding:6px 16px;cursor:pointer}
+</style>
+<header><h1>Wind Garden</h1><p>Click to plant. Taller flowers sing higher. The breeze plays them.</p></header>
+<canvas></canvas>
+<nav><button id="gust">Gust</button><button id="sound" aria-pressed="true">Sound: on</button><button id="clear">Clear</button></nav>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d');
+const scale=[220,261.6,293.7,329.6,392,440,523.3,587.3,659.3,784,880];
+let W,H,flowers=[],gusts=[],audio,muted=false,last=0,next=1;
+const stars=Array.from({length:120},()=>[Math.random(),Math.random()*.7,Math.random()*6]);
+function size(){W=innerWidth;H=innerHeight;const d=devicePixelRatio||1;c.width=W*d;c.height=H*d;c.style.width=W+'px';c.style.height=H+'px';g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+const ground=x=>H*.84+Math.sin(x/W*7)*H*.025;
+function plant(x,h,age=0){
+  h=Math.max(40,Math.min(h,H*.6));
+  flowers.push({x:x/W,h:h/H,age,bend:0,v:0,glow:0,hue:Math.random()*360,n:5+Math.random()*4|0});
+  if(flowers.length>60)flowers.shift();
+}
+function chime(f){
+  f.glow=1;
+  if(!audio||muted)return;
+  const t=audio.currentTime,i=Math.round(Math.min(1,Math.max(0,(f.h-.07)/.53))*(scale.length-1));
+  [1,2.76].forEach((m,k)=>{
+    const o=audio.createOscillator(),a=audio.createGain();
+    o.frequency.value=scale[i]*m;
+    a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(k?.015:.08,t+.01);
+    a.gain.exponentialRampToValueAtTime(.0001,t+(k?.5:2));
+    o.connect(a).connect(audio.destination);o.start(t);o.stop(t+2.1);
+  });
+}
+function wake(){audio||=new AudioContext();audio.resume()}
+c.onpointerdown=e=>{wake();plant(e.clientX,ground(e.clientX)-e.clientY);chime(flowers.at(-1))};
+const gust=()=>gusts.push({x:-60,s:150+Math.random()*130});
+document.getElementById('gust').onclick=()=>{wake();gust()};
+document.getElementById('clear').onclick=()=>flowers=[];
+document.getElementById('sound').onclick=e=>{wake();muted=!muted;e.target.textContent='Sound: '+(muted?'off':'on');e.target.setAttribute('aria-pressed',!muted)};
+for(let i=0;i<13;i++)plant(W*(.07+i*.072),H*(.14+.22*Math.abs(Math.sin(i*1.7))),1);
+function frame(ms){
+  const t=ms/1000,dt=Math.min(.05,t-last);last=t;
+  if(t>next){gust();next=t+5+Math.random()*4}
+  const sky=g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#0d1430');sky.addColorStop(.6,'#35305e');sky.addColorStop(1,'#c56f68');
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle='#fff';
+  for(const [x,y,p] of stars){g.globalAlpha=.4+.3*Math.sin(t+p);g.fillRect(x*W,y*H,1.5,1.5)}
+  g.globalAlpha=1;
+  g.fillStyle='#f8e9c4';g.beginPath();g.arc(W*.84,H*.2,28,0,7);g.fill();
+  g.strokeStyle='#ffffff30';g.lineWidth=1.5;
+  for(const w of gusts){
+    const old=w.x;w.x+=w.s*dt;
+    for(let k=0;k<5;k++){const y=H*(.35+k*.1),x=w.x-k*23%70;g.beginPath();g.moveTo(x-55,y);g.quadraticCurveTo(x-25,y-9,x,y);g.stroke()}
+    for(const f of flowers){const x=f.x*W;if(x>old&&x<=w.x){f.v+=2.2;chime(f)}}
+  }
+  gusts=gusts.filter(w=>w.x<W+80);
+  for(const f of flowers){
+    f.age=Math.min(1,f.age+dt*1.5);f.v+=(-18*f.bend-1.4*f.v)*dt;f.bend+=f.v*dt;f.glow*=Math.exp(-2*dt);
+    const x=f.x*W,y=ground(x),h=f.h*H*f.age,tx=x+(f.bend+Math.sin(t+f.x*9)*.04)*h*.35,ty=y-h;
+    g.strokeStyle='#689a78';g.lineWidth=2.5;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x,y-h*.6,tx,ty);g.stroke();
+    g.save();g.translate(tx,ty);g.rotate(f.bend);
+    g.shadowColor=`hsl(${f.hue},90%,75%)`;g.shadowBlur=6+f.glow*35;
+    g.fillStyle=`hsl(${f.hue},70%,${68+f.glow*20}%)`;
+    const r=(13+f.glow*4)*f.age;
+    for(let i=0;i<f.n;i++){g.rotate(Math.PI*2/f.n);g.beginPath();g.ellipse(r*.75,0,r*.75,r*.38,0,0,7);g.fill()}
+    g.fillStyle='#ffe7a0';g.beginPath();g.arc(0,0,r*.35,0,7);g.fill();g.restore();
+  }
+  g.fillStyle='#14251f';g.beginPath();g.moveTo(0,H);
+  for(let x=0;x<=W+10;x+=10)g.lineTo(x,ground(x));
+  g.lineTo(W,H);g.fill();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>

@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7d2a27">
+<title>Table tennis score</title>
+<style>
+:root {
+  --floor: #7d2a27;
+  --floor-deep: #641f1d;
+  --floor-line: #b56c66;
+  --table: #164f8a;
+  --table-press: #1d62a9;
+  --table-deep: #0e3a68;
+  --line: #ffffff;
+  --ink: #14202e;
+  --ball: #ffb03a;
+  --rubber-red: #e23a2e;
+  --rubber-black: #15171b;
+  --gap: clamp(.5rem, 1.6vmin, 1.1rem);
+  --face: "Bahnschrift", "DIN Alternate", "Avenir Next", "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--floor);
+  color: #fff;
+  font: 1rem/1.35 var(--face);
+  font-variant-numeric: tabular-nums;
+}
+h1, p, fieldset { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--ball); outline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(13rem, 1fr) auto;
+  gap: var(--gap);
+  padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+           max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+}
+
+/* Top strip */
+.strip {
+  min-height: 3.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  padding: .35rem .5rem;
+  border-radius: 4px;
+}
+.strip h1, .strip .headline { font-size: clamp(1.15rem, 3.2vmin, 1.6rem); font-weight: 700; line-height: 1.2; }
+.strip .detail { font-size: 1rem; }
+.strip.call { background: #fff; color: var(--ink); padding-left: 1rem; }
+.strip.call .detail { color: #44525f; }
+.strip-actions { display: flex; gap: .5rem; flex: none; }
+
+/* The table */
+.table {
+  display: grid;
+  grid-template-columns: 1fr 12px 1fr;
+  background: var(--table);
+  border: 5px solid var(--line);
+  min-height: 0;
+}
+.net {
+  position: relative;
+  z-index: 2;
+  margin-block: -11px;
+  background-color: #0b2138;
+  background-image:
+    repeating-linear-gradient(0deg, #8ea9c4 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, #8ea9c4 0 1px, transparent 1px 5px);
+  border-inline: 2px solid #fff;
+}
+.half { position: relative; min-width: 0; min-height: 0; container-type: size; background: var(--table); }
+/* centre line; anything sitting on it carries the table colour behind it */
+.half::before { content: ""; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: #fff; opacity: .55; }
+
+.tap {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: grid; place-items: center;
+  padding: 0; border: 0; border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+}
+.half:has(.tap:active:enabled) { background: var(--table-press); }
+.half:has(.tap:active:enabled) .on-line { background: var(--table-press); }
+.tap:focus-visible { outline-offset: -9px; }
+.tap:disabled { cursor: default; color: #fff; }
+.on-line { background: var(--table); }
+@media (hover: hover) {
+  .half:has(.tap:hover:enabled), .half:has(.tap:hover:enabled) .on-line { background: #195796; }
+  .half:has(.tap:active:enabled), .half:has(.tap:active:enabled) .on-line { background: var(--table-press); }
+}
+
+.score {
+  font-size: 8rem;
+  font-size: min(68cqw, 80cqh);
+  font-weight: 700;
+  line-height: .8;
+  padding: .04em .06em;
+  letter-spacing: -.02em;
+}
+.score.bump { animation: bump .18s ease-out; }
+@keyframes bump { from { transform: translateY(-5%); } }
+.lost .score { color: #8aa7c5; }
+
+.who, .won, .serve, .point { position: absolute; display: flex; align-items: center; gap: .5rem; padding: .1rem .3rem; }
+.who { top: .6rem; left: .6rem; max-width: 66%; font-size: clamp(1.2rem, 6cqw, 2.4rem); font-weight: 700; line-height: 1.2; }
+.who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+.won { top: .6rem; right: .6rem; font-size: clamp(1.2rem, 6cqw, 2.4rem); font-weight: 700; line-height: 1.2; align-items: baseline; gap: .35rem; }
+.won small { font-size: 1rem; font-weight: 400; }
+.serve { bottom: .7rem; left: .6rem; font-size: clamp(1rem, 3.6cqw, 1.5rem); }
+.point { bottom: .7rem; right: .6rem; font-size: clamp(1rem, 3.6cqw, 1.5rem); font-weight: 700; color: var(--ink); background: #fff; padding: .1rem .55rem; border-radius: 3px; }
+.ball { width: 1.25em; height: 1.25em; flex: none; border-radius: 50%; background: var(--ball); }
+.ball.spent { background: none; border: 2px solid var(--ball); opacity: .7; }
+.balls { display: flex; gap: .3em; }
+.bat { width: 1.05em; height: 1.05em; flex: none; }
+
+/* Mirror the far half so names sit at the ends and games by the net */
+.half.b .who { left: auto; right: .6rem; flex-direction: row-reverse; }
+.half.b .won { right: auto; left: .6rem; }
+.half.b .serve { left: auto; right: .6rem; flex-direction: row-reverse; }
+.half.b .point { right: auto; left: .6rem; }
+
+/* Score sheet and controls */
+.foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 2rem; min-width: 0; }
+.sheet { border-collapse: collapse; }
+.sheet th, .sheet td { padding: .15rem .3rem; text-align: center; font-weight: 400; min-width: 2.4rem; border-bottom: 1px solid var(--floor-line); }
+.sheet thead th { font-size: .875rem; color: #f3d9d6; }
+.sheet thead th:first-child { text-align: left; }
+.sheet td { font-size: 1.2rem; color: #f3d9d6; }
+.sheet td.w { font-weight: 700; color: #fff; }
+.sheet td.now { background: var(--floor-deep); color: #fff; }
+.sheet .rowname { display: flex; align-items: center; gap: .4rem; }
+.sheet input {
+  width: 9.5rem; min-width: 0; padding: .3rem .35rem;
+  background: transparent; border: 1px solid transparent; border-radius: 3px;
+  text-overflow: ellipsis;
+}
+.sheet input:hover { border-color: var(--floor-line); }
+.sheet input:focus { background: #fff; color: var(--ink); }
+
+.controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.btn {
+  min-height: 2.75rem; padding: .4rem .95rem;
+  border: 1px solid var(--floor-line); border-radius: 4px;
+  background: transparent; color: #fff; white-space: nowrap;
+}
+.btn:hover:enabled { background: var(--floor-deep); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.solid { background: #fff; border-color: #fff; color: var(--ink); font-weight: 700; }
+.btn.solid:hover:enabled { background: #e6ecf2; }
+.btn[aria-pressed="true"] { background: var(--ball); border-color: var(--ball); color: var(--ink); }
+.call .btn { border-color: #8995a1; color: var(--ink); }
+.call .btn:hover:enabled { background: #e6ecf2; }
+.call .btn.solid { background: var(--table); border-color: var(--table); color: #fff; }
+.call .btn.solid:hover:enabled { background: var(--table-press); }
+.keys { flex-basis: 100%; font-size: .9rem; color: #f3d9d6; display: none; }
+@media (hover: hover) and (pointer: fine) and (min-height: 600px) { .keys { display: block; } }
+
+/* Setup */
+.seat { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1rem; padding: 1rem; }
+.seat .field { width: min(100%, 24rem); background: var(--table); padding: .5rem 0; }
+.seat label.cap { display: flex; align-items: center; gap: .5rem; font-size: 1.1rem; margin-bottom: .4rem; }
+.seat input[type=text] {
+  width: 100%; padding: .55rem .8rem;
+  font-size: clamp(1.25rem, 6cqw, 1.9rem); font-weight: 700;
+  background: #fff; color: var(--ink); border: 0; border-radius: 4px;
+}
+.seat input::placeholder { color: #66727e; font-weight: 400; opacity: 1; }
+.first { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin-top: .5rem; font-size: 1.1rem; cursor: pointer; width: fit-content; }
+.first input {
+  appearance: none; -webkit-appearance: none; margin: 0;
+  width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 2px solid #fff; cursor: pointer;
+}
+.first input:checked { background: var(--ball); border-color: var(--ball); }
+
+.options { display: flex; flex-wrap: wrap; align-items: end; gap: .9rem 2rem; }
+.options fieldset { border: 0; padding: 0; min-width: 0; }
+.options legend { padding: 0; margin-bottom: .35rem; }
+.seg { display: flex; }
+.seg label { position: relative; cursor: pointer; }
+.seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seg span { display: grid; place-items: center; min-width: 3.2rem; height: 2.75rem; padding: 0 .9rem; border: 1px solid var(--floor-line); margin-left: -1px; }
+.seg label:first-child span { border-radius: 4px 0 0 4px; margin-left: 0; }
+.seg label:last-child span { border-radius: 0 4px 4px 0; }
+.seg input:hover + span { background: var(--floor-deep); }
+.seg input:checked + span { background: #fff; color: var(--ink); font-weight: 700; }
+.seg input:focus-visible + span { outline: 3px solid var(--ball); outline-offset: 3px; }
+.check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; cursor: pointer; }
+.check input { width: 1.35rem; height: 1.35rem; margin: 0; accent-color: #fff; }
+.go { margin-left: auto; display: flex; gap: .5rem; }
+.go .btn.solid { font-size: 1.15rem; padding-inline: 1.6rem; }
+
+/* Upright screens: the table turns, one player above the net, one below */
+@media (orientation: portrait) {
+  .table { grid-template-columns: 1fr; grid-template-rows: 1fr 12px 1fr; min-height: 24rem; }
+  .net { margin: 0 -11px; border-inline: 0; border-block: 2px solid #fff; }
+  .half::before { inset: 0 auto 0 calc(50% - 1px); width: 2px; height: auto; }
+  .half.b .who { right: auto; left: .6rem; flex-direction: row; }
+  .half.b .won { left: auto; right: .6rem; }
+  .half.b .serve { right: auto; left: .6rem; flex-direction: row; }
+  .half.b .point { left: auto; right: .6rem; }
+  .who { max-width: 62%; }
+  .score { font-size: min(68cqw, 70cqh); }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .foot, .sheet, .controls { width: 100%; }
+  .sheet { table-layout: fixed; }
+  .sheet .rowname { min-width: 0; }
+  .sheet input { width: 100%; }
+  .sheet th:first-child { width: 42%; }
+  .sheet th, .sheet td { min-width: 0; padding-inline: .15rem; }
+  .controls .btn { flex: 1 1 auto; padding-inline: .7rem; }
+  .strip.call { flex-wrap: wrap; padding: .6rem .8rem; }
+  .strip.call .strip-actions { flex: 1 1 auto; }
+  .strip.call .btn { flex: 1; }
+  .options .go { width: 100%; }
+  .go .btn { flex: 1; }
+}
+/* Phone lying on its side */
+@media (orientation: landscape) and (max-height: 500px) {
+  .strip { min-height: 2.75rem; padding-block: 0; }
+  .strip.call { padding-block: .2rem; }
+  .screen { grid-template-rows: auto minmax(10rem, 1fr) auto; }
+  .foot { flex-wrap: nowrap; align-items: center; gap: .75rem; }
+  .sheet { flex: none; }
+  .sheet thead { display: none; }
+  .sheet td { font-size: 1rem; }
+  .sheet th, .sheet td { min-width: 1.7rem; padding-block: 0; }
+  .sheet input { width: 5.5rem; }
+  .score { font-size: min(60cqw, 66cqh); padding-block: 0; }
+  .who, .won { top: .3rem; }
+  .serve, .point { bottom: .4rem; }
+  .controls { justify-content: flex-end; gap: .4rem; }
+  .controls .btn { min-height: 2.75rem; padding: .2rem .5rem; font-size: .875rem; }
+  .seat { padding: .5rem 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { .score.bump { animation: none; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bat" viewBox="0 0 24 24">
+    <g transform="rotate(-40 12 12)">
+      <path d="M9.7 15h4.6l.5 9.4H9.2z" fill="#e9c48c"/>
+      <path d="M12 -1.2c5.6 0 9 4.2 9 9.2 0 4.300-2.500 7.600-5.800 9.300H8.800C5.500 15.600 3 12.300 3 8c0-5 3.400-9.200 9-9.200z" fill="currentColor" stroke="#fff" stroke-width="1.300"/>
+      <path d="M7.300 16.600h9.400l-2.400 2.600H9.700z" fill="#e9c48c"/>
+    </g>
+  </symbol>
+</svg>
+
+<!-- Setup -->
+<form class="screen" id="setup" autocomplete="off" hidden>
+  <header class="strip">
+    <h1>New table tennis match</h1>
+    <button class="btn" type="button" id="toss">Pick server at random</button>
+  </header>
+  <div class="table">
+    <div class="half a"><div class="seat"><div class="field">
+      <label class="cap" for="n0"><svg class="bat" style="color:var(--rubber-red)" aria-hidden="true"><use href="#bat"/></svg>Player 1</label>
+      <input type="text" id="n0" maxlength="24" placeholder="Name" autocapitalize="words" spellcheck="false">
+      <label class="first"><input type="radio" name="first" value="0" checked>Serves first</label>
+    </div></div></div>
+    <div class="net"></div>
+    <div class="half b"><div class="seat"><div class="field">
+      <label class="cap" for="n1"><svg class="bat" style="color:var(--rubber-black)" aria-hidden="true"><use href="#bat"/></svg>Player 2</label>
+      <input type="text" id="n1" maxlength="24" placeholder="Name" autocapitalize="words" spellcheck="false">
+      <label class="first"><input type="radio" name="first" value="1">Serves first</label>
+    </div></div></div>
+  </div>
+  <div class="options">
+    <fieldset><legend>Best of</legend><div class="seg">
+      <label><input type="radio" name="best" value="1"><span>1</span></label>
+      <label><input type="radio" name="best" value="3"><span>3</span></label>
+      <label><input type="radio" name="best" value="5" checked><span>5</span></label>
+      <label><input type="radio" name="best" value="7"><span>7</span></label>
+    </div></fieldset>
+    <fieldset><legend>Game to</legend><div class="seg">
+      <label><input type="radio" name="to" value="11" checked><span>11</span></label>
+      <label><input type="radio" name="to" value="21"><span>21</span></label>
+    </div></fieldset>
+    <label class="check"><input type="checkbox" id="ends" checked>Players change ends</label>
+    <div class="go">
+      <button class="btn" type="button" id="resume" hidden>Back to match</button>
+      <button class="btn solid" type="submit">Start match</button>
+    </div>
+  </div>
+</form>
+
+<!-- Match -->
+<main class="screen" id="match" hidden>
+  <header class="strip" id="strip">
+    <div><h1 class="headline" id="headline"></h1><p class="detail" id="detail"></p></div>
+    <div class="strip-actions" id="actions">
+      <button class="btn" type="button" id="again" hidden>New match</button>
+      <button class="btn solid" type="button" id="next" hidden></button>
+    </div>
+  </header>
+  <div class="table">
+    <div class="half a" data-side="0"></div>
+    <div class="net"></div>
+    <div class="half b" data-side="1"></div>
+  </div>
+  <footer class="foot">
+    <table class="sheet">
+      <thead><tr id="sheethead"></tr></thead>
+      <tbody>
+        <tr id="row0"><th scope="row"><span class="rowname"><svg class="bat" style="color:var(--rubber-red)" aria-hidden="true"><use href="#bat"/></svg><input id="r0" maxlength="24" aria-label="Name of player 1" spellcheck="false" autocomplete="off"></span></th></tr>
+        <tr id="row1"><th scope="row"><span class="rowname"><svg class="bat" style="color:var(--rubber-black)" aria-hidden="true"><use href="#bat"/></svg><input id="r1" maxlength="24" aria-label="Name of player 2" spellcheck="false" autocomplete="off"></span></th></tr>
+      </tbody>
+    </table>
+    <div class="controls">
+      <button class="btn solid" type="button" id="undo">Undo</button>
+      <button class="btn" type="button" id="server">Switch server</button>
+      <button class="btn" type="button" id="swap">Swap ends</button>
+      <button class="btn" type="button" id="voice" aria-pressed="false">Speak score</button>
+      <button class="btn" type="button" id="new">New match</button>
+    </div>
+    <p class="keys">Keyboard: left and right arrows add a point, Backspace undoes.</p>
+  </footer>
+  <div class="sr" aria-live="polite" id="live"></div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const KEY = 'table-tennis-score';
+  const RUBBER = ['var(--rubber-red)', 'var(--rubber-black)'];
+
+  /* A match is its settings plus a list of events. Everything on screen is
+     worked out by replaying that list, so undo just drops the last event.
+     Events: 0 or 1 = point to that player, 'n' = carry on after a break,
+     's' = swap ends by hand, 'v' = switch server by hand. */
+  let match = null;
+  let voiceOn = false;
+
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && d.match && Array.isArray(d.match.ev) && Array.isArray(d.match.names)) match = d.match;
+      voiceOn = !!(d && d.voiceOn);
+    } catch (e) { /* storage unavailable or damaged: start fresh */ }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ match, voiceOn })); } catch (e) {}
+  }
+
+  function replay(m) {
+    const need = (m.best + 1) / 2;
+    const s = { games: [], won: [0, 0], cur: [0, 0], first: m.first, left: 0, phase: 'play', mid: false, last: null };
+    for (const e of m.ev) {
+      if (e === 0 || e === 1) {
+        if (s.phase !== 'play') continue;
+        const c = s.cur;
+        c[e]++;
+        s.last = e;
+        if (c[e] >= m.to && c[e] - c[1 - e] >= 2) {
+          s.games.push([c[0], c[1]]);
+          s.won[e]++;
+          s.phase = s.won[e] === need ? 'over' : 'between';
+        } else if (m.ends && !s.mid && s.games.length === m.best - 1 && c[e] === Math.floor(m.to / 2)) {
+          s.mid = true;               // deciding game: change ends at 5 (10 in a game to 21)
+          s.phase = 'ends';
+        }
+      } else if (e === 'n') {
+        if (s.phase === 'between') { s.cur = [0, 0]; s.first = 1 - s.first; s.mid = false; }
+        else if (s.phase !== 'ends') continue;
+        if (m.ends) s.left = 1 - s.left;
+        s.phase = 'play';
+      } else if (e === 's') s.left = 1 - s.left;
+      else if (e === 'v') s.first = 1 - s.first;
+    }
+    const [a, b] = s.cur, total = a + b;
+    s.deuce = a >= m.to - 1 && b >= m.to - 1;
+    s.turn = s.deuce ? 1 : (m.to === 21 ? 5 : 2);
+    s.server = Math.floor(total / s.turn) % 2 ? 1 - s.first : s.first;
+    s.servesLeft = s.turn - total % s.turn;
+    s.gamePoint = null;
+    if (s.phase === 'play' || s.phase === 'ends')
+      for (const p of [0, 1])
+        if (s.cur[p] + 1 >= m.to && s.cur[p] - s.cur[1 - p] >= 1)
+          s.gamePoint = { player: p, match: s.won[p] + 1 === need };
+    return s;
+  }
+
+  const name = p => (match.names[p] || '').trim() || 'Player ' + (p + 1);
+
+  /* ---------- match screen ---------- */
+  const halves = [...document.querySelectorAll('#match .half')].map((el, side) => {
+    el.innerHTML = `<button class="tap" type="button">
+      <span class="who on-line"><svg class="bat" aria-hidden="true"><use href="#bat"/></svg><b></b></span>
+      <span class="won on-line"><span></span><small></small></span>
+      <span class="score on-line"></span>
+      <span class="serve on-line"><span>Serve</span><span class="balls"></span></span>
+      <span class="point"></span></button>`;
+    const q = c => el.querySelector(c);
+    const h = { el, tap: q('.tap'), bat: q('.bat'), who: q('.who b'), won: q('.won span'), wonLabel: q('.won small'),
+                score: q('.score'), serve: q('.serve'), balls: q('.balls'), point: q('.point') };
+    h.tap.addEventListener('click', () => pointTo(side));
+    return h;
+  });
+
+  function render(scored) {
+    const s = replay(match);
+    halves.forEach((h, side) => {
+      const p = side === 0 ? s.left : 1 - s.left;
+      h.el.classList.toggle('lost', (s.phase === 'over' || s.phase === 'between') && s.last !== p);
+      h.bat.style.color = RUBBER[p];
+      h.who.textContent = name(p);
+      h.won.textContent = s.won[p];
+      h.wonLabel.textContent = s.won[p] === 1 ? 'game' : 'games';
+      h.score.textContent = s.cur[p];
+      h.score.classList.remove('bump');
+      if (scored === p) { void h.score.offsetWidth; h.score.classList.add('bump'); }
+      const serving = s.phase === 'play' && s.server === p;
+      h.serve.hidden = !serving;
+      if (serving) h.balls.innerHTML = Array.from({ length: s.turn }, (_, i) =>
+        `<i class="ball${i < s.servesLeft ? '' : ' spent'}"></i>`).join('');
+      const gp = s.gamePoint && s.gamePoint.player === p;
+      h.point.hidden = !gp;
+      if (gp) h.point.textContent = s.gamePoint.match ? 'Match point' : 'Game point';
+      h.tap.disabled = s.phase !== 'play';
+      h.tap.setAttribute('aria-label',
+        `Point to ${name(p)}. Score ${s.cur[p]}, games ${s.won[p]}${serving ? ', serving, ' + s.servesLeft + ' left' : ''}`);
+    });
+
+    const gameNo = s.games.length + (s.phase === 'play' || s.phase === 'ends' ? 1 : 0);
+    const paused = s.phase !== 'play';
+    $('strip').classList.toggle('call', paused);
+    $('next').hidden = !paused;
+    $('again').hidden = s.phase !== 'over';
+    if (s.phase === 'play') {
+      $('headline').textContent = `Game ${gameNo} of ${match.best}`;
+      $('detail').textContent = s.deuce ? 'Win by two, one serve each' : `First to ${match.to}`;
+    } else if (s.phase === 'ends') {
+      $('headline').textContent = 'Change ends';
+      $('detail').textContent = `${name(s.last)} reached ${s.cur[s.last]}${match.best === 1 ? '' : ' in the deciding game'}`;
+      $('next').textContent = 'Carry on';
+    } else {
+      const w = s.last, g = s.games[s.games.length - 1];
+      if (s.phase === 'between') {
+        $('headline').textContent = `${name(w)} wins game ${gameNo}, ${g[w]}–${g[1 - w]}`;
+        $('detail').textContent = `${match.ends ? 'Change ends. ' : ''}${name(1 - s.first)} serves first next.`;
+        $('next').textContent = `Start game ${gameNo + 1}`;
+      } else {
+        $('headline').textContent = `${name(w)} wins the match`;
+        $('detail').textContent = match.best === 1 ? `${g[w]}–${g[1 - w]}` : `${s.won[w]}–${s.won[1 - w]} in games`;
+        $('next').textContent = 'Rematch';
+      }
+    }
+
+    $('sheethead').innerHTML = '<th scope="col">Games</th>' +
+      Array.from({ length: match.best }, (_, i) => `<th scope="col">${i + 1}</th>`).join('');
+    for (const p of [0, 1]) {
+      const row = $('row' + p);
+      while (row.cells.length > 1) row.deleteCell(1);
+      for (let i = 0; i < match.best; i++) {
+        const td = row.insertCell(), g = s.games[i];
+        if (g) { td.textContent = g[p]; if (g[p] > g[1 - p]) td.className = 'w'; }
+        else if (i === gameNo - 1) { td.textContent = s.cur[p]; td.className = 'now'; }
+      }
+      if (document.activeElement !== $('r' + p)) $('r' + p).value = name(p);
+    }
+
+    $('undo').disabled = !match.ev.length;
+    $('server').disabled = $('swap').disabled = paused;
+    return s;
+  }
+
+  /* What an umpire would say: server's score first */
+  function callText(s, before) {
+    const n = x => x === 0 ? 'love' : String(x);
+    const [a, b] = [s.cur[s.server], s.cur[1 - s.server]];
+    if (s.phase === 'over') return `Game and match to ${name(s.last)}.`;
+    if (s.phase === 'between') return `Game to ${name(s.last)}, ${s.cur[s.last]}, ${s.cur[1 - s.last]}.`;
+    const score = a === b ? `${n(a)} all.` : `${n(a)}, ${n(b)}.`;
+    if (s.phase === 'ends') return score + ' Change ends.';
+    return score + (!before || before.server !== s.server ? ` ${name(s.server)} to serve.` : '');
+  }
+  function announce(text) {
+    $('live').textContent = text;
+    if (voiceOn && 'speechSynthesis' in window) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en';
+      speechSynthesis.speak(u);
+    }
+  }
+
+  function act(e) {
+    const before = replay(match);
+    match.ev.push(e);
+    save();
+    const s = render(e === 0 || e === 1 ? e : undefined);
+    announce(callText(s, e === 'n' ? null : before));
+    if (e === 0 || e === 1) keepAwake();
+    return s;
+  }
+
+  let lastTap = 0;
+  function pointTo(side) {
+    const s = replay(match);
+    if (s.phase !== 'play') return;
+    const now = Date.now();
+    if (now - lastTap < 300) return;   // an accidental double tap is not two points
+    lastTap = now;
+    const after = act(side === 0 ? s.left : 1 - s.left);
+    if (after.phase !== 'play') $('next').focus({ preventScroll: true });
+  }
+  function undo() {
+    if (!match.ev.length) return;
+    match.ev.pop();
+    lastTap = 0;
+    save();
+    announce('Undone. ' + callText(render(), null));
+  }
+
+  $('undo').addEventListener('click', undo);
+  $('server').addEventListener('click', () => act('v'));
+  $('swap').addEventListener('click', () => act('s'));
+  $('next').addEventListener('click', () => {
+    if (Date.now() - lastTap < 300) return;
+    if (replay(match).phase === 'over') {
+      match = { ...match, first: 1 - match.first, ev: [] };
+      save();
+      announce(callText(render(), null));
+    } else act('n');
+    halves[0].tap.focus({ preventScroll: true, focusVisible: false });
+  });
+  $('new').addEventListener('click', showSetup);
+  $('again').addEventListener('click', showSetup);
+
+  if ('speechSynthesis' in window) {
+    $('voice').addEventListener('click', () => {
+      voiceOn = !voiceOn;
+      if (!voiceOn) speechSynthesis.cancel();
+      save();
+      $('voice').setAttribute('aria-pressed', voiceOn);
+      if (voiceOn) announce(callText(replay(match), null));
+    });
+  } else $('voice').hidden = true;
+
+  for (const p of [0, 1]) {
+    const r = $('r' + p);
+    r.addEventListener('input', () => { match.names[p] = r.value; save(); render(); });
+    r.addEventListener('blur', () => { r.value = name(p); });
+    r.addEventListener('keydown', e => { if (e.key === 'Enter') r.blur(); });
+  }
+
+  document.addEventListener('keydown', e => {
+    if ($('match').hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input')) return;
+    const side = { ArrowLeft: 0, ArrowUp: 0, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (side !== undefined) { e.preventDefault(); if (!e.repeat) pointTo(side); }
+    else if (e.key === 'Backspace') { e.preventDefault(); if (!e.repeat) undo(); }
+  });
+
+  /* Keep the phone's screen on during a match, where the browser allows it */
+  let lock = null;
+  async function keepAwake() {
+    if (lock || !navigator.wakeLock || $('match').hidden) return;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+    } catch (e) { lock = null; }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+
+  /* ---------- setup screen ---------- */
+  const form = $('setup');
+  function showSetup() {
+    if (match) {
+      match.names.forEach((n, p) => { $('n' + p).value = n; });
+      form.elements.best.value = match.best;
+      form.elements.to.value = match.to;
+      $('ends').checked = match.ends;
+    }
+    $('resume').hidden = !match;
+    $('match').hidden = true;
+    form.hidden = false;
+    if (lock) lock.release();
+    window.scrollTo(0, 0);
+  }
+  function showMatch() {
+    form.hidden = true;
+    $('match').hidden = false;
+    $('voice').setAttribute('aria-pressed', voiceOn);
+    window.scrollTo(0, 0);
+    keepAwake();
+    return render();
+  }
+  $('toss').addEventListener('click', () => {
+    const radios = form.elements.first;
+    let n = 0;
+    const result = Math.random() < .5 ? '0' : '1';
+    const spin = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 7;
+    $('toss').disabled = true;
+    (function step() {
+      if (n++ < spin) { radios.value = radios.value === '0' ? '1' : '0'; setTimeout(step, 90); }
+      else { radios.value = result; $('toss').disabled = false; }
+    })();
+  });
+  $('resume').addEventListener('click', showMatch);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if ($('toss').disabled) return;
+    const f = form.elements;
+    match = {
+      names: [$('n0').value.trim(), $('n1').value.trim()],
+      best: +f.best.value, to: +f.to.value, first: +f.first.value,
+      ends: $('ends').checked, ev: []
+    };
+    save();
+    announce(callText(showMatch(), null));
+  });
+
+  load();
+  if (match) showMatch(); else showSetup();
+})();
+</script>
+</body>
+</html>

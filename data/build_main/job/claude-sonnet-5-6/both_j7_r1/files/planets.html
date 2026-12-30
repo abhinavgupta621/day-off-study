@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn the Planets in Order</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b1026; color: #eef0ff; font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; }
+  nav { display: flex; gap: 8px; margin: 20px 0; flex-wrap: wrap; }
+  button { font: inherit; color: inherit; background: #1d2650; border: 2px solid #3a478a; border-radius: 10px; padding: 8px 16px; cursor: pointer; }
+  button:hover { border-color: #8d9cf0; }
+  button:focus-visible { outline: 3px solid #ffd35c; }
+  button[aria-pressed="true"] { background: #ffd35c; color: #10142b; border-color: #ffd35c; }
+  .row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .row button, .slot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: 120px; padding: 8px 2px; font-size: 14px; }
+  .slot { border: 2px dashed #3a478a; border-radius: 10px; justify-content: center; text-align: center; }
+  .dot { border-radius: 50%; flex: none; }
+  .ring { box-shadow: 0 0 0 3px #0b1026, 0 0 0 6px #d9c48b; }
+  .card { background: #151c3f; border-radius: 14px; padding: 16px 20px; margin-top: 16px; }
+  .card h2 { margin: 0 0 4px; }
+  .phrase { font-size: 20px; }
+  .phrase b { color: #ffd35c; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; justify-content: center; }
+  #message { min-height: 1.5em; font-weight: 600; }
+  [hidden] { display: none !important; }
+  @media (max-width: 600px) { .row { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Learn the Planets in Order</h1>
+  <div>Start closest to the Sun and work outward.</div>
+
+  <nav aria-label="Mode">
+    <button id="learnTab" aria-pressed="true">1. Learn</button>
+    <button id="practiceTab" aria-pressed="false">2. Practice</button>
+  </nav>
+
+  <section id="learn">
+    <p class="phrase"><b>M</b>y <b>V</b>ery <b>E</b>ducated <b>M</b>other <b>J</b>ust <b>S</b>erved <b>U</b>s <b>N</b>oodles</p>
+    <p>The first letter of each word is the first letter of a planet. Tap a planet to meet it.</p>
+    <div class="row" id="planets"></div>
+    <div class="card" id="info" aria-live="polite"></div>
+    <p>Sizes in the pictures are not to scale. When you can say all eight, try Practice.</p>
+  </section>
+
+  <section id="practice" hidden>
+    <p>Tap the planets in order, starting nearest the Sun.</p>
+    <div class="row" id="slots"></div>
+    <p id="message" aria-live="polite"></p>
+    <div class="choices" id="choices"></div>
+    <div class="choices">
+      <button id="hint">Give me a hint</button>
+      <button id="restart">Start over</button>
+    </div>
+  </section>
+</main>
+<script>
+const planets = [
+  ["Mercury", "My", "#a9a29a", 18, "The smallest planet and the closest to the Sun. A year there lasts only 88 Earth days."],
+  ["Venus", "Very", "#e8b866", 28, "The hottest planet, wrapped in thick clouds that trap heat."],
+  ["Earth", "Educated", "#3d8ee8", 30, "Our home, and the only planet known to have life."],
+  ["Mars", "Mother", "#d65f3c", 22, "The Red Planet. Its color comes from rusty dust."],
+  ["Jupiter", "Just", "#cf9d72", 58, "The largest planet. Its Great Red Spot is a giant storm."],
+  ["Saturn", "Served", "#e3cc8f", 46, "Famous for its wide, bright rings made of ice and rock."],
+  ["Uranus", "Us", "#85d6dc", 38, "An icy giant that spins tipped over on its side."],
+  ["Neptune", "Noodles", "#4565d8", 37, "The farthest planet from the Sun, with very fast winds."]
+];
+const $ = id => document.getElementById(id);
+const dot = ([name,, color, size]) =>
+  `<span class="dot${name === "Saturn" ? " ring" : ""}" style="background:${color};width:${size}px;height:${size}px" aria-hidden="true"></span>`;
+
+function show(i) {
+  const [name, word,,, fact] = planets[i];
+  $("info").innerHTML = `<h2>${i + 1}. ${name}</h2><div>Memory word: <b>${word}</b></div><p>${fact}</p>`;
+  [...$("planets").children].forEach((b, j) => b.setAttribute("aria-pressed", i === j));
+}
+planets.forEach((p, i) => {
+  const b = document.createElement("button");
+  b.innerHTML = dot(p) + `<span>${p[0]}</span>`;
+  b.onclick = () => show(i);
+  $("planets").append(b);
+});
+
+let next = 0, misses = 0;
+
+function drawSlots() {
+  $("slots").innerHTML = planets.map((p, i) =>
+    `<div class="slot">${i < next ? dot(p) + `<span>${p[0]}</span>` : i + 1}</div>`).join("");
+}
+
+function restart() {
+  next = 0; misses = 0;
+  $("message").textContent = "Which planet is number 1?";
+  $("hint").disabled = false;
+  drawSlots();
+  // Shuffle so the button positions don't give away the answer
+  const order = planets.map(p => p[0]);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  $("choices").innerHTML = "";
+  order.forEach(name => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => guess(name, b);
+    $("choices").append(b);
+  });
+}
+
+function guess(name, button) {
+  if (name !== planets[next][0]) {
+    misses++;
+    $("message").textContent = `Not ${name} yet. Try again, or use a hint.`;
+    return;
+  }
+  button.hidden = true;
+  next++;
+  drawSlots();
+  if (next === planets.length) {
+    $("message").textContent = misses
+      ? `You got all eight, with ${misses} wrong ${misses === 1 ? "try" : "tries"}. Start over and aim for none!`
+      : "Perfect! All eight in order with no mistakes. 🎉";
+    $("hint").disabled = true;
+    $("restart").focus();
+  } else {
+    $("message").textContent = `Yes, ${name}! Which is number ${next + 1}?`;
+  }
+}
+
+$("hint").onclick = () => {
+  const word = planets[next][1];
+  $("message").textContent = `The memory word is "${word}", so it starts with ${word[0]}.`;
+};
+$("restart").onclick = restart;
+
+function mode(practice) {
+  $("learn").hidden = practice;
+  $("practice").hidden = !practice;
+  $("learnTab").setAttribute("aria-pressed", !practice);
+  $("practiceTab").setAttribute("aria-pressed", practice);
+  if (practice) restart();
+}
+$("learnTab").onclick = () => mode(false);
+$("practiceTab").onclick = () => mode(true);
+show(0);
+</script>
+</body>
+</html>

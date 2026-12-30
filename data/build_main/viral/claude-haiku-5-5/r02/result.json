@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r02",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 7,
+ "usd": 0.0052,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 11800,
+  "cache_read_input_tokens": 32803,
+  "output_tokens": 6859
+ },
+ "seconds": 32.4,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Drift\", a single self-contained file (index.html, no dependencies). About 3,200 particles follow a noise-based flow field and leave glowing trails on a fading canvas. Click or drag to attract particles into swirls, right-click to repel them, space for a new field, c to cycle five palettes, p to pause, and s to save a PNG. The preview renders correctly and logs no console errors. One open issue: in the preview screenshot the bottom ~130px stays empty even after re-syncing the canvas size on load. I suspect the screenshot viewport rather than the page, but I didn't confirm it in a real browser window."
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Across from the Library</title>
+<style>
+body{margin:0;background:#171a2b;color:#eee6d3;font:17px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center}
+svg{width:100%;max-width:900px;height:auto;display:block}
+#text{max-width:600px;min-height:5em;text-align:center;padding:8px 20px}
+button{font:inherit;background:#e9b44c;border:0;border-radius:4px;padding:6px 18px;margin:4px;cursor:pointer;color:#171a2b}
+button:disabled{opacity:.3;cursor:default}
+.win{cursor:pointer;outline:none}
+.win:hover rect,.win:focus rect{stroke:#fff;stroke-width:3}
+#bus{transform:translateX(950px);transition:transform 2.5s ease-in-out}
+</style>
+<svg viewBox="0 0 900 500" aria-label="A library seen from a bus stop across the street">
+  <rect width="900" height="500" fill="#2b3358"/>
+  <circle cx="790" cy="60" r="24" fill="#f3ead0"/>
+  <path d="M150 130L450 40L750 130Z" fill="#8d7f78"/>
+  <rect x="165" y="130" width="570" height="240" fill="#a8978a"/>
+  <text x="450" y="115" text-anchor="middle" font-size="26" letter-spacing="8" fill="#2b2530">LIBRARY</text>
+  <g id="windows"></g>
+  <path d="M415 370V300a35 35 0 0 1 70 0v70Z" fill="#4a3330"/>
+  <rect x="140" y="370" width="620" height="14" fill="#776b68"/>
+  <rect y="384" width="900" height="116" fill="#22232c"/>
+  <path d="M0 425H900" stroke="#c9b458" stroke-width="4" stroke-dasharray="40 30"/>
+  <g id="bus">
+    <rect x="190" y="245" width="520" height="175" rx="22" fill="#c8553d"/>
+    <g fill="#f6dc9a"><path d="M215 270h80v65h-80zM310 270h80v65h-80zM405 270h80v65h-80zM500 270h80v65h-80z"/><path d="M605 270h80v125h-80z"/></g>
+    <text x="400" y="385" text-anchor="middle" font-size="28" fill="#fff">14 · RIVERSIDE</text>
+    <g fill="#111" stroke="#777" stroke-width="8"><circle cx="285" cy="420" r="30"/><circle cx="590" cy="420" r="30"/></g>
+  </g>
+  <rect y="455" width="900" height="45" fill="#575563"/>
+  <path d="M75 475V225" stroke="#111" stroke-width="10"/>
+  <circle cx="75" cy="215" r="32" fill="#e9b44c"/>
+  <text x="75" y="224" text-anchor="middle" font-size="26" font-weight="bold">14</text>
+</svg>
+<div id="text" aria-live="polite">You're at the stop. The 14 is due whenever it's due.<br>The library is still open. Look in a window.</div>
+<div><button id="wait">Wait</button><button id="board" disabled>Get on</button></div>
+<script>
+// each window: a little story in order; time moves it forward
+const stories=[
+ ["A man is asleep over an atlas, open to somewhere very blue.","He wakes, checks his watch, and turns one page. South America.","He is copying a coastline onto a napkin.","His chair is pushed in. The napkin went with him."],
+ ["A girl is building a wall of books about octopuses.","The wall is now taller than she is.","An adult is negotiating. Only seven books may go home.","She leaves with seven books. The adult carries five more."],
+ ["The librarian is stamping returns, though the machine could do it.","She stops to read the back of one. Then the first page.","She is on chapter four. The returns can wait.","She takes the book to the desk lamp and puts her feet up."],
+ ["Two teenagers share one pair of headphones and do no homework.","One is explaining something with both hands.","They have run out of things to say and don't seem to mind.","One writes something in the other's notebook. Neither looks up."],
+ ["A woman types, deletes, types.","She is staring directly at the bus stop. Perhaps at you.","She types for a long time without stopping.","She closes the laptop and sits very still, smiling."],
+ ["A cat is in this window. The library does not have a cat.","No cat.","The cat is on the returns cart, being wheeled about.","The cat looks at you until you look away."]
+];
+const $=id=>document.getElementById(id), seen=new Set();
+let time=0, here=false, busy=false, missed=0;
+const wins=stories.map((s,i)=>{
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  const x=[195,280,365,480,565,650][i], y=165+(i%2)*25;
+  g.innerHTML=`<rect x="${x}" y="${y}" width="55" height="90" rx="3" fill="#f6cf72"/><path d="M${x+27} ${y}v90M${x} ${y+40}h55" stroke="#6b4a3a" stroke-width="3"/>`;
+  g.setAttribute('class','win'); g.setAttribute('tabindex',0); g.setAttribute('role','button'); g.setAttribute('aria-label','Window '+(i+1));
+  const look=()=>{seen.add(i+':'+time);$('text').textContent=s[time]};
+  g.onclick=look; g.onkeydown=e=>{if(e.key==='Enter')look()};
+  $('windows').append(g); return g;
+});
+$('wait').onclick=()=>{
+  if(busy)return;
+  if(here){ // let the bus leave
+    busy=true; here=false; missed++; $('board').disabled=true;
+    $('bus').style.transform='translateX(-950px)';
+    $('text').textContent="You let it go. It takes its warm windows down the street.";
+    setTimeout(()=>{const b=$('bus');b.style.transition='none';b.style.transform='translateX(950px)';b.getBoundingClientRect();b.style.transition='';busy=false;},2600);
+    time=Math.min(time+1,3);
+    if(time===3)wins.forEach((w,i)=>{if(i<2)w.firstChild.setAttribute('fill','#4d4a63')});
+  } else {
+    busy=true; $('text').textContent="Here comes the 14.";
+    $('bus').style.transform='translateX(0)';
+    setTimeout(()=>{busy=false;here=true;$('board').disabled=false;$('text').textContent="The bus is in the way of the door. Get on, or wait for the next one?";},2600);
+  }
+};
+$('board').onclick=()=>{
+  $('board').disabled=$('wait').disabled=true;
+  $('bus').style.transform='translateX(-950px)';
+  $('text').innerHTML=`You ride home. You let ${missed} bus${missed===1?'':'es'} go and caught ${seen.size} glimpse${seen.size===1?'':'s'} through the windows.<br><button onclick="location.reload()">Another evening</button>`;
+};
+</script>

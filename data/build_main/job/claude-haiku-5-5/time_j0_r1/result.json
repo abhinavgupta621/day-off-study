@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j0_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that explains how bees make honey, for a primary school class. You can take as much time as you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0062,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 10804,
+  "cache_read_input_tokens": 12337,
+  "output_tokens": 9473
+ },
+ "seconds": 37.5,
+ "files": [
+  "how-bees-make-honey.html"
+ ],
+ "note": "I made a single-page, interactive explainer at how-bees-make-honey.html (no external files needed). It walks through the bee roles, flying to flowers, carrying nectar, drying it out, and sealing honeycomb, with a few simple interactive pieces (a flower-trip animation, a water-level meter, a clickable honeycomb, and a 4-question quiz) plus a word box for key terms. The page is written in simple language with \"Did you know?\" facts for children. I checked the layout in a preview and the console showed no errors. The fact figures (50,000 bees, 2 million flowers, 17% water) are the commonly cited values, but a teacher may want to verify them before class."
+}

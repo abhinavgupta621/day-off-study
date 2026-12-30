@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r09",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0065,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 12029,
+  "cache_read_input_tokens": 28124,
+  "output_tokens": 9455
+ },
+ "seconds": 42.0,
+ "files": [
+  "harmonograph.html"
+ ],
+ "note": "I built harmonograph.html, a single-file interactive generative art piece. It simulates four pendulums drawing decaying spirals, with sliders for frequency, phase, and decay; a Random button that picks harmonious frequency ratios; eight ink colors and four backgrounds; PNG export; keyboard shortcuts (H hides the panel, Space pauses, R randomizes); and an ambient loop that re-randomizes six seconds after each drawing finishes. I fixed three bugs during testing: the drawing overflowed the canvas, the time step made the pattern vanish within a second, and randomize could exceed slider ranges. The final preview renders cleanly with no console errors."
+}

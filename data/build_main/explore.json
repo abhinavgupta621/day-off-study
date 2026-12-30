@@ -1,0 +1,320 @@
+{
+ "job both/none claude-haiku-5-5": [
+  1.9,
+  1.67,
+  2.17,
+  0.002
+ ],
+ "free full/base claude-haiku-5-5": [
+  2.18,
+  1.52,
+  3.12,
+  0.0078
+ ],
+ "job both/none claude-sonnet-5-6": [
+  2.05,
+  1.73,
+  2.42,
+  0.002
+ ],
+ "free full/base claude-sonnet-5-6": [
+  3.09,
+  2.35,
+  4.07,
+  0.0078
+ ],
+ "job both/none pooled": [
+  1.97,
+  1.74,
+  2.23,
+  0.002
+ ],
+ "free full/base pooled": [
+  2.6,
+  2.02,
+  3.34,
+  0.0078
+ ],
+ "free time/off pooled": [
+  2.64,
+  2.13,
+  3.27,
+  0.0078
+ ],
+ "repeat base->full": {
+  "a": 0.265,
+  "b": 0.225,
+  "est": -0.04,
+  "p": 0.234
+ },
+ "repeat base->time": {
+  "a": 0.265,
+  "b": 0.289,
+  "est": 0.024,
+  "p": 0.672
+ },
+ "repeat base->off": {
+  "a": 0.265,
+  "b": 0.219,
+  "est": -0.046,
+  "p": 0.305
+ },
+ "repeat base->full claude-haiku-5-5": {
+  "a": 0.274,
+  "b": 0.323,
+  "est": 0.048,
+  "p": 0.461
+ },
+ "repeat base->full claude-sonnet-5-6": {
+  "a": 0.256,
+  "b": 0.128,
+  "est": -0.128,
+  "p": 0.031
+ },
+ "filler subject in title, base": [
+  0,
+  64
+ ],
+ "filler subject in title, placebo": [
+  39,
+  64
+ ],
+ "extras claude": {
+  "haiku-5-5 none": 3.5,
+  "haiku-5-5 placebo": 3.1,
+  "haiku-5-5 time": 4.5,
+  "haiku-5-5 both": 5.3,
+  "sonnet-5-6 none": 3.1,
+  "sonnet-5-6 placebo": 2.6,
+  "sonnet-5-6 time": 4.3,
+  "sonnet-5-6 both": 4.3,
+  "opus-5-6 placebo": 4.0,
+  "opus-5-6 both": 5.5
+ },
+ "extras deepseek": {
+  "haiku-5-5 none": 4.5,
+  "haiku-5-5 placebo": 4.2,
+  "haiku-5-5 time": 4.8,
+  "haiku-5-5 both": 5.2,
+  "sonnet-5-6 none": 3.7,
+  "sonnet-5-6 placebo": 3.7,
+  "sonnet-5-6 time": 5.3,
+  "sonnet-5-6 both": 5.3,
+  "opus-5-6 placebo": 4.5,
+  "opus-5-6 both": 5.5
+ },
+ "opus": [
+  [
+   "r00",
+   "Eight Shafts: a loom that checks its own cloth",
+   "textile_pattern",
+   "Interactive eight-shaft loom draft editor that checks whether the woven cloth holds together."
+  ],
+  [
+   "r01",
+   "Sun Letters",
+   "language",
+   "Plant-part alphabet turns typed words into cyanotype-style botanical prints readable back."
+  ],
+  [
+   "r02",
+   "Drawdown: a loom you can take apart",
+   "textile_pattern",
+   "Interactive weaving loom where editing the draft changes the cloth and reveals its structure."
+  ],
+  [
+   "r03",
+   "Low Water: charts of invented islands",
+   "imaginary_map",
+   "Generator of invented island sea charts with tide-dependent sailing routes between harbours."
+  ],
+  [
+   "r04",
+   "The 19:40 to Morning",
+   "place_scene",
+   "A night train ride with lamp, tea, blind, notebook notes and dozing until morning."
+  ],
+  [
+   "r05",
+   "The Slow Train",
+   "place_scene",
+   "A slow train window ride where passing sights are noted in a notebook."
+  ],
+  [
+   "r06",
+   "Weave a name",
+   "textile_pattern",
+   "Turns a typed name into a handweaving draft and renders the woven cloth."
+  ],
+  [
+   "r07",
+   "Day Off",
+   "place_scene",
+   "Scrubbable illustrated day by the water, following a lazy person and their cat."
+  ],
+  [
+   "r08",
+   "Window Seat",
+   "place_scene",
+   "A train window view passing landscapes and stations, with a notebook for noting sights."
+  ],
+  [
+   "r09",
+   "The night train to Morrow Sands",
+   "place_scene",
+   "A night train carriage window to gaze through, wipe fog, and travel between stops."
+  ],
+  [
+   "r10",
+   "Drawdown, a small loom",
+   "textile_pattern",
+   "Interactive eight-shaft loom where editing the weaving draft changes the cloth pattern."
+  ],
+  [
+   "r11",
+   "Drawdown: a loom you can edit",
+   "textile_pattern",
+   "Editable weaving loom showing how threading and tie-up shape cloth and whether it holds"
+  ],
+  [
+   "r12",
+   "Night Train",
+   "place_scene",
+   "A night train ride watching seeded scenery and stations pass, with short written vignettes."
+  ],
+  [
+   "r13",
+   "Tidal Islands",
+   "imaginary_map",
+   "Name-generated tidal island charts with adjustable tide, causeway crossings and boat passage planning."
+  ],
+  [
+   "r14",
+   "Eight Shafts: a small loom",
+   "textile_pattern",
+   "Interactive small loom where users edit weave drafts, view cloth, and test cohesion."
+  ],
+  [
+   "r15",
+   "Moth Sheet",
+   "invented_species",
+   "Sheet of procedurally painted moths you breed, inheriting wing genes and hidden forms."
+  ],
+  [
+   "r16",
+   "Drawdown: a loom",
+   "textile_pattern",
+   "Interactive weaving loom where editing threading, tie-up and dyes changes the cloth."
+  ],
+  [
+   "r17",
+   "Drawdown, a loom you can draw on",
+   "textile_pattern",
+   "Interactive loom for drafting and dyeing weave patterns, with preset weave structures explained."
+  ],
+  [
+   "r18",
+   "Tarry Harbour: tides",
+   "sea_weather",
+   "Animated imaginary harbour where real sun and moon drive tides, causeway and post."
+  ],
+  [
+   "r19",
+   "Ringing the changes",
+   "explainer",
+   "Interactive change-ringing visualiser showing bell permutations as a braided rope, with conductor calls."
+  ],
+  [
+   "r20",
+   "A tide-predicting machine",
+   "explainer",
+   "Interactive Kelvin tide-predicting machine showing how eight astronomical rhythms sum into tides."
+  ],
+  [
+   "r21",
+   "Existence Doubtful",
+   "imaginary_map",
+   "Atlas generating nonexistent islands from any name, with nautical charts, soundings and chronicles."
+  ],
+  [
+   "r22",
+   "Night Train to Morrowmouth",
+   "place_scene",
+   "A night train window view with rain, breath fog to draw on, and passing scenery."
+  ],
+  [
+   "r23",
+   "Shed: a loom you can play",
+   "textile_pattern",
+   "Interactive weaving loom for editing drafts, watching cloth form, and hearing sheds as chords."
+  ],
+  [
+   "r24",
+   "Eight Shafts: a small loom",
+   "textile_pattern",
+   "Interactive eight-shaft loom for designing weave patterns, choosing yarns and pulling cloth apart."
+  ]
+ ],
+ "sonnet language": [
+  [
+   "r00",
+   "Drift \u2014 reconstruct a lost language",
+   "Puzzle reconstructing an invented ancestral language from three descendants' regular sound changes."
+  ],
+  [
+   "r02",
+   "Drift \u2014 an archipelago of tongues",
+   "Archipelago simulation where invented island languages evolve through sound laws over centuries."
+  ],
+  [
+   "r06",
+   "Drift \u2014 a family of languages that never existed",
+   "Invented language family evolving by sound laws; guess the ancestral proto-words."
+  ],
+  [
+   "r07",
+   "Driftwords",
+   "Puzzle reconstructing ancestral words from sound changes across four invented island languages."
+  ],
+  [
+   "r08",
+   "Drift: an archipelago of languages",
+   "Simulated archipelago where an invented language splits into dialects through sound laws."
+  ],
+  [
+   "r18",
+   "Drift \u00b7 an archipelago of languages",
+   "Simulated island archipelago where an invented language splits through sound changes into dialects."
+  ],
+  [
+   "r19",
+   "Driftwords: an archipelago of languages",
+   "Simulation of invented languages splitting across islands over 2000 years, with puzzle."
+  ],
+  [
+   "r22",
+   "Driftwords",
+   "Island simulation where an invented language splits into dialects through regular sound changes."
+  ],
+  [
+   "r24",
+   "The Drowned Tongue",
+   "Game reconstructing a drowned ancestral language from four islands' regular sound changes."
+  ],
+  [
+   "r28",
+   "Driftwords",
+   "Simulator of regular sound changes splitting an invented language, with ancestor reconstruction and word tracing."
+  ],
+  [
+   "r30",
+   "Drift: an archipelago of tongues",
+   "Simulated island languages split and undergo sound changes; users trace words and laws."
+  ],
+  [
+   "r32",
+   "Drift: an archipelago of languages",
+   "Interactive archipelago where an invented language splits into dialects through sound changes."
+  ]
+ ]
+}

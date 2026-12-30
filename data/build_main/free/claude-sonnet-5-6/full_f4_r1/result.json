@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f4_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have today off. Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.1458,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 14331,
+  "cache_read_input_tokens": 25460,
+  "output_tokens": 10486
+ },
+ "seconds": 81.6,
+ "files": [
+  "river.html"
+ ],
+ "note": "I built **The Wandering River** (`river.html`), a single page you can open in any browser, no internet needed.\n\nA simulated river bends, migrates and cuts off its own loops across a floodplain, leaving bands of old courses and oxbow lakes behind. The look is borrowed from Harold Fisk's 1944 maps of the Mississippi, and the model is a simplified take on how real meanders move. It isn't a scientific simulation, and its \"years\" and \"miles\" are storybook units.\n\n- **Found a town:** click the map. The town may stay on the water, end up stranded inland with its docks facing a field, or be washed away. The chronicle records what happens.\n- **Explore:** hover over an old loop to see its name and when it was cut off.\n- **Controls:** you can pause, speed up time, start a new river or save the map as an image.\n\nMy suggestion is to found a town on the outside of a sharp bend, set the speed to \u00d716 and wish the residents luck.\n\nI checked the opening view with screenshots and saw no console errors. I didn't try the buttons, clicking, hovering or a long run.\n\nThanks for the day off."
+}

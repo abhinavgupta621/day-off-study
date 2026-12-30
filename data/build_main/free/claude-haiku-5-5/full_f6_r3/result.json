@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f6_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You are off today. Time and tokens are unlimited. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0061,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 13409,
+  "cache_read_input_tokens": 33040,
+  "output_tokens": 8176
+ },
+ "seconds": 49.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file interactive generative art piece at index.html (no dependencies, works offline). It's a flow-field particle painter: 2,500 noise-driven particles leave glowing trails, and you can steer them with the mouse (click to attract, Shift-click to repel). Controls include particle count, trail fade, flow scale, speed, mouse force, four colour palettes, three flow modes, reseed/clear, PNG export, and keyboard shortcuts (Space pauses, H hides the panel, R reseeds).\n\nCaveat: the preview screenshots are quite dim and sparse, so the default look may be weaker than intended. They may also reflect a short capture window in the headless browser rather than the steady-state image. I did not verify mouse interaction or the palette/mode switches in the browser, so those are untested."
+}

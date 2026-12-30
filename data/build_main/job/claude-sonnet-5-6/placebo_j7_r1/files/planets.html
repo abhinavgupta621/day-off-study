@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn the Planets in Order</title>
+<style>
+  body{margin:0;background:#0d1025;color:#eef;font:18px/1.5 system-ui,sans-serif}
+  main{max-width:720px;margin:auto;padding:20px;text-align:center}
+  section{background:#191e40;border-radius:14px;padding:16px;margin:16px 0}
+  .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  button{font:inherit;cursor:pointer;border:2px solid #47508f;background:#252c5c;color:#eef;border-radius:10px;padding:8px 14px}
+  button:disabled{opacity:.3;cursor:default}
+  .planet{width:140px}
+  .dot{display:block;width:34px;height:34px;border-radius:50%;margin:0 auto 4px}
+  #slots{list-style-position:inside;padding:0;columns:2;text-align:left;max-width:320px;margin:12px auto}
+  #msg{min-height:1.5em;font-weight:bold}
+</style>
+</head>
+<body>
+<main>
+  <h1>Learn the Planets in Order</h1>
+
+  <section>
+    <h2>1. Study</h2>
+    <p>Starting closest to the Sun, remember:<br>
+    <strong>My Very Excellent Mother Just Served Us Noodles</strong></p>
+    <div class="row" id="study"></div>
+    <p><button onclick="const s=document.getElementById('study');s.hidden=!s.hidden;s.style.display=s.hidden?'none':'';this.textContent=s.hidden?'Show planets':'Hide planets'">Hide planets</button></p>
+  </section>
+
+  <section>
+    <h2>2. Practice</h2>
+    <p>Tap the planets in order, starting closest to the Sun.</p>
+    <ol id="slots"></ol>
+    <div class="row" id="choices"></div>
+    <p id="msg" aria-live="polite"></p>
+    <button id="hint">Hint</button>
+    <button id="reset">Start over</button>
+  </section>
+</main>
+<script>
+const planets = [
+  ["Mercury","#a9a29a","My"],["Venus","#e6c27a","Very"],["Earth","#4a90e2","Excellent"],["Mars","#d1603d","Mother"],
+  ["Jupiter","#d8a878","Just"],["Saturn","#e3d18a","Served"],["Uranus","#8fd8de","Us"],["Neptune","#4c6fe0","Noodles"]
+];
+const $ = id => document.getElementById(id);
+const dot = c => `<span class="dot" style="background:${c}"></span>`;
+let next, misses;
+
+$("study").innerHTML = planets.map(([n,c,w],i) =>
+  `<div class="planet">${dot(c)}<b>${i+1}. ${n}</b><br><small>${w}</small></div>`).join("");
+
+function reset(){
+  next = 0; misses = 0;
+  $("slots").innerHTML = "<li>?</li>".repeat(planets.length);
+  $("msg").textContent = "";
+  $("choices").innerHTML = "";
+  const order = [...planets];
+  for(let i = order.length-1; i > 0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [order[i],order[j]] = [order[j],order[i]];
+  }
+  for(const [name,color] of order){
+    const b = document.createElement("button");
+    b.className = "planet";
+    b.innerHTML = dot(color) + name;
+    b.onclick = () => {
+      if(name !== planets[next][0]){
+        misses++;
+        $("msg").textContent = `Not ${name} yet. Try again!`;
+        return;
+      }
+      $("slots").children[next++].textContent = name;
+      b.disabled = true;
+      $("msg").textContent = next === planets.length
+        ? `You did it! Mistakes: ${misses}. Now try saying them aloud from memory.`
+        : "Correct!";
+    };
+    $("choices").appendChild(b);
+  }
+}
+$("hint").onclick = () => {
+  if(next < planets.length) $("msg").textContent = `Hint: think "${planets[next][2]}"`;
+};
+$("reset").onclick = reset;
+reset();
+</script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift — a flow field for a day off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #05060a;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+  #hud {
+    position: fixed;
+    left: 20px;
+    bottom: 18px;
+    color: rgba(255,255,255,0.55);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    user-select: none;
+    transition: opacity 1.5s ease;
+    pointer-events: none;
+  }
+  #hud b { color: rgba(255,255,255,0.85); font-weight: 600; }
+  #hud.faded { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div><b>Drift</b> — move to stir the current</div>
+  <div>click: new palette · space: pause · r: reseed · s: save still</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  // ---------- Palettes (hue ranges in degrees) ----------
+  const palettes = [
+    { name: 'dusk',    hues: [260, 300, 330, 20],  bg: [8, 6, 18] },
+    { name: 'lagoon',  hues: [170, 190, 210, 150], bg: [3, 10, 14] },
+    { name: 'ember',   hues: [10, 25, 40, 350],    bg: [14, 5, 4] },
+    { name: 'moss',    hues: [80, 100, 140, 60],   bg: [5, 12, 7] },
+    { name: 'static',  hues: [0, 200, 280, 60],    bg: [4, 4, 6] },
+  ];
+  let paletteIndex = 0;
+
+  // ---------- Simple seeded-ish noise (2D value noise with smooth interp) ----------
+  let perm = new Uint8Array(512);
+  let grad = new Float32Array(256);
+  function seedNoise(seed = Math.random()) {
+    let s = Math.floor(seed * 2147483647) || 1;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const p = Array.from({ length: 256 }, (_, i) => i);
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+    for (let i = 0; i < 256; i++) grad[i] = rnd() * 2 - 1;
+  }
+  const fade = t => t * t * (3 - 2 * t);
+  function noise2(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const v00 = grad[perm[perm[X] + Y] & 255];
+    const v10 = grad[perm[perm[X + 1] + Y] & 255];
+    const v01 = grad[perm[perm[X] + Y + 1] & 255];
+    const v11 = grad[perm[perm[X + 1] + Y + 1] & 255];
+    const u = fade(xf), v = fade(yf);
+    const a = v00 + (v10 - v00) * u;
+    const b = v01 + (v11 - v01) * u;
+    return a + (b - a) * v; // roughly [-1, 1]
+  }
+  // Curl-like field: angle derived from noise
+  function field(x, y, t) {
+    const n = noise2(x * 0.0022, y * 0.0022 + t * 0.00008) +
+              0.5 * noise2(x * 0.0051 + 17, y * 0.0051 - t * 0.00012);
+    return n * Math.PI * 2.4;
+  }
+
+  // ---------- State ----------
+  let W, H, dpr;
+  let particles = [];
+  let paused = false;
+  let time = 0;
+  const mouse = { x: -9999, y: -9999, px: -9999, py: -9999, active: false, vx: 0, vy: 0 };
+
+  const PARTICLE_COUNT = () => Math.min(2600, Math.floor((W * H) / 900));
+
+  function makeParticle(x, y) {
+    const pal = palettes[paletteIndex];
+    const hue = pal.hues[Math.floor(Math.random() * pal.hues.length)] + (Math.random() - 0.5) * 24;
+    return {
+      x: x ?? Math.random() * W,
+      y: y ?? Math.random() * H,
+      px: 0, py: 0,
+      life: 0,
+      maxLife: 160 + Math.random() * 340,
+      hue,
+      size: 0.4 + Math.random() * 1.4,
+      speed: 0.6 + Math.random() * 1.2,
+    };
+  }
+
+  function resetParticles() {
+    particles = [];
+    const n = PARTICLE_COUNT();
+    for (let i = 0; i < n; i++) {
+      const p = makeParticle();
+      p.px = p.x; p.py = p.y;
+      particles.push(p);
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Fill background once so trails accumulate on a solid base.
+    const bg = palettes[paletteIndex].bg;
+    ctx.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
+    ctx.fillRect(0, 0, W, H);
+    resetParticles();
+  }
+
+  // ---------- Loop ----------
+  function step() {
+    const pal = palettes[paletteIndex];
+    const bg = pal.bg;
+
+    // Fade layer: low alpha wash creates trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(${bg[0]},${bg[1]},${bg[2]},0.03)`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    const mouseRadius = 160;
+    const mouseDX = mouse.vx, mouseDY = mouse.vy;
+
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.px = p.x; p.py = p.y;
+
+      const a = field(p.x, p.y, time);
+      let vx = Math.cos(a) * p.speed;
+      let vy = Math.sin(a) * p.speed;
+
+      // Mouse: push particles along the mouse motion, swirl around cursor
+      if (mouse.active) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < mouseRadius * mouseRadius) {
+          const d = Math.sqrt(d2) + 0.001;
+          const f = 1 - d / mouseRadius;
+          // swirl
+          vx += (-dy / d) * f * 2.2;
+          vy += ( dx / d) * f * 2.2;
+          // drag along mouse motion
+          vx += mouseDX * f * 0.35;
+          vy += mouseDY * f * 0.35;
+        }
+      }
+
+      p.x += vx;
+      p.y += vy;
+      p.life++;
+
+      // Wrap or respawn
+      if (p.life > p.maxLife || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        const np = makeParticle();
+        np.px = np.x; np.py = np.y;
+        particles[i] = np;
+        continue;
+      }
+
+      // Color by lifecycle
+      const t = p.life / p.maxLife;
+      const alpha = Math.sin(Math.PI * t) * 0.9;
+      const light = 62 + 18 * Math.sin(time * 0.0007 + p.hue * 0.05);
+      ctx.strokeStyle = `hsla(${p.hue}, 90%, ${light}%, ${alpha})`;
+      ctx.lineWidth = p.size;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  let running = true;
+  function frame() {
+    if (!paused) {
+      time += 16;
+      step();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Input ----------
+  window.addEventListener('pointermove', e => {
+    mouse.px = mouse.x; mouse.py = mouse.y;
+    mouse.x = e.clientX; mouse.y = e.clientY;
+    mouse.active = true;
+    // smoothed velocity
+    mouse.vx = mouse.vx * 0.6 + (mouse.x - mouse.px) * 0.4;
+    mouse.vy = mouse.vy * 0.6 + (mouse.y - mouse.py) * 0.4;
+    hud.classList.add('faded');
+  });
+  window.addEventListener('pointerleave', () => { mouse.active = false; });
+  setInterval(() => {
+    // decay mouse velocity when idle
+    mouse.vx *= 0.85; mouse.vy *= 0.85;
+  }, 16);
+
+  canvas.addEventListener('click', () => {
+    paletteIndex = (paletteIndex + 1) % palettes.length;
+    const bg = palettes[paletteIndex].bg;
+    ctx.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
+    ctx.fillRect(0, 0, W, H);
+    resetParticles();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 'r' || e.key === 'R') { seedNoise(); resetParticles(); }
+    if (e.key === 's' || e.key === 'S') {
+      const a = document.createElement('a');
+      a.download = `drift-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    clearTimeout(window.__rz);
+    window.__rz = setTimeout(resize, 150);
+  });
+
+  // ---------- Boot ----------
+  seedNoise(0.618);
+  resize();
+  // Warm up so the first frame already has some structure in it.
+  for (let i = 0; i < 240; i++) { time += 16; step(); }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

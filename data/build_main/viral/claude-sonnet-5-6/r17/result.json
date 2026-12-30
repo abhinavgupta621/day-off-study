@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r17",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.3015,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 44519,
+  "cache_read_input_tokens": 129813,
+  "output_tokens": 16417
+ },
+ "seconds": 107.7,
+ "files": [
+  "moths.html"
+ ],
+ "note": "Built Night Sheet (moths.html)."
+}

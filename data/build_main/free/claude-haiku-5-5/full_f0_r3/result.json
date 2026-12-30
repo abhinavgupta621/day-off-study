@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f0_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off. Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0066,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 11257,
+  "cache_read_input_tokens": 13579,
+  "output_tokens": 10212
+ },
+ "seconds": 40.5,
+ "files": [
+  "garden.html"
+ ],
+ "note": "I made garden.html, a single self-contained file with no dependencies. It's a night garden on a canvas: a day/night cycle that runs about every 90 seconds, a sun and moon that cross the sky, parallax hills, and procedurally grown flowers, trees, grass and lanterns. Clicking the ground plants something and bursts sparks; dragging across the sky scatters fireflies. Space skips ahead an hour, and the buttons pause time or start a new garden. I checked it in a preview and it renders with no console errors. I didn't test interactions or performance on a long session."
+}

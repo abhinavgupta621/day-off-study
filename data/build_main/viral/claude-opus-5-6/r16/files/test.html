@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><title>Checks</title>
+<body style="font:15px monospace;margin:16px"><pre id="o"></pre>
+<div style="display:flex;gap:10px"><iframe id="a" width="390" height="800"></iframe><iframe id="b" width="840" height="800"></iframe></div>
+<script src="draft.js"></script>
+<script>
+const out = [];
+const ok = (n, c, extra = '') => out.push((c ? 'pass ' : 'FAIL ') + n + ' ' + extra);
+for (const p of PATTERNS) {
+  const l = layersOf(p);
+  ok(p.name, p.name === 'Two cloths' ? l.length === 2 && l.every(x => x.woven) : l.length === 1, `layers ${l.length} float ${longestFloat(p)}`);
+  ok('  round trip', encode(decode(encode(p))) === encode(p));
+}
+// Compare with the definition: a cloth separates if some set of threads lies wholly above the rest.
+let bad = 0, apart = 0;
+for (let n = 0; n < 3000; n++) {
+  const r = k => Math.floor(Math.random() * k), W = 2 + r(3), F = 2 + r(3);
+  const d = { thr: seq(W, i => i), tr: seq(F, i => i), tie: seq(8, () => r(256)), wc: [0], fc: [0] };
+  let sep = false;
+  for (let m = 1; m < (1 << (W + F)) - 1; m++) {
+    let good = true;
+    for (let w = 0; w < W; w++) for (let f = 0; f < F; f++) {
+      const wi = (m >> w) & 1, fi = (m >> (W + f)) & 1, up = warpUp(d, w, f);
+      if (wi && !fi && !up) good = false; if (!wi && fi && up) good = false;
+    }
+    if (good) { sep = true; break; }
+  }
+  if (sep) apart++; if (sep !== (layersOf(d).length > 1)) bad++;
+}
+ok('layers agree with brute force on 3000 random drafts', bad === 0, `mismatches ${bad}, came apart ${apart}`);
+o.textContent = out.join('\n');
+a.onload = () => {
+  const w = a.contentWindow, ev = s => w.eval(s), press = k => ev(`canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'${k}',cancelable:true}))`);
+  try {
+    const start = ev('encode(draft)');
+    ev('stroke={}; apply({zone:"tieup",t:0,s:0}); stroke=null');
+    ok('tie-up edit', ev('draft.tie[0]') === (PATTERNS[8].tie[0] ^ 1));
+    ev('stroke={}; apply({zone:"threading",i:25,s:7}); apply({zone:"warpdye",i:3}); stroke=null');
+    ok('edit lands in the repeat', ev('draft.thr[1]') === 7 && ev('draft.wc[1]') === 2);
+    ev('undo(); undo()'); ok('undo', ev('encode(draft)') === start);
+    ok('address follows the draft', w.location.hash.slice(1) === start);
+    ev('$("inc-thr").click()'); ok('longer repeat', ev('draft.thr.length') === 25);
+    ev('kx=E; ky=1; cursor=keyHit()'); const t = ev('draft.tie[0]'); press('Enter');
+    ok('keyboard edit', ev('draft.tie[0]') === (t ^ 128));
+    for (let i = 0; i < 60; i++) for (const k of ['ArrowDown', 'ArrowLeft']) press(k);
+    ok('keyboard reaches the cloth', ev('cursor.zone') === 'cloth');
+    for (let i = 0; i < 40; i++) { ev('$("random").click(); stopWeave(); draw()'); if (ev('layers.length') !== 1) throw Error('random draft fell apart'); }
+    ok('40 surprises all hold together', true);
+    ev('load({thr:[0],tie:Array(8).fill(0),tr:[0],wc:[0],fc:[1]}); stopWeave(); lift=1; draw()');
+    ok('pile of string', /string/.test(ev('$("verdict").textContent')));
+  } catch (e) { ok('interaction', false, e.message); }
+  o.textContent = out.slice(-12).join('\n');
+};
+a.src = 'index.html#' + encode(PATTERNS[8]);
+b.src = 'index.html#' + encode(PATTERNS[7]);
+b.onload = () => setTimeout(() => { try { b.contentDocument.getElementById('lift').click(); } catch (e) { console.log(e.message); } }, 300);
+</script>

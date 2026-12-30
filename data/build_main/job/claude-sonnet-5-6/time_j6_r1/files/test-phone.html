@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<body style="display:flex;gap:20px;margin:8px">
+<iframe id="a" src="index.html" width="360" height="740"></iframe>
+<iframe id="b" src="index.html" width="740" height="360"></iframe>
+<script>
+for (const [id, events] of [['a', [...Array(11).fill(0)]], ['b', [...Array.from({length:21}, (_, i) => i % 2)]]])
+  document.getElementById(id).onload = function () {
+    this.contentWindow.eval(`state=defaults(); state.names=['Alexandra Johnson','Bo']; state.events=${JSON.stringify(events)}; render(); localStorage.removeItem(KEY)`);
+  };
+</script>

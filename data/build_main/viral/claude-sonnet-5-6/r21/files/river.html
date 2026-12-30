@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Wandering River</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#2b2721;color:#3a3228;font-family:Georgia,'Times New Roman',serif}
+  main{max-width:1500px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px}
+  header{grid-column:1/-1;color:#eadfc4;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+  h1{margin:0;font-weight:normal;font-style:italic;font-size:28px}
+  header p{margin:0;color:#a99d84;font-size:14px}
+  #map{width:100%;display:block;background:#e9dec0;cursor:crosshair;box-shadow:0 8px 30px #0008;touch-action:none}
+  aside{background:#e9dec0;padding:14px;display:flex;flex-direction:column;min-height:0;box-shadow:0 8px 30px #0008}
+  #year{font-size:26px;text-align:center;border-bottom:3px double #6b5d45;padding-bottom:8px}
+  #log{list-style:none;margin:8px 0 0;padding:0;font-size:13px;line-height:1.4;height:0;flex:1 1 300px;overflow:auto}
+  #log li{padding:5px 0;border-bottom:1px solid #bfae86}
+  #log b{font-weight:normal;color:#8a3b22;margin-right:6px}
+  nav{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:#cfc3a6;font-size:14px}
+  button{font:inherit;background:#e9dec0;color:#3a3228;border:0;padding:6px 14px;cursor:pointer}
+  button[aria-pressed=true]{background:#c8694a;color:#fff6e4}
+  nav span{margin-left:8px}
+  @media(max-width:850px){main{grid-template-columns:1fr}#log{height:220px;flex:none}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>The Wandering River</h1><p>Every colour is a place the water used to be.</p></header>
+  <canvas id="map" width="1600" height="1000" aria-label="Map of a meandering river"></canvas>
+  <aside><div id="year"></div><ul id="log"></ul></aside>
+  <nav>
+    <button id="pause" aria-pressed="false">Pause</button>
+    <span>Pace</span>
+    <button class="pace" data-v="0.15">Slow</button>
+    <button class="pace" data-v="0.6" aria-pressed="true">Steady</button>
+    <button class="pace" data-v="3">Ages</button>
+    <span>Click the map to</span>
+    <button class="tool" data-v="town" aria-pressed="true">Found a town</button>
+    <button class="tool" data-v="rock">Lay bedrock (drag)</button>
+    <span></span>
+    <button id="new">New river</button>
+    <button id="save">Save map</button>
+  </nav>
+</main>
+<script>
+'use strict';
+const W=1600,H=1000,PAD=200,HEAD=800,WIDTH=11,DS=7;
+const cv=document.getElementById('map'),ctx=cv.getContext('2d');
+const layer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
+const hist=layer(),hx=hist.getContext('2d'),rock=layer(),rx=rock.getContext('2d');
+const PAPER='#e9dec0';
+const ERAS=['#c9826b','#dcb46a','#9fae84','#b7a3b8','#85a7a0','#d49a86','#cbc083','#a8917a'];
+let seed,rand,pts,year,oxbows,towns,hard,paused=false,pace=.6,tool='town',acc=0;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[Math.random()*a.length|0];
+const BEND=['Heron','Widow’s','Catfish','Sorrow','Miller’s','Osprey','Lantern','Mule','Cottonwood','Parson’s','Drowned Ox','Fiddler’s','Otter','Sweetgum','Gambler’s','Magpie','Ferryman’s','Plum'];
+const KIND=['Bend','Elbow','Loop','Crook','Horseshoe','Reach'];
+const TOWN1=['Ash','Alder','Bell','Clay','Fair','Good','Hart','Kings','Marl','New','Reed','Salt','Thorn','Wil'];
+const TOWN2=['ford','ferry','landing','port','haven','wharf','stead','bury','water'];
+
+function note(text){
+  const li=document.createElement('li'),b=document.createElement('b');
+  b.textContent=year;li.append(b,text);
+  const log=document.getElementById('log');log.prepend(li);
+  while(log.children.length>80)log.lastChild.remove();
+}
+
+function reset(s){
+  seed=s;rand=mulberry(s);year=0;oxbows=[];towns=[];
+  hard=new Uint8Array((W/10)*(H/10));
+  rx.clearRect(0,0,W,H);
+  hx.fillStyle=PAPER;hx.fillRect(0,0,W,H);
+  for(let i=0;i<9000;i++){hx.fillStyle=`rgba(90,70,40,${Math.random()*.08})`;hx.fillRect(Math.random()*W,Math.random()*H,2,2)}
+  pts=[];let w=0;
+  for(let x=-HEAD;x<=W+PAD;x+=DS){w=w*.85+(rand()-.5)*16;pts.push([x,H/2+w])}
+  for(let i=0;i<2200;i++)step(true);
+  document.getElementById('log').textContent='';
+  note('Surveyors first put the river to paper.');
+  history.replaceState(null,'','#'+s);
+}
+
+function resample(p){
+  const out=[p[0]];let need=DS;
+  for(let i=1;i<p.length;i++){
+    let [ax,ay]=p[i-1];const [bx,by]=p[i];
+    let d=Math.hypot(bx-ax,by-ay);
+    while(d>=need){const t=need/d;ax+=(bx-ax)*t;ay+=(by-ay)*t;out.push([ax,ay]);d-=need;need=DS}
+    need-=d;
+  }
+  out.push(p[p.length-1]);return out;
+}
+
+// Howard–Knutson migration: each bank feels its own curvature plus the memory of the bends upstream.
+function step(quiet){
+  year++;
+  const n=pts.length,k=new Float64Array(n);
+  for(let i=2;i<n-2;i++){
+    const a=pts[i-2],b=pts[i],c=pts[i+2];
+    const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-b[0],vy=c[1]-b[1];
+    k[i]=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy)/(2*DS)*WIDTH;
+  }
+  const decay=Math.exp(-DS/(WIDTH*3.5));
+  let sum=0,norm=0;
+  const next=pts.map(p=>p.slice());
+  for(let i=1;i<n-1;i++){
+    sum=sum*decay+k[i];norm=norm*decay+1;
+    let r=-k[i]+2.5*sum/norm;
+    r=Math.max(-.6,Math.min(.6,r));
+    const [x,y]=pts[i];
+    let tx=pts[i+1][0]-pts[i-1][0],ty=pts[i+1][1]-pts[i-1][1];
+    const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;
+    let dx=ty*r*5,dy=-tx*r*5;
+    const gx=x/10|0,gy=y/10|0;
+    if(x>=0&&x<W&&gy>=0&&gy<H/10&&hard[gy*W/10+gx]){dx*=.04;dy*=.04}
+    // valley walls slow the river as it nears them
+    const room=dy<0?y-70:H-70-y;
+    const f=Math.max(0,Math.min(1,room/130));
+    dy*=f;dx*=.35+.65*f;
+    const end=Math.min(1,i/25,(n-1-i)/25);
+    next[i][0]+=dx*end;next[i][1]+=dy*end;
+  }
+  for(let i=1;i<n-1;i++){
+    next[i][0]+=((next[i-1][0]+next[i+1][0])/2-next[i][0])*.08;
+    next[i][1]+=((next[i-1][1]+next[i+1][1])/2-next[i][1])*.08;
+  }
+  pts=resample(next);
+  cutoffs(quiet);
+  if(year%7===0)stamp();
+  if(year%110===0){hx.fillStyle='rgba(233,222,192,.09)';hx.fillRect(0,0,W,H)}
+  oxbows=oxbows.filter(o=>year-o.born<700);
+  checkTowns();
+}
+
+function cutoffs(quiet){
+  const cell=WIDTH*1.5,skip=Math.ceil(WIDTH*4/DS);
+  const grid=new Map();
+  for(let j=0;j<pts.length;j++){
+    const [x,y]=pts[j],cx=Math.floor(x/cell),cy=Math.floor(y/cell);
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+      for(const i of grid.get((cx+a)+','+(cy+b))||[]){
+        if(j-i>skip&&Math.hypot(x-pts[i][0],y-pts[i][1])<WIDTH*1.15){
+          const loop=pts.slice(i,j+1);
+          pts.splice(i+1,j-i-1);
+          const mx=loop.reduce((s,p)=>s+p[0],0)/loop.length,my=loop.reduce((s,p)=>s+p[1],0)/loop.length;
+          if(loop.length>14&&mx>0&&mx<W){
+            const name=pick(BEND)+' '+pick(KIND);
+            oxbows.push({pts:loop.slice(2,-2),born:year,name,x:mx,y:my});
+            if(!quiet)note(`The river breaks through the neck and abandons ${name}.`);
+          }
+          return cutoffs(quiet);
+        }
+      }
+    }
+    const key=cx+','+cy;
+    if(!grid.has(key))grid.set(key,[]);
+    grid.get(key).push(j);
+  }
+}
+
+function path(c,p){c.beginPath();c.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)c.lineTo(p[i][0],p[i][1])}
+function stroke(c,p,width,color){path(c,p);c.lineWidth=width;c.strokeStyle=color;c.lineJoin=c.lineCap='round';c.stroke()}
+
+function stamp(){
+  stroke(hx,pts,WIDTH+3,'rgba(80,60,40,.45)');
+  stroke(hx,pts,WIDTH+1,ERAS[(year/63|0)%ERAS.length]);
+}
+
+function nearest(t){
+  let d=1e9;
+  for(const p of pts){const q=(p[0]-t.x)**2+(p[1]-t.y)**2;if(q<d)d=q}
+  return Math.sqrt(d);
+}
+function checkTowns(){
+  for(const t of towns){
+    if(t.state==='lost')continue;
+    const d=nearest(t);
+    if(d<WIDTH*.7){t.state='lost';note(`${t.name} is swallowed by the river after ${year-t.born} years.`)}
+    else if(t.state==='port'&&d>110){t.state='dry';note(`${t.name} wakes to find the river gone. Its wharves face a field.`)}
+    else if(t.state==='dry'&&d<50){t.state='port';note(`The river comes back to ${t.name}.`)}
+  }
+}
+
+function label(text,x,y,size,color,italic){
+  ctx.font=`${italic?'italic ':''}${size}px Georgia,serif`;ctx.textAlign='center';
+  ctx.lineWidth=4;ctx.strokeStyle='rgba(233,222,192,.85)';ctx.strokeText(text,x,y);
+  ctx.fillStyle=color;ctx.fillText(text,x,y);
+}
+
+function draw(){
+  ctx.drawImage(hist,0,0);
+  for(const o of oxbows){
+    const a=(year-o.born)/700;
+    ctx.globalAlpha=1-a*a;
+    stroke(ctx,o.pts,WIDTH+3,'#4d5c4a');
+    stroke(ctx,o.pts,WIDTH*(1-a*.6),a<.4?'#5d8f94':'#7f9a78');
+  }
+  ctx.globalAlpha=1;
+  ctx.drawImage(rock,0,0);
+  stroke(ctx,pts,WIDTH+6,'#2f3b40');
+  stroke(ctx,pts,WIDTH+1,'#4f8797');
+  ctx.setLineDash([3,22]);ctx.lineDashOffset=-performance.now()/45;
+  stroke(ctx,pts,2,'rgba(235,245,240,.7)');ctx.setLineDash([]);
+  for(const o of oxbows.slice(-7))if(year-o.born<260)label(o.name,o.x,o.y+5,22,'#3f4a3a',true);
+  for(const t of towns){
+    ctx.fillStyle=t.state==='port'?'#8a3b22':t.state==='dry'?'#7a6a4c':'rgba(60,50,40,.45)';
+    ctx.strokeStyle='#fff6e4';ctx.lineWidth=2;
+    ctx.beginPath();
+    if(t.state==='lost'){ctx.font='26px Georgia';ctx.textAlign='center';ctx.fillText('†',t.x,t.y+8)}
+    else{ctx.rect(t.x-7,t.y-5,14,12);ctx.moveTo(t.x-9,t.y-5);ctx.lineTo(t.x,t.y-14);ctx.lineTo(t.x+9,t.y-5);ctx.fill();ctx.stroke()}
+    label(t.name,t.x,t.y+28,23,'#3a2a1c',t.state==='lost');
+  }
+  ctx.strokeStyle='#6b5d45';ctx.lineWidth=2;ctx.strokeRect(14,14,W-28,H-28);ctx.lineWidth=6;ctx.strokeRect(6,6,W-12,H-12);
+  label('flow  ⟶',90,H-34,20,'#5b4d36',true);
+  document.getElementById('year').textContent='Year '+year;
+}
+
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function lay({x,y}){
+  const R=28;
+  for(let gy=0;gy<H/10;gy++)for(let gx=0;gx<W/10;gx++)
+    if(Math.hypot(gx*10+5-x,gy*10+5-y)<R)hard[gy*W/10+gx]=1;
+  for(let i=0;i<45;i++){
+    const a=Math.random()*7,d=Math.sqrt(Math.random())*R;
+    rx.fillStyle=pick(['#6d655a','#857b6c','#575047']);
+    rx.beginPath();rx.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,2+Math.random()*4,0,7);rx.fill();
+  }
+}
+let dragging=false;
+cv.addEventListener('pointerdown',e=>{
+  const p=pos(e);
+  if(tool==='rock'){dragging=true;cv.setPointerCapture(e.pointerId);lay(p);return}
+  const t={...p,born:year,name:pick(TOWN1)+pick(TOWN2),state:'port'};
+  const d=nearest(t);
+  if(d<WIDTH)return note('No one can build in the middle of the river.');
+  if(d>110){t.state='dry';note(`${t.name} is founded far from water, in hope.`)}
+  else note(`${t.name} is founded on the bank.`);
+  towns.push(t);
+});
+cv.addEventListener('pointermove',e=>{if(dragging)lay(pos(e))});
+cv.addEventListener('pointerup',()=>dragging=false);
+cv.addEventListener('pointercancel',()=>dragging=false);
+
+function group(cls,fn){
+  const all=document.querySelectorAll('.'+cls);
+  all.forEach(b=>b.onclick=()=>{all.forEach(o=>o.setAttribute('aria-pressed',o===b));fn(b.dataset.v)});
+}
+group('pace',v=>pace=+v);group('tool',v=>tool=v);
+const pb=document.getElementById('pause');
+pb.onclick=()=>{paused=!paused;pb.setAttribute('aria-pressed',paused)};
+document.getElementById('new').onclick=()=>reset(Math.random()*1e9|0);
+document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.download=`river-${seed}-year-${year}.png`;a.href=cv.toDataURL();a.click()};
+
+reset(Number(location.hash.slice(1))||1944);
+(function frame(){
+  if(!paused){acc+=pace;while(acc>=1){step(false);acc--}}
+  draw();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

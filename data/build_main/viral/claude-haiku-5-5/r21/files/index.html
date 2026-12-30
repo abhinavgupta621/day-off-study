@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Currents — a flow field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #07080c;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #cfd6e4;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px;
+    font-size: 12px; line-height: 1.5; opacity: 0.55;
+    user-select: none; pointer-events: none;
+  }
+  #hud b { color: #fff; font-weight: 600; }
+  #fade {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="fade"></div>
+<div id="hud">
+  <b>click</b> drop an attractor &nbsp;·&nbsp; <b>shift-click</b> repel &nbsp;·&nbsp; <b>space</b> new palette &nbsp;·&nbsp; <b>r</b> reset &nbsp;·&nbsp; <b>c</b> clear attractors
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // ---------- palettes (hue ranges in degrees) ----------
+  const palettes = [
+    { name: 'ember',   hues: [10, 45],   sat: 95, light: 66 },
+    { name: 'glacier', hues: [180, 215], sat: 90, light: 74 },
+    { name: 'aurora',  hues: [120, 290], sat: 90, light: 70 },
+    { name: 'dusk',    hues: [260, 330], sat: 85, light: 72 },
+    { name: 'gold',    hues: [36, 58],   sat: 100, light: 66 },
+  ];
+  let paletteIndex = 0;
+
+  // ---------- state ----------
+  let W, H, dpr;
+  let particles = [];
+  const attractors = []; // {x, y, s} s>0 attracts, s<0 repels
+  let t = 0;
+  const MAX_ATTRACTORS = 8;
+
+  const NOISE_SCALE = 0.0022;
+  const PARTICLE_COUNT_BASE = 7000;
+  const SPEED = 2.2;
+  const FADE = 0.045; // lower = longer trails
+
+  // ---------- tiny value-noise (seeded) ----------
+  const perm = new Uint8Array(512);
+  const grad = new Float32Array(256);
+  function seed(s) {
+    let r = s >>> 0;
+    const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < 256; i++) { perm[i] = i; grad[i] = rnd() * 2 - 1; }
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [perm[i], perm[j]] = [perm[j], perm[i]];
+    }
+    for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
+  }
+  const fade = (x) => x * x * x * (x * (x * 6 - 15) + 10);
+  const lerp = (a, b, x) => a + (b - a) * x;
+  function noise2(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const aa = grad[perm[perm[X] + Y] & 255];
+    const ba = grad[perm[perm[X + 1] + Y] & 255];
+    const ab = grad[perm[perm[X] + Y + 1] & 255];
+    const bb = grad[perm[perm[X + 1] + Y + 1] & 255];
+    const u = fade(xf), v = fade(yf);
+    return lerp(lerp(aa, ba, u), lerp(ab, bb, u), v);
+  }
+
+  // ---------- field ----------
+  function fieldAngle(x, y) {
+    // base swirl from layered noise, drifting over time
+    let a = noise2(x * NOISE_SCALE + t * 0.05, y * NOISE_SCALE - t * 0.03) * Math.PI * 2;
+    a += noise2(x * NOISE_SCALE * 2.7 - t * 0.08, y * NOISE_SCALE * 2.7) * Math.PI * 0.6;
+
+    // attractors / repellers pull the angle toward/away from them
+    for (const p of attractors) {
+      const dx = p.x - x, dy = p.y - y;
+      const d2 = dx * dx + dy * dy + 1;
+      const d = Math.sqrt(d2);
+      const influence = Math.exp(-d / (Math.min(W, H) * 0.35));
+      const target = Math.atan2(dy, dx) + (p.s < 0 ? Math.PI : 0);
+      // swirl: add a perpendicular component so orbits form
+      const swirl = Math.atan2(dx, -dy);
+      const mix = 0.5 + 0.35 * Math.sin(t * 0.7 + p.phase);
+      const want = lerpAngle(target, swirl, mix);
+      a = lerpAngle(a, want, influence * 0.9 * Math.min(1, Math.abs(p.s)));
+    }
+    return a;
+  }
+  function lerpAngle(a, b, k) {
+    let d = b - a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return a + d * k;
+  }
+
+  // ---------- particles ----------
+  function randomParticle() {
+    const pal = palettes[paletteIndex];
+    const h = lerp(pal.hues[0], pal.hues[1], Math.random());
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      life: 0,
+      maxLife: 180 + Math.random() * 320,
+      hue: h,
+      w: 0.4 + Math.random() * 1.2,
+    };
+  }
+  function resetParticles() {
+    const n = Math.round(PARTICLE_COUNT_BASE * Math.min(2, (W * H) / (1440 * 900)));
+    particles = Array.from({ length: n }, randomParticle);
+  }
+
+  // ---------- resize ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#07080c';
+    ctx.fillRect(0, 0, W, H);
+    resetParticles();
+  }
+
+  // ---------- input ----------
+  canvas.addEventListener('mousedown', (e) => {
+    const s = e.shiftKey || e.button === 2 ? -1 : 1;
+    attractors.push({ x: e.clientX, y: e.clientY, s: s * 1.0, phase: Math.random() * 6.28 });
+    if (attractors.length > MAX_ATTRACTORS) attractors.shift();
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      paletteIndex = (paletteIndex + 1) % palettes.length;
+      ctx.fillStyle = '#07080c';
+      ctx.fillRect(0, 0, W, H);
+    } else if (e.key === 'r' || e.key === 'R') {
+      seed((Math.random() * 1e9) | 0);
+      attractors.length = 0;
+      ctx.fillStyle = '#07080c';
+      ctx.fillRect(0, 0, W, H);
+      resetParticles();
+    } else if (e.key === 'c' || e.key === 'C') {
+      attractors.length = 0;
+    }
+  });
+  window.addEventListener('resize', resize);
+
+  // ---------- loop ----------
+  function frame(loop = true) {
+    t += 0.01;
+
+    // fade previous frame for trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(7, 8, 12, ${FADE})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'source-over';
+    for (const p of particles) {
+      const a = fieldAngle(p.x, p.y);
+      const px = p.x, py = p.y;
+      p.x += Math.cos(a) * SPEED;
+      p.y += Math.sin(a) * SPEED;
+      p.life++;
+
+      const k = p.life / p.maxLife;
+      const alpha = 0.7 + 0.3 * Math.sin(Math.PI * Math.min(1, k));
+
+      ctx.strokeStyle = `hsla(${p.hue.toFixed(1)}, ${palettes[paletteIndex].sat}%, ${palettes[paletteIndex].light}%, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = p.w * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.life >= p.maxLife || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        Object.assign(p, randomParticle());
+      }
+    }
+
+    // soft glow markers at attractors
+    ctx.globalCompositeOperation = 'source-over';
+    for (const p of attractors) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2 + p.phase);
+      const r = 10 + pulse * 6;
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+      const col = p.s > 0 ? '255,220,160' : '160,200,255';
+      g.addColorStop(0, `rgba(${col},${0.35 + pulse * 0.2})`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (loop) requestAnimationFrame(() => frame(true));
+  }
+
+  seed(20240601);
+  resize();
+  // warm-up: let the currents develop before the first visible frame
+  for (let i = 0; i < 240; i++) frame(false);
+  requestAnimationFrame(() => frame(true));
+
+})();
+</script>
+</body>
+</html>

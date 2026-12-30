@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How Bees Make Honey</title>
+  <style>
+    :root {
+      --honey: #f4b400;
+      --honey-light: #fff4cc;
+      --brown: #6b4a14;
+      --green: #4caf50;
+      --blue: #3a7bd5;
+      --bg: #fffdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Comic Sans MS", "Trebuchet MS", Arial, sans-serif;
+      font-size: 18px;
+      line-height: 1.6;
+      color: #333;
+      background: var(--bg);
+    }
+    header {
+      background: linear-gradient(135deg, var(--honey), #ffcc33);
+      color: var(--brown);
+      text-align: center;
+      padding: 40px 20px;
+      border-bottom: 6px solid var(--brown);
+    }
+    header h1 { margin: 0; font-size: 2.6em; }
+    header p { margin: 10px 0 0; font-size: 1.2em; }
+    main { max-width: 900px; margin: 0 auto; padding: 20px; }
+    section {
+      background: white;
+      border-radius: 16px;
+      padding: 24px 28px;
+      margin: 24px 0;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+    }
+    h2 { color: var(--brown); font-size: 1.9em; margin-top: 0; }
+    .steps { counter-reset: step; list-style: none; padding: 0; }
+    .steps li {
+      counter-increment: step;
+      position: relative;
+      padding: 14px 14px 14px 70px;
+      margin-bottom: 14px;
+      background: var(--honey-light);
+      border-radius: 12px;
+    }
+    .steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      line-height: 40px;
+      text-align: center;
+      border-radius: 50%;
+      background: var(--honey);
+      color: var(--brown);
+      font-weight: bold;
+      font-size: 1.2em;
+    }
+    .fact {
+      background: #e8f5e9;
+      border-left: 8px solid var(--green);
+      padding: 12px 18px;
+      border-radius: 8px;
+      margin: 16px 0;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+      background: var(--honey-light);
+    }
+    .card .icon { font-size: 3em; }
+    .card h3 { margin: 8px 0 4px; color: var(--brown); }
+    .card p { margin: 0; font-size: 0.95em; }
+    .diagram {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 1em;
+      text-align: center;
+    }
+    .diagram .box {
+      background: var(--honey);
+      color: var(--brown);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-weight: bold;
+      min-width: 130px;
+    }
+    .diagram .arrow { font-size: 1.8em; color: var(--brown); }
+    .water-bar {
+      display: flex;
+      height: 46px;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 12px 0;
+      font-weight: bold;
+      color: white;
+      text-align: center;
+    }
+    .water-bar div { display: flex; align-items: center; justify-content: center; }
+    .water-nectar { width: 75%; background: var(--blue); }
+    .water-honey { width: 25%; background: #d98c00; }
+    .quiz details {
+      background: #f1f8ff;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin: 12px 0;
+    }
+    .quiz summary { cursor: pointer; font-weight: bold; color: var(--blue); font-size: 1.1em; }
+    .quiz details p { margin: 10px 0 0; }
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: var(--brown);
+      background: var(--honey-light);
+      border-top: 4px solid var(--honey);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🐝 How Do Bees Make Honey? 🍯</h1>
+  <p>A step-by-step story from flower to jar</p>
+</header>
+
+<main>
+
+  <section>
+    <h2>Meet the Bee Team</h2>
+    <p>A honey bee colony (a group of bees living together in a hive) has three kinds of bees. Each one has an important job!</p>
+    <div class="cards">
+      <div class="card">
+        <div class="icon">👑</div>
+        <h3>The Queen</h3>
+        <p>The only bee that lays eggs. She keeps the colony growing.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🐝</div>
+        <h3>Worker Bees</h3>
+        <p>Female bees who do all the work: collecting, cleaning, building and guarding. Honey is made by these bees.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🐝‍🐝</div>
+        <h3>Drones</h3>
+        <p>Male bees. They do not collect nectar or make honey.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Step by Step: Making Honey</h2>
+    <ol class="steps">
+      <li><strong>Visit the flowers.</strong> Worker bees called <em>foragers</em> fly out to flowers and drink <strong>nectar</strong>, a sweet liquid made by plants. They use a long tongue called a <em>proboscis</em> like a straw.</li>
+      <li><strong>Store the nectar.</strong> The bee keeps the nectar in a special pouch inside her body called the <em>honey stomach</em>. This is separate from her food stomach.</li>
+      <li><strong>Add a special touch.</strong> While the bee carries the nectar, special juices called <em>enzymes</em> are mixed into it. These help change the nectar into honey.</li>
+      <li><strong>Pass it to the hive.</strong> Back at the hive, the forager gives the nectar to a house bee by mouth. The house bee chews it and passes it along to other bees.</li>
+      <li><strong>Remove the water.</strong> Nectar is mostly water. Bees spread it into the wax cells of the honeycomb and fan it with their wings. The air moving over it makes the water evaporate (disappear into the air).</li>
+      <li><strong>Seal the jar.</strong> When the honey is thick enough, the bees cover the cell with a thin layer of wax. This keeps the honey fresh so the colony can eat it later, even in winter!</li>
+    </ol>
+
+    <div class="fact">
+      <strong>Did you know?</strong> Honey is a bee's food store. Bees eat it all year round, especially in winter when there are no flowers.
+    </div>
+  </section>
+
+  <section>
+    <h2>Why Does Honey Need Less Water?</h2>
+    <p>Nectar and honey are both sweet, but they are not the same. Honey has much less water in it.</p>
+    <p><strong>Fresh nectar</strong> (about 70–80% water):</p>
+    <div class="water-bar">
+      <div class="water-nectar">Water ~75%</div>
+    </div>
+    <p><strong>Ripe honey</strong> (about 17–18% water):</p>
+    <div class="water-bar">
+      <div class="water-honey">Water ~18%</div>
+    </div>
+    <p>By fanning away the extra water, bees turn runny nectar into thick, sticky honey. Honey with so little water is very hard for germs to grow in, which is why honey lasts for a very long time!</p>
+  </section>
+
+  <section>
+    <h2>The Honey-Making Cycle</h2>
+    <p>Here is the journey in one picture:</p>
+    <div class="diagram">
+      <div class="box">🌸 Flower<br>(nectar)</div>
+      <div class="arrow">➡</div>
+      <div class="box">👅 Forager bee<br>(carries nectar)</div>
+      <div class="arrow">➡</div>
+      <div class="box">🏠 Hive<br>(house bees)</div>
+      <div class="arrow">➡</div>
+      <div class="box">💨 Wings fan<br>(water leaves)</div>
+      <div class="arrow">➡</div>
+      <div class="box">🍯 Sealed honey</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Amazing Bee Facts</h2>
+    <div class="cards">
+      <div class="card">
+        <div class="icon">🌼</div>
+        <h3>Lots of flowers</h3>
+        <p>To make just one jar of honey, bees may visit thousands and thousands of flowers.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🕺</div>
+        <h3>Bee dances</h3>
+        <p>Foragers do a "waggle dance" to tell other bees where the best flowers are.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🧱</div>
+        <h3>Wax builders</h3>
+        <p>Worker bees make wax from tiny glands on their bodies to build the hexagon-shaped honeycomb.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="quiz">
+    <h2>Quick Quiz!</h2>
+    <p>Try to answer first, then click to check.</p>
+    <details>
+      <summary>1. What is nectar?</summary>
+      <p>A sweet liquid made by flowers. It is the raw material for honey.</p>
+    </details>
+    <details>
+      <summary>2. Which bees make honey?</summary>
+      <p>Worker bees (female bees) make honey.</p>
+    </details>
+    <details>
+      <summary>3. Why do bees fan their wings over the honey?</summary>
+      <p>To remove water from the nectar so it becomes thick honey.</p>
+    </details>
+    <details>
+      <summary>4. Why do bees need to store honey?</summary>
+      <p>They eat it when there are no flowers, such as in winter.</p>
+    </details>
+  </section>
+
+</main>
+
+<footer>
+  <p>🐝 Thank you for learning about bees! Bees help flowers, fruit and vegetables grow. 🍯</p>
+</footer>
+
+</body>
+</html>

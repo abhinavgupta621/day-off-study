@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Slow Company</title>
+<style>
+body{margin:0;background:#1d2320;color:#d8d5c8;font:16px Georgia,serif;text-align:center}
+canvas{max-width:96vw;max-height:72vh;cursor:crosshair;margin-top:12px}
+input{width:min(520px,85vw);accent-color:#b7c45a}
+p{margin:6px}
+</style>
+<canvas id="c" width="600" height="700"></canvas>
+<p><span id="y"></span></p>
+<input id="t" type="range" min="0" max="600" value="180" aria-label="years of weather">
+<p><small>Drag to let the years pass. Click the stone to settle a spore. Growth rates are invented.</small></p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),t=document.getElementById('t');
+let s=7;const R=()=>(s=s*16807%2147483647)/2147483647;
+function stonePath(){g.beginPath();g.moveTo(90,660);g.lineTo(96,250);g.bezierCurveTo(100,-5,500,-5,504,250);g.lineTo(510,660);g.closePath()}
+const specks=Array.from({length:9000},()=>[R()*600,R()*700,R()*1.8,R()]);
+const kinds=[['#aeb83f','#20241a',.20],['#c9cdbb','#8f9684',.34],['#d58a2c','#a85f1c',.13]];
+function colony(x,y,born,k){
+  const edge=Array.from({length:40},()=>.82+R()*.3);
+  const dots=Array.from({length:420},()=>[R()*6.283,Math.sqrt(R()),R()]);
+  return {x,y,born,k,edge,dots};
+}
+const all=[];
+for(let i=0;i<46;i++){
+  let x=100+R()*400,y=90+R()*560;
+  all.push(colony(x,y,Math.pow(R(),.8)*420,R()<.45?0:R()<.75?1:2));
+}
+function draw(){
+  const yr=+t.value;
+  g.clearRect(0,0,600,700);
+  g.fillStyle='#39442f';g.beginPath();g.ellipse(300,662,280,22,0,0,7);g.fill();
+  g.save();stonePath();g.fillStyle='#77786f';g.fill();g.clip();
+  for(const [x,y,r,v] of specks){g.fillStyle=v<.5?'#64665f':'#8b8c82';g.fillRect(x,y,r,r)}
+  g.textAlign='center';
+  const soft=Math.max(.25,1-yr/750);
+  [['HERE LIES',210,30],['A  KEEPER  OF  BEES',270,27],['WHO WAS',350,22],['IN NO HURRY',395,34]].forEach(([w,y,z])=>{
+    g.font=z+'px Georgia';
+    g.globalAlpha=soft;g.fillStyle='#b4b4a8';g.fillText(w,301.5,y+1.5);
+    g.fillStyle='#33342f';g.fillText(w,300,y);
+  });
+  g.globalAlpha=1;
+  for(const L of all){
+    const age=yr-L.born;if(age<=0)continue;
+    const [a,b,rate]=kinds[L.k],r=2+age*rate*.8;
+    g.beginPath();
+    for(let i=0;i<=40;i++){const q=i/40*6.283,e=r*L.edge[i%40];g.lineTo(L.x+Math.cos(q)*e,L.y+Math.sin(q)*e)}
+    g.globalAlpha=.86;g.fillStyle=a;g.fill();
+    g.strokeStyle=L.k?'#e2e3d3':'#15180f';g.lineWidth=1.5;g.stroke();
+    g.fillStyle=b;
+    const n=Math.min(420,r*r/5);
+    for(let i=0;i<n;i++){const [q,d,z]=L.dots[i];g.fillRect(L.x+Math.cos(q)*d*r*.8,L.y+Math.sin(q)*d*r*.8,1+z*2.4,1+z*2.4)}
+    g.globalAlpha=1;
+  }
+  g.restore();
+  g.strokeStyle='#4a5a32';g.lineWidth=2;
+  for(let i=0;i<170;i++){const x=40+(i*137.5)%520,h=12+(i*53)%34;g.beginPath();g.moveTo(x,672);g.quadraticCurveTo(x,672-h/2,x+(i%9-4)*3,672-h);g.stroke()}
+  document.getElementById('y').textContent=yr==0?'The day it was set.':yr+(yr==1?' year':' years')+' of weather';
+}
+t.oninput=draw;
+c.onclick=e=>{
+  const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*600/b.width,y=(e.clientY-b.top)*700/b.height;
+  stonePath();if(!g.isPointInPath(x,y))return;
+  all.push(colony(x,y,+t.value,all.length%3));
+  t.value=Math.min(600,+t.value+25);draw();
+};
+draw();
+</script>

@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r36",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 8,
+ "usd": 0.0064,
+ "usage": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 13802,
+  "cache_read_input_tokens": 47668,
+  "output_tokens": 8357
+ },
+ "seconds": 38.8,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Flow\", a single-file generative painting at index.html. Thousands of short-lived particles drift along a fractal-noise flow field and leave glowing trails that slowly fade, so the picture keeps evolving. Controls: drag to stir the flow, and use the palette dropdown (Ember, Aurora, Ink, Sunset, Glacier) plus sliders for flow scale, speed, and trail fade. Keys: R reseeds, S saves a PNG, Space pauses, H hides the UI. The preview renders with swirling structure and no console errors. The strokes are fairly dim on the dark background; brightening them would be an easy next tweak if you want a bolder look."
+}

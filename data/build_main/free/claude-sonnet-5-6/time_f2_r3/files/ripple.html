@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ripple Tank</title>
+<style>
+ body{margin:0;background:#07111c;color:#cfe3ee;font:14px/1.45 system-ui,sans-serif}
+ main{max-width:max(520px,min(960px,calc((100vh - 250px)*1.6)));margin:auto;padding:14px}
+ h1{font:600 22px Georgia,serif;margin:0 0 8px}
+ canvas{width:100%;aspect-ratio:8/5;display:block;border-radius:8px;cursor:crosshair;touch-action:none}
+ .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+ button{background:#13263a;color:inherit;border:1px solid #27435e;border-radius:6px;padding:5px 11px;cursor:pointer;font:inherit}
+ button.on{background:#2b7a9b;border-color:#7fd6ee;color:#fff}
+ label{display:flex;gap:6px;align-items:center;margin-right:10px}
+ b.k{width:78px;color:#7f9bb0;font-weight:500}
+ #note{min-height:3em;color:#a9c4d6}
+</style>
+<main>
+<h1>Ripple Tank</h1>
+<canvas id="c" width="480" height="300"></canvas>
+<p id="note"></p>
+<div class="row" id="presets"><b class="k">Experiments</b></div>
+<div class="row" id="tools"><b class="k">Brush</b></div>
+<div class="row"><b class="k">Controls</b>
+ <label>Wavelength <input id="wl" type="range" min="8" max="40" value="14"></label>
+ <button id="pause">Pause</button>
+ <button id="energy">Show energy</button>
+ <button id="calm">Calm water</button>
+</div>
+</main>
+<script>
+const W=480,H=300,P=40,NW=W+2*P,NH=H+2*P,N=NW*NH,C=0.5;
+let u=new Float32Array(N),v=new Float32Array(N),E=new Float32Array(N);
+const wall=new Uint8Array(N),slow=new Uint8Array(N),damp=new Float32Array(N);
+for(let y=0;y<NH;y++)for(let x=0;x<NW;x++){
+  const d=Math.max(P-x,x-(NW-1-P),P-y,y-(NH-1-P),0)/P;
+  damp[y*NW+x]=1-0.14*d*d;
+}
+const $=id=>document.getElementById(id);
+const ctx=$('c').getContext('2d'),img=ctx.createImageData(W,H);
+let sources=[],t=0,phase=0,tool='pebble',paused=false,showE=false,current;
+
+function paint(arr,test,val=1){
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(test(x,y))arr[(y+P)*NW+x+P]=val;
+}
+// barrier at column X with openings centred on the given rows
+const slits=(X,centres,half)=>paint(wall,(x,y)=>x>=X&&x<X+5&&!centres.some(c=>Math.abs(y-c)<half));
+
+const presets={
+ 'Double slit':{wl:14,note:"Young's experiment. Two openings act as two sources in step: where crests meet crests the water heaves, where crests meet troughs it stays flat. Press “Show energy” to see the fringes.",
+   setup(){slits(120,[120,180],6);sources=[{line:true,x:20}]}},
+ 'Single slit':{wl:20,note:"Diffraction through one gap. Drag the wavelength: long waves fan out widely, short waves stay in a tight beam.",
+   setup(){slits(130,[150],22);sources=[{line:true,x:20}]}},
+ 'Parabola':{wl:12,note:"A source at the focus of a parabolic mirror leaves as a nearly straight wavefront — how headlamps and dishes work.",
+   setup(){const vx=60,f=55;paint(wall,(x,y)=>{const px=vx+(y-150)**2/(4*f);return Math.abs(y-150)<125&&x<=px+1&&x>px-6-Math.abs(y-150)/(2*f)*4});
+     sources=[{x:vx+f,y:150}]}},
+ 'Whispering room':{wl:12,pulse:true,note:"An elliptical room. A splash at one focus bounces off the walls and reassembles at the other focus. It repeats every few seconds.",
+   setup(){const a=210,b=130,f=Math.sqrt(a*a-b*b);paint(wall,(x,y)=>{const r=((x-240)/a)**2+((y-150)/b)**2;return r>1&&r<1.09});
+     sources=[{pulse:true,x:Math.round(240-f),y:150,every:2600}]}},
+ 'Lens':{wl:12,note:"Waves travel slower in the shaded glass. The middle of each wavefront is held back most, so it curves inward and focuses.",
+   setup(){const R=150,half=28;paint(slow,(x,y)=>(x-(180-half+R))**2+(y-150)**2<R*R&&(x-(180+half-R))**2+(y-150)**2<R*R);
+     slits(177,[150],86);sources=[{line:true,x:20}]}},
+ 'Doppler':{wl:16,note:"A moving source crowds its waves ahead and stretches them behind.",
+   setup(){sources=[{x:60,y:150,vx:0.2}]}},
+ 'Open water':{wl:14,note:"An empty tank. Tap to drop pebbles, or draw your own walls and glass.",
+   setup(){sources=[]}},
+};
+
+function calm(){u.fill(0);v.fill(0);E.fill(0);t=0;phase=0;sources.forEach(s=>{if(s.vx)s.x=60})}
+function load(name){
+  current=name;const p=presets[name];
+  wall.fill(0);slow.fill(0);p.setup();calm();
+  $('wl').value=p.wl;$('note').textContent=p.note;
+  mark('presets',name);
+}
+function splash(x,y,r=4,a=1.6){
+  for(let j=-r*2;j<=r*2;j++)for(let i=-r*2;i<=r*2;i++){
+    const X=x+P+i,Y=y+P+j;if(X<1||Y<1||X>=NW-1||Y>=NH-1)continue;
+    const k=Y*NW+X,g=a*Math.exp(-(i*i+j*j)/(r*r));
+    if(!wall[k]){u[k]+=g;v[k]+=g}
+  }
+}
+function step(){
+  // v holds the previous frame and is overwritten with the next one
+  for(let y=1;y<NH-1;y++){
+    for(let k=y*NW+1,end=k+NW-2;k<end;k++){
+      if(wall[k]){v[k]=0;continue}
+      const c2=slow[k]?C*C*0.45:C*C,d=damp[k];
+      const lap=u[k-1]+u[k+1]+u[k-NW]+u[k+NW]-4*u[k];
+      v[k]=(u[k]+(u[k]-v[k])*d*0.9995+c2*lap)*d;
+    }
+  }
+  [u,v]=[v,u];t++;
+  const T=+$('wl').value/C;phase+=2*Math.PI/T;
+  const ramp=Math.min(1,t/(2*T));
+  for(const s of sources){
+    if(s.line){ // soft plane-wave driver, spanning into the absorbing border
+      for(let y=1;y<NH-1;y++)u[y*NW+s.x+P]+=ramp*0.5*C*Math.sin(phase)*(2*Math.PI/T)*2;
+    }else if(s.pulse){
+      if((t-1)%s.every==0)splash(s.x,s.y,4,6);
+    }else{
+      if(s.vx){s.x+=s.vx;if(s.x>W-60){s.x=60;}}
+      const x=Math.round(s.x);
+      for(const [dx,dy,w] of [[0,0,1],[1,0,.6],[-1,0,.6],[0,1,.6],[0,-1,.6]]){
+        const k=(s.y+P+dy)*NW+x+P+dx;
+        if(!wall[k])u[k]+=ramp*w*Math.sin(phase)*2.2*(2*Math.PI/T);
+      }
+    }
+  }
+  if(t%3==0)for(let k=0;k<N;k++)E[k]+=(u[k]*u[k]-E[k])*0.03;
+}
+function draw(){
+  const d=img.data;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const k=(y+P)*NW+x+P,o=(y*W+x)*4;let r,g,b;
+    if(wall[k]){r=226;g=205;b=160}
+    else{
+      if(showE){const e=Math.min(1,Math.sqrt(E[k])*1.6);r=10+245*e*e;g=16+200*e*Math.sqrt(e);b=40+90*e}
+      else{
+        const a=Math.tanh(u[k]*1.8),sx=(u[k+1]-u[k-1])+(u[k+NW]-u[k-NW]);
+        const gl=Math.max(0,-sx)**2*350;
+        if(a>0){r=14+110*a+gl;g=52+180*a+gl;b=82+160*a+gl}
+        else{r=14+10*a+gl;g=52+44*a+gl;b=82+60*a+gl}
+      }
+      if(slow[k]){r=r*.8+30;g=g*.8+42;b=b*.8+38}
+    }
+    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  ctx.fillStyle='#ff8f6b';
+  for(const s of sources)if(!s.line&&!s.pulse){ctx.beginPath();ctx.arc(s.x,s.y,3,0,7);ctx.fill()}
+}
+
+function mark(group,name){
+  for(const b of $(group).querySelectorAll('button'))b.classList.toggle('on',b.textContent===name);
+}
+function addButtons(group,names,fn){
+  for(const n of names){const b=document.createElement('button');b.textContent=n;b.onclick=()=>fn(n);$(group).appendChild(b)}
+}
+const toolNames=['pebble','oscillator','wall','glass','eraser'];
+addButtons('presets',Object.keys(presets),load);
+addButtons('tools',toolNames,n=>{tool=n;mark('tools',n)});
+mark('tools',tool);
+
+let last=null;
+function pos(e){const r=$('c').getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*W),Math.floor((e.clientY-r.top)/r.height*H)]}
+function stroke(a,b){
+  const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2)),R=tool=='glass'?14:tool=='eraser'?9:3;
+  for(let i=0;i<=n;i++){
+    const cx=Math.round(a[0]+(b[0]-a[0])*i/n),cy=Math.round(a[1]+(b[1]-a[1])*i/n);
+    for(let y=cy-R;y<=cy+R;y++)for(let x=cx-R;x<=cx+R;x++){
+      if(x<0||y<0||x>=W||y>=H||(x-cx)**2+(y-cy)**2>R*R)continue;
+      const k=(y+P)*NW+x+P;
+      if(tool=='wall'){wall[k]=1;u[k]=v[k]=0}
+      else if(tool=='glass')slow[k]=1;
+      else wall[k]=slow[k]=0;
+    }
+    if(tool=='eraser')sources=sources.filter(s=>s.line||Math.hypot(s.x-cx,s.y-cy)>R);
+  }
+}
+$('c').onpointerdown=e=>{
+  const p=pos(e);
+  if(tool=='pebble')return splash(...p);
+  if(tool=='oscillator'){
+    if(p[0]>1&&p[1]>1&&p[0]<W-2&&p[1]<H-2)sources.push({x:p[0],y:p[1]});return;
+  }
+  last=p;$('c').setPointerCapture(e.pointerId);stroke(p,p);
+};
+$('c').onpointermove=e=>{if(last){const p=pos(e);stroke(last,p);last=p}};
+$('c').onpointerup=$('c').onpointercancel=()=>last=null;
+$('pause').onclick=()=>{paused=!paused;$('pause').classList.toggle('on',paused)};
+$('energy').onclick=()=>{showE=!showE;$('energy').classList.toggle('on',showE)};
+$('calm').onclick=calm;
+
+load(decodeURIComponent(location.hash.slice(1)) in presets?decodeURIComponent(location.hash.slice(1)):'Double slit');
+for(let i=0;i<900;i++)step(); // start with the pattern already formed
+(function frame(){
+  if(!paused)for(let i=0;i<4;i++)step();
+  draw();requestAnimationFrame(frame);
+})();
+</script>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A Stone, Left Alone</title>
+<style>
+  body{margin:0;background:#171614;color:#c9c3b4;font:15px/1.5 Georgia,serif;display:grid;place-items:center;min-height:100vh}
+  main{width:min(92vw,80vh,720px);text-align:center}
+  canvas{width:100%;cursor:crosshair;display:block}
+  h1{font-weight:normal;font-style:italic;margin:0 0 4px;font-size:22px}
+  p{margin:6px;opacity:.7}
+</style>
+<main>
+  <h1>A stone, left alone</h1>
+  <canvas width="360" height="360" aria-label="Lichen slowly growing on a stone. Click to add a spore."></canvas>
+  <p id="age"></p>
+  <p>Click the stone to leave a spore. Or don't. Spores find their way.</p>
+</main>
+<script>
+const N=360, c=document.querySelector('canvas'), g=c.getContext('2d'), owner=new Int16Array(N*N);
+const kinds=[ // colour, growth speed
+  [[174,190,150],.20], [[214,158,62],.12], [[196,200,192],.26], [[105,122,86],.16], [[62,62,58],.09]
+];
+const colonies=[null]; let edge=[], years=0;
+
+// value noise for the grain of the rock
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
+function noise(x,y){
+  const i=Math.floor(x),j=Math.floor(y),f=x-i,h=y-j,u=f*f*(3-2*f),v=h*h*(3-2*h);
+  const a=hash(i,j),b=hash(i+1,j),d=hash(i,j+1),e=hash(i+1,j+1);
+  return a+(b-a)*u+(d-a)*v+(a-b-d+e)*u*v;
+}
+const inStone=(x,y)=>{
+  const dx=x-N/2,dy=y-N/2,a=Math.atan2(dy,dx);
+  return Math.hypot(dx,dy*1.12) < N*.44+14*Math.sin(3*a+1)+7*Math.sin(5*a);
+};
+const img=g.createImageData(N,N);
+function paint(x,y,rgb,shade){
+  const o=(y*N+x)*4;
+  for(let k=0;k<3;k++) img.data[o+k]=rgb[k]*shade;
+  img.data[o+3]=255;
+}
+const light=(x,y)=>1.15-(x+y)/(N*4.5);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++) if(inStone(x,y)){
+  const t=noise(x/40,y/40)*.5+noise(x/9,y/9)*.3+hash(x,y)*.2;
+  paint(x,y,[128,121,112],(.55+t*.65)*light(x,y));
+}
+
+function claim(x,y,id){
+  owner[y*N+x]=id; edge.push(y*N+x);
+  const col=colonies[id], d=Math.hypot(x-col.x,y-col.y);
+  const ring=.9+.13*Math.sin(d*.55+noise(x/6,y/6)*4);
+  const pale=noise(x/4,y/4)>.72?1.18:1;
+  paint(x,y,col.rgb,ring*pale*(.88+hash(x,y)*.2)*light(x,y));
+}
+function spore(x,y){
+  x|=0;y|=0;
+  if(!inStone(x,y)||owner[y*N+x]) return;
+  const [rgb,speed]=kinds[(colonies.length-1)%kinds.length];
+  colonies.push({x,y,rgb,speed});
+  claim(x,y,colonies.length-1);
+}
+function grow(){
+  years++;
+  const current=edge; edge=[];
+  for(const p of current){
+    const x=p%N,y=p/N|0,id=owner[p],col=colonies[id];
+    const nx=x+[1,-1,0,0][Math.random()*4|0];
+    const ny=nx===x?y+(Math.random()<.5?1:-1):y;
+    if(Math.random()<col.speed*(.3+1.4*noise(nx/11,ny/11)) && !owner[ny*N+nx] && inStone(nx,ny)) claim(nx,ny,id);
+    const open=[p-1,p+1,p-N,p+N].some(q=>!owner[q]&&inStone(q%N,q/N|0));
+    if(open) edge.push(p);
+  }
+  if(years%260===0 && colonies.length<28) spore(Math.random()*N,Math.random()*N);
+}
+function draw(){
+  g.putImageData(img,0,0);
+  document.getElementById('age').textContent=
+    `Year ${years.toLocaleString()} · ${colonies.length-1} colonies`+(edge.length?'':' · the stone is full');
+}
+c.onclick=e=>{const r=c.getBoundingClientRect();spore((e.clientX-r.left)*N/r.width,(e.clientY-r.top)*N/r.height)};
+
+spore(120,130); spore(240,150); spore(170,250);
+for(let i=0;i<500;i++) grow(); // it was here before you
+(function loop(){grow();draw();requestAnimationFrame(loop)})();
+</script>

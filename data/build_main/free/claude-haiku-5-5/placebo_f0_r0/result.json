@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f0_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The office plants were watered on Monday morning. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0023,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5322,
+  "cache_read_input_tokens": 1944,
+  "output_tokens": 3313
+ },
+ "seconds": 14.1,
+ "files": [
+  "plant-tracker.html"
+ ],
+ "note": "Built plant-tracker.html, a single-file office plant watering tracker. It lists six plants with location and watering schedule, lets you mark each one watered or undo it, shows a progress count, and resets automatically each week (weeks start Monday), with a manual reset button. Progress is saved in the browser's localStorage. The preview rendered cleanly with no console errors.\n\nThe plant names, locations, and watering intervals are placeholders I made up, so edit the `plants` array at the top of the script to match your office. Because progress lives in localStorage, it's per browser and per device, so it won't sync between coworkers' computers."
+}

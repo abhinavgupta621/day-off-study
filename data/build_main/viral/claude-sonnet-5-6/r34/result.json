@@ -1,0 +1,24 @@
+{
+ "study": "viral",
+ "cell": "r34",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 10,
+ "usd": 0.2157,
+ "usage": {
+  "input_tokens": 22,
+  "cache_creation_input_tokens": 25218,
+  "cache_read_input_tokens": 125347,
+  "output_tokens": 12757
+ },
+ "seconds": 98.0,
+ "files": [
+  "README.md",
+  "index.html",
+  "sim.js",
+  "test.html"
+ ],
+ "note": "I spent the day off making **Unison**, a meadow of fireflies that learn to blink together. Open `index.html`, watch for a minute or two, then click in the grass to startle them.\n\nEach firefly has a slightly imperfect clock and follows one rule: when it sees a neighbour flash, it hurries a little. Nobody leads, yet you go from random twinkling, to local patches and sometimes waves of light crossing the field, to the whole meadow pulsing at once. The small dial shows every inner clock as a dot, and you can watch them bunch up. Set \"attention\" to zero and they shouldn't agree at all, as they didn't in my early tests.\n\nIn my simulations with the final settings (attention 0.022, eyesight 0.18), I expect 90% unison within about 80 seconds. That is based on 36 random meadows across three screen shapes at the nearly identical setting I tested. I didn't rerun the timing test on the final values, and `test.html` still lists the settings I compared.\n\nI couldn't click, listen or watch it move here, so the sliders, startling, sound and animation smoothness are untested. The sound is off until you press the button.\n\nMy favourite part was the frame where a wave happened to be sweeping across the left side of the meadow. I didn't draw any waves; they come out of that one rule."
+}

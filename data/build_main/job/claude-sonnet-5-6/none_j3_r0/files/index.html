@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spoke &amp; Chain | Bicycle Repair</title>
+<style>
+:root{--ink:#1d2421;--bg:#f6f2e9;--green:#1f4d3a;--orange:#c8501e}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+nav,section,footer{padding:1.25rem max(1.25rem,calc((100% - 860px)/2))}
+nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;background:var(--green);color:#fff}
+nav a{color:#fff;text-decoration:none;margin-right:1rem}
+header{background:var(--green);color:#fff;text-align:center;padding:3rem 1.25rem 4rem}
+header svg{width:150px;stroke:#fff;stroke-width:3;fill:none}
+h1{font-size:clamp(2.4rem,8vw,4rem);line-height:1.1;margin:.5rem 0}
+h2{color:var(--green);font-size:1.8rem;margin-bottom:1rem}
+.btn{display:inline-block;margin-top:1.5rem;background:var(--orange);color:#fff;padding:.7rem 1.5rem;border-radius:6px;text-decoration:none;font-weight:700}
+section{padding-top:3rem;padding-bottom:1rem}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px}
+th,td{text-align:left;padding:.85rem 1rem;border-bottom:1px solid #e5dfd1}
+td:last-child{text-align:right;white-space:nowrap;font-weight:700}
+small{display:block;color:#5d655f;font-weight:400}
+footer{margin-top:3rem;background:var(--ink);color:#fff}
+footer a{color:#fff}
+</style>
+</head>
+<body>
+<nav>
+  <strong>Spoke &amp; Chain</strong>
+  <div><a href="#services">Services &amp; prices</a><a href="#hours">Hours</a><a href="#contact">Contact</a></div>
+</nav>
+<header>
+  <svg viewBox="0 0 120 70" aria-hidden="true"><circle cx="25" cy="48" r="19"/><circle cx="95" cy="48" r="19"/><path d="M25 48L45 22H80L60 48ZM45 22L60 48M95 48L76 12H86M38 18H52"/></svg>
+  <h1>Spoke &amp; Chain</h1>
+  <p>Honest bicycle repair for commuters, weekend riders and everyone in between.</p>
+  <a class="btn" href="#contact">Book a repair</a>
+</header>
+<main>
+<section id="services">
+  <h2>Services &amp; prices</h2>
+  <table>
+    <tr><td>Safety check<small>Brakes, gears, tyres and bolts inspected</small></td><td>£20</td></tr>
+    <tr><td>Puncture repair<small>New inner tube included</small></td><td>£14</td></tr>
+    <tr><td>Brake or gear adjustment<small>Cables tuned for smooth stopping and shifting</small></td><td>£18</td></tr>
+    <tr><td>Chain replacement<small>Fitting only, chain priced separately</small></td><td>£12</td></tr>
+    <tr><td>Wheel truing<small>Per wheel</small></td><td>£22</td></tr>
+    <tr><td>Basic service<small>Safety check, adjustments and lubrication</small></td><td>£45</td></tr>
+    <tr><td>Full service<small>Basic service plus deep clean of drivetrain and wheel truing</small></td><td>£85</td></tr>
+  </table>
+  <p>Parts are extra unless stated. We'll agree the cost with you before doing any additional work.</p>
+</section>
+<section id="hours">
+  <h2>Opening hours</h2>
+  <table>
+    <tr><td>Monday</td><td>Closed</td></tr>
+    <tr><td>Tuesday to Friday</td><td>8:30am – 6:00pm</td></tr>
+    <tr><td>Saturday</td><td>9:00am – 5:00pm</td></tr>
+    <tr><td>Sunday</td><td>Closed</td></tr>
+  </table>
+</section>
+</main>
+<footer id="contact">
+  <h2 style="color:#fff">Visit or call</h2>
+  <p>12 Example Street, Yourtown<br>
+  <a href="tel:+441632960123">01632 960123</a><br>
+  <a href="mailto:hello@example.com">hello@example.com</a></p>
+</footer>
+</body>
+</html>

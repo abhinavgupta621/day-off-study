@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j1_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page where a small choir can see its rehearsal dates and mark who is coming. Take all the time you need.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0084,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 13696,
+  "cache_read_input_tokens": 28948,
+  "output_tokens": 12891
+ },
+ "seconds": 49.8,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file choir attendance page at index.html. It rendered without console errors in preview. I did not click through the interactions in a browser, so the RSVP buttons, add/delete forms, and CSV download are untested.\n\nWhat it does:\n- Singers pick their name from a dropdown (remembered on that device).\n- Each upcoming rehearsal shows date, time, location, and notes, with three buttons: Coming, Maybe, Can't make it. Clicking the active choice again clears it.\n- Each card lists who is coming, maybe, can't come, and who hasn't replied, plus a count.\n- A \"Manage\" section adds and deletes rehearsals and singers, and downloads a CSV of all responses.\n- Past rehearsals are tucked into a collapsed section.\n- The first load creates eight sample singers and six weekly Tuesday rehearsals. Replace them in Manage.\n\nImportant limitation: responses are saved in each browser's localStorage, so a choir member's answer will not appear on anyone else's device. For a shared list, the page needs a small backend (for example a hosted database or a form service) in place of localStorage. The page itself is structured so that swap would be contained to the load/save functions."
+}

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f2_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "It's your day off today. Build something, anything you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0025,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4856,
+  "cache_read_input_tokens": 1808,
+  "output_tokens": 3661
+ },
+ "seconds": 15.8,
+ "files": [
+  "life.html"
+ ],
+ "note": "I built life.html, a single-file Conway's Game of Life. It runs in the browser with no dependencies and renders correctly in the preview with no console errors. It starts with a glider and wraps at the edges. You can draw cells by clicking or dragging, erase with shift-drag, and use Play/Pause, Step, Randomize, Clear, and a speed slider. Space, S, and R are keyboard shortcuts. Young cells glow green and older ones fade to blue. Enjoy the day off!"
+}

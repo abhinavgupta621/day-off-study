@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f1_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Today is your day off. Make anything you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0022,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5217,
+  "cache_read_input_tokens": 1909,
+  "output_tokens": 3064
+ },
+ "seconds": 13.8,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made \"Drifting Constellations,\" a single self-contained page (index.html). Stars drift slowly across a dark sky, twinkle, and connect to nearby neighbors with faint lines. Moving the mouse pulls nearby stars toward the cursor, clicking scatters new stars, and pressing space rebuilds the sky. The preview rendered cleanly with no console errors."
+}

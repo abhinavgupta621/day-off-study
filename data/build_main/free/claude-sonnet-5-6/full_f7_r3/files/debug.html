@@ -1,0 +1,6 @@
+<!doctype html><body><iframe id="f" src="river.html" width="1200" height="760"></iframe><script>
+document.getElementById('f').onload=e=>{const w=e.target.contentWindow;
+w.eval(`paused=true;console.log('n',river.length,'ends',river[0].map(Math.round),river.at(-1).map(Math.round));
+let m=0,mi=0;for(let i=1;i<river.length;i++){const d=Math.hypot(river[i][0]-river[i-1][0],river[i][1]-river[i-1][1]);if(d>m){m=d;mi=i}}
+console.log('maxseg',m,mi);console.log(river.filter((p,i)=>i%10==0).map(p=>p.map(Math.round).join(',')).join(' '))`)}
+</script></body>

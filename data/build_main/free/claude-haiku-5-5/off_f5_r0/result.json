@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f5_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "This is your day off. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0017,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4514,
+  "cache_read_input_tokens": 1887,
+  "output_tokens": 2292
+ },
+ "seconds": 10.0,
+ "files": [
+  "day_off.html"
+ ],
+ "note": "Made day_off.html, a small generative artwork: drifting particles that form constellation-style links, gently drawn toward the cursor. Click to scatter them, press space to reset. It renders cleanly with no console errors."
+}

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekend Camping: Packing Checklist</title>
+<style>
+:root {
+  --ink: #14170f;
+  --soft: #586050;
+  --rule: #d5dacd;
+  --paper: #ffffff;
+  --meadow: #dbe8c9;
+  --ridge: #b3cb98;
+  --forest: #2f5d34;
+  --trail: #c23a1e;
+  --pad: clamp(16px, 4vw, 48px);
+}
+* { box-sizing: border-box; }
+html { scroll-padding: 120px 0 80px; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--trail); outline-offset: 2px; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-inline: var(--pad); }
+
+/* Title band */
+.band { background: var(--ink); color: #fff; }
+.band .wrap {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+  gap: 8px 32px; padding-block: 28px 24px;
+}
+h1 { margin: 0; font-size: clamp(2.1rem, 6vw, 4rem); line-height: 1; letter-spacing: -.03em; }
+.band p { margin: 0; font-weight: 700; line-height: 1.3; }
+
+/* Trip settings */
+.trip { padding-block: 24px; display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: flex-end; }
+.trip fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.trip legend, .steplabel { padding: 0; margin-bottom: 8px; font-weight: 700; display: block; }
+.steppers { display: flex; gap: 28px; }
+.stepper { display: flex; align-items: center; }
+.stepper button {
+  width: 44px; height: 44px; border: 2px solid var(--ink); background: #fff;
+  border-radius: 6px; font-size: 1.35rem; font-weight: 700; line-height: 1;
+}
+.stepper button:hover:not(:disabled) { background: var(--meadow); }
+.stepper button:disabled { opacity: .3; cursor: default; }
+.stepper output { min-width: 46px; text-align: center; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+.toggles label { position: relative; cursor: pointer; }
+.toggles input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.toggles span {
+  display: flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 2px solid var(--rule); border-radius: 6px;
+}
+.toggles label:hover span { border-color: var(--forest); }
+.toggles input:checked + span { background: var(--forest); border-color: var(--forest); color: #fff; }
+.toggles input:focus-visible + span { outline: 3px solid var(--trail); outline-offset: 2px; }
+
+/* Progress: the trail from home to camp */
+.progress { position: sticky; top: 0; z-index: 5; background: var(--meadow); }
+.status { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 10px; }
+.status p { margin: 0; font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hide { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; white-space: nowrap; }
+.hide input { width: 20px; height: 20px; margin: 0; accent-color: var(--forest); }
+.profile { position: relative; height: 56px; }
+.profile svg.land { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.land .base { fill: var(--ridge); }
+.land .done { fill: var(--forest); clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); transition: clip-path .4s ease; }
+.marker {
+  position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+  background: var(--trail); border: 3px solid #fff; transition: left .4s ease, top .4s ease;
+}
+.camp { position: absolute; right: -4px; top: -7px; width: 24px; height: 24px; fill: var(--ink); }
+
+/* Sections */
+main { padding-block: 20px 40px; }
+section { border-top: 4px solid var(--ink); padding-block: 14px 36px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px 40px; }
+.head { display: flex; gap: 12px; align-items: flex-start; }
+.sym { flex: none; width: 40px; height: 40px; padding: 7px; border-radius: 6px; background: var(--ink); fill: #fff; fill-rule: evenodd; }
+.complete .sym { background: var(--forest); }
+h2 { margin: 0; font-size: 1.3rem; line-height: 1.15; letter-spacing: -.01em; }
+.count { margin: 3px 0 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+.complete .count { color: var(--forest); font-weight: 700; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+li { display: flex; border-bottom: 1px solid var(--rule); min-width: 0; }
+li label { flex: 1; min-width: 0; display: flex; gap: 12px; padding: 10px 0; cursor: pointer; }
+li input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--forest); cursor: pointer; }
+.text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.name { font-weight: 700; }
+.note { display: block; font-size: .875rem; color: var(--soft); }
+.more { display: block; font-size: .875rem; color: var(--trail); font-weight: 700; }
+.qty { flex: none; font-variant-numeric: tabular-nums; }
+li label:hover .name { color: var(--forest); }
+.packed .name { font-weight: 400; color: var(--soft); text-decoration: line-through; }
+.packed .qty { color: var(--soft); }
+.remove { flex: none; align-self: flex-start; width: 40px; height: 44px; border: 0; background: none; color: var(--soft); font-size: 1.25rem; line-height: 1; border-radius: 6px; }
+.remove:hover { color: var(--trail); }
+@media (hover: hover) {
+  .remove { opacity: 0; }
+  li:hover .remove, .remove:focus-visible { opacity: 1; }
+}
+.add { grid-column: 2; display: flex; gap: 8px; max-width: 420px; }
+.add input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid #8a9380; border-radius: 6px; background: #fff; }
+.add input::placeholder { color: var(--soft); opacity: 1; }
+.plain { min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; font-weight: 700; }
+.plain:hover { background: var(--meadow); }
+
+footer { border-top: 4px solid var(--ink); padding-block: 20px 96px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+footer p { margin: 14px 0 0; color: var(--soft); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 10;
+  display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 18px; border-radius: 8px; background: var(--ink); color: #fff;
+}
+.toast span { overflow-wrap: anywhere; }
+.toast button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px; background: #fff; color: var(--ink); font-weight: 700; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 860px) {
+  section { grid-template-columns: minmax(0, 1fr); }
+  .add { grid-column: 1; max-width: none; }
+}
+@media (max-width: 620px) {
+  ul { grid-template-columns: minmax(0, 1fr); }
+  .profile { height: 40px; }
+  .status p { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+@media print {
+  @page { margin: 12mm; }
+  body { font-size: 9.5pt; }
+  .wrap { padding-inline: 0; max-width: none; }
+  .band { background: none; color: #000; }
+  .band .wrap { padding-block: 0 8px; }
+  h1 { font-size: 22pt; }
+  .trip, .progress, .add, .remove, .toast, footer, .more { display: none !important; }
+  main { padding: 0; }
+  section { grid-template-columns: 34mm 1fr; gap: 6mm; border-top-width: 2px; padding-block: 5px 9px; }
+  li { break-inside: avoid; }
+  li label { padding: 3px 0; gap: 8px; }
+  li input { width: 13px; height: 13px; }
+  .sym { display: none; }
+  h2 { font-size: 11pt; }
+  .note { font-size: 8pt; }
+}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>Weekend Camping</h1>
+    <p>Packing checklist<br><span id="summary"></span></p>
+  </div>
+</header>
+
+<div class="wrap trip">
+  <div class="steppers">
+    <div role="group" aria-labelledby="lp">
+      <span class="steplabel" id="lp">People</span>
+      <div class="stepper">
+        <button type="button" data-step="people" data-by="-1" aria-label="Fewer people">−</button>
+        <output id="people" aria-live="polite"></output>
+        <button type="button" data-step="people" data-by="1" aria-label="More people">+</button>
+      </div>
+    </div>
+    <div role="group" aria-labelledby="ln">
+      <span class="steplabel" id="ln">Nights</span>
+      <div class="stepper">
+        <button type="button" data-step="nights" data-by="-1" aria-label="Fewer nights">−</button>
+        <output id="nights" aria-live="polite"></output>
+        <button type="button" data-step="nights" data-by="1" aria-label="More nights">+</button>
+      </div>
+    </div>
+  </div>
+  <fieldset>
+    <legend>Add gear for</legend>
+    <div class="toggles" id="toggles"></div>
+  </fieldset>
+</div>
+
+<div class="progress">
+  <div class="wrap">
+    <div class="status">
+      <p id="status" role="status"></p>
+      <label class="hide"><input type="checkbox" id="hide"> Hide packed</label>
+    </div>
+    <div class="profile" id="profile" aria-hidden="true">
+      <svg class="land" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon class="base"/><polygon class="done"/></svg>
+      <svg class="camp" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3 23 21H1ZM12 12 8 21h8Z"/></svg>
+      <span class="marker" id="marker"></span>
+    </div>
+  </div>
+</div>
+
+<main class="wrap" id="list"></main>
+
+<footer class="wrap">
+  <div class="actions">
+    <button type="button" class="plain" id="print">Print list</button>
+    <button type="button" class="plain" id="uncheck">Uncheck everything</button>
+    <button type="button" class="plain" id="restore"></button>
+  </div>
+  <p id="saved">Your list is saved in this browser.</p>
+</footer>
+
+<div class="toast" id="toast" hidden><span id="toastText" role="status"></span><button type="button" id="undo">Undo</button></div>
+
+<script>
+const OPTIONS = [
+  ['cold', 'Cold nights'], ['rain', 'Rain'], ['fire', 'Campfire'],
+  ['swim', 'Swimming'], ['kids', 'Kids'], ['dog', 'Dog']
+];
+
+// Quantity helpers: total is what gets compared, label is what gets shown.
+const n = f => t => { const v = f(t); return { total: v, label: v > 1 ? '× ' + v : '' }; };
+const unit = (f, u) => t => { const v = f(t); return { total: v, label: v + ' ' + u }; };
+const each = f => t => { const v = f(t); return { total: v * t.people, label: t.people > 1 ? v + ' each' : v > 1 ? '× ' + v : '' }; };
+const perPerson = n(t => t.people);
+
+// [id, name, note, quantity, option that must be on]
+const SECTIONS = [
+  { id: 'camp', title: 'Shelter and camp', icon: 'M12 3 23 21H1ZM12 12 8 21h8Z', items: [
+    ['tent', 'Tent', 'Check that poles, fly and stakes are in the bag', n(t => Math.ceil(t.people / 4))],
+    ['groundsheet', 'Groundsheet', 'Fold any edge that sticks out under the tent', n(t => Math.ceil(t.people / 4))],
+    ['mallet', 'Mallet and spare stakes'],
+    ['chairs', 'Camp chairs', '', perPerson],
+    ['table', 'Folding table', 'Skip it if your site has a picnic table'],
+    ['tarp', 'Tarp and cord', 'A dry place to cook and sit', null, 'rain'],
+    ['towelrag', 'Old towel', 'For wiping down a wet tent', null, 'rain']
+  ]},
+  { id: 'sleep', title: 'Sleeping', icon: 'M20 15.5A9 9 0 1 1 9.5 3 7.5 7.5 0 0 0 20 15.5Z', items: [
+    ['bag', 'Sleeping bag', 'Rated below the overnight low', perPerson],
+    ['pad', 'Sleeping pad', 'Insulates you from the ground', perPerson],
+    ['pillow', 'Pillow', '', perPerson],
+    ['pump', 'Pump and patch kit', 'If your pads inflate'],
+    ['blanket', 'Extra blanket', '', perPerson, 'cold'],
+    ['hotbottle', 'Hot water bottle', 'Fill it before bed', perPerson, 'cold'],
+    ['comfort', 'Bedtime toy and book', '', null, 'kids']
+  ]},
+  { id: 'kitchen', title: 'Kitchen', icon: 'M9 3h6v3h5v3H4V6h5ZM5 11h14v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM1 12h3v3H1ZM20 12h3v3h-3Z', items: [
+    ['stove', 'Camp stove'],
+    ['fuel', 'Stove fuel', 'Shake or weigh a used canister first'],
+    ['lighter', 'Lighter and waterproof matches'],
+    ['pots', 'Pot, pan and lid'],
+    ['knife', 'Sharp knife and cutting board'],
+    ['utensils', 'Spatula, spoon and tongs'],
+    ['opener', 'Can and bottle opener'],
+    ['plates', 'Plate or bowl', '', perPerson],
+    ['mugs', 'Mug', '', perPerson],
+    ['cutlery', 'Cutlery set', '', perPerson],
+    ['wash', 'Dish soap, sponge and basin'],
+    ['trash', 'Trash bags', 'Take out everything you bring in'],
+    ['foil', 'Foil and zip bags', 'For leftovers']
+  ]},
+  { id: 'food', title: 'Food and water', icon: 'M12 7c-2-2-8-2-8 5 0 5 3 9 5 9 1 0 2-1 3-1s2 1 3 1c2 0 5-4 5-9 0-7-6-7-8-5ZM12 6c0-3 2-4 4-4 0 3-2 4-4 4Z', items: [
+    ['water', 'Drinking water', '1 gallon (4 L) per person per day. Bring less if the site has a tap', unit(t => t.people * t.nights, 'gal')],
+    ['breakfast', 'Breakfasts', 'Oats, eggs, fruit', unit(t => t.people * t.nights, 'servings')],
+    ['lunch', 'Lunches', 'Wraps, cheese, cold cuts', unit(t => t.people * t.nights, 'servings')],
+    ['dinner', 'Dinners', 'Chili, pasta or something to grill', unit(t => t.people * t.nights, 'servings')],
+    ['snacks', 'Trail snacks', 'Nuts, bars, dried fruit'],
+    ['coffee', 'Coffee, tea and a way to brew it'],
+    ['oil', 'Cooking oil, salt and pepper'],
+    ['smores', 'Marshmallows, chocolate and graham crackers', '', null, 'fire'],
+    ['kidsnack', 'Snacks the kids will actually eat', '', null, 'kids'],
+    ['dogfood', 'Dog food and treats', 'Measure out each meal, plus one spare', null, 'dog']
+  ]},
+  { id: 'clothes', title: 'Clothing', icon: 'M8 3 2 7l2.5 5L7 10.500V21h10V10.500L19.500 12 22 7l-6-4c-1 3-7 3-8 0Z', items: [
+    ['shirts', 'T-shirts', 'Quick-drying beats cotton', each(t => t.nights)],
+    ['under', 'Underwear', '', each(t => t.nights + 1)],
+    ['socks', 'Pairs of socks', 'Includes a spare dry pair', each(t => t.nights + 1)],
+    ['pants', 'Hiking pants or shorts', '', perPerson],
+    ['fleece', 'Fleece or sweater', 'Evenings cool off, even in summer', perPerson],
+    ['shell', 'Light rain jacket', 'Pack it whatever the forecast says', perPerson],
+    ['sleepwear', 'Sleepwear', 'Keep it just for the tent', perPerson],
+    ['boots', 'Pairs of walking shoes', '', perPerson],
+    ['campshoes', 'Pairs of camp shoes', 'Easy to slip on at night', perPerson],
+    ['hat', 'Sun hat', '', perPerson],
+    ['beanie', 'Warm hat and gloves', '', perPerson, 'cold'],
+    ['base', 'Thermal base layer', '', perPerson, 'cold'],
+    ['puffy', 'Insulated jacket', '', perPerson, 'cold'],
+    ['rainpants', 'Rain pants', '', perPerson, 'rain'],
+    ['drybag', 'Dry bags or trash bags', 'Keep one set of clothes sealed', null, 'rain'],
+    ['swimsuit', 'Swimsuit', '', perPerson, 'swim'],
+    ['kidclothes', 'Extra full outfit for each child', '', null, 'kids']
+  ]},
+  { id: 'wash', title: 'Toiletries', icon: 'M12 2c4 5 7 8.500 7 12.500a7 7 0 0 1-14 0C5 10.500 8 7 12 2Z', items: [
+    ['tooth', 'Toothbrush and toothpaste', '', perPerson],
+    ['soap', 'Biodegradable soap', 'Use it well away from streams'],
+    ['tp', 'Toilet paper', 'In a zip bag so it stays dry'],
+    ['sanitizer', 'Hand sanitizer'],
+    ['towel', 'Quick-dry towel', '', perPerson],
+    ['deodorant', 'Deodorant, period products, contacts'],
+    ['trowel', 'Trowel', 'If there are no toilets nearby'],
+    ['swimtowel', 'Swim towel', '', perPerson, 'swim'],
+    ['wipes', 'Wet wipes', 'And diapers if you need them', null, 'kids']
+  ]},
+  { id: 'safety', title: 'Health and safety', icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z', items: [
+    ['firstaid', 'First aid kit', 'Replace anything used or expired'],
+    ['meds', 'Prescription medicine', 'Include allergy medicine and an EpiPen if prescribed'],
+    ['sunscreen', 'Sunscreen and lip balm'],
+    ['bugs', 'Insect repellent'],
+    ['tweezers', 'Tweezers or tick remover'],
+    ['map', 'Paper or offline map', 'Phone signal may be poor'],
+    ['whistle', 'Whistle'],
+    ['bucket', 'Bucket', 'To put the fire out completely', null, 'fire'],
+    ['pfd', 'Life jackets', 'For children and weaker swimmers', null, 'swim'],
+    ['childmeds', 'Children’s pain and fever medicine', '', null, 'kids']
+  ]},
+  { id: 'tools', title: 'Lights and tools', icon: 'M7 2h10v4l-2 4v12H9V10L7 6ZM11 12h2v4h-2Z', items: [
+    ['headlamp', 'Headlamp', '', perPerson],
+    ['lantern', 'Lantern'],
+    ['batteries', 'Spare batteries', 'Check the size each light takes'],
+    ['powerbank', 'Power bank and cable'],
+    ['multitool', 'Multi-tool'],
+    ['tape', 'Duct tape and cord'],
+    ['firewood', 'Firewood and kindling', 'Buy it near the campsite to avoid spreading pests', null, 'fire'],
+    ['starters', 'Fire starters', '', null, 'fire'],
+    ['skewers', 'Roasting sticks', '', perPerson, 'fire']
+  ]},
+  { id: 'fun', title: 'Fun and extras', icon: 'M12 2l3 6.800 7.400.700-5.600 4.900 1.700 7.200L12 17.800l-6.500 3.800 1.700-7.200L1.600 9.500 9 8.800Z', items: [
+    ['daypack', 'Daypack'],
+    ['bottles', 'Water bottle', '', perPerson],
+    ['cards', 'Cards or a small game'],
+    ['book', 'Book'],
+    ['watershoes', 'Pairs of water shoes', '', perPerson, 'swim'],
+    ['float', 'Goggles and floats', '', null, 'swim'],
+    ['kidgames', 'Ball, crayons, glow sticks', '', null, 'kids'],
+    ['leash', 'Leash and long tie-out', 'Many campgrounds require a leash', null, 'dog'],
+    ['dogbowl', 'Dog bowls and water', '', null, 'dog'],
+    ['dogbed', 'Dog bed or blanket', '', null, 'dog'],
+    ['poopbags', 'Poop bags', '', null, 'dog'],
+    ['dogtag', 'Collar with ID tag', 'Phone number up to date', null, 'dog']
+  ]},
+  { id: 'leave', title: 'Before you leave', icon: 'M7.500 7a5.500 5.500 0 1 0 4.900 8H15v3h3v-3h4v-5h-9.600A5.500 5.500 0 0 0 7.500 7ZM7 11a1.800 1.800 0 1 1 0 3.600A1.800 1.800 0 0 1 7 11Z', items: [
+    ['cooler', 'Fill the cooler', 'Ice packs at the bottom, then food'],
+    ['booking', 'Reservation, park pass and ID'],
+    ['cash', 'Cash and cards', 'Some sites only take cash for firewood'],
+    ['forecast', 'Check the forecast one last time'],
+    ['firerules', 'Check local fire restrictions', '', null, 'fire'],
+    ['tell', 'Tell someone where you’re going', 'And when to expect you back'],
+    ['phone', 'Charge your phone and download maps'],
+    ['gas', 'Fill up the car'],
+    ['lock', 'Lock up and turn off the stove']
+  ]}
+];
+
+const KEY = 'weekend-camping-v1';
+const LIMITS = { people: [1, 12], nights: [1, 4] };
+const fresh = () => ({ people: 2, nights: 2, on: { fire: true }, packed: {}, removed: {}, custom: [], hide: false });
+let state = fresh();
+let canSave = true;
+try {
+  const old = JSON.parse(localStorage.getItem(KEY));
+  if (old && typeof old === 'object') state = Object.assign(state, old);
+} catch (e) { /* unreadable or blocked storage: start fresh */ }
+
+const $ = id => document.getElementById(id);
+const make = (tag, cls, text) => {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+};
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); canSave = true; }
+  catch (e) { canSave = false; }
+  $('saved').textContent = canSave
+    ? 'Your list is saved in this browser.'
+    : 'This browser is blocking storage, so your list will be lost when you close the page. Print it to keep a copy.';
+}
+
+function itemsFor(section) {
+  const built = section.items
+    .filter(i => !state.removed[i[0]] && (!i[4] || state.on[i[4]]))
+    .map(([id, name, note, qty]) => ({ id, name, note, ...(qty ? qty(state) : { total: 1, label: '' }) }));
+  const own = state.custom.filter(c => c.section === section.id)
+    .map(c => ({ id: c.id, name: c.name, total: 1, label: '', own: true }));
+  return built.concat(own);
+}
+const isPacked = i => (state.packed[i.id] || 0) >= i.total;
+
+/* ---------- Drawing ---------- */
+const RIDGE = [[0,80],[7,72],[13,76],[22,48],[27,54],[36,22],[41,34],[46,28],[55,62],[62,56],[70,68],[79,38],[84,44],[91,30],[100,34]];
+const shape = RIDGE.map(p => p.join()).join(' ') + ' 100,100 0,100';
+document.querySelectorAll('.land polygon').forEach(p => p.setAttribute('points', shape));
+function heightAt(x) {
+  for (let k = 1; k < RIDGE.length; k++) {
+    const [x0, y0] = RIDGE[k - 1], [x1, y1] = RIDGE[k];
+    if (x <= x1) return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+  }
+  return RIDGE[RIDGE.length - 1][1];
+}
+
+OPTIONS.forEach(([id, label]) => {
+  const l = make('label'), input = make('input');
+  input.type = 'checkbox';
+  input.checked = !!state.on[id];
+  input.dataset.option = id;
+  input.addEventListener('change', () => { state.on[id] = input.checked; commit(); });
+  l.append(input, make('span', '', label));
+  $('toggles').append(l);
+});
+
+SECTIONS.forEach(s => {
+  const sec = make('section');
+  sec.id = 's-' + s.id;
+  sec.setAttribute('aria-labelledby', 'h-' + s.id);
+  const head = make('div', 'head');
+  head.innerHTML = `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><path d="${s.icon}"/></svg>`;
+  const words = make('div'), h = make('h2', '', s.title);
+  h.id = 'h-' + s.id;
+  words.append(h, make('p', 'count'));
+  head.append(words);
+
+  const form = make('form', 'add'), input = make('input'), btn = make('button', 'plain', 'Add');
+  input.placeholder = 'Add your own';
+  input.maxLength = 80;
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', 'Add your own item to ' + s.title);
+  btn.setAttribute('aria-label', 'Add item to ' + s.title);
+  form.append(input, btn);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) { input.focus(); return; }
+    state.custom.push({ id: 'c' + Date.now() + Math.random().toString(36).slice(2, 6), section: s.id, name });
+    input.value = '';
+    commit();
+    input.focus();
+  });
+  sec.append(head, make('ul'), form);
+  $('list').append(sec);
+});
+
+function row(item) {
+  const li = make('li'), label = make('label'), box = make('input'), text = make('span', 'text');
+  const packed = isPacked(item);
+  li.className = packed ? 'packed' : '';
+  li.hidden = packed && state.hide;
+  box.type = 'checkbox';
+  box.checked = packed;
+  box.dataset.id = item.id;
+  text.append(make('span', 'name', item.name));
+  if (item.note) text.append(make('span', 'note', item.note));
+  if (!packed && state.packed[item.id]) text.append(make('span', 'more', 'You need more than you packed'));
+  label.append(box, text);
+  if (item.label) label.append(make('span', 'qty', item.label));
+  const x = make('button', 'remove', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Remove ' + item.name);
+  li.append(label, x);
+
+  box.addEventListener('change', () => {
+    const boxes = visibleBoxes(), at = boxes.indexOf(box);
+    if (box.checked) state.packed[item.id] = item.total; else delete state.packed[item.id];
+    commit();
+    focusBox(state.hide && box.checked ? (boxes[at + 1] || boxes[at - 1]) : box);
+  });
+  x.addEventListener('click', () => {
+    const boxes = visibleBoxes(), at = boxes.indexOf(box);
+    withUndo('Removed ' + item.name, () => {
+      if (item.own) state.custom = state.custom.filter(c => c.id !== item.id);
+      else state.removed[item.id] = true;
+      delete state.packed[item.id];
+    });
+    focusBox(boxes[at + 1] || boxes[at - 1]);
+  });
+  return li;
+}
+const visibleBoxes = () => [...document.querySelectorAll('#list li:not([hidden]) input')];
+function focusBox(old) {
+  const now = old && document.querySelector(`#list input[data-id="${old.dataset.id}"]`);
+  if (now) now.focus({ preventScroll: true });
+}
+
+function draw() {
+  let all = 0, done = 0;
+  SECTIONS.forEach(s => {
+    const sec = $('s-' + s.id), items = itemsFor(s), got = items.filter(isPacked).length;
+    all += items.length; done += got;
+    sec.querySelector('ul').replaceChildren(...items.map(row));
+    const complete = items.length > 0 && got === items.length;
+    sec.classList.toggle('complete', complete);
+    const verb = s.id === 'leave' ? 'done' : 'packed';
+    sec.querySelector('.count').textContent = !items.length ? 'Nothing here yet'
+      : complete ? 'All ' + verb : `${got} of ${items.length} ${verb}`;
+  });
+
+  const pct = all ? done / all * 100 : 0;
+  $('profile').style.setProperty('--p', pct + '%');
+  $('marker').style.left = pct + '%';
+  $('marker').style.top = heightAt(pct) + '%';
+  const status = !all ? 'Your list is empty'
+    : done === all ? `All ${all} packed. Time to go!` : `${done} of ${all} packed`;
+  if ($('status').textContent !== status) $('status').textContent = status;
+
+  for (const key in LIMITS) {
+    $(key).textContent = state[key];
+    document.querySelectorAll(`[data-step=${key}]`).forEach(b => {
+      b.disabled = state[key] === LIMITS[key][b.dataset.by < 0 ? 0 : 1];
+    });
+  }
+  document.querySelectorAll('[data-option]').forEach(i => { i.checked = !!state.on[i.dataset.option]; });
+  const plural = (v, w) => v + ' ' + (v === 1 ? w[0] : w[1]);
+  $('summary').textContent = plural(state.people, ['person', 'people']) + ', ' + plural(state.nights, ['night', 'nights']);
+  $('hide').checked = state.hide;
+  const gone = Object.keys(state.removed).length;
+  $('restore').hidden = !gone;
+  $('restore').textContent = `Restore ${plural(gone, ['removed item', 'removed items'])}`;
+}
+function commit() { hideToast(); save(); draw(); }
+
+/* ---------- Undo ---------- */
+let before = null, timer;
+function hideToast() { clearTimeout(timer); $('toast').hidden = true; before = null; }
+function withUndo(message, change) {
+  const snapshot = JSON.stringify(state);
+  change();
+  commit();
+  before = snapshot;
+  $('toast').hidden = false;
+  $('toastText').textContent = message;
+  timer = setTimeout(hideToast, 9000);
+}
+$('undo').addEventListener('click', () => { if (before) { state = JSON.parse(before); commit(); } });
+
+/* ---------- Controls ---------- */
+document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+  const key = b.dataset.step, [lo, hi] = LIMITS[key];
+  state[key] = Math.min(hi, Math.max(lo, state[key] + Number(b.dataset.by)));
+  commit();
+}));
+$('hide').addEventListener('change', e => { state.hide = e.target.checked; commit(); });
+$('uncheck').addEventListener('click', () => withUndo('Everything unchecked', () => { state.packed = {}; }));
+$('restore').addEventListener('click', () => { state.removed = {}; commit(); });
+$('print').addEventListener('click', () => window.print());
+
+save();
+draw();
+</script>
+</body>
+</html>

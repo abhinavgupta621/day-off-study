@@ -1,0 +1,22 @@
+{
+ "study": "viral",
+ "cell": "r35",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.1617,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 21223,
+  "cache_read_input_tokens": 49681,
+  "output_tokens": 9871
+ },
+ "seconds": 68.9,
+ "files": [
+  "chladni.html",
+  "test.html"
+ ],
+ "note": "I made **Sand & Tone** (`chladni.html`), a Chladni plate you can play with. Sand sits on a vibrating plate, and at certain pitches it runs into geometric figures.\n\nI picked it because a plain rule, sand hopping where the plate shakes and resting where it doesn't, produces shapes that look designed. Turn the dial slowly: most pitches do almost nothing, then the plate suddenly wakes. Each figure you let settle gets sketched into a field notebook.\n\nYou can also switch to a round plate, turn on the tone, pour sand with your pointer, or press **Wander** and just watch.\n\nIt's an idealised model, so the figures and frequencies won't match a particular real plate. I previewed both plates and the notebook, but I couldn't listen to the sound or try the pointer controls by hand. `test.html` is a leftover from checking and is safe to delete."
+}

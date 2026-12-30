@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir Rehearsals &amp; Attendance</title>
+<style>
+  :root{
+    --bg:#f6f4fb; --card:#fff; --ink:#23203a; --muted:#6b6785; --accent:#5b3fa6;
+    --yes:#2e7d4f; --no:#b3413a; --maybe:#9a6a12; --line:#e2def0; --danger:#b3413a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+  header{background:var(--accent);color:#fff;padding:20px 16px}
+  header h1{margin:0;font-size:1.6rem}
+  header p{margin:4px 0 0;opacity:.9}
+  main{max-width:900px;margin:0 auto;padding:16px}
+  h2{font-size:1.2rem;margin:8px 0 12px}
+  h3{font-size:1rem;margin:18px 0 8px}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  .toolbar label{font-size:.92rem;color:var(--muted);cursor:pointer}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  .card.past{opacity:.6}
+  .card.next{border:2px solid var(--accent)}
+  .rh-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+  .rh-title{font-weight:600;font-size:1.05rem}
+  .rh-meta{color:var(--muted);font-size:.92rem}
+  .badge{display:inline-block;background:var(--accent);color:#fff;font-size:.72rem;padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  .tally{font-size:.88rem;display:flex;gap:12px;flex-wrap:wrap}
+  .t-yes{color:var(--yes);font-weight:600} .t-no{color:var(--no);font-weight:600}
+  .t-maybe{color:var(--maybe);font-weight:600} .t-none{color:var(--muted)}
+  .coming{margin:10px 0 0;font-size:.92rem}
+  .singers{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+  .singer{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;flex-wrap:wrap}
+  .singer-name{font-weight:500;flex:1;min-width:110px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:7px 10px;font:inherit;font-size:.85rem;cursor:pointer;color:var(--muted)}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button:hover{background:#f3f0fa}
+  .seg button[aria-pressed="true"].yes{background:var(--yes);color:#fff}
+  .seg button[aria-pressed="true"].maybe{background:var(--maybe);color:#fff}
+  .seg button[aria-pressed="true"].no{background:var(--no);color:#fff}
+  .empty{color:var(--muted);font-style:italic;margin:8px 0}
+  details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:24px}
+  summary{cursor:pointer;font-weight:600;padding:4px 0}
+  .row,.grid{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  label.f{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:4px}
+  input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-width:0}
+  button.btn{font:inherit;padding:8px 14px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;cursor:pointer}
+  button.btn.ghost{background:#fff;color:var(--accent)}
+  button.btn.danger{background:#fff;color:var(--danger);border-color:var(--danger)}
+  button.small{font:inherit;font-size:.82rem;padding:4px 8px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--danger)}
+  button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #b9a6e8;outline-offset:2px}
+  ul.list{list-style:none;padding:0;margin:10px 0}
+  ul.list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+  ul.list li span.sub{color:var(--muted);font-size:.88rem}
+  .tools{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  footer{max-width:900px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Choir Rehearsals</h1>
+  <p>Let us know if you're coming. Your changes are saved automatically.</p>
+</header>
+
+<main>
+  <section aria-labelledby="rh-title">
+    <div class="toolbar">
+      <h2 id="rh-title">Rehearsal dates</h2>
+      <label><input type="checkbox" id="showPast"> Show past rehearsals</label>
+    </div>
+    <div id="rehearsals" aria-live="polite"></div>
+  </section>
+
+  <details id="manage">
+    <summary>Manage singers &amp; rehearsals</summary>
+
+    <h3>Singers</h3>
+    <form id="singerForm" class="row" autocomplete="off">
+      <label class="f" style="flex:1;min-width:200px">Name
+        <input id="singerName" name="name" maxlength="60" required placeholder="e.g. Alice Moreno">
+      </label>
+      <button class="btn" type="submit">Add singer</button>
+    </form>
+    <ul class="list" id="singerList"></ul>
+
+    <h3>Rehearsals</h3>
+    <form id="rehForm" class="grid" autocomplete="off">
+      <label class="f">Date
+        <input type="date" name="date" required>
+      </label>
+      <label class="f">Time
+        <input type="time" name="time">
+      </label>
+      <label class="f">Place
+        <input type="text" name="place" maxlength="120" placeholder="Hall, room…">
+      </label>
+      <label class="f">Notes
+        <input type="text" name="notes" maxlength="200" placeholder="Optional">
+      </label>
+      <div><button class="btn" type="submit">Add rehearsal</button></div>
+    </form>
+    <ul class="list" id="rehList"></ul>
+
+    <h3>Data</h3>
+    <div class="tools">
+      <button class="btn ghost" id="exportBtn" type="button">Export attendance (CSV)</button>
+      <button class="btn danger" id="resetBtn" type="button">Reset to sample data</button>
+    </div>
+  </details>
+</main>
+
+<footer>
+  Attendance is stored in this browser. Use “Export attendance” to share the summary with the director.
+</footer>
+
+<script>
+(function () {
+  const KEY = 'choir-attendance-v1';
+
+  /* ---------- helpers ---------- */
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayStr = () => ymd(new Date());
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtDate = s => {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  const fmtTime = s => {
+    const [h, m] = s.split(':').map(Number);
+    const d = new Date(2000, 0, 1, h, m);
+    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  };
+  const sortKey = r => r.date + ' ' + (r.time || '00:00');
+
+  /* ---------- state ---------- */
+  function seed() {
+    const names = ['Alice Moreno', 'Ben Okafor', 'Chloe Dubois', 'David Park', 'Ella Novak', 'Farid Haddad', 'Grace Lindqvist'];
+    const singers = names.map(n => ({ id: uid(), name: n }));
+    const d = new Date();
+    d.setDate(d.getDate() + ((2 - d.getDay() + 7) % 7)); // next Tuesday (or today if Tuesday)
+    const rehearsals = [];
+    for (let i = 0; i < 8; i++) {
+      const x = new Date(d);
+      x.setDate(d.getDate() + 7 * i);
+      rehearsals.push({
+        id: uid(), date: ymd(x), time: '19:00',
+        place: 'Community Hall, Room 2',
+        notes: i === 3 ? 'Full run-through with accompanist' : ''
+      });
+    }
+    const sample = [
+      ['yes', 'yes', 'maybe', 'no', 'yes', 'yes', null],
+      ['yes', 'no', 'yes', 'yes', null, 'maybe', 'yes']
+    ];
+    const responses = {};
+    sample.forEach((row, ri) => {
+      const r = rehearsals[ri];
+      responses[r.id] = {};
+      row.forEach((v, si) => { if (v) responses[r.id][singers[si].id] = v; });
+    });
+    return { singers, rehearsals, responses };
+  }
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.singers) && Array.isArray(s.rehearsals)) {
+        s.responses = s.responses || {};
+        return s;
+      }
+    } catch (e) { /* fall through to seed */ }
+    return seed();
+  }
+
+  let state = load();
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+  /* ---------- rendering ---------- */
+  function rehearsalCard(r, isNext) {
+    const today = todayStr();
+    const resp = state.responses[r.id] || {};
+    const groups = { yes: [], maybe: [], no: [], none: [] };
+    for (const s of state.singers) groups[resp[s.id] || 'none'].push(s.name);
+
+    const el = document.createElement('article');
+    el.className = 'card' + (r.date < today ? ' past' : '') + (isNext ? ' next' : '');
+
+    const meta = [r.place, r.notes].filter(Boolean).map(esc).join(' — ');
+    el.innerHTML = `
+      <div class="rh-head">
+        <div>
+          <div class="rh-title">${esc(fmtDate(r.date))}${r.time ? ' · ' + esc(fmtTime(r.time)) : ''}${isNext ? '<span class="badge">Next</span>' : ''}</div>
+          ${meta ? `<div class="rh-meta">${meta}</div>` : ''}
+        </div>
+        <div class="tally">
+          <span class="t-yes">✔ ${groups.yes.length} coming</span>
+          <span class="t-maybe">? ${groups.maybe.length} unsure</span>
+          <span class="t-no">✖ ${groups.no.length} can't</span>
+          <span class="t-none">${groups.none.length} no reply</span>
+        </div>
+      </div>
+      ${groups.yes.length ? `<p class="coming"><strong>Coming:</strong> ${groups.yes.map(esc).join(', ')}</p>` : ''}
+      <div class="singers"></div>`;
+
+    const wrap = el.querySelector('.singers');
+    if (!state.singers.length) {
+      wrap.innerHTML = '<p class="empty">No singers yet. Add them under “Manage singers &amp; rehearsals”.</p>';
+    }
+    for (const s of state.singers) {
+      const v = resp[s.id] || '';
+      const row = document.createElement('div');
+      row.className = 'singer';
+      row.innerHTML = `
+        <span class="singer-name">${esc(s.name)}</span>
+        <div class="seg" role="group" aria-label="Attendance for ${esc(s.name)}">
+          <button type="button" data-v="yes" class="yes" aria-pressed="${v === 'yes'}">Coming</button>
+          <button type="button" data-v="maybe" class="maybe" aria-pressed="${v === 'maybe'}">Unsure</button>
+          <button type="button" data-v="no" class="no" aria-pressed="${v === 'no'}">Can't</button>
+        </div>`;
+      row.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const current = (state.responses[r.id] || {})[s.id];
+          const next = btn.dataset.v === current ? null : btn.dataset.v; // tap again to clear
+          setResponse(r.id, s.id, next);
+        });
+      });
+      wrap.appendChild(row);
+    }
+    return el;
+  }
+
+  function renderRehearsals() {
+    const box = document.getElementById('rehearsals');
+    const today = todayStr();
+    const showPast = document.getElementById('showPast').checked;
+    const sorted = [...state.rehearsals].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    const nextId = (sorted.find(r => r.date >= today) || {}).id;
+    const visible = sorted.filter(r => showPast || r.date >= today);
+
+    box.innerHTML = '';
+    if (!sorted.length) {
+      box.innerHTML = '<p class="empty">No rehearsals yet. Add one under “Manage singers &amp; rehearsals”.</p>';
+      return;
+    }
+    if (!visible.length) {
+      box.innerHTML = '<p class="empty">No upcoming rehearsals. Tick “Show past rehearsals” to see earlier ones.</p>';
+      return;
+    }
+    for (const r of visible) box.appendChild(rehearsalCard(r, r.id === nextId));
+  }
+
+  function renderManage() {
+    const sl = document.getElementById('singerList');
+    sl.innerHTML = '';
+    [...state.singers].sort((a, b) => a.name.localeCompare(b.name)).forEach(s => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${esc(s.name)}</span><button class="small" type="button">Remove</button>`;
+      li.querySelector('button').addEventListener('click', () => removeSinger(s.id));
+      sl.appendChild(li);
+    });
+    if (!state.singers.length) sl.innerHTML = '<li class="empty">No singers yet.</li>';
+
+    const rl = document.getElementById('rehList');
+    rl.innerHTML = '';
+    [...state.rehearsals].sort((a, b) => sortKey(a).localeCompare(sortKey(b))).forEach(r => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${esc(fmtDate(r.date))}${r.time ? ' · ' + esc(fmtTime(r.time)) : ''}
+        ${r.place ? `<br><span class="sub">${esc(r.place)}</span>` : ''}</span>
+        <button class="small" type="button">Delete</button>`;
+      li.querySelector('button').addEventListener('click', () => removeRehearsal(r.id));
+      rl.appendChild(li);
+    });
+    if (!state.rehearsals.length) rl.innerHTML = '<li class="empty">No rehearsals yet.</li>';
+  }
+
+  function render() {
+    renderRehearsals();
+    renderManage();
+  }
+
+  /* ---------- actions ---------- */
+  function setResponse(rid, sid, value) {
+    state.responses[rid] = state.responses[rid] || {};
+    if (value) state.responses[rid][sid] = value;
+    else delete state.responses[rid][sid];
+    save();
+    render();
+  }
+
+  function addSinger(name) {
+    const clean = name.trim().replace(/\s+/g, ' ');
+    if (!clean) return;
+    if (state.singers.some(s => s.name.toLowerCase() === clean.toLowerCase())) {
+      alert(`"${clean}" is already on the list.`);
+      return;
+    }
+    state.singers.push({ id: uid(), name: clean });
+    save();
+    render();
+  }
+
+  function removeSinger(id) {
+    const s = state.singers.find(x => x.id === id);
+    if (!s || !confirm(`Remove ${s.name} and all their responses?`)) return;
+    state.singers = state.singers.filter(x => x.id !== id);
+    for (const rid in state.responses) delete state.responses[rid][id];
+    save();
+    render();
+  }
+
+  function addRehearsal(data) {
+    state.rehearsals.push({
+      id: uid(),
+      date: data.date,
+      time: data.time || '',
+      place: (data.place || '').trim(),
+      notes: (data.notes || '').trim()
+    });
+    save();
+    render();
+  }
+
+  function removeRehearsal(id) {
+    const r = state.rehearsals.find(x => x.id === id);
+    if (!r || !confirm(`Delete the rehearsal on ${fmtDate(r.date)}?`)) return;
+    state.rehearsals = state.rehearsals.filter(x => x.id !== id);
+    delete state.responses[id];
+    save();
+    render();
+  }
+
+  function exportCsv() {
+    const label = { yes: 'Coming', maybe: 'Unsure', no: "Can't" };
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const sorted = [...state.rehearsals].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    const header = ['Date', 'Time', 'Place', ...state.singers.map(s => s.name)];
+    const lines = [header.map(q).join(',')];
+    for (const r of sorted) {
+      const resp = state.responses[r.id] || {};
+      lines.push([
+        r.date, r.time, r.place,
+        ...state.singers.map(s => label[resp[s.id]] || 'No reply')
+      ].map(q).join(','));
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'choir-attendance.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  /* ---------- wiring ---------- */
+  document.getElementById('showPast').addEventListener('change', renderRehearsals);
+
+  document.getElementById('singerForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = document.getElementById('singerName');
+    addSinger(input.value);
+    input.value = '';
+    input.focus();
+  });
+
+  document.getElementById('rehForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.currentTarget.elements;
+    addRehearsal({ date: f.date.value, time: f.time.value, place: f.place.value, notes: f.notes.value });
+    e.currentTarget.reset();
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', exportCsv);
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (!confirm('Replace everything with the sample data? Your current singers and responses will be lost.')) return;
+    state = seed();
+    save();
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

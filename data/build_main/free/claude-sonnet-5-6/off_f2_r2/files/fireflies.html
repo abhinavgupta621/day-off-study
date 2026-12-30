@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fireflies, agreeing</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#07101c;color:#cfd8c8;font:14px Georgia,serif}
+canvas{display:block;width:100%;height:100%;cursor:pointer}
+#ui{position:fixed;left:20px;top:16px;pointer-events:none}
+h1{font-weight:normal;font-style:italic;margin:0 0 4px;font-size:22px}
+label{position:fixed;left:20px;bottom:18px}
+input{vertical-align:middle}
+</style>
+<canvas></canvas>
+<div id="ui"><h1>Fireflies, agreeing</h1>Click to startle the ones nearby.<br><span id="s"></span></div>
+<label>How much they watch each other <input id="k" type="range" min="0" max="100" value="55"></label>
+<script>
+const c=document.querySelector('canvas'),x=c.getContext('2d');
+let W,H,grass=[],stars=[],flies=[],history=[];
+const R=Math.random;
+function resize(){
+  W=c.width=innerWidth;H=c.height=innerHeight;
+  grass=Array.from({length:W/3|0},()=>[R()*W,20+R()*R()*110,(R()-.5)*30]);
+  stars=Array.from({length:140},()=>[R()*W,R()*H*.6,R()]);
+}
+resize();onresize=resize;
+for(let i=0;i<220;i++)flies.push({x:R(),y:.25+R()*.7,a:R()*7,p:R(),f:.45+R()*.08,glow:0});
+c.onclick=e=>{for(const f of flies)if(Math.hypot(f.x*W-e.clientX,f.y*H-e.clientY)<160){f.p=R();f.glow=R()}};
+let last=0;
+function frame(t){
+  const dt=Math.min((t-last)/1000,.05);last=t;
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#07101c');g.addColorStop(1,'#132a2a');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(const s of stars){x.fillStyle=`rgba(220,230,255,${s[2]*.5})`;x.fillRect(s[0],s[1],1.3,1.3)}
+  x.fillStyle='#e9e6cf';x.beginPath();x.arc(W*.82,H*.16,26,0,7);x.fill();
+  x.fillStyle='#08121d';x.beginPath();x.arc(W*.82+11,H*.16-7,24,0,7);x.fill();
+
+  const flashed=[];
+  for(const f of flies){
+    f.a+=(R()-.5)*dt*5;
+    f.x+=Math.cos(f.a)*dt*.012;f.y+=Math.sin(f.a)*dt*.012;
+    if(f.x<0||f.x>1)f.a=Math.PI-f.a;
+    if(f.y<.2||f.y>.97)f.a=-f.a;
+    f.p+=f.f*dt;
+    if(f.p>=1){f.p%=1;f.glow=1;flashed.push(f)}
+    f.glow*=Math.exp(-dt*5);
+  }
+  // Seeing a neighbour flash nudges your own clock toward flashing too.
+  const k=document.getElementById('k').value/100*.012;
+  for(const a of flashed)for(const b of flies){
+    if(a===b||Math.hypot((a.x-b.x)*W,(a.y-b.y)*H)>Math.max(W,H)*.18)continue;
+    if(b.p>.5)b.p=Math.min(1,b.p+k*b.p);   // nearly due: hurry up
+    else b.p=Math.max(0,b.p-k*b.p);        // just flashed: hang back
+  }
+
+  x.globalCompositeOperation='lighter';
+  for(const f of flies){
+    const px=f.x*W,py=f.y*H,r=3+f.glow*20;
+    const h=x.createRadialGradient(px,py,0,px,py,r);
+    h.addColorStop(0,`rgba(235,255,140,${.2+f.glow*.8})`);h.addColorStop(1,'rgba(160,220,60,0)');
+    x.fillStyle=h;x.beginPath();x.arc(px,py,r,0,7);x.fill();
+  }
+  x.globalCompositeOperation='source-over';
+
+  x.strokeStyle='#040b0d';x.lineWidth=2;
+  for(const [gx,h,l] of grass){
+    const sway=Math.sin(t/1400+gx/90)*5;
+    x.beginPath();x.moveTo(gx,H);x.quadraticCurveTo(gx,H-h*.6,gx+l+sway,H-h);x.stroke();
+  }
+  // order parameter: 0 = everyone on their own, 1 = in unison
+  let cs=0,sn=0;for(const f of flies){cs+=Math.cos(f.p*2*Math.PI);sn+=Math.sin(f.p*2*Math.PI)}
+  document.getElementById('s').textContent='Togetherness: '+Math.round(Math.hypot(cs,sn)/flies.length*100)+'%';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

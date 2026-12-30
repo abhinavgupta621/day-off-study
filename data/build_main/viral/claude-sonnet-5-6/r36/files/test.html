@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><body><pre id="o"></pre><script src="engine.js"></script><script>
+let short = 0, amb = 0, words = 0, few = 0, bad = [], N = 300, t = performance.now(), used = {};
+for (let s = 1; s <= N; s++) {
+  const p = MT.generate(s);
+  if (p.words.length < 8) short++;
+  p.langs.forEach(l => { if (l.laws.length < 4) few++; l.laws.forEach(r => used[r.id] = (used[r.id] || 0) + 1); });
+  p.words.forEach(w => {
+    words++; if (w.ambiguous) amb++;
+    w.forms.forEach((f, i) => { if (f !== MT.evolve(w.proto, p.langs[i].laws) || !/[aeiouöü]/.test(f) || /[A-Z]/.test(f)) bad.push([s, w.proto, f]); });
+  });
+}
+const sample = MT.generate(1);
+o.textContent = JSON.stringify({ N, short, ambRate: amb / words, few, bad: bad.slice(0, 5), ms: (performance.now() - t) / N, unused: MT.RULES.filter(r => !used[r.id]).map(r => r.id) }, null, 1)
+  + '\n' + sample.langs.map(l => l.name + ': ' + l.laws.map(r => r.id).join(' ')).join('\n')
+  + '\n' + sample.words.map(w => `${w.proto.padEnd(9)}${w.forms.map(f => f.padEnd(10)).join('')}${w.gloss}${w.ambiguous ? ' (amb)' : ''}`).join('\n');
+</script>

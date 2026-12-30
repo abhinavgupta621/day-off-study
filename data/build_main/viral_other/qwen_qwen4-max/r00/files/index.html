@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="driftwood isle — a tiny procedural island to spend your day off on. no assets, all code.">
+<meta name="theme-color" content="#0b1230">
+<title>driftwood isle · a tiny day-off island</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏝️</text></svg>">
+<style>
+  :root{
+    --cream:#f5ead8;
+    --cream-dim:rgba(245,234,216,.62);
+    --amber:#ffcf9a;
+    --panel:rgba(12,16,28,.55);
+    --panel-border:rgba(255,255,255,.13);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{
+    background:#0b1230;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--cream);
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+
+  /* ---------- HUD ---------- */
+  .hud{position:fixed;z-index:10;transition:opacity .5s ease,transform .5s ease}
+  body.zen .hud,body.zen #hint{opacity:0;pointer-events:none;transform:translateY(6px)}
+
+  header.hud{
+    top:0;left:0;right:0;
+    display:flex;justify-content:space-between;align-items:flex-start;
+    padding:22px 26px;pointer-events:none;
+  }
+  .brand h1{
+    font-family:Georgia,"Times New Roman",serif;
+    font-style:italic;font-weight:400;
+    font-size:clamp(22px,3.2vw,32px);
+    letter-spacing:.5px;
+    text-shadow:0 2px 14px rgba(5,10,25,.55);
+  }
+  .brand p{
+    margin-top:4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--cream-dim);text-shadow:0 1px 8px rgba(5,10,25,.6);
+  }
+  .clockbox{text-align:right;text-shadow:0 2px 12px rgba(5,10,25,.6)}
+  #clock{
+    font-size:clamp(24px,3vw,34px);font-weight:200;letter-spacing:.06em;
+    font-variant-numeric:tabular-nums;
+  }
+  #phase{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);margin-top:2px}
+
+  /* ---------- hint toast ---------- */
+  #hint{
+    position:fixed;z-index:9;left:50%;bottom:118px;transform:translateX(-50%);
+    max-width:min(620px,90vw);text-align:center;
+    font-size:12.5px;line-height:1.7;color:var(--cream-dim);
+    text-shadow:0 1px 8px rgba(5,10,25,.8);
+    transition:opacity 1.6s ease;pointer-events:none;
+  }
+  #hint.gone{opacity:0}
+  #hint b{color:var(--cream);font-weight:600}
+
+  /* ---------- dock ---------- */
+  .dock{
+    left:50%;bottom:18px;transform:translateX(-50%);
+    width:min(600px,94vw);
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-radius:20px;
+    padding:12px 16px 12px;
+    backdrop-filter:blur(16px) saturate(1.3);
+    -webkit-backdrop-filter:blur(16px) saturate(1.3);
+    box-shadow:0 12px 40px rgba(3,6,16,.45);
+  }
+  body.zen .dock{transform:translateX(-50%) translateY(10px)}
+  .timerow{display:flex;align-items:center;gap:10px}
+  .timerow .moon{font-size:13px;opacity:.75;flex:none}
+  .sliderwrap{flex:1;position:relative}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;display:block;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:6px;border-radius:3px;
+    background:linear-gradient(90deg,#101a3c 0%,#1c2a55 18%,#f2a65e 27%,#8ec9ec 40%,#5aa7dd 50%,#a9c3d9 64%,#ff9a5e 73%,#5a4a7d 79%,#141c40 88%,#101a3c 100%);
+    border:1px solid rgba(255,255,255,.14);
+  }
+  input[type=range]::-moz-range-track{
+    height:6px;border-radius:3px;
+    background:linear-gradient(90deg,#101a3c 0%,#1c2a55 18%,#f2a65e 27%,#8ec9ec 40%,#5aa7dd 50%,#a9c3d9 64%,#ff9a5e 73%,#5a4a7d 79%,#141c40 88%,#101a3c 100%);
+    border:1px solid rgba(255,255,255,.14);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:16px;height:16px;border-radius:50%;margin-top:-6px;
+    background:var(--cream);border:2px solid rgba(10,14,26,.7);
+    box-shadow:0 0 0 3px rgba(245,234,216,.18),0 2px 8px rgba(0,0,0,.5);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:12px;height:12px;border-radius:50%;
+    background:var(--cream);border:2px solid rgba(10,14,26,.7);
+    box-shadow:0 0 0 3px rgba(245,234,216,.18),0 2px 8px rgba(0,0,0,.5);
+  }
+  .tickrow{display:flex;justify-content:space-between;font-size:9.5px;letter-spacing:.08em;color:var(--cream-dim);padding:0 2px;margin-top:-2px}
+
+  .btnrow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+  .icon-btn{
+    width:40px;height:40px;flex:none;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.10);
+    border-radius:12px;color:var(--cream);cursor:pointer;
+    transition:background .18s,color .18s,transform .12s,border-color .18s;
+  }
+  .icon-btn:hover{background:rgba(255,255,255,.13);transform:translateY(-1px)}
+  .icon-btn:active{transform:translateY(0) scale(.96)}
+  .icon-btn.active{background:rgba(255,180,94,.20);border-color:rgba(255,190,120,.45);color:var(--amber)}
+  .icon-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .icon-btn .i-on{display:none}
+  .icon-btn.active .i-on{display:block}
+  .icon-btn.active .i-off{display:none}
+  .icon-btn.invite{animation:invite 2.6s ease-in-out infinite}
+  @keyframes invite{0%,100%{box-shadow:0 0 0 0 rgba(255,207,154,0)}50%{box-shadow:0 0 0 6px rgba(255,207,154,.14)}}
+
+  .spacer{flex:1 1 0;min-width:4px}
+  select#speed{
+    background:rgba(255,255,255,.06);color:var(--cream);
+    border:1px solid rgba(255,255,255,.12);border-radius:12px;
+    height:40px;padding:0 10px;font-size:12.5px;letter-spacing:.03em;cursor:pointer;
+    font-family:inherit;
+  }
+  select#speed option{background:#141a2e;color:var(--cream)}
+  .sep{width:1px;height:26px;background:rgba(255,255,255,.12);flex:none}
+
+  /* ---------- restore chip (zen mode) ---------- */
+  #restore{
+    position:fixed;z-index:11;right:16px;bottom:16px;
+    display:none;align-items:center;gap:7px;
+    background:var(--panel);border:1px solid var(--panel-border);
+    color:var(--cream-dim);border-radius:999px;padding:8px 14px;
+    font-size:11.5px;letter-spacing:.1em;cursor:pointer;
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  }
+  #restore:hover{color:var(--cream)}
+  #restore svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  body.zen #restore{display:inline-flex}
+
+  /* ---------- help ---------- */
+  #help{
+    position:fixed;inset:0;z-index:20;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(5,8,18,.45);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  }
+  #help[hidden]{display:none}
+  .help-card{
+    width:min(430px,92vw);max-height:86vh;overflow:auto;
+    background:rgba(16,21,36,.92);
+    border:1px solid rgba(255,255,255,.14);border-radius:20px;
+    padding:26px 28px;box-shadow:0 24px 80px rgba(0,0,0,.6);
+    position:relative;
+  }
+  .help-card h2{
+    font-family:Georgia,serif;font-style:italic;font-weight:400;font-size:22px;margin-bottom:4px;
+  }
+  .help-card .sub{font-size:12px;color:var(--cream-dim);margin-bottom:16px;line-height:1.6}
+  .help-card h3{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);margin:16px 0 8px}
+  .help-card ul{list-style:none}
+  .help-card li{font-size:13px;line-height:1.55;padding:4px 0;color:rgba(245,234,216,.88);display:flex;gap:10px;align-items:baseline}
+  .help-card li .k{flex:none;min-width:118px}
+  kbd{
+    display:inline-block;background:rgba(255,255,255,.09);
+    border:1px solid rgba(255,255,255,.18);border-bottom-width:2px;
+    border-radius:6px;padding:1px 7px;font-size:11px;font-family:inherit;
+  }
+  #helpClose{
+    position:absolute;top:14px;right:14px;width:32px;height:32px;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+    border-radius:10px;color:var(--cream);cursor:pointer;font-size:15px;line-height:1;
+  }
+  #helpClose:hover{background:rgba(255,255,255,.15)}
+  .credit{margin-top:18px;font-size:11px;color:var(--cream-dim);font-style:italic;text-align:center}
+
+  @media (max-width:560px){
+    header.hud{padding:16px 18px}
+    .brand p{display:none}
+    #hint{bottom:150px;font-size:11.5px}
+    .dock{padding:10px 12px}
+    .icon-btn{width:37px;height:37px}
+    select#speed{height:37px}
+    .tickrow{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .icon-btn.invite{animation:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<header class="hud">
+  <div class="brand">
+    <h1>driftwood isle</h1>
+    <p>a tiny island for your day off</p>
+  </div>
+  <div class="clockbox">
+    <div id="clock">16:48</div>
+    <div id="phase">golden hour</div>
+  </div>
+</header>
+
+<div id="hint">
+  click the <b>sea</b> to skip a stone &nbsp;·&nbsp; the <b>hillside</b> to plant a tree &nbsp;·&nbsp; the <b>sky</b> for a shooting star<br>
+  the <b>campfire</b> and the little <b>boat</b> like being clicked too · turn the sound on ♪
+</div>
+
+<footer class="hud dock" id="dock">
+  <div class="timerow">
+    <span class="moon">🌙</span>
+    <div class="sliderwrap">
+      <input type="range" id="time" min="0" max="1439" step="1" value="1008" aria-label="time of day">
+      <div class="tickrow"><span>midnight</span><span>sunrise</span><span>noon</span><span>sunset</span><span>midnight</span></div>
+    </div>
+    <span class="moon">🌙</span>
+  </div>
+  <div class="btnrow">
+    <button class="icon-btn invite" id="btnSound" title="sound (M)" aria-pressed="false">
+      <svg class="i-off" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19V5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+      <svg class="i-on" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.2 6a9 9 0 0 1 0 12"/></svg>
+    </button>
+    <button class="icon-btn" id="btnPlay" title="pause the sun (space)" aria-pressed="false">
+      <svg class="i-off" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>
+      <svg class="i-on" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="icon-btn" id="btnRain" title="rain (R)" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M17.5 13a4.5 4.5 0 0 0-.4-9 6 6 0 0 0-11.6 1.6A3.8 3.8 0 0 0 6 13z"/><path d="M8 16l-1 3M12.5 16l-1 3M17 16l-1 3"/></svg>
+    </button>
+    <button class="icon-btn active" id="btnFire" title="campfire (F)" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3c1 3-3 4.5-3 8a3.6 3.6 0 0 0 7.2 0c0-1.6-.8-2.6-1.4-3.6-.4 1-.9 1.4-1.6 1.8C13.6 7 14.5 5 12 3z"/><path d="M5 20.5h14"/></svg>
+    </button>
+    <button class="icon-btn" id="btnNew" title="new island (N)">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg>
+    </button>
+    <div class="spacer"></div>
+    <select id="speed" title="length of a day">
+      <option value="360">breeze · 6 min day</option>
+      <option value="180" selected>drift · 3 min day</option>
+      <option value="90">flow · 90 s day</option>
+      <option value="30">rush · 30 s day</option>
+    </select>
+    <div class="sep"></div>
+    <button class="icon-btn" id="btnHelp" title="help (?)">
+      <svg viewBox="0 0 24 24"><path d="M9 9.2a3 3 0 1 1 4.6 2.5c-1 .7-1.6 1.2-1.6 2.5"/><circle cx="12" cy="17.8" r=".4" fill="currentColor"/></svg>
+    </button>
+    <button class="icon-btn" id="btnHide" title="hide interface (H)">
+      <svg viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20 20 4"/></svg>
+    </button>
+  </div>
+</footer>
+
+<button id="restore" title="show interface (H)">
+  <svg viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
+  show ui
+</button>
+
+<div id="help" hidden>
+  <div class="help-card">
+    <button id="helpClose" title="close (esc)">✕</button>
+    <h2>how to spend a day off</h2>
+    <p class="sub">there is nothing to win here. the sun crosses the sky, the sea keeps breathing, and the island doesn't mind if you do nothing at all.</p>
+    <h3>touch the world</h3>
+    <ul>
+      <li><span class="k">click the sea</span><span>skip a stone — ripples &amp; a soft plip</span></li>
+      <li><span class="k">click the hillside</span><span>plant a tree and watch it grow</span></li>
+      <li><span class="k">click the sky</span><span>send a shooting star on its way</span></li>
+      <li><span class="k">click the campfire</span><span>light it or let it rest</span></li>
+      <li><span class="k">click the sailboat</span><span>it will toot hello</span></li>
+    </ul>
+    <h3>keys</h3>
+    <ul>
+      <li><span class="k"><kbd>space</kbd></span><span>pause / resume the sun</span></li>
+      <li><span class="k"><kbd>←</kbd> <kbd>→</kbd></span><span>nudge time (hold <kbd>shift</kbd> for hours)</span></li>
+      <li><span class="k"><kbd>M</kbd></span><span>sound on / off</span></li>
+      <li><span class="k"><kbd>R</kbd> · <kbd>F</kbd></span><span>rain · campfire</span></li>
+      <li><span class="k"><kbd>N</kbd></span><span>drift to a brand-new island</span></li>
+      <li><span class="k"><kbd>H</kbd></span><span>hide the interface (zen mode)</span></li>
+      <li><span class="k"><kbd>?</kbd></span><span>this little card</span></li>
+    </ul>
+    <p class="credit">every pixel &amp; every sound is synthesized live in your browser — no images, no samples, no libraries.</p>
+  </div>
+</div>
+
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#f5ead8">the island needs javascript to exist. 🏝️</p></noscript>
+
+<script>
+"use strict";
+/* ============================================================
+   driftwood isle — a tiny procedural day-off island
+   one file, zero assets. canvas scene + webaudio ambience.
+   ============================================================ */
+
+/* ---------- little math & color kit ---------- */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp  = (a, b, f) => a + (b - a) * f;
+const smooth = f => f * f * (3 - 2 * f);
+
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const mixC  = (a, b, f) => [lerp(a[0],b[0],f), lerp(a[1],b[1],f), lerp(a[2],b[2],f)];
+const scaleC = (c, k) => [c[0]*k, c[1]*k, c[2]*k];
+const css = (c, a=1) => `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+// deterministic tiny hash for shimmer
+const hash2 = (i, j) => {
+  let h = (i * 374761393 + j * 668265263) | 0;
+  h = (h ^ (h >>> 13)) * 1274126177 | 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+/* ---------- url params (shareable moments) ---------- */
+const params = new URLSearchParams(location.search);
+const paramT = parseFloat(params.get("t"));         // start hour, 0..24
+const paramSeed = parseInt(params.get("seed"), 10);
+const paramLen = parseFloat(params.get("len"));     // seconds per day
+
+/* ---------- state ---------- */
+const state = {
+  t: isFinite(paramT) ? clamp(paramT, 0, 24) / 24 : 0.70,   // fraction of a day, 0 = midnight
+  dayLen: isFinite(paramLen) ? clamp(paramLen, 10, 3600) : 180,
+  paused: false,
+  scrubbing: false,
+  sound: false,
+  rainTarget: 0,
+  rain: 0,
+  fire: true,
+  zen: false,
+  seed: isFinite(paramSeed) ? paramSeed : (Math.random() * 1e9) | 0,
+  regenFlash: 0,
+  animTime: 0,
+};
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (reducedMotion && !isFinite(paramLen)) state.dayLen = 360;
+
+/* ---------- canvas ---------- */
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0, U = 0, DPR = 1, vignette = null;
+const HORIZON = 0.60;   // sky/sea boundary (fraction of H)
+const BASE_Y  = 0.80;   // island waterline
+
+function resize(){
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  U = Math.min(H, W * 1.15);   // prop scale unit, kind to portrait screens
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  vignette = ctx.createRadialGradient(W/2, H*0.52, Math.min(W,H)*0.35, W/2, H*0.52, Math.max(W,H)*0.78);
+  vignette.addColorStop(0, "rgba(5,8,18,0)");
+  vignette.addColorStop(1, "rgba(4,6,15,0.55)");
+}
+addEventListener("resize", resize);
+
+/* ---------- palette: keyframes across the day ---------- */
+/* each: sky[top,mid,horizon], sea[far,near], cloud, light, stars */
+const MIDNIGHT = { sky:[[4,8,20],[10,16,40],[24,32,64]], sea:[[10,20,40],[4,10,22]], cloud:[36,46,80], light:.07, stars:1 };
+const KEYS = [
+  { t:0.00, ...MIDNIGHT },
+  { t:0.20, ...MIDNIGHT },
+  { t:0.26, sky:[[24,34,72],[122,74,110],[244,166,94]], sea:[[42,58,96],[16,28,54]], cloud:[214,140,120], light:.32, stars:.35 },
+  { t:0.33, sky:[[116,166,214],[168,208,238],[255,226,180]], sea:[[62,124,168],[36,88,128]], cloud:[255,244,230], light:.85, stars:0 },
+  { t:0.50, sky:[[62,140,208],[142,201,236],[214,240,247]], sea:[[46,126,182],[26,88,138]], cloud:[255,255,255], light:1, stars:0 },
+  { t:0.66, sky:[[86,140,196],[168,196,216],[255,214,160]], sea:[[52,116,164],[30,80,122]], cloud:[255,240,214], light:.9, stars:0 },
+  { t:0.73, sky:[[64,66,116],[206,116,104],[255,176,92]], sea:[[74,76,122],[32,38,76]], cloud:[255,168,120], light:.5, stars:.12 },
+  { t:0.79, sky:[[20,26,60],[58,52,96],[176,104,112]], sea:[[30,38,74],[12,18,40]], cloud:[96,80,110], light:.2, stars:.6 },
+  { t:0.88, sky:[[6,10,26],[14,20,48],[30,40,74]], sea:[[12,22,44],[5,11,24]], cloud:[40,50,86], light:.09, stars:1 },
+  { t:1.00, ...MIDNIGHT },
+];
+function samplePalette(t){
+  let i = 0;
+  while (i < KEYS.length - 2 && t >= KEYS[i+1].t) i++;
+  const a = KEYS[i], b = KEYS[i+1];
+  const f = smooth(clamp((t - a.t) / (b.t - a.t), 0, 1));
+  return {
+    sky: [mixC(a.sky[0],b.sky[0],f), mixC(a.sky[1],b.sky[1],f), mixC(a.sky[2],b.sky[2],f)],
+    sea: [mixC(a.sea[0],b.sea[0],f), mixC(a.sea[1],b.sea[1],f)],
+    cloud: mixC(a.cloud,b.cloud,f),
+    light: lerp(a.light,b.light,f),
+    stars: lerp(a.stars,b.stars,f),
+  };
+}
+function phaseName(t){
+  if (t < .20) return "deep night";
+  if (t < .26) return "first light";
+  if (t < .33) return "sunrise";
+  if (t < .46) return "morning";
+  if (t < .54) return "high noon";
+  if (t < .66) return "afternoon";
+  if (t < .73) return "golden hour";
+  if (t < .79) return "sunset";
+  if (t < .88) return "dusk";
+  return "starry night";
+}
+
+/* ---------- world generation ---------- */
+const ISLE = { x0:.14, x1:.66, maxH:.26, samples:[], N:140, cabinU:.72, fireU:.10 };
+let trees = [], distantIsles = [], clouds = [], stars = [], fireflies = [], tufts = [];
+let boat = { u:.86, dir:-1, speed:.0045, bob:0 };
+
+function terrainY(nx){                       // normalized terrain height at normalized x
+  if (nx <= ISLE.x0 || nx >= ISLE.x1) return BASE_Y;
+  const u = (nx - ISLE.x0) / (ISLE.x1 - ISLE.x0);
+  const fi = u * (ISLE.N - 1);
+  const i = Math.floor(fi), f = fi - i;
+  const a = ISLE.samples[i], b = ISLE.samples[Math.min(i+1, ISLE.N-1)];
+  return lerp(a, b, f);
+}
+
+function regen(seed){
+  const rnd = mulberry32(seed);
+  const rr = (a,b) => a + rnd() * (b - a);
+
+  // island heightfield: envelope * layered sines
+  const ph = [rr(0,TAU), rr(0,TAU), rr(0,TAU)];
+  const fq = [rr(2,3.5), rr(4,6), rr(7,10)];
+  const skew = rr(.8, 1.25);
+  ISLE.samples = [];
+  for (let i = 0; i < ISLE.N; i++){
+    const u = i / (ISLE.N - 1);
+    const env = Math.pow(Math.sin(Math.PI * Math.pow(u, skew)), .9);
+    const n = .5 + .5 * (Math.sin(u*fq[0]*TAU+ph[0])*.5 + Math.sin(u*fq[1]*TAU+ph[1])*.32 + Math.sin(u*fq[2]*TAU+ph[2])*.18);
+    ISLE.samples.push(BASE_Y - ISLE.maxH * env * (.45 + .55 * n));
+  }
+  // flatten a shoulder for the cabin
+  ISLE.cabinU = rr(.66, .80);
+  ISLE.fireU = rr(.08, .16);
+  const ci = Math.round(ISLE.cabinU * (ISLE.N-1));
+  const flat = ISLE.samples[clamp(ci,0,ISLE.N-1)];
+  for (let i = ci-7; i <= ci+7; i++){
+    if (i<0 || i>=ISLE.N) continue;
+    const w = 1 - Math.abs(i-ci)/8;
+    ISLE.samples[i] = lerp(ISLE.samples[i], flat, smooth(w)*.9);
+  }
+
+  // trees
+  trees = [];
+  const nTrees = 6 + (rnd()*4|0);
+  for (let k = 0; k < nTrees; k++){
+    const u = rr(.16, .92);
+    if (Math.abs(u - ISLE.cabinU) < .09 || Math.abs(u - ISLE.fireU) < .07) continue;
+    const nx = ISLE.x0 + u * (ISLE.x1 - ISLE.x0);
+    if (terrainY(nx) > BASE_Y - .035) continue;
+    trees.push({ u:nx, type: rnd()<.55 ? "pine" : "round", size: rr(.055,.095), phase: rr(0,TAU), grow:1, natural:true });
+  }
+
+  // grass tufts & tiny flowers
+  tufts = [];
+  const grassLine = BASE_Y - .016;
+  for (let k = 0; k < 60; k++){
+    const nx = rr(ISLE.x0+.02, ISLE.x1-.02);
+    const ty = terrainY(nx);
+    if (ty >= grassLine - .008) continue;
+    const y = rr(ty + .006, grassLine - .004);
+    if (y <= ty) continue;
+    tufts.push({ x:nx, y, flower: rnd() < .16, tint: rnd(), s: rr(.7,1.3) });
+  }
+
+  // distant silhouettes
+  distantIsles = [
+    { x: rr(.74,.84), w: rr(.10,.17), h: rr(.018,.038) },
+    { x: rr(.02,.07), w: rr(.07,.12), h: rr(.012,.026) },
+  ];
+
+  // clouds
+  clouds = [];
+  for (let k = 0; k < 7; k++){
+    const puffs = [];
+    const np = 4 + (rnd()*4|0);
+    for (let p = 0; p < np; p++){
+      puffs.push({ dx: rr(-1,1), dy: rr(-.28,.22), r: rr(.42,.85) });
+    }
+    clouds.push({ x: rr(-.15,1.15), y: rr(.07,.40), s: rr(.035,.085), speed: rr(.0035,.009), a: rr(.5,.9), puffs });
+  }
+
+  // fireflies near the trees / hillside
+  fireflies = [];
+  for (let k = 0; k < 22; k++){
+    const nx = rr(ISLE.x0+.03, ISLE.x1-.03);
+    fireflies.push({ hx:nx, hy: terrainY(nx) - rr(.015,.07), p1:rr(0,TAU), p2:rr(0,TAU), s1:rr(.3,.9), s2:rr(.4,1.1), pulse:rr(0,TAU) });
+  }
+
+  boat.u = rr(.7,.95); boat.dir = rnd()<.5 ? -1 : 1;
+}
+
+function initStars(){
+  const rnd = mulberry32(20240601);
+  stars = [];
+  for (let i = 0; i < 150; i++){
+    stars.push({
+      x: rnd(), y: rnd() * HORIZON * .96,
+      r: .5 + rnd()*1.1, ph: rnd()*TAU, sp: .5 + rnd()*1.8,
+      bright: rnd() < .05,
+    });
+  }
+}
+
+/* ---------- transient things ---------- */
+let ripples = [], shooters = [], birds = [], embers = [], smoke = [], splashes = [];
+let rainDrops = [];
+let nextBirdFlock = 8, nextShoot = 9, emberAcc = 0, smokeAccFire = 0, smokeAccCabin = 0;
+
+function initRain(){
+  rainDrops = [];
+  const rnd = mulberry32(777);
+  for (let i = 0; i < 180; i++){
+    rainDrops.push({ x: rnd(), y: rnd(), sp: .9 + rnd()*.5, len: 10 + rnd()*12, ty: 0, fresh: true });
+  }
+}
+
+function spawnShooter(x, y){
+  const a = Math.PI * (.18 + Math.random()*.22);
+  const dir = Math.random() < .5 ? 1 : -1;
+  shooters.push({ x, y, vx: Math.cos(a)*.55*dir, vy: Math.sin(a)*.55, life: 0, max: .9 + Math.random()*.4 });
+}
+function spawnBirds(){
+  const dir = Math.random() < .5 ? 1 : -1;
+  const n = 3 + (Math.random()*3|0);
+  const offs = [];
+  for (let i = 0; i < n; i++) offs.push({ dx: -dir * i * .018 + (Math.random()-.5)*.008, dy: i * .012 + (Math.random()-.5)*.008, ph: Math.random()*TAU });
+  birds.push({ x: dir>0 ? -.08 : 1.08, y: .12 + Math.random()*.22, vx: dir * (.035 + Math.random()*.02), offs, s: 5 + Math.random()*3 });
+}
+function plantTree(nx){
+  const planted = trees.filter(t => !t.natural);
+  if (planted.length >= 24){
+    const idx = trees.indexOf(planted[0]);
+    if (idx >= 0) trees.splice(idx, 1);
+  }
+  trees.push({ u:nx, type: Math.random()<.5 ? "pine":"round", size:.055 + Math.random()*.04, phase: Math.random()*TAU, grow:0, natural:false });
+  Audio.pop();
+}
+function addRipple(nx, ny){
+  ripples.push({ x:nx, y:ny, life:0, max:1.7 });
+  Audio.plip();
+}
+
+/* ============================================================
+   AUDIO — everything synthesized, nothing sampled
+   ============================================================ */
+const Audio = {
+  ctx:null, on:false, master:null, noise:null,
+  nextChord:0, chordIdx:0, nextChime:0, nextBird:0, nextCricket:0, cricketSide:0, nextCrackle:0,
+  suspendTimer:0,
+  chords:[
+    { notes:[220.00,261.63,329.63], sub:110.00 },  // Am
+    { notes:[174.61,220.00,261.63], sub: 87.31 },  // F
+    { notes:[261.63,329.63,392.00], sub:130.81 },  // C
+    { notes:[196.00,246.94,293.66], sub: 98.00 },  // G
+  ],
+
+  init(){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    const c = this.ctx = new AC();
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 20; comp.ratio.value = 3;
+    comp.attack.value = .01; comp.release.value = .3;
+    this.master = c.createGain(); this.master.gain.value = 0;
+    this.master.connect(comp); comp.connect(c.destination);
+
+    // shared noise buffer
+    const len = c.sampleRate * 2;
+    this.noise = c.createBuffer(1, len, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random()*2 - 1;
+
+    // --- ocean: deep rumble + slow washing band ---
+    const mkNoise = (rate) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = rate; s.start(); return s; };
+    const deep = mkNoise(.5), deepF = c.createBiquadFilter(), deepG = c.createGain();
+    deepF.type = "lowpass"; deepF.frequency.value = 260; deepG.gain.value = .055;
+    deep.connect(deepF); deepF.connect(deepG); deepG.connect(this.master);
+
+    const wash = mkNoise(.8), washF = c.createBiquadFilter(), washG = c.createGain();
+    washF.type = "bandpass"; washF.frequency.value = 650; washF.Q.value = .7;
+    washG.gain.value = .045;
+    wash.connect(washF); washF.connect(washG); washG.connect(this.master);
+    const lfo1 = c.createOscillator(), lfo1g = c.createGain();
+    lfo1.frequency.value = .06; lfo1g.gain.value = .034;
+    lfo1.connect(lfo1g); lfo1g.connect(washG.gain); lfo1.start();
+    const lfo2 = c.createOscillator(), lfo2g = c.createGain();
+    lfo2.frequency.value = .041; lfo2g.gain.value = 240;
+    lfo2.connect(lfo2g); lfo2g.connect(washF.frequency); lfo2.start();
+
+    // --- rain bus ---
+    const rain = mkNoise(.7), rainHP = c.createBiquadFilter(), rainLP = c.createBiquadFilter();
+    this.rainG = c.createGain(); this.rainG.gain.value = 0;
+    rainHP.type = "highpass"; rainHP.frequency.value = 900;
+    rainLP.type = "lowpass"; rainLP.frequency.value = 6500;
+    rain.connect(rainHP); rainHP.connect(rainLP); rainLP.connect(this.rainG); this.rainG.connect(this.master);
+
+    // --- fire bus (warm hiss; crackles are scheduled) ---
+    const fire = mkNoise(.4), fireF = c.createBiquadFilter();
+    this.fireG = c.createGain(); this.fireG.gain.value = 0;
+    fireF.type = "lowpass"; fireF.frequency.value = 420;
+    fire.connect(fireF); fireF.connect(this.fireG); this.fireG.connect(this.master);
+
+    // --- pad bus ---
+    this.padF = c.createBiquadFilter(); this.padF.type = "lowpass"; this.padF.frequency.value = 1400;
+    this.padG = c.createGain(); this.padG.gain.value = .8;
+    this.padF.connect(this.padG); this.padG.connect(this.master);
+
+    // --- crickets: AM carriers, bursts scheduled ---
+    this.cricketG = [c.createGain(), c.createGain()];
+    const trem = c.createOscillator(), tremG = c.createGain();
+    trem.frequency.value = 26; tremG.gain.value = .004; trem.start();
+    [4350, 4720].forEach((f, i) => {
+      const o = c.createOscillator(); o.frequency.value = f;
+      this.cricketG[i].gain.value = 0;
+      trem.connect(tremG); tremG.connect(this.cricketG[i].gain);
+      o.connect(this.cricketG[i]); this.cricketG[i].connect(this.master); o.start();
+    });
+
+    const now = c.currentTime;
+    this.nextChord = now + .3; this.nextChime = now + 4; this.nextBird = now + 5;
+    this.nextCricket = now + 2; this.nextCrackle = now + 1;
+    return true;
+  },
+
+  setOn(v){
+    if (v && !this.ctx){ if (!this.init()) return false; }
+    this.on = v;
+    if (!this.ctx) return true;
+    clearTimeout(this.suspendTimer);
+    const now = this.ctx.currentTime;
+    if (v){
+      this.ctx.resume().catch(()=>{});
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(.9, now, .4);
+      // re-anchor schedulers after a suspend
+      const t = now + .2;
+      this.nextChord = Math.max(this.nextChord, t);
+      this.nextChime = Math.max(this.nextChime, t + 2);
+      this.nextBird = Math.max(this.nextBird, t + 2);
+      this.nextCricket = Math.max(this.nextCricket, t + 1);
+    } else {
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(.0001, now, .18);
+      this.suspendTimer = setTimeout(() => { if (!this.on) this.ctx.suspend().catch(()=>{}); }, 900);
+    }
+    return true;
+  },
+
+  pan(node, p){
+    if (this.ctx.createStereoPanner){
+      const pn = this.ctx.createStereoPanner(); pn.pan.value = p;
+      node.connect(pn); return pn;
+    }
+    return node;
+  },
+
+  chord(at){
+    const c = this.ctx, ch = this.chords[this.chordIdx % this.chords.length];
+    this.chordIdx++;
+    const dur = 16;
+    ch.notes.forEach((f, i) => {
+      [["sine", f, .034], ["triangle", f*1.004, .016]].forEach(([type, freq, vol]) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.value = freq; o.detune.value = (i-1)*3;
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(vol, at + 4.5);
+        g.gain.setValueAtTime(vol, at + dur - 4);
+        g.gain.linearRampToValueAtTime(0, at + dur + 2);
+        o.connect(g); g.connect(this.padF);
+        o.start(at); o.stop(at + dur + 2.2);
+      });
+    });
+    const s = c.createOscillator(), sg = c.createGain();
+    s.type = "sine"; s.frequency.value = ch.sub;
+    sg.gain.setValueAtTime(0, at);
+    sg.gain.linearRampToValueAtTime(.028, at + 5);
+    sg.gain.setValueAtTime(.028, at + dur - 4);
+    sg.gain.linearRampToValueAtTime(0, at + dur + 2);
+    s.connect(sg); sg.connect(this.padF);
+    s.start(at); s.stop(at + dur + 2.2);
+  },
+
+  chime(at){
+    const c = this.ctx;
+    const scale = [440, 523.25, 587.33, 659.25, 783.99, 880];
+    const f = scale[(Math.random()*scale.length)|0];
+    const out = this.pan(c.createGain(), (Math.random()*2-1)*.7);
+    out.connect(this.master);
+    [[f, .022, 3.2], [f*2.76, .007, 1.1]].forEach(([freq, vol, dec]) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, at);
+      g.gain.exponentialRampToValueAtTime(.0001, at + dec);
+      o.connect(g); g.connect(out);
+      o.start(at); o.stop(at + dec + .1);
+    });
+  },
+
+  birdSong(at){
+    const c = this.ctx;
+    const out = this.pan(c.createGain(), (Math.random()*2-1)*.8);
+    out.gain.value = 1; out.connect(this.master);
+    const base = 2100 + Math.random()*1000;
+    const n = 2 + (Math.random()*3|0);
+    let t = at;
+    for (let i = 0; i < n; i++){
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = "sine";
+      const b = base * (.9 + Math.random()*.25);
+      o.frequency.setValueAtTime(b, t);
+      o.frequency.exponentialRampToValueAtTime(b*1.35, t + .05);
+      o.frequency.exponentialRampToValueAtTime(b*.85, t + .11);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.02, t + .02);
+      g.gain.linearRampToValueAtTime(0, t + .13);
+      o.connect(g); g.connect(out);
+      o.start(t); o.stop(t + .16);
+      t += .1 + Math.random()*.09;
+    }
+  },
+
+  crackle(at){
+    const c = this.ctx;
+    const s = c.createBufferSource(); s.buffer = this.noise;
+    const f = c.createBiquadFilter(); f.type = "bandpass";
+    f.frequency.value = 1200 + Math.random()*2800; f.Q.value = 4;
+    const g = c.createGain();
+    const v = .015 + Math.random()*.03;
+    g.gain.setValueAtTime(v, at);
+    g.gain.exponentialRampToValueAtTime(.0001, at + .05 + Math.random()*.05);
+    s.connect(f); f.connect(g); g.connect(this.master);
+    s.start(at, Math.random()*1.5, .12);
+  },
+
+  plip(){
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(560, t);
+    o.frequency.exponentialRampToValueAtTime(170, t + .16);
+    g.gain.setValueAtTime(.06, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .2);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + .22);
+  },
+  pop(){
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(290, t);
+    o.frequency.exponentialRampToValueAtTime(540, t + .11);
+    g.gain.setValueAtTime(.045, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .16);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + .18);
+  },
+  whoosh(){
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(280, t);
+    f.frequency.exponentialRampToValueAtTime(1300, t + .55);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.05, t + .18);
+    g.gain.linearRampToValueAtTime(0, t + .7);
+    s.connect(f); f.connect(g); g.connect(this.master);
+    s.start(t); s.stop(t + .75);
+  },
+  horn(){
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    [[196, 0], [174.61, .32]].forEach(([f, dt]) => {
+      const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+      o.type = "triangle"; o.frequency.value = f;
+      lp.type = "lowpass"; lp.frequency.value = 900;
+      g.gain.setValueAtTime(0, t + dt);
+      g.gain.linearRampToValueAtTime(.055, t + dt + .05);
+      g.gain.setValueAtTime(.055, t + dt + .24);
+      g.gain.linearRampToValueAtTime(0, t + dt + .4);
+      o.connect(lp); lp.connect(g); g.connect(this.master);
+      o.start(t + dt); o.stop(t + dt + .45);
+    });
+  },
+
+  update(env){
+    if (!this.on || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const stars = env.pal.stars, light = env.effLight;
+    if (now > this.nextChord - .2){
+      const at = Math.max(this.nextChord, now + .05);
+      this.chord(at); this.nextChord = at + 16;
+    }
+    if (now > this.nextChime){ this.chime(now + .03); this.nextChime = now + 4 + Math.random()*8 + (stars > .5 ? 4 : 0); }
+    if (light > .55 && state.rain < .4 && now > this.nextBird){ this.birdSong(now + .03); this.nextBird = now + 3 + Math.random()*7; }
+    if (stars > .5 && state.rain < .4 && now > this.nextCricket){
+      const g = this.cricketG[this.cricketSide].gain;
+      g.cancelScheduledValues(now);
+      g.setTargetAtTime(.011, now, .04);
+      g.setTargetAtTime(0, now + .45 + Math.random()*.3, .05);
+      this.cricketSide ^= 1;
+      this.nextCricket = now + .8 + Math.random()*.7;
+    }
+    if (state.fire && now > this.nextCrackle){ this.crackle(now + .01); this.nextCrackle = now + .07 + Math.random()*.35; }
+    const rainV = .055 * state.rain, fireV = state.fire ? .016 : 0;
+    if (Math.abs(rainV - (this._rainV ?? -1)) > .001){ this.rainG.gain.setTargetAtTime(rainV, now, .5); this._rainV = rainV; }
+    if (fireV !== this._fireV){ this.fireG.gain.setTargetAtTime(fireV, now, .4); this._fireV = fireV; }
+  },
+};
+
+/* ============================================================
+   INPUT & UI
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const ui = {
+  clock: $("clock"), phase: $("phase"), time: $("time"), speed: $("speed"),
+  btnSound: $("btnSound"), btnPlay: $("btnPlay"), btnRain: $("btnRain"),
+  btnFire: $("btnFire"), btnNew: $("btnNew"), btnHelp: $("btnHelp"), btnHide: $("btnHide"),
+  restore: $("restore"), help: $("help"), helpClose: $("helpClose"), hint: $("hint"),
+};
+
+function setActive(btn, v){ btn.classList.toggle("active", v); btn.setAttribute("aria-pressed", String(v)); }
+
+function toggleSound(){
+  const ok = Audio.setOn(!state.sound);
+  if (!ok){ ui.btnSound.title = "audio unavailable in this browser"; return; }
+  state.sound = !state.sound;
+  setActive(ui.btnSound, state.sound);
+  ui.btnSound.classList.remove("invite");
+}
+function togglePlay(){ state.paused = !state.paused; setActive(ui.btnPlay, state.paused); }
+function toggleRain(){ state.rainTarget = state.rainTarget ? 0 : 1; setActive(ui.btnRain, !!state.rainTarget); }
+function toggleFire(){ state.fire = !state.fire; setActive(ui.btnFire, state.fire); }
+function newIsland(){
+  state.seed = (Math.random()*1e9)|0;
+  regen(state.seed);
+  state.regenFlash = 1;
+  Audio.whoosh();
+}
+function toggleZen(){ state.zen = !state.zen; document.body.classList.toggle("zen", state.zen); }
+function toggleHelp(force){
+  const show = force !== undefined ? force : ui.help.hidden;
+  ui.help.hidden = !show;
+}
+
+ui.btnSound.addEventListener("click", toggleSound);
+ui.btnPlay.addEventListener("click", togglePlay);
+ui.btnRain.addEventListener("click", toggleRain);
+ui.btnFire.addEventListener("click", toggleFire);
+ui.btnNew.addEventListener("click", newIsland);
+ui.btnHelp.addEventListener("click", () => toggleHelp());
+ui.btnHide.addEventListener("click", toggleZen);
+ui.restore.addEventListener("click", toggleZen);
+ui.helpClose.addEventListener("click", () => toggleHelp(false));
+ui.help.addEventListener("click", e => { if (e.target === ui.help) toggleHelp(false); });
+ui.speed.addEventListener("change", () => { state.dayLen = parseFloat(ui.speed.value); });
+ui.speed.value = String(state.dayLen);
+if (![...ui.speed.options].some(o => o.value === ui.speed.value)){
+  const o = document.createElement("option"); o.value = String(state.dayLen); o.textContent = "custom"; ui.speed.appendChild(o); ui.speed.value = o.value;
+}
+
+ui.time.addEventListener("input", () => { state.t = ui.time.value / 1440; });
+ui.time.addEventListener("pointerdown", () => { state.scrubbing = true; });
+addEventListener("pointerup", () => { state.scrubbing = false; });
+
+canvas.addEventListener("pointerdown", e => {
+  const nx = e.clientX / W, ny = e.clientY / H;
+  const hz = HORIZON;
+  // boat?
+  const bx = boat.u, by = hz + .012;
+  if (Math.hypot((nx-bx)*W, (ny-by)*H) < 26){ Audio.horn(); boat.bob = 1; return; }
+  // campfire?
+  const fx = ISLE.x0 + ISLE.fireU*(ISLE.x1-ISLE.x0), fy = terrainY(fx);
+  if (Math.hypot((nx-fx)*W, (ny-fy)*H) < 30){ toggleFire(); return; }
+  if (ny < hz){ spawnShooter(nx, ny); return; }
+  // hillside?
+  const ty = terrainY(nx);
+  if (nx > ISLE.x0+.01 && nx < ISLE.x1-.01 && ny >= ty - .01 && ny <= BASE_Y + .012){
+    const u = (nx - ISLE.x0)/(ISLE.x1 - ISLE.x0);
+    if (Math.abs(u - ISLE.cabinU) < .06) return;         // don't plant through the cabin
+    if (ty > BASE_Y - .03) return;                       // too close to the water
+    plantTree(nx); return;
+  }
+  if (ny > hz){ addRipple(nx, ny); }
+});
+
+addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") {
+    if (e.key === "Escape") e.target.blur();
+    return;
+  }
+  switch (e.key){
+    case " ": e.preventDefault(); togglePlay(); break;
+    case "m": case "M": toggleSound(); break;
+    case "r": case "R": toggleRain(); break;
+    case "f": case "F": toggleFire(); break;
+    case "n": case "N": newIsland(); break;
+    case "h": case "H": toggleZen(); break;
+    case "?": toggleHelp(); break;
+    case "Escape": toggleHelp(false); if (state.zen) toggleZen(); break;
+    case "ArrowLeft":  state.t = (state.t - (e.shiftKey ? 1/24 : 1/288) + 1) % 1; break;
+    case "ArrowRight": state.t = (state.t + (e.shiftKey ? 1/24 : 1/288)) % 1; break;
+  }
+});
+
+setTimeout(() => ui.hint.classList.add("gone"), 14000);
+
+/* ============================================================
+   DRAWING
+   ============================================================ */
+const COL = {
+  grassTop:[104,152,92], grassBot:[58,104,66], sand:[216,188,142],
+  pineA:[46,92,64], pineB:[32,72,50], round:[74,122,72], trunk:[92,62,42],
+  cabinWall:[138,92,60], cabinRoof:[92,60,44], cabinDoor:[70,46,32],
+  hull:[70,50,40], sail:[238,230,214],
+};
+let ENV = null;   // per-frame environment
+
+function lit(c){
+  const L = ENV.effLight;
+  let out = scaleC(c, .25 + .75*L);
+  out = mixC(out, [18,28,56], (1-L)*.4);
+  if (ENV.warm > 0) out = mixC(out, [255,166,96], ENV.warm*.22);
+  return out;
+}
+
+function celestial(t){
+  // sun travels 0.25 → 0.75 ; moon the opposite half
+  const body = (p, isMoon) => {
+    if (p < -.04 || p > 1.04) return null;
+    const alt = Math.sin(clamp(p,0,1) * Math.PI);
+    return {
+      x: (.08 + .84*p), y: HORIZON - alt * HORIZON * .82,
+      alt, isMoon,
+      r: (isMoon ? .030 : .042) * (1 + .3*(1-alt)),
+    };
+  };
+  return {
+    sun: body((t - .25)/.5, false),
+    moon: body(((t + .5) % 1 - .25)/.5, true),
+  };
+}
+
+function drawSky(){
+  const hz = HORIZON * H;
+  const g = ctx.createLinearGradient(0, 0, 0, hz);
+  g.addColorStop(0, css(ENV.pal.sky[0]));
+  g.addColorStop(.62, css(ENV.pal.sky[1]));
+  g.addColorStop(1, css(ENV.pal.sky[2]));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, hz + 1);
+}
+
+function drawStars(){
+  const a = Math.pow(ENV.pal.stars, 1.5) * (1 - state.rain*.85);
+  if (a <= .01) return;
+  const t = state.animTime;
+  for (const s of stars){
+    const tw = .45 + .55 * Math.sin(t*s.sp + s.ph);
+    const fade = 1 - (s.y / HORIZON) * .45;
+    const al = a * tw * fade;
+    if (al <= .02) continue;
+    const x = s.x*W, y = s.y*H;
+    ctx.fillStyle = `rgba(235,240,255,${al})`;
+    ctx.beginPath(); ctx.arc(x, y, s.r, 0, TAU); ctx.fill();
+    if (s.bright){
+      ctx.strokeStyle = `rgba(235,240,255,${al*.5})`;
+      ctx.lineWidth = 1;
+      const r = s.r*3.2;
+      ctx.beginPath();
+      ctx.moveTo(x-r, y); ctx.lineTo(x+r, y);
+      ctx.moveTo(x, y-r); ctx.lineTo(x, y+r);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawShooters(dt){
+  for (let i = shooters.length-1; i >= 0; i--){
+    const s = shooters[i];
+    s.life += dt; s.x += s.vx*dt; s.y += s.vy*dt;
+    const p = s.life / s.max;
+    if (p >= 1){ shooters.splice(i,1); continue; }
+    const a = Math.sin(p*Math.PI);
+    const x = s.x*W, y = s.y*H;
+    const tx = x - s.vx*W*.13, ty = y - s.vy*H*.13;
+    const g = ctx.createLinearGradient(tx, ty, x, y);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(1, `rgba(255,250,235,${.9*a})`);
+    ctx.strokeStyle = g; ctx.lineWidth = 1.8; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${a})`;
+    ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.fill();
+  }
+}
+
+function drawSunMoon(){
+  const dim = 1 - state.rain*.6;
+  for (const b of [ENV.moon, ENV.sun]){
+    if (!b) continue;
+    const x = b.x*W, y = b.y*H, r = b.r*H;
+    const horizonFade = clamp((HORIZON*H - y) / (H*.06) + .5, 0, 1);
+    if (b.isMoon){
+      const a = ENV.pal.stars * horizonFade * dim;
+      if (a <= .02) continue;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const g = ctx.createRadialGradient(x, y, r*.4, x, y, r*5);
+      g.addColorStop(0, `rgba(190,205,240,${.24*a})`);
+      g.addColorStop(.25, `rgba(190,205,240,${.12*a})`);
+      g.addColorStop(1, "rgba(190,205,240,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r*5, 0, TAU);
+      ctx.arc(x, y, r*.99, 0, TAU, true);   // keep the disc itself unlit
+      ctx.fill();
+      ctx.restore();
+      // render the moon on a tiny sprite so the shadow bite is a true cutout
+      const mc = moonCtx, S = 160, C = 80, R = 60;
+      mc.setTransform(1,0,0,1,0,0);
+      mc.clearRect(0, 0, S, S);
+      mc.fillStyle = `rgba(232,236,246,${a})`;
+      mc.beginPath(); mc.arc(C, C, R, 0, TAU); mc.fill();
+      mc.fillStyle = `rgba(180,190,215,${a*.55})`;
+      mc.beginPath(); mc.arc(C - R*.3, C - R*.15, R*.18, 0, TAU); mc.fill();
+      mc.beginPath(); mc.arc(C + R*.25, C + R*.3, R*.12, 0, TAU); mc.fill();
+      mc.beginPath(); mc.arc(C + R*.1, C - R*.4, R*.09, 0, TAU); mc.fill();
+      mc.globalCompositeOperation = "destination-out";
+      mc.fillStyle = "rgba(0,0,0,1)";
+      mc.beginPath(); mc.arc(C + R*.55, C - R*.28, R*.82, 0, TAU); mc.fill();
+      mc.globalCompositeOperation = "source-over";
+      const ds = r * (S/R);
+      ctx.drawImage(moonCanvas, x - ds/2, y - ds/2, ds, ds);
+    } else {
+      const col = mixC([255,138,61], [255,246,216], Math.pow(b.alt, .6));
+      const a = horizonFade * dim;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const g = ctx.createRadialGradient(x, y, r*.3, x, y, r*6.5);
+      g.addColorStop(0, css(col, .5*a));
+      g.addColorStop(.35, css(col, .16*a));
+      g.addColorStop(1, css(col, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r*6.5, 0, TAU); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = css(col, .97*a);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    }
+  }
+}
+
+function drawClouds(dt){
+  const wind = .8 + Math.sin(state.animTime*.05)*.3;
+  for (const c of clouds){
+    c.x += c.speed * wind * dt;
+    if (c.x > 1.25) c.x = -.25;
+    const x = c.x*W, y = c.y*H, s = c.s*H;
+    ctx.fillStyle = css(ENV.pal.cloud, c.a * (1 - state.rain*.15));
+    ctx.beginPath();
+    for (const p of c.puffs){
+      const px = x + p.dx*s*2.2, py = y + p.dy*s;
+      ctx.moveTo(px + p.r*s, py);
+      ctx.ellipse(px, py, p.r*s, p.r*s*.62, 0, 0, TAU);
+    }
+    ctx.fill();
+  }
+}
+
+function drawDistantIsles(){
+  const col = mixC(ENV.pal.sea[0], ENV.pal.sky[2], .45);
+  ctx.fillStyle = css(col, .85);
+  const hz = HORIZON*H;
+  for (const d of distantIsles){
+    ctx.beginPath();
+    ctx.moveTo((d.x - d.w/2)*W, hz + 2);
+    ctx.quadraticCurveTo(d.x*W, hz - d.h*H*2, (d.x + d.w/2)*W, hz + 2);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawSea(){
+  const hz = HORIZON*H;
+  const g = ctx.createLinearGradient(0, hz, 0, H);
+  g.addColorStop(0, css(ENV.pal.sea[0]));
+  g.addColorStop(1, css(ENV.pal.sea[1]));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, hz, W, H - hz);
+  // atmosphere line
+  ctx.fillStyle = css(ENV.pal.sky[2], .4);
+  ctx.fillRect(0, hz, W, 1.2);
+}
+
+function drawGlitter(){
+  const bodies = [];
+  if (ENV.sun) bodies.push({ b:ENV.sun, col:mixC([255,150,70],[255,240,200],ENV.sun.alt), k:1 });
+  if (ENV.moon) bodies.push({ b:ENV.moon, col:[205,220,250], k:.5 });
+  const hz = HORIZON*H;
+  const tick = Math.floor(state.animTime*7);
+  for (const { b, col, k } of bodies){
+    if (b.alt <= .02 || b.x < -.05 || b.x > 1.05) continue;
+    const strength = Math.pow(b.alt, .35) * k * (1 - state.rain*.7) * (b.isMoon ? ENV.pal.stars : 1);
+    if (strength <= .02) continue;
+    const cx = b.x*W;
+    for (let i = 0; i < 38; i++){
+      const depth = i/38;
+      const y = hz + Math.pow(depth, 1.5)*(H - hz);
+      const spread = lerp(8, W*.09, depth);
+      const n = 2 + (depth*3|0);
+      for (let j = 0; j < n; j++){
+        const h1 = hash2(i*7+j, tick), h2 = hash2(i*13+j+99, tick);
+        if (h1 < .35) continue;
+        const x = cx + (h2 - .5)*2*spread*(1 + depth*1.5);
+        const w = lerp(4, 26, depth) * (.4 + h1);
+        const a = strength * (.14 + .4*h1) * (1 - depth*.55);
+        ctx.fillStyle = css(col, a);
+        ctx.fillRect(x - w/2, y, w, 1.6 + depth*1.2);
+      }
+    }
+  }
+}
+
+function islandPath(grass){
+  const x0 = ISLE.x0*W, x1 = ISLE.x1*W, base = BASE_Y*H;
+  const grassLine = base - .016*H;
+  ctx.beginPath();
+  if (!grass){
+    ctx.moveTo(x0, base);
+    for (let i = 0; i < ISLE.N; i++){
+      const x = lerp(x0, x1, i/(ISLE.N-1));
+      ctx.lineTo(x, ISLE.samples[i]*H);
+    }
+    ctx.lineTo(x1, base);
+    ctx.closePath();
+  } else {
+    let i0 = -1, i1 = -1;
+    for (let i = 0; i < ISLE.N; i++){
+      if (ISLE.samples[i]*H <= grassLine){ if (i0 < 0) i0 = i; i1 = i; }
+    }
+    if (i0 < 0) return false;
+    const xa = lerp(x0, x1, i0/(ISLE.N-1)), xb = lerp(x0, x1, i1/(ISLE.N-1));
+    ctx.moveTo(xa, grassLine);
+    for (let i = i0; i <= i1; i++){
+      ctx.lineTo(lerp(x0, x1, i/(ISLE.N-1)), ISLE.samples[i]*H);
+    }
+    ctx.lineTo(xb, grassLine);
+    ctx.closePath();
+  }
+  return true;
+}
+
+function drawIslandReflection(){
+  const base = BASE_Y*H;
+  ctx.save();
+  ctx.translate(0, base);
+  ctx.scale(1, -.42);
+  ctx.translate(0, -base);
+  ctx.globalAlpha = .16;
+  if (islandPath(false)){ ctx.fillStyle = css(lit(COL.sand)); ctx.fill(); }
+  if (islandPath(true)){ ctx.fillStyle = css(lit(COL.grassBot)); ctx.fill(); }
+  ctx.restore();
+  // fade the reflection into the depths
+  const g = ctx.createLinearGradient(0, base, 0, base + .12*H);
+  g.addColorStop(0, css(ENV.pal.sea[0], 0));
+  g.addColorStop(1, css(ENV.pal.sea[1], .85));
+  ctx.fillStyle = g;
+  ctx.fillRect(ISLE.x0*W - 10, base, (ISLE.x1-ISLE.x0)*W + 20, .13*H);
+  // fire glow reflection
+  if (state.fire){
+    const fx = (ISLE.x0 + ISLE.fireU*(ISLE.x1-ISLE.x0))*W;
+    const flick = .8 + .2*Math.sin(state.animTime*11);
+    const g2 = ctx.createRadialGradient(fx, base + 18, 2, fx, base + 18, 60);
+    g2.addColorStop(0, `rgba(255,150,60,${.14*flick*(0.4 + .6*(1-ENV.effLight))})`);
+    g2.addColorStop(1, "rgba(255,150,60,0)");
+    ctx.fillStyle = g2;
+    ctx.fillRect(fx-60, base, 120, 80);
+  }
+}
+
+function drawWaves(){
+  const hz = HORIZON*H, t = state.animTime;
+  ctx.lineCap = "round";
+  for (let j = 0; j < 6; j++){
+    const depth = (j+1)/7;
+    const y0 = hz + depth*(H-hz);
+    const amp = .8 + depth*2.6;
+    const al = (.04 + .09*depth) * (.35 + .65*ENV.effLight) * (1 + state.rain*.4);
+    ctx.strokeStyle = `rgba(255,255,255,${al})`;
+    ctx.lineWidth = 1 + depth;
+    ctx.beginPath();
+    const steps = 70;
+    for (let i = 0; i <= steps; i++){
+      const x = i/steps * W;
+      const y = y0 + Math.sin(i*.55 + t*(0.7 + depth*.8) + j*2.4)*amp
+                   + Math.sin(i*.21 - t*.5 + j)*amp*.5;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawRipples(dt){
+  for (let i = ripples.length-1; i >= 0; i--){
+    const r = ripples[i];
+    r.life += dt;
+    const p = r.life / r.max;
+    if (p >= 1){ ripples.splice(i,1); continue; }
+    const x = r.x*W, y = r.y*H;
+    const depth = clamp((r.y - HORIZON)/(1 - HORIZON), 0, 1);
+    const rad = 8 + p * (30 + depth*55);
+    const a = (1-p)*(1-p)*.55;
+    ctx.strokeStyle = `rgba(255,255,255,${a})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(x, y, rad, rad*.26, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${a*.5})`;
+    ctx.beginPath(); ctx.ellipse(x, y, rad*.55, rad*.15, 0, 0, TAU); ctx.stroke();
+  }
+}
+
+function drawIsland(){
+  const base = BASE_Y*H;
+  // sand body
+  if (islandPath(false)){
+    const g = ctx.createLinearGradient(0, base - ISLE.maxH*H, 0, base);
+    g.addColorStop(0, css(lit(COL.sand)));
+    g.addColorStop(1, css(lit(scaleC(COL.sand, .82))));
+    ctx.fillStyle = g; ctx.fill();
+  }
+  // grass cap
+  if (islandPath(true)){
+    const g = ctx.createLinearGradient(0, base - ISLE.maxH*H, 0, base - .016*H);
+    g.addColorStop(0, css(lit(COL.grassTop)));
+    g.addColorStop(1, css(lit(COL.grassBot)));
+    ctx.fillStyle = g; ctx.fill();
+  }
+  // grass texture & flowers
+  ctx.lineCap = "round";
+  for (const tf of tufts){
+    const x = tf.x*W, y = tf.y*H, s = tf.s*3;
+    if (tf.flower){
+      const a = .25 + .75*ENV.effLight;
+      const col = tf.tint < .5 ? [255,214,220] : [255,240,190];
+      ctx.fillStyle = css(mixC(col, [40,50,80], (1-ENV.effLight)*.7), a);
+      ctx.beginPath(); ctx.arc(x, y, 1.5*tf.s, 0, TAU); ctx.fill();
+    } else {
+      ctx.strokeStyle = css(lit(scaleC(COL.grassBot, .72)), .55);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - s*.6, y);
+      ctx.lineTo(x - s*.2, y - s);
+      ctx.moveTo(x + s*.5, y);
+      ctx.lineTo(x + s*.15, y - s*.8);
+      ctx.stroke();
+    }
+  }
+  // shoreline foam
+  const cx = (ISLE.x0 + ISLE.x1)/2 * W, rw = (ISLE.x1-ISLE.x0)/2*W;
+  const breathe = .5 + .5*Math.sin(state.animTime*1.1);
+  ctx.strokeStyle = `rgba(255,255,255,${.10 + .10*breathe})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(cx, base, rw + 4 + breathe*4, 5 + breathe*2, 0, 0, Math.PI); ctx.stroke();
+  ctx.strokeStyle = `rgba(255,255,255,${.05 + .05*breathe})`;
+  ctx.beginPath(); ctx.ellipse(cx, base, rw + 14 + breathe*7, 8 + breathe*3, 0, 0, Math.PI); ctx.stroke();
+}
+
+function drawTree(tr){
+  const x = tr.u*W, y = terrainY(tr.u)*H;
+  const grow = tr.grow >= 1 ? 1 : 1 - Math.pow(1-tr.grow, 3)*(1 - .12*Math.sin(tr.grow*Math.PI*2));
+  const s = tr.size*U * clamp(grow, 0, 1.06);
+  if (s < 1) return;
+  const sway = Math.sin(state.animTime*1.1 + tr.phase) * .02 * (1 + state.rain*1.2);
+  ctx.save();
+  ctx.translate(x, y+1);
+  ctx.rotate(sway);
+  ctx.fillStyle = css(lit(COL.trunk));
+  ctx.fillRect(-s*.045, -s*.32, s*.09, s*.34);
+  if (tr.type === "pine"){
+    const layers = [[.30,.42,.62],[.52,.36,.46],[.72,.28,.32]]; // baseY,width,height (fractions of s)
+    for (let i = 0; i < 3; i++){
+      const [by, w, h] = layers[i];
+      ctx.fillStyle = css(lit(i === 1 ? COL.pineB : COL.pineA));
+      ctx.beginPath();
+      ctx.moveTo(-s*w/2, -s*by);
+      ctx.lineTo(0, -s*(by+h));
+      ctx.lineTo(s*w/2, -s*by);
+      ctx.closePath(); ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = css(lit(COL.round));
+    const blobs = [[0,-.62,.30],[-.20,-.48,.22],[.20,-.50,.23],[0,-.42,.24]];
+    ctx.beginPath();
+    for (const [bx,by,br] of blobs){
+      ctx.moveTo(bx*s + br*s, by*s);
+      ctx.arc(bx*s, by*s, br*s, 0, TAU);
+    }
+    ctx.fill();
+    ctx.fillStyle = css(lit(mixC(COL.round, [180,220,140], .35)), .5);
+    ctx.beginPath(); ctx.arc(-s*.10, -s*.66, s*.14, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCabin(){
+  const nx = ISLE.x0 + ISLE.cabinU*(ISLE.x1-ISLE.x0);
+  const x = nx*W, y = terrainY(nx)*H + 1;
+  const w = .075*U, h = .05*U, roof = .034*U;
+  ctx.save();
+  ctx.translate(x, y);
+  // walls
+  ctx.fillStyle = css(lit(COL.cabinWall));
+  ctx.fillRect(-w/2, -h, w, h);
+  // plank lines
+  ctx.strokeStyle = css(lit(scaleC(COL.cabinWall,.75)), .6);
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 3; i++){
+    ctx.beginPath(); ctx.moveTo(-w/2, -h + i*h/3); ctx.lineTo(w/2, -h + i*h/3); ctx.stroke();
+  }
+  // roof
+  ctx.fillStyle = css(lit(COL.cabinRoof));
+  ctx.beginPath();
+  ctx.moveTo(-w*.62, -h);
+  ctx.lineTo(0, -h-roof);
+  ctx.lineTo(w*.62, -h);
+  ctx.closePath(); ctx.fill();
+  // chimney
+  ctx.fillStyle = css(lit(scaleC(COL.cabinRoof,.85)));
+  ctx.fillRect(w*.22, -h-roof*.9, w*.12, roof*.75);
+  // door
+  ctx.fillStyle = css(lit(COL.cabinDoor));
+  ctx.fillRect(-w*.32, -h*.62, w*.22, h*.62);
+  // window
+  const night = 1 - ENV.effLight;
+  const wx = w*.14, wy = -h*.58, ww = w*.26, wh = h*.3;
+  const warmA = .25 + .75*clamp(night*1.4 - .15, 0, 1);
+  ctx.fillStyle = night > .35 ? `rgba(255,217,138,${warmA})` : css(lit([150,180,200]));
+  ctx.fillRect(wx, wy, ww, wh);
+  ctx.strokeStyle = css(lit(COL.cabinDoor));
+  ctx.strokeRect(wx, wy, ww, wh);
+  ctx.beginPath(); ctx.moveTo(wx+ww/2, wy); ctx.lineTo(wx+ww/2, wy+wh); ctx.stroke();
+  if (night > .35){
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const gx = wx+ww/2, gy = wy+wh/2;
+    const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, w*.9);
+    g.addColorStop(0, `rgba(255,200,110,${.30*night})`);
+    g.addColorStop(1, "rgba(255,200,110,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(gx, gy, w*.9, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  return { chimX: x + w*.28, chimY: y - h - roof*.9 };
+}
+
+function drawFire(){
+  const nx = ISLE.x0 + ISLE.fireU*(ISLE.x1-ISLE.x0);
+  const x = nx*W, y = terrainY(nx)*H + 1;
+  // stone ring
+  ctx.fillStyle = css(lit([120,116,110]));
+  for (let i = 0; i < 6; i++){
+    const a = i/6*TAU;
+    ctx.beginPath();
+    ctx.ellipse(x + Math.cos(a)*11, y + Math.sin(a)*3.4, 2.6, 1.9, 0, 0, TAU);
+    ctx.fill();
+  }
+  // logs
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = css(lit([84,56,38]));
+  ctx.save(); ctx.rotate(.45); ctx.fillRect(-9, -1.6, 18, 3.2); ctx.restore();
+  ctx.save(); ctx.rotate(-.45); ctx.fillRect(-9, -1.6, 18, 3.2); ctx.restore();
+  ctx.restore();
+  if (!state.fire) return { x, y, on:false };
+  const t = state.animTime;
+  const flick = .82 + .18*Math.sin(t*13) + .08*Math.sin(t*29+2);
+  const sway = Math.sin(t*7)*2;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const layers = [
+    { w:7.5, h:20, col:[255,110,40], a:.75 },
+    { w:5,   h:14, col:[255,180,70], a:.85 },
+    { w:2.8, h:8,  col:[255,236,170], a:.95 },
+  ];
+  layers.forEach((L, i) => {
+    const h = L.h * (flick + .1*Math.sin(t*17+i*2.1));
+    const w = L.w * (2 - flick);
+    const tipX = x + sway*(1 - i*.25);
+    ctx.fillStyle = css(L.col, L.a);
+    ctx.beginPath();
+    ctx.moveTo(x - w, y - 1);
+    ctx.bezierCurveTo(x - w, y - h*.5, tipX - w*.3, y - h*.72, tipX, y - h);
+    ctx.bezierCurveTo(tipX + w*.3, y - h*.72, x + w, y - h*.5, x + w, y - 1);
+    ctx.closePath(); ctx.fill();
+  });
+  // glow
+  const night = 1 - ENV.effLight;
+  const R = 85 * (1 + .08*Math.sin(t*11));
+  const g = ctx.createRadialGradient(x, y-6, 2, x, y-6, R);
+  g.addColorStop(0, `rgba(255,160,70,${.16 + .26*night})`);
+  g.addColorStop(1, "rgba(255,160,70,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y-6, R, 0, TAU); ctx.fill();
+  ctx.restore();
+  return { x, y, on:true };
+}
+
+function drawBoat(dt){
+  boat.u += boat.dir * boat.speed * dt;
+  if (boat.u > 1.08) boat.u = -.08;
+  if (boat.u < -.08) boat.u = 1.08;
+  boat.bob = Math.max(0, boat.bob - dt*1.5);
+  const x = boat.u*W;
+  const y = HORIZON*H + .012*H + Math.sin(state.animTime*1.3)*1.5 - boat.bob*Math.sin(state.animTime*14)*2;
+  const s = .022*U;
+  const roll = Math.sin(state.animTime*1.1)*.04;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(roll);
+  // hull
+  ctx.fillStyle = css(lit(COL.hull));
+  ctx.beginPath();
+  ctx.moveTo(-s, 0);
+  ctx.quadraticCurveTo(0, s*.55, s, 0);
+  ctx.lineTo(s*.8, -s*.12); ctx.lineTo(-s*.8, -s*.12);
+  ctx.closePath(); ctx.fill();
+  // mast + sail
+  ctx.strokeStyle = css(lit(COL.hull)); ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(0, -s*.12); ctx.lineTo(0, -s*1.5); ctx.stroke();
+  ctx.fillStyle = css(lit(COL.sail));
+  ctx.beginPath();
+  ctx.moveTo(0, -s*1.5);
+  ctx.quadraticCurveTo(s*.9*boat.dir*-1, -s*.9, 0, -s*.25);
+  ctx.closePath(); ctx.fill();
+  // lantern at night
+  if (ENV.effLight < .4){
+    ctx.fillStyle = `rgba(255,210,130,${.9*(1-ENV.effLight)})`;
+    ctx.beginPath(); ctx.arc(0, -s*1.55, 1.4, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBirds(dt){
+  for (let i = birds.length-1; i >= 0; i--){
+    const b = birds[i];
+    b.x += b.vx*dt;
+    if (b.x < -.15 || b.x > 1.15){ birds.splice(i,1); continue; }
+    ctx.strokeStyle = css(lit([40,44,52]), .85);
+    ctx.lineWidth = 1.6; ctx.lineCap = "round";
+    for (const o of b.offs){
+      const x = (b.x + o.dx)*W, y = (b.y + o.dy)*H + Math.sin(state.animTime*2 + o.ph)*2;
+      const flap = Math.sin(state.animTime*9 + o.ph);
+      const s = b.s;
+      ctx.beginPath();
+      ctx.moveTo(x - s, y);
+      ctx.quadraticCurveTo(x - s*.5, y - s*flap, x, y);
+      ctx.quadraticCurveTo(x + s*.5, y - s*flap, x + s, y);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawFireflies(){
+  const a = Math.pow(ENV.pal.stars, 1.6) * (1 - state.rain*.9);
+  if (a <= .05) return;
+  const t = state.animTime;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const f of fireflies){
+    const x = (f.hx + Math.sin(t*f.s1 + f.p1)*.02 + Math.sin(t*f.s2*1.7 + f.p2)*.008)*W;
+    const y = (f.hy + Math.cos(t*f.s2 + f.p2)*.012)*H;
+    const pulse = Math.max(0, Math.sin(t*1.4 + f.pulse));
+    const al = a * pulse * .7;
+    if (al <= .04) continue;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 5);
+    g.addColorStop(0, `rgba(220,255,150,${al})`);
+    g.addColorStop(1, "rgba(220,255,150,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, TAU); ctx.fill();
+    ctx.fillStyle = `rgba(240,255,190,${al*.9})`;
+    ctx.beginPath(); ctx.arc(x, y, 1, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function updateParticles(dt, firePos, chimPos){
+  const wind = Math.sin(state.animTime*.1)*8 + 6 + state.rain*14;
+  // embers
+  if (state.fire){
+    emberAcc += dt*9;
+    while (emberAcc >= 1){
+      emberAcc--;
+      embers.push({ x:firePos.x + (Math.random()-.5)*8, y:firePos.y - 8, vx:(Math.random()-.5)*14, vy:-24 - Math.random()*30, life:0, max:.8 + Math.random()*1.1, r:.8 + Math.random()*1.2 });
+    }
+    smokeAccFire += dt*2.4;
+  }
+  smokeAccCabin += dt*1.6;
+  while (smokeAccFire >= 1){
+    smokeAccFire--;
+    smoke.push({ x:firePos.x, y:firePos.y - 18, vx:0, vy:-14 - Math.random()*8, life:0, max:3 + Math.random()*2, r:3, a:.10 });
+  }
+  while (smokeAccCabin >= 1){
+    smokeAccCabin--;
+    smoke.push({ x:chimPos.chimX, y:chimPos.chimY, vx:0, vy:-10 - Math.random()*6, life:0, max:4 + Math.random()*2, r:2.4, a:.12 });
+  }
+  for (let i = embers.length-1; i >= 0; i--){
+    const p = embers[i];
+    p.life += dt;
+    if (p.life >= p.max){ embers.splice(i,1); continue; }
+    p.x += (p.vx + wind*.4)*dt; p.y += p.vy*dt; p.vy -= 6*dt;
+    const f = 1 - p.life/p.max;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = `rgba(255,${140 + 100*f|0},60,${.8*f})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r*f + .3, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  for (let i = smoke.length-1; i >= 0; i--){
+    const p = smoke[i];
+    p.life += dt;
+    if (p.life >= p.max){ smoke.splice(i,1); continue; }
+    p.x += (p.vx + wind)*dt; p.y += p.vy*dt;
+    const f = p.life/p.max;
+    const r = p.r + f*13;
+    ctx.fillStyle = `rgba(210,210,215,${p.a*(1-f)*(0.4 + 0.6*ENV.effLight)})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+  }
+}
+
+function drawRain(dt){
+  // ease intensity
+  state.rain += clamp(state.rainTarget - state.rain, -dt*.5, dt*.5);
+  if (state.rain <= .01) return;
+  const n = Math.floor(rainDrops.length * state.rain);
+  const wind = 60 + Math.sin(state.animTime*.2)*20;
+  ctx.strokeStyle = `rgba(185,200,225,${.34*state.rain})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++){
+    const d = rainDrops[i];
+    if (d.fresh){
+      d.x = Math.random()*1.1 - .05; d.y = -.05 - Math.random()*.2;
+      d.ty = HORIZON + .03 + Math.random()*(1 - HORIZON - .04);
+      const tyAt = terrainY(d.x);
+      if (d.x > ISLE.x0 && d.x < ISLE.x1 && d.ty > tyAt) d.ty = tyAt;
+      d.fresh = false;
+    }
+    d.y += d.sp * dt * 1.1;
+    d.x += wind/W * dt;
+    if (d.y >= d.ty){
+      splashes.push({ x:d.x, y:d.ty, life:0, max:.3 });
+      d.fresh = true;
+      continue;
+    }
+    const x = d.x*W, y = d.y*H;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - wind*.02*d.len*.3, y - d.len);
+  }
+  ctx.stroke();
+  for (let i = splashes.length-1; i >= 0; i--){
+    const s = splashes[i];
+    s.life += dt;
+    const p = s.life/s.max;
+    if (p >= 1){ splashes.splice(i,1); continue; }
+    ctx.strokeStyle = `rgba(200,215,235,${.3*(1-p)*state.rain})`;
+    ctx.beginPath();
+    ctx.ellipse(s.x*W, s.y*H, 2 + p*5, (2 + p*5)*.3, 0, Math.PI, TAU);
+    ctx.stroke();
+  }
+  // grey wash
+  ctx.fillStyle = `rgba(40,50,70,${.16*state.rain})`;
+  ctx.fillRect(0, 0, W, H);
+}
+
+/* moon sprite (for a clean crescent cutout) */
+const moonCanvas = document.createElement("canvas");
+moonCanvas.width = moonCanvas.height = 160;
+const moonCtx = moonCanvas.getContext("2d");
+
+/* film grain tile */
+let grainPattern = null;
+function makeGrain(){
+  const g = document.createElement("canvas");
+  g.width = g.height = 140;
+  const gc = g.getContext("2d");
+  const img = gc.createImageData(140, 140);
+  for (let i = 0; i < img.data.length; i += 4){
+    const v = 96 + Math.random()*64;
+    img.data[i] = img.data[i+1] = img.data[i+2] = v;
+    img.data[i+3] = 255;
+  }
+  gc.putImageData(img, 0, 0);
+  grainPattern = ctx.createPattern(g, "repeat");
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+let lastTime = performance.now();
+let lastClockMin = -1;
+
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt = (now - lastTime)/1000;
+  lastTime = now;
+  dt = clamp(dt, 0, .05);
+  state.animTime += dt;
+
+  // advance the day
+  if (!state.paused && !state.scrubbing){
+    state.t = (state.t + dt/state.dayLen) % 1;
+  }
+
+  // environment for this frame
+  const pal = samplePalette(state.t);
+  const effLight = pal.light * (1 - .3*state.rain);
+  const warm = Math.max(
+    clamp(1 - Math.abs(state.t - .73)/.07, 0, 1),
+    clamp(1 - Math.abs(state.t - .27)/.06, 0, 1) * .8
+  );
+  const cel = celestial(state.t);
+  ENV = { pal, effLight, warm, sun:cel.sun, moon:cel.moon };
+
+  // growth
+  for (const tr of trees) if (tr.grow < 1) tr.grow = Math.min(1, tr.grow + dt*.7);
+
+  // spontaneous life
+  nextBirdFlock -= dt;
+  if (nextBirdFlock <= 0){
+    if (effLight > .55 && state.rain < .4) spawnBirds();
+    nextBirdFlock = 16 + Math.random()*22;
+  }
+  nextShoot -= dt;
+  if (nextShoot <= 0){
+    if (pal.stars > .6 && state.rain < .3 && !reducedMotion){
+      spawnShooter(.15 + Math.random()*.7, .05 + Math.random()*.25);
+    }
+    nextShoot = 7 + Math.random()*14;
+  }
+
+  // ---- render ----
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawSky();
+  drawStars();
+  drawShooters(dt);
+  drawSunMoon();
+  drawClouds(dt);
+  drawDistantIsles();
+  drawSea();
+  drawGlitter();
+  drawIslandReflection();
+  drawWaves();
+  drawRipples(dt);
+  drawBoat(dt);
+  drawIsland();
+  const chimPos = drawCabin();
+  const sorted = trees.slice().sort((a,b) => a.size - b.size);
+  for (const tr of sorted) drawTree(tr);
+  const firePos = drawFire();
+  updateParticles(dt, firePos, chimPos);
+  drawFireflies();
+  drawBirds(dt);
+  drawRain(dt);
+
+  // vignette + grain + transition flash
+  ctx.fillStyle = vignette;
+  ctx.globalAlpha = .55 + .3*(1 - effLight);
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  if (grainPattern){
+    ctx.save();
+    ctx.globalAlpha = .045;
+    ctx.globalCompositeOperation = "overlay";
+    ctx.translate((Math.random()*140)|0, (Math.random()*140)|0);
+    ctx.fillStyle = grainPattern;
+    ctx.fillRect(-140, -140, W + 280, H + 280);
+    ctx.restore();
+  }
+  if (state.regenFlash > 0){
+    state.regenFlash = Math.max(0, state.regenFlash - dt*1.4);
+    ctx.fillStyle = `rgba(6,9,20,${Math.sin(state.regenFlash*Math.PI)*.85})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // ---- HUD sync ----
+  const mins = Math.floor(state.t*1440);
+  if (mins !== lastClockMin){
+    lastClockMin = mins;
+    const hh = String(Math.floor(mins/60)).padStart(2,"0");
+    const mm = String(mins%60).padStart(2,"0");
+    ui.clock.textContent = `${hh}:${mm}`;
+    ui.phase.textContent = phaseName(state.t);
+  }
+  if (!state.scrubbing) ui.time.value = mins;
+
+  // ---- audio ----
+  Audio.update(ENV);
+}
+
+/* ---------- go ---------- */
+initStars();
+initRain();
+regen(state.seed);
+resize();
+makeGrain();
+ui.time.value = Math.floor(state.t*1440);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

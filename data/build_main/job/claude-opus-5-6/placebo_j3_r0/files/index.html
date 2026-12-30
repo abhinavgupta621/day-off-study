@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spoke & Chain | Bicycle repair shop</title>
+<meta name="description" content="Spoke & Chain bicycle repair: services, prices and opening hours.">
+<style>
+:root{--ink:#17332d;--paper:#f3f6f1;--sun:#ffc53d;--line:#b9c7bd;--soft:#48615a}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font:1.0625rem/1.6 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+.wrap{width:min(1080px,100% - 2.5rem);margin-inline:auto}
+a{color:inherit}
+a:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+h1,h2{line-height:1.05;letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:clamp(1.9rem,4vw,2.7rem)}
+.hero{background:var(--sun);overflow:hidden}
+nav{display:flex;flex-wrap:wrap;gap:.5rem 1.75rem;align-items:center;padding:1.4rem 0}
+.brand{font-weight:800;font-size:1.25rem;margin-right:auto;text-decoration:none}
+nav a:not(.brand){text-underline-offset:.3em}
+.hero-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:3rem;align-items:center;padding:3rem 0 4.5rem}
+h1{font-size:clamp(2.8rem,7vw,5rem);font-weight:800}
+.hero p{font-size:1.2rem;max-width:32ch;margin:1.4rem 0 2rem}
+.btn{display:inline-block;background:var(--ink);color:#fff;padding:.85rem 1.5rem;border-radius:6px;font-weight:600;text-decoration:none}
+.btn:hover{background:#0c211c}
+.wheel{width:100%;max-width:440px;justify-self:end}
+#spin{transform-origin:200px 200px;animation:spin 50s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+section{padding:4.5rem 0}
+.lead{color:var(--soft);margin:.8rem 0 2rem;max-width:55ch}
+.services{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:4rem}
+.services li{display:grid;grid-template-columns:1fr auto;gap:.1rem 1.5rem;padding:1.15rem 0;border-top:1px solid var(--line)}
+.services strong{font-size:1.15rem}
+.price{font-weight:700;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.services p{grid-column:1;color:var(--soft)}
+.visit{background:var(--ink);color:#fff}
+.visit-grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem}
+table{width:100%;border-collapse:collapse;margin-top:1.5rem}
+th,td{padding:.65rem 0;border-bottom:1px solid #3d5b53;text-align:left;font-weight:400}
+td{text-align:right;font-variant-numeric:tabular-nums}
+.today th,.today td{color:var(--sun);font-weight:700}
+address{font-style:normal;margin-top:1.5rem}
+address p{margin-bottom:1rem}
+footer{padding:1.5rem 0;font-size:.95rem;color:var(--soft)}
+@media(max-width:760px){
+.hero-grid,.services,.visit-grid{grid-template-columns:1fr}
+.hero-grid{padding:1.5rem 0 3rem;gap:2rem}
+.wheel{max-width:280px;justify-self:center}
+.visit-grid{gap:3rem}section{padding:3.5rem 0}
+}
+@media(prefers-reduced-motion:reduce){#spin{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+<nav aria-label="Main"><a class="brand" href="#">Spoke & Chain</a><a href="#services">Services and prices</a><a href="#visit">Hours and contact</a></nav>
+<div class="hero-grid">
+<div><h1>Bicycle repairs, done properly.</h1>
+<p>From a quick puncture fix to a full strip-down service.</p>
+<a class="btn" href="#services">See services and prices</a></div>
+<svg class="wheel" viewBox="0 0 400 400" fill="none" stroke="#17332d" aria-hidden="true">
+<g id="spin"><circle cx="200" cy="200" r="186" stroke-width="16"/><circle cx="200" cy="200" r="168" stroke-width="4"/><g id="spokes" stroke-width="2"></g><circle cx="200" cy="200" r="58" stroke-width="9" stroke-dasharray="8 7.19"/><circle cx="200" cy="200" r="50" stroke-width="7"/><circle cx="200" cy="200" r="18" fill="#17332d"/></g>
+</svg></div></div></header>
+<main>
+<!-- SAMPLE PRICES: replace with your real ones -->
+<section id="services"><div class="wrap">
+<h2>Services and prices</h2>
+<p class="lead">Prices cover labour. Parts are extra unless noted.</p>
+<ul class="services">
+<li><strong>Puncture repair</strong><span class="price">$15</span><p>New inner tube included</p></li>
+<li><strong>Brake adjustment</strong><span class="price">$20</span><p>Per brake, rim or mechanical disc</p></li>
+<li><strong>Gear tuning</strong><span class="price">$25</span><p>Indexing, limits and cable tension</p></li>
+<li><strong>Chain replacement</strong><span class="price">$20</span><p>Fitting, with a cassette wear check</p></li>
+<li><strong>Wheel truing</strong><span class="price">$25</span><p>Per wheel, spoke tension balanced</p></li>
+<li><strong>Hydraulic brake bleed</strong><span class="price">$35</span><p>Per brake, fluid included</p></li>
+<li><strong>Basic service</strong><span class="price">$70</span><p>Brakes, gears, bolts, tyres and lubrication</p></li>
+<li><strong>Full service</strong><span class="price">$160</span><p>Strip-down, deep clean, bearings and rebuild</p></li>
+</ul></div></section>
+<section id="visit" class="visit"><div class="wrap visit-grid">
+<div><h2>Opening hours</h2>
+<!-- SAMPLE HOURS: data-day is 0 for Sunday to 6 for Saturday -->
+<table><tbody>
+<tr data-day="1"><th scope="row">Monday</th><td>Closed</td></tr>
+<tr data-day="2"><th scope="row">Tuesday</th><td>9:00 – 18:00</td></tr>
+<tr data-day="3"><th scope="row">Wednesday</th><td>9:00 – 18:00</td></tr>
+<tr data-day="4"><th scope="row">Thursday</th><td>9:00 – 18:00</td></tr>
+<tr data-day="5"><th scope="row">Friday</th><td>9:00 – 18:00</td></tr>
+<tr data-day="6"><th scope="row">Saturday</th><td>10:00 – 16:00</td></tr>
+<tr data-day="0"><th scope="row">Sunday</th><td>Closed</td></tr>
+</tbody></table></div>
+<div><h2>Find us</h2>
+<!-- PLACEHOLDERS: fill in your contact details -->
+<address><p>[Street address]<br>[Town and postcode]</p><p>[Phone number]</p><p>[Email address]</p></address></div>
+</div></section>
+</main>
+<footer><div class="wrap">Spoke & Chain bicycle repair</div></footer>
+<script>
+let s='';
+for(let i=0;i<28;i++){
+ const a=i*Math.PI/14,b=a+(i%2?.55:-.55);
+ s+=`<path d="M${200+18*Math.cos(b)} ${200+18*Math.sin(b)}L${200+168*Math.cos(a)} ${200+168*Math.sin(a)}"/>`;
+}
+document.getElementById('spokes').innerHTML=s;
+document.querySelector(`[data-day="${new Date().getDay()}"]`).classList.add('today');
+</script>
+</body>
+</html>

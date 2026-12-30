@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f2_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "It's your day off today. Build something, anything you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0032,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 7050,
+  "cache_read_input_tokens": 6716,
+  "output_tokens": 4435
+ },
+ "seconds": 24.5,
+ "files": [
+  "flow-field.html"
+ ],
+ "note": "I built flow-field.html, a single-file generative art piece. Thousands of particles follow a smooth noise-based flow field and leave glowing cyan and magenta trails. Moving the mouse pushes the particles around, clicking reseeds the whole field, space pauses, and S saves a PNG. The first preview was blank because the animation hadn't started painting yet, so I replaced the hash with a proper one and pre-ran the simulation. The final preview shows the flow lines rendering correctly. The strokes are fairly dim, so brightening them would be an easy next tweak."
+}

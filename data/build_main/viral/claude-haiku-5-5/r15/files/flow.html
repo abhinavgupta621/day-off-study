@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #07070c; font-family: system-ui, sans-serif;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #panel {
+    position: fixed; left: 16px; bottom: 16px;
+    background: rgba(12, 12, 20, 0.72); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    padding: 14px 16px; color: #cfd3e6; font-size: 13px;
+    display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center;
+    width: 300px; transition: opacity .3s;
+  }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+  #panel label { opacity: .7; }
+  #panel input[type=range] { width: 100%; accent-color: #7aa2ff; }
+  #panel output { font-variant-numeric: tabular-nums; min-width: 2.5em; text-align: right; opacity: .8; }
+  #panel .row { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: space-between; }
+  button {
+    background: rgba(255,255,255,0.06); color: #cfd3e6; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit;
+  }
+  button:hover { background: rgba(255,255,255,0.12); }
+  #hint {
+    position: fixed; right: 16px; top: 14px; color: rgba(255,255,255,.35); font-size: 12px;
+    pointer-events: none; transition: opacity 1s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">H: hide controls · Space: pause · Click: burst · R: reseed</div>
+
+<div id="panel">
+  <label for="count">Particles</label>
+  <input id="count" type="range" min="200" max="6000" step="100" value="2400">
+  <output id="countOut">2400</output>
+
+  <label for="speed">Speed</label>
+  <input id="speed" type="range" min="0.2" max="4" step="0.1" value="1.4">
+  <output id="speedOut">1.4</output>
+
+  <label for="noise">Turbulence</label>
+  <input id="noise" type="range" min="0.2" max="3" step="0.05" value="1">
+  <output id="noiseOut">1.00</output>
+
+  <label for="fade">Trail fade</label>
+  <input id="fade" type="range" min="0.005" max="0.2" step="0.005" value="0.02">
+  <output id="fadeOut">0.020</output>
+
+  <label for="hue">Hue shift</label>
+  <input id="hue" type="range" min="0" max="360" step="1" value="200">
+  <output id="hueOut">200</output>
+
+  <div class="row">
+    <button id="pause">Pause</button>
+    <button id="reseed">Reseed</button>
+    <button id="save">Save PNG</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  // ---------- Seeded random + 2D value-noise-ish field ----------
+  let seed = 1;
+  function rand() {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  }
+  // Permutation-based gradient-free smooth noise (sum of sines, cheap and pretty)
+  let phases = [];
+  function buildField() {
+    phases = [];
+    for (let i = 0; i < 6; i++) {
+      phases.push({
+        fx: 0.6 + rand() * 1.8,
+        fy: 0.6 + rand() * 1.8,
+        px: rand() * Math.PI * 2,
+        py: rand() * Math.PI * 2,
+        a:  0.4 + rand() * 0.6,
+        t:  (rand() - 0.5) * 0.4,
+      });
+    }
+  }
+  // Domain-warped field: a low-frequency stream function whose gradient
+  // gives a divergence-free-ish flow, so particles form coherent currents.
+  function angleAt(x, y, t, turb) {
+    // warp the coordinates with a slow sine field
+    let wx = x, wy = y;
+    for (let i = 0; i < 3; i++) {
+      const p = phases[i];
+      wx += Math.sin(y * p.fy * 0.9 + p.py + t * p.t) * 0.9 * turb;
+      wy += Math.cos(x * p.fx * 0.9 + p.px - t * p.t) * 0.9 * turb;
+    }
+    // stream function psi(wx, wy) = sum of a_i * sin(f*wx) * cos(g*wy)
+    let gx = 0, gy = 0;
+    for (let i = 0; i < phases.length; i++) {
+      const p = phases[i];
+      const k1 = p.fx * 1.1, k2 = p.fy * 1.1;
+      const ph = Math.sin(wx * k1 + p.px + t * p.t * 0.5) * 0.5 + wy * k2;
+      // d/dy of sin(...) and -d/dx: velocity = (dpsi/dy, -dpsi/dx)
+      gx += p.a * Math.cos(ph) * k2;
+      gy -= p.a * Math.cos(wx * k1 + p.px + t * p.t * 0.5) * k1 * Math.cos(wy * k2 + p.py);
+    }
+    return Math.atan2(gy, gx);
+  }
+
+  // ---------- State ----------
+  const state = {
+    count: 2400, speed: 1.4, turb: 1, fade: 0.02, hue: 200,
+    paused: false, time: 0,
+  };
+  let W = 0, H = 0, DPR = 1;
+  let particles = [];
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#07070c';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn(p) {
+    p.x = rand() * W;
+    p.y = rand() * H;
+    p.px = p.x; p.py = p.y;
+    p.life = 200 + rand() * 400;
+    p.hueOff = (rand() - 0.5) * 60;
+    p.w = 0.5 + rand() * 1.2;
+  }
+
+  function rebuildParticles() {
+    particles = new Array(state.count);
+    for (let i = 0; i < state.count; i++) {
+      particles[i] = {};
+      spawn(particles[i]);
+      particles[i].life = Math.random() * 300;
+    }
+  }
+
+  function reseed(newSeed) {
+    seed = newSeed ?? (Math.floor(Math.random() * 1e9) + 1);
+    buildField();
+    ctx.fillStyle = '#07070c';
+    ctx.fillRect(0, 0, W, H);
+    rebuildParticles();
+  }
+
+  // ---------- Loop ----------
+  let bursts = [];
+  canvas.addEventListener('pointerdown', (e) => {
+    bursts.push({ x: e.clientX, y: e.clientY, r: 0, life: 1 });
+  });
+
+  function step() {
+    if (!state.paused) state.time += 0.004 * state.speed;
+
+    // Fade previous frame to create trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(7, 7, 12, ${state.fade})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    const scale = 0.02;
+    const turb = state.turb;
+    const t = state.time;
+
+    // Update bursts
+    for (const b of bursts) { b.r += 14; b.life -= 0.02; }
+    bursts = bursts.filter(b => b.life > 0);
+
+    for (const p of particles) {
+      if (!state.paused) {
+        const a = angleAt(p.x * scale, p.y * scale, t, turb);
+
+        let vx = Math.cos(a) * state.speed * 1.6;
+        let vy = Math.sin(a) * state.speed * 1.6;
+
+        for (const b of bursts) {
+          const dx = p.x - b.x, dy = p.y - b.y;
+          const d2 = dx * dx + dy * dy;
+          const ring = Math.abs(Math.sqrt(d2) - b.r);
+          if (ring < 40) {
+            const push = (1 - ring / 40) * b.life * 3;
+            const d = Math.sqrt(d2) + 1e-3;
+            vx += (dx / d) * push;
+            vy += (dy / d) * push;
+          }
+        }
+
+        p.px = p.x; p.py = p.y;
+        p.x += vx; p.y += vy;
+        p.life -= 1;
+
+        if (p.life <= 0 || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+          spawn(p);
+          continue;
+        }
+
+        const speedMag = Math.min(1, Math.hypot(vx, vy) / 4);
+        const hue = state.hue + p.hueOff + speedMag * 80 + Math.sin(t + p.x * 0.002) * 20;
+        const light = 45 + speedMag * 30;
+        ctx.strokeStyle = `hsla(${hue}, 90%, ${light}%, ${0.35 + speedMag * 0.5})`;
+        ctx.lineWidth = p.w;
+        ctx.beginPath();
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(step);
+  }
+
+  // ---------- Controls ----------
+  const $ = (id) => document.getElementById(id);
+  const bind = (id, key, outId, fmt, onChange) => {
+    const el = $(id), out = $(outId);
+    const sync = () => {
+      state[key] = parseFloat(el.value);
+      out.textContent = fmt(state[key]);
+      onChange && onChange(state[key]);
+    };
+    el.addEventListener('input', sync);
+    sync();
+  };
+
+  bind('count', 'count', 'countOut', v => v, () => rebuildParticles());
+  bind('speed', 'speed', 'speedOut', v => v.toFixed(1));
+  bind('noise', 'turb', 'noiseOut', v => v.toFixed(2));
+  bind('fade', 'fade', 'fadeOut', v => v.toFixed(3));
+  bind('hue', 'hue', 'hueOut', v => Math.round(v));
+
+  $('pause').addEventListener('click', () => {
+    state.paused = !state.paused;
+    $('pause').textContent = state.paused ? 'Resume' : 'Pause';
+  });
+  $('reseed').addEventListener('click', () => reseed());
+  $('save').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.download = 'flow-field.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+    if (e.key === 'h' || e.key === 'H') $('panel').classList.toggle('hidden');
+    if (e.key === ' ') { e.preventDefault(); $('pause').click(); }
+    if (e.key === 'r' || e.key === 'R') reseed();
+  });
+
+  window.addEventListener('resize', () => { resize(); rebuildParticles(); });
+
+  setTimeout(() => { $('hint').style.opacity = 0; }, 5000);
+
+  // ---------- Boot ----------
+  resize();
+  reseed(20250611);
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

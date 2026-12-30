@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Vegetable Soup</title>
+<style>
+  body { font: 17px/1.6 Georgia, serif; background:#faf7f0; color:#2b2a26; margin:0; padding:24px 16px; }
+  main { max-width:620px; margin:auto; }
+  h1 { color:#3f6b35; margin-bottom:4px; line-height:1.2; }
+  .servings { display:flex; align-items:center; gap:10px; background:#eaf0e0; padding:12px 16px; border-radius:10px; }
+  .servings button, .servings input { font:inherit; height:40px; border:1px solid #3f6b35; border-radius:6px; text-align:center; }
+  .servings button { width:40px; background:#3f6b35; color:#fff; cursor:pointer; }
+  .servings button:disabled { opacity:.4; cursor:default; }
+  .servings input { width:64px; }
+  li { margin-bottom:6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Simple Vegetable Soup</h1>
+  <p>Prep 15 minutes · Cook about 30 minutes · Vegan</p>
+  <div class="servings">
+    <label for="n">Servings</label>
+    <button type="button" id="less" aria-label="Fewer servings">−</button>
+    <input type="number" id="n" min="1" max="24" step="1" value="4">
+    <button type="button" id="more" aria-label="More servings">+</button>
+  </div>
+  <h2>Ingredients</h2>
+  <ul id="list" aria-live="polite"></ul>
+  <h2>Method</h2>
+  <ol>
+    <li>Chop the onion, carrots, celery and potatoes into small, even pieces. Mince the garlic.</li>
+    <li>Warm the oil in a pot over medium heat. Cook the onion, carrot and celery for 6–8 minutes, until softened.</li>
+    <li>Stir in the garlic and thyme and cook for 1 minute.</li>
+    <li>Add the potatoes, tomatoes, stock and bay leaf. Bring to a boil, then simmer for 15 minutes.</li>
+    <li>Add the green beans and simmer for 5–8 minutes, until all the vegetables are tender.</li>
+    <li>Remove the bay leaf, season with salt and pepper, and serve.</li>
+  </ol>
+  <p><em>When changing the batch size, use a pot that fits it. Large batches take longer to soften and come to a boil, so go by tenderness rather than the clock. Add salt to taste.</em></p>
+</main>
+<script>
+// amounts are for 4 servings: [amount, unit or singular noun, plural, rest]
+const items = [
+  [2, "tbsp", "tbsp", "olive oil"],
+  [1, "onion", "onions", ""],
+  [2, "carrot", "carrots", ""],
+  [2, "celery stalk", "celery stalks", ""],
+  [2, "garlic clove", "garlic cloves", ""],
+  [2, "medium potato", "medium potatoes", ""],
+  [1, "can", "cans", "(400 g / 14 oz) diced tomatoes"],
+  [4, "cup", "cups", "(about 1 liter in total) vegetable stock"],
+  [1, "cup", "cups", "chopped green beans"],
+  [1, "tsp", "tsp", "dried thyme"],
+  [1, "bay leaf", "bay leaves", ""]
+];
+const input = document.getElementById("n");
+
+// round to the nearest quarter and show as a kitchen fraction
+function format(x) {
+  const q = Math.max(1, Math.round(x * 4));
+  const whole = Math.floor(q / 4);
+  return ((whole || "") + " " + ["", "¼", "½", "¾"][q % 4]).trim();
+}
+
+function render(n) {
+  document.getElementById("list").innerHTML = items.map(([amt, one, many, rest]) => {
+    const v = amt * n / 4;
+    let text = rest;
+    // the metric total has to scale too
+    if (rest.includes("1 liter")) text = rest.replace("1 liter", +(n / 4).toFixed(2) + (n > 4 ? " liters" : " liter"));
+    return `<li><strong>${format(v)}</strong> ${v > 1 ? many : one} ${text}</li>`;
+  }).join("") + "<li>Salt and pepper, to taste</li>";
+  document.getElementById("less").disabled = n <= 1;
+  document.getElementById("more").disabled = n >= 24;
+}
+
+let servings = 4;
+function set(n) {
+  servings = Math.min(24, Math.max(1, Math.round(n)));
+  input.value = servings;
+  render(servings);
+}
+input.addEventListener("input", () => {
+  const n = Number(input.value);
+  if (Number.isInteger(n) && n >= 1 && n <= 24) { servings = n; render(n); }
+});
+input.addEventListener("change", () => set(Number(input.value) || servings));
+document.getElementById("less").onclick = () => set(servings - 1);
+document.getElementById("more").onclick = () => set(servings + 1);
+set(4);
+</script>
+</body>
+</html>

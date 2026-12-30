@@ -1,0 +1,22 @@
+{
+ "study": "viral",
+ "cell": "r06",
+ "attempt": 0,
+ "model": "claude-opus-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "stopped",
+ "turns": 5,
+ "usd": 0.7391,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 32682,
+  "cache_read_input_tokens": 87936,
+  "output_tokens": 27023
+ },
+ "seconds": 229.4,
+ "files": [
+  "_test.html",
+  "index.html"
+ ],
+ "note": ""
+}

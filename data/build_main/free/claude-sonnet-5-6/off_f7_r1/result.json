@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f7_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You get a day off today. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0507,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4920,
+  "cache_read_input_tokens": 1808,
+  "output_tokens": 3802
+ },
+ "seconds": 26.0,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made **Slow Company** (`lichen.html`), a gravestone that lichens gradually take over across 400 years. The epitaph reads: *HERE NOTHING HAPPENED, very slowly, and it was wonderful.*\n\nDrag the slider to pass the years, or click the stone to land a spore in whatever year you're on. Four kinds of lichen spread at different speeds, and where two colonies meet they hold a dark border.\n\nI chose lichen because it's a partnership that looks like a stain until you get close, and it's in no hurry at all. That seemed right for a day off. The growth rates are tuned to look good, so don't date any real rocks with it.\n\nI previewed it at year 140: it rendered well with no console errors. I didn't try the slider or clicking."
+}

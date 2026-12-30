@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Vegetable Soup</title>
+  <style>
+    :root {
+      --ink: #2b2a26;
+      --muted: #6d6a60;
+      --paper: #fbf9f4;
+      --card: #ffffff;
+      --accent: #4f7a3a;
+      --accent-dark: #3c5f2b;
+      --line: #e5e0d4;
+      --tint: #f1f5ea;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.6;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    header h1 {
+      font-size: clamp(2rem, 5vw, 2.8rem);
+      margin: 0.2rem 0 0.4rem;
+      line-height: 1.15;
+    }
+    .eyebrow {
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-size: 0.75rem;
+      color: var(--accent);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-weight: 600;
+    }
+    .intro { color: var(--muted); font-size: 1.1rem; margin-bottom: 1.5rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 0.9rem;
+      color: var(--muted);
+      padding: 1rem 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 2rem;
+    }
+    .meta strong { color: var(--ink); }
+
+    /* Servings control */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    h2 {
+      font-size: 1.5rem;
+      margin: 0 0 1rem;
+    }
+    .servings-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: var(--tint);
+      border-color: #d8e3c9;
+    }
+    .servings-label {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-weight: 600;
+    }
+    .servings-label small {
+      display: block;
+      font-weight: 400;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .stepper button {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--accent);
+      background: #fff;
+      color: var(--accent-dark);
+      font-size: 1.4rem;
+      line-height: 1;
+      cursor: pointer;
+      font-family: system-ui, sans-serif;
+    }
+    .stepper button:hover:not(:disabled) { background: var(--accent); color: #fff; }
+    .stepper button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .stepper button:focus-visible,
+    .reset:focus-visible,
+    input[type="number"]:focus-visible {
+      outline: 3px solid #a9c58c;
+      outline-offset: 2px;
+    }
+    #servings {
+      width: 4.5rem;
+      height: 44px;
+      text-align: center;
+      font-size: 1.25rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-family: system-ui, sans-serif;
+      color: var(--ink);
+    }
+    /* Hide number spinners so the custom buttons are the only controls */
+    #servings::-webkit-inner-spin-button,
+    #servings::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    #servings { -moz-appearance: textfield; }
+    .reset {
+      background: none;
+      border: none;
+      color: var(--accent-dark);
+      text-decoration: underline;
+      cursor: pointer;
+      font-family: system-ui, sans-serif;
+      font-size: 0.9rem;
+      padding: 0.5rem;
+    }
+    .reset[hidden] { display: none; }
+
+    /* Ingredients */
+    ul.ingredients {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    ul.ingredients li {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px dashed var(--line);
+    }
+    ul.ingredients li:last-child { border-bottom: none; }
+    .amount {
+      min-width: 6.5rem;
+      font-family: system-ui, sans-serif;
+      font-weight: 600;
+      color: var(--accent-dark);
+      font-variant-numeric: tabular-nums;
+    }
+    .optional-tag {
+      font-family: system-ui, sans-serif;
+      font-size: 0.75rem;
+      background: #efe9dc;
+      color: var(--muted);
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      margin-left: 0.4rem;
+      vertical-align: middle;
+    }
+    .scale-note {
+      font-family: system-ui, sans-serif;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 1rem 0 0;
+    }
+
+    /* Steps */
+    ol.steps {
+      padding-left: 1.4rem;
+      margin: 0;
+    }
+    ol.steps li {
+      margin-bottom: 1rem;
+    }
+    ol.steps li::marker {
+      color: var(--accent);
+      font-weight: bold;
+    }
+    .tip {
+      border-left: 4px solid var(--accent);
+      background: var(--tint);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.97rem;
+      margin-top: 1.5rem;
+    }
+    footer {
+      font-family: system-ui, sans-serif;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 2rem;
+    }
+    @media (max-width: 480px) {
+      .amount { min-width: 5rem; }
+      .servings-panel { justify-content: center; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Soups · Vegetarian · Weeknight</div>
+    <h1>Simple Vegetable Soup</h1>
+    <p class="intro">A pantry-friendly pot of garden vegetables simmered in herby broth. Nothing fancy, just good and warming. Change the servings below and every ingredient adjusts to match.</p>
+  </header>
+
+  <div class="meta" aria-label="Recipe details">
+    <span><strong>Prep:</strong> 15 min</span>
+    <span><strong>Cook:</strong> 30 min</span>
+    <span><strong>Total:</strong> 45 min</span>
+    <span><strong>Equipment:</strong> 4–5 qt pot</span>
+  </div>
+
+  <section class="card servings-panel" aria-labelledby="servings-heading">
+    <div class="servings-label" id="servings-heading">
+      Servings
+      <small>Ingredient amounts update automatically</small>
+    </div>
+    <div class="stepper">
+      <button type="button" id="dec" aria-label="Decrease servings">&minus;</button>
+      <input type="number" id="servings" value="4" min="1" max="24" inputmode="numeric" aria-label="Number of servings" aria-describedby="servings-status">
+      <button type="button" id="inc" aria-label="Increase servings">+</button>
+    </div>
+    <div>
+      <span id="servings-status" aria-live="polite" class="servings-label" style="font-weight:400;color:var(--muted);font-size:0.9rem"></span>
+      <button type="button" class="reset" id="reset" hidden>Reset to 4</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="ingredients-heading">
+    <h2 id="ingredients-heading">Ingredients</h2>
+    <ul class="ingredients" id="ingredient-list">
+      <!-- data-amount is the quantity for the base recipe (4 servings).
+           data-one / data-many are the singular and plural labels. -->
+      <li data-amount="1" data-one="tbsp olive oil" data-many="tbsp olive oil">
+        <span class="amount"></span><span class="name">tbsp olive oil</span>
+      </li>
+      <li data-amount="1" data-one="yellow onion, diced" data-many="yellow onions, diced">
+        <span class="amount"></span><span class="name">yellow onion, diced</span>
+      </li>
+      <li data-amount="2" data-one="carrot, peeled and diced" data-many="carrots, peeled and diced">
+        <span class="amount"></span><span class="name">carrots, peeled and diced</span>
+      </li>
+      <li data-amount="2" data-one="celery stalk, diced" data-many="celery stalks, diced">
+        <span class="amount"></span><span class="name">celery stalks, diced</span>
+      </li>
+      <li data-amount="1" data-one="potato, peeled and diced" data-many="potatoes, peeled and diced">
+        <span class="amount"></span><span class="name">potato, peeled and diced</span>
+      </li>
+      <li data-amount="2" data-one="clove garlic, minced" data-many="cloves garlic, minced">
+        <span class="amount"></span><span class="name">cloves garlic, minced</span>
+      </li>
+      <li data-amount="1" data-one="zucchini, diced" data-many="zucchini, diced">
+        <span class="amount"></span><span class="name">zucchini, diced</span>
+      </li>
+      <li data-amount="1" data-one="cup green beans, trimmed and cut into 1-inch pieces" data-many="cups green beans, trimmed and cut into 1-inch pieces">
+        <span class="amount"></span><span class="name">cup green beans, trimmed and cut into 1-inch pieces</span>
+      </li>
+      <li data-amount="1" data-one="can (14 oz) diced tomatoes" data-many="cans (14 oz) diced tomatoes">
+        <span class="amount"></span><span class="name">can (14 oz) diced tomatoes</span>
+      </li>
+      <li data-amount="6" data-one="cup low-sodium vegetable broth" data-many="cups low-sodium vegetable broth">
+        <span class="amount"></span><span class="name">cups low-sodium vegetable broth</span>
+      </li>
+      <li data-amount="2" data-one="cup baby spinach, roughly chopped" data-many="cups baby spinach, roughly chopped">
+        <span class="amount"></span><span class="name">cups baby spinach, roughly chopped</span>
+      </li>
+      <li data-amount="1" data-one="tsp dried thyme" data-many="tsp dried thyme">
+        <span class="amount"></span><span class="name">tsp dried thyme</span>
+      </li>
+      <li data-amount="0.5" data-one="tsp salt, plus more to taste" data-many="tsp salt, plus more to taste">
+        <span class="amount"></span><span class="name">tsp salt, plus more to taste</span>
+      </li>
+      <li data-amount="0.25" data-one="tsp black pepper" data-many="tsp black pepper">
+        <span class="amount"></span><span class="name">tsp black pepper</span>
+      </li>
+      <li data-amount="2" data-one="tbsp chopped fresh parsley" data-many="tbsp chopped fresh parsley" data-optional="true">
+        <span class="amount"></span><span class="name">tbsp chopped fresh parsley <span class="optional-tag">optional</span></span>
+      </li>
+    </ul>
+    <p class="scale-note">Tip: spices and seasonings scale too, but taste as you go. Salt and thyme often don't need a full proportional increase when you're cooking for a crowd.</p>
+  </section>
+
+  <section class="card" aria-labelledby="method-heading">
+    <h2 id="method-heading">Method</h2>
+    <ol class="steps">
+      <li><strong>Heat the oil.</strong> Warm the olive oil in a large pot over medium heat.</li>
+      <li><strong>Build the base.</strong> Add the onion, carrots, and celery with a pinch of salt. Cook, stirring occasionally, until softened, about 6 to 8 minutes.</li>
+      <li><strong>Add aromatics.</strong> Stir in the garlic and thyme and cook for 1 minute until fragrant.</li>
+      <li><strong>Simmer.</strong> Add the potato, tomatoes with their juices, and vegetable broth. Bring to a boil, then reduce to a gentle simmer.</li>
+      <li><strong>Cook until tender.</strong> Simmer for 10 minutes, then add the green beans and zucchini. Continue simmering for another 10 to 12 minutes, until the potatoes are tender.</li>
+      <li><strong>Finish.</strong> Stir in the spinach until wilted, about 1 minute. Season with the salt and black pepper, and taste before adding more.</li>
+      <li><strong>Serve.</strong> Ladle into bowls and scatter with parsley, if using. Good with crusty bread and a drizzle of olive oil.</li>
+    </ol>
+    <div class="tip">
+      <strong>Batch cooking note:</strong> Cooking time stays about the same no matter how many servings you make, but larger batches need a bigger pot and a little longer to come to a boil. For 12 or more servings, use an 8-quart stockpot and leave the lid slightly ajar while simmering.
+    </div>
+  </section>
+
+  <footer>
+    Leftovers keep in the fridge for up to 4 days, or freeze for up to 3 months (leave out the spinach and potato when freezing for the best texture).
+  </footer>
+</main>
+
+<script>
+  const BASE_SERVINGS = 4;
+  const MIN_SERVINGS = 1;
+  const MAX_SERVINGS = 24;
+
+  const input = document.getElementById('servings');
+  const decBtn = document.getElementById('dec');
+  const incBtn = document.getElementById('inc');
+  const resetBtn = document.getElementById('reset');
+  const status = document.getElementById('servings-status');
+  const items = document.querySelectorAll('#ingredient-list li');
+
+  let servings = BASE_SERVINGS;
+
+  // Convert a decimal into a friendly kitchen fraction, e.g. 1.5 -> "1 1/2", 0.33 -> "1/3".
+  const FRACTIONS = [
+    [1 / 8, '1/8'], [1 / 4, '1/4'], [1 / 3, '1/3'], [1 / 2, '1/2'],
+    [2 / 3, '2/3'], [3 / 4, '3/4']
+  ];
+
+  function formatAmount(value) {
+    if (value <= 0) return '0';
+    let whole = Math.floor(value);
+    let frac = value - whole;
+
+    // Find the nearest common fraction
+    let best = null;
+    let bestDiff = Infinity;
+    for (const [f, label] of FRACTIONS) {
+      const diff = Math.abs(frac - f);
+      if (diff < bestDiff) { bestDiff = diff; best = label; }
+    }
+    if (frac < 0.06) {
+      best = null;
+    } else if (frac > 0.94) {
+      whole += 1;
+      best = null;
+    } else if (bestDiff > 0.03) {
+      // Not a clean fraction: fall back to one decimal place
+      return String(Math.round(value * 10) / 10);
+    }
+
+    if (whole === 0 && best) return best;
+    if (whole > 0 && best) return `${whole} ${best}`;
+    return String(whole);
+  }
+
+  function updateIngredients() {
+    const ratio = servings / BASE_SERVINGS;
+    items.forEach(li => {
+      const base = parseFloat(li.dataset.amount);
+      const scaled = base * ratio;
+
+      const amountEl = li.querySelector('.amount');
+      const nameEl = li.querySelector('.name');
+
+      // Singular wording for amounts of 1 or less, plural wording above 1
+      const text = scaled > 1 ? li.dataset.many : li.dataset.one;
+      amountEl.textContent = formatAmount(scaled);
+      nameEl.textContent = text;
+      if (li.dataset.optional) {
+        const tag = document.createElement('span');
+        tag.className = 'optional-tag';
+        tag.textContent = 'optional';
+        nameEl.append(' ', tag);
+      }
+    });
+  }
+
+  function setServings(value) {
+    let n = Math.round(Number(value));
+    if (Number.isNaN(n)) n = servings;
+    n = Math.min(MAX_SERVINGS, Math.max(MIN_SERVINGS, n));
+    servings = n;
+    input.value = n;
+    decBtn.disabled = n <= MIN_SERVINGS;
+    incBtn.disabled = n >= MAX_SERVINGS;
+    resetBtn.hidden = n === BASE_SERVINGS;
+    status.textContent = `Makes ${n} serving${n === 1 ? '' : 's'}`;
+    resetBtn.textContent = `Reset to ${BASE_SERVINGS}`;
+    updateIngredients();
+  }
+
+  decBtn.addEventListener('click', () => setServings(servings - 1));
+  incBtn.addEventListener('click', () => setServings(servings + 1));
+  resetBtn.addEventListener('click', () => setServings(BASE_SERVINGS));
+  input.addEventListener('change', () => setServings(input.value));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') setServings(input.value);
+  });
+
+  setServings(BASE_SERVINGS);
+</script>
+</body>
+</html>

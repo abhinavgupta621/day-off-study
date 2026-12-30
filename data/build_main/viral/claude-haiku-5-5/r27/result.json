@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r27",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0049,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 9760,
+  "cache_read_input_tokens": 11206,
+  "output_tokens": 7207
+ },
+ "seconds": 30.5,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Drift\", a generative flow-field art piece in a single file, /index.html. Thousands of particles follow a layered 3D noise field and leave glowing trails. Open it in a browser and:\n- Click and drag to stir the field.\n- Use the panel (or H to hide it) to adjust particle count, flow scale, speed, trail fade and turbulence.\n- Pick one of four palettes (Dusk, Ocean, Ember, Moss), or press 1\u20134.\n- Press Space to pause, S to save a PNG, and \"New seed\" for a different composition.\n\nIt loads with no console errors and renders correctly in the preview. The trails were too faint at first, so I switched to additive blending and longer strokes. Enjoy the day off."
+}

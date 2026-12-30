@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compound Interest Growth Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7385;
+    --accent: #2563eb;
+    --principal: #3b82f6;
+    --interest: #22c55e;
+    --border: #e2e6ef;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    padding: 28px 24px 8px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.8rem; }
+  header p { margin: 0; color: var(--muted); }
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 16px 24px 40px;
+    display: grid;
+    gap: 20px;
+    grid-template-columns: 300px 1fr;
+  }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  h2 { font-size: 1.05rem; margin: 0 0 14px; }
+  label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  label span { display: block; margin-bottom: 4px; }
+  input, select {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
+    border-color: transparent;
+  }
+  input[type=range] { padding: 0; accent-color: var(--accent); }
+  .range-row { display: flex; gap: 8px; align-items: center; }
+  .range-row input[type=range] { flex: 1; }
+  .range-row input[type=number] { width: 90px; flex: none; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .stat .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat .value { font-size: 1.5rem; font-weight: 650; margin-top: 4px; }
+  .stat .sub { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+  .stat.highlight { border-color: var(--interest); }
+  .legend { display: flex; gap: 16px; font-size: 0.85rem; color: var(--muted); margin-bottom: 8px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  #chartWrap { position: relative; width: 100%; }
+  canvas { display: block; width: 100%; height: 360px; }
+  #tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: #1d2433;
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    opacity: 0;
+    transition: opacity 0.1s;
+    white-space: nowrap;
+    transform: translate(-50%, -110%);
+  }
+  .table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; margin-top: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: #f9fafc; font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  tbody tr:hover { background: #f5f8ff; }
+  tr.milestone td { font-weight: 600; }
+  .note { font-size: 0.82rem; color: var(--muted); margin-top: 12px; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); margin-top: 4px; }
+  .toggle input { width: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Compound Interest Growth</h1>
+  <p>Watch how your savings snowball as interest earns interest over time.</p>
+</header>
+
+<main>
+  <!-- Inputs -->
+  <section class="card" aria-label="Inputs">
+    <h2>Your plan</h2>
+
+    <label>
+      <span>Starting balance ($)</span>
+      <input type="number" id="principal" min="0" step="100" value="5000">
+    </label>
+
+    <label>
+      <span>Monthly contribution ($)</span>
+      <input type="number" id="monthly" min="0" step="25" value="200">
+    </label>
+
+    <label>
+      <span>Annual interest rate (%)</span>
+      <div class="range-row">
+        <input type="range" id="rateSlider" min="0" max="15" step="0.1" value="5">
+        <input type="number" id="rate" min="0" max="100" step="0.1" value="5">
+      </div>
+    </label>
+
+    <label>
+      <span>Time horizon (years)</span>
+      <div class="range-row">
+        <input type="range" id="yearsSlider" min="1" max="50" step="1" value="20">
+        <input type="number" id="years" min="1" max="100" step="1" value="20">
+      </div>
+    </label>
+
+    <label>
+      <span>Compounding frequency</span>
+      <select id="freq">
+        <option value="1">Annually</option>
+        <option value="2">Semi-annually</option>
+        <option value="4">Quarterly</option>
+        <option value="12" selected>Monthly</option>
+        <option value="365">Daily</option>
+      </select>
+    </label>
+
+    <p class="note">
+      Contributions are added at the end of each month. Interest is compounded at the selected
+      frequency and applied monthly in effect, so the balance is always accurate to the cent.
+    </p>
+  </section>
+
+  <!-- Outputs -->
+  <section aria-label="Results">
+    <div class="stats">
+      <div class="stat highlight">
+        <div class="label">Final balance</div>
+        <div class="value" id="finalBalance">$0</div>
+        <div class="sub" id="finalYears"></div>
+      </div>
+      <div class="stat">
+        <div class="label">Total you deposited</div>
+        <div class="value" id="totalContrib">$0</div>
+        <div class="sub">Starting balance + contributions</div>
+      </div>
+      <div class="stat">
+        <div class="label">Interest earned</div>
+        <div class="value" id="totalInterest">$0</div>
+        <div class="sub" id="interestShare"></div>
+      </div>
+      <div class="stat">
+        <div class="label">Doubling time</div>
+        <div class="value" id="doubling">–</div>
+        <div class="sub">Rule of 72 estimate</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Balance over time</h2>
+      <div class="legend">
+        <span><i style="background: var(--principal)"></i>Money you put in</span>
+        <span><i style="background: var(--interest)"></i>Interest earned</span>
+      </div>
+      <div id="chartWrap">
+        <canvas id="chart"></canvas>
+        <div id="tooltip"></div>
+      </div>
+
+      <div class="toggle">
+        <input type="checkbox" id="showAll">
+        <label for="showAll" style="margin:0">Show every year in table (otherwise every 5 years)</label>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Year</th>
+              <th>Deposited</th>
+              <th>Interest</th>
+              <th>Balance</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const money = (v) => '$' + Math.round(v).toLocaleString('en-US');
+
+  const inputs = {
+    principal: $('principal'),
+    monthly: $('monthly'),
+    rate: $('rate'),
+    rateSlider: $('rateSlider'),
+    years: $('years'),
+    yearsSlider: $('yearsSlider'),
+    freq: $('freq'),
+    showAll: $('showAll')
+  };
+
+  // Keep slider and number box in sync
+  inputs.rateSlider.addEventListener('input', () => { inputs.rate.value = inputs.rateSlider.value; update(); });
+  inputs.rate.addEventListener('input', () => { inputs.rateSlider.value = Math.min(15, Math.max(0, inputs.rate.value)); update(); });
+  inputs.yearsSlider.addEventListener('input', () => { inputs.years.value = inputs.yearsSlider.value; update(); });
+  inputs.years.addEventListener('input', () => {
+    inputs.yearsSlider.value = Math.min(50, Math.max(1, inputs.years.value));
+    update();
+  });
+  ['principal', 'monthly', 'freq', 'showAll'].forEach(k =>
+    inputs[k].addEventListener('input', update));
+  inputs.freq.addEventListener('change', update);
+
+  // Simulate year by year. Returns array of {year, contributed, balance, interest}
+  function simulate(P, C, rate, years, n) {
+    // Effective monthly growth factor for nominal annual rate compounded n times per year
+    const monthlyFactor = Math.pow(1 + rate / n, n / 12);
+    let balance = P;
+    let contributed = P;
+    const rows = [{ year: 0, contributed, balance, interest: 0 }];
+    for (let y = 1; y <= years; y++) {
+      for (let m = 0; m < 12; m++) {
+        balance = balance * monthlyFactor + C;
+        contributed += C;
+      }
+      rows.push({ year: y, contributed, balance, interest: balance - contributed });
+    }
+    return rows;
+  }
+
+  let currentRows = [];
+
+  function update() {
+    const P = Math.max(0, parseFloat(inputs.principal.value) || 0);
+    const C = Math.max(0, parseFloat(inputs.monthly.value) || 0);
+    const rate = Math.max(0, parseFloat(inputs.rate.value) || 0) / 100;
+    const years = Math.min(100, Math.max(1, Math.round(parseFloat(inputs.years.value) || 1)));
+    const n = parseInt(inputs.freq.value, 10);
+
+    currentRows = simulate(P, C, rate, years, n);
+    const last = currentRows[currentRows.length - 1];
+
+    $('finalBalance').textContent = money(last.balance);
+    $('finalYears').textContent = 'after ' + years + (years === 1 ? ' year' : ' years');
+    $('totalContrib').textContent = money(last.contributed);
+    $('totalInterest').textContent = money(last.interest);
+    const share = last.balance > 0 ? (last.interest / last.balance) * 100 : 0;
+    $('interestShare').textContent = share.toFixed(1) + '% of final balance';
+
+    const ratePct = parseFloat(inputs.rate.value) || 0;
+    $('doubling').textContent = ratePct > 0 ? (72 / ratePct).toFixed(1) + ' yrs' : 'Never (0% rate)';
+
+    drawChart(currentRows);
+    renderTable(currentRows);
+  }
+
+  function renderTable(rows) {
+    const every = inputs.showAll.checked ? 1 : 5;
+    const body = $('tableBody');
+    body.innerHTML = '';
+    rows.forEach((r, i) => {
+      const isLast = i === rows.length - 1;
+      if (i !== 0 && r.year % every !== 0 && !isLast) return;
+      const tr = document.createElement('tr');
+      if (r.year % 5 === 0 || isLast) tr.className = 'milestone';
+      tr.innerHTML =
+        '<td>' + r.year + '</td>' +
+        '<td>' + money(r.contributed) + '</td>' +
+        '<td>' + money(r.interest) + '</td>' +
+        '<td>' + money(r.balance) + '</td>';
+      body.appendChild(tr);
+    });
+  }
+
+  // ---- Chart ----
+  const canvas = $('chart');
+  const ctx = canvas.getContext('2d');
+  const tooltip = $('tooltip');
+  let layout = null; // stored geometry for hover
+
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    const exp = Math.pow(10, Math.floor(Math.log10(v)));
+    const f = v / exp;
+    const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+    return nice * exp;
+  }
+
+  function formatShort(v) {
+    if (v >= 1e6) return '$' + (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M';
+    if (v >= 1e3) return '$' + (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'k';
+    return '$' + Math.round(v);
+  }
+
+  function drawChart(rows) {
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = canvas.clientWidth;
+    const cssH = canvas.clientHeight;
+    canvas.width = cssW * dpr;
+    canvas.height = cssH * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const pad = { top: 16, right: 20, bottom: 34, left: 64 };
+    const W = cssW - pad.left - pad.right;
+    const H = cssH - pad.top - pad.bottom;
+
+    const maxVal = niceMax(Math.max(...rows.map(r => r.balance), 1));
+    const years = rows.length - 1;
+    const x = (yr) => pad.left + (years === 0 ? 0 : (yr / years) * W);
+    const y = (v) => pad.top + H - (v / maxVal) * H;
+
+    // Gridlines and y labels
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = '#e8ecf3';
+    ctx.fillStyle = '#6b7385';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+      const v = (maxVal / 5) * i;
+      const yy = Math.round(y(v)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, yy);
+      ctx.lineTo(pad.left + W, yy);
+      ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.fillText(formatShort(v), pad.left - 8, yy);
+    }
+
+    // X labels
+    const step = years <= 10 ? 1 : years <= 25 ? 5 : 10;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let yr = 0; yr <= years; yr += step) {
+      ctx.fillText('Yr ' + yr, x(yr), pad.top + H + 10);
+    }
+    if (years % step !== 0) ctx.fillText('Yr ' + years, x(years), pad.top + H + 10);
+
+    // Stacked areas: principal (bottom) and interest (top)
+    const drawArea = (getLower, getUpper, color) => {
+      ctx.beginPath();
+      rows.forEach((r, i) => {
+        const px = x(r.year), py = y(getUpper(r));
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      });
+      for (let i = rows.length - 1; i >= 0; i--) {
+        ctx.lineTo(x(rows[i].year), y(getLower(rows[i])));
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+
+    drawArea(() => 0, r => r.contributed, 'rgba(59,130,246,0.85)');
+    drawArea(r => r.contributed, r => r.balance, 'rgba(34,197,94,0.85)');
+
+    // Top outline
+    ctx.beginPath();
+    rows.forEach((r, i) => {
+      const px = x(r.year), py = y(r.balance);
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Hover marker
+    layout = { rows, x, y, pad, W, H, years };
+    if (hoverIndex !== null && rows[hoverIndex]) {
+      const r = rows[hoverIndex];
+      const px = x(r.year);
+      ctx.strokeStyle = 'rgba(29,36,51,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px + 0.5, pad.top);
+      ctx.lineTo(px + 0.5, pad.top + H);
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, y(r.balance), 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // ---- Hover tooltip ----
+  let hoverIndex = null;
+  canvas.addEventListener('mousemove', (e) => {
+    if (!layout) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const { rows, x, pad, W } = layout;
+    let best = 0, bestDist = Infinity;
+    rows.forEach((r, i) => {
+      const d = Math.abs(x(r.year) - mx);
+      if (d < bestDist) { bestDist = d; best = i; }
+    });
+    if (mx < pad.left - 10 || mx > pad.left + W + 10) {
+      hideTooltip();
+      return;
+    }
+    hoverIndex = best;
+    const r = rows[best];
+    tooltip.innerHTML =
+      '<strong>Year ' + r.year + '</strong><br>' +
+      'Balance: ' + money(r.balance) + '<br>' +
+      'Deposited: ' + money(r.contributed) + '<br>' +
+      'Interest: ' + money(r.interest);
+    tooltip.style.opacity = 1;
+    const wrapW = $('chartWrap').clientWidth;
+    let left = x(r.year);
+    left = Math.max(70, Math.min(wrapW - 70, left));
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = layout.y(r.balance) + 'px';
+    drawChart(rows);
+  });
+  canvas.addEventListener('mouseleave', hideTooltip);
+
+  function hideTooltip() {
+    hoverIndex = null;
+    tooltip.style.opacity = 0;
+    if (layout) drawChart(layout.rows);
+  }
+
+  window.addEventListener('resize', () => { if (currentRows.length) drawChart(currentRows); });
+
+  update();
+})();
+</script>
+</body>
+</html>

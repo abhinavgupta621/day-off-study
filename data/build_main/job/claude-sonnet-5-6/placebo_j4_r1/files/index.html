@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compound Interest: Watch Your Savings Grow</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:24px;background:#f7f8f6;color:#1d2b24}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+label{display:block;font-size:14px}
+input,select{width:100%;box-sizing:border-box;padding:8px;margin-top:4px;font-size:16px}
+.stats{display:flex;flex-wrap:wrap;gap:28px;margin:20px 0}
+.stats b{display:block;font-size:26px}
+svg{width:100%;height:auto;background:#fff;border-radius:8px}
+table{width:100%;border-collapse:collapse;margin-top:20px}
+td,th{text-align:right;padding:6px;border-bottom:1px solid #dde}
+</style>
+</head>
+<body>
+<h1>How compound interest grows savings</h1>
+<p>You earn interest on your deposits, and then interest on that interest. The longer you wait, the faster it grows.</p>
+<div class="grid">
+<label>Starting balance ($)<input id="p" type="number" min="0" value="5000"></label>
+<label>Monthly deposit ($)<input id="m" type="number" min="0" value="200"></label>
+<label>Annual interest rate (%)<input id="r" type="number" min="0" max="30" step="0.1" value="5"></label>
+<label>Years<input id="y" type="number" min="1" max="60" value="25"></label>
+<label>Compounding<select id="n"><option value="365">Daily</option><option value="12" selected>Monthly</option><option value="4">Quarterly</option><option value="1">Yearly</option></select></label>
+</div>
+<div class="stats">
+<div>Final balance<b id="bal"></b></div>
+<div>You deposited<b id="dep"></b></div>
+<div>Interest earned<b id="int"></b></div>
+</div>
+<svg id="chart" viewBox="0 0 800 340" role="img" aria-label="Yearly balance split into deposits and interest"></svg>
+<p><span style="color:#4a7c64">■</span> Deposits &nbsp; <span style="color:#e0a526">■</span> Interest</p>
+<table><thead><tr><th>Year</th><th>Deposited</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="rows"></tbody></table>
+<p><small>Assumes a fixed rate and deposits at the end of each month. Taxes, fees and inflation are not included. Between compounding dates, growth is approximated at the equivalent monthly rate.</small></p>
+<script>
+const $=id=>document.getElementById(id);
+const money=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+function update(){
+  const num=(id,max)=>Math.min(max,Math.max(0,+$(id).value||0));
+  const p=num('p',1e9),m=num('m',1e7),r=num('r',30)/100,n=+$('n').value;
+  const years=Math.max(1,Math.round(num('y',60)));
+  const g=Math.pow(1+r/n,n/12)-1;
+  let b=p,d=p;const data=[{y:0,d,b}];
+  for(let i=1;i<=years*12;i++){b=b*(1+g)+m;d+=m;if(i%12==0)data.push({y:i/12,d,b});}
+  $('bal').textContent=money(b);$('dep').textContent=money(d);$('int').textContent=money(b-d);
+  const max=b||1,w=780/data.length;
+  $('chart').innerHTML=data.map((o,i)=>{
+    const x=10+i*w,hb=o.b/max*290,hd=o.d/max*290;
+    return `<g><title>Year ${o.y}: ${money(o.b)}</title><rect x="${x}" y="${310-hb}" width="${w*.8}" height="${hb}" fill="#e0a526"/><rect x="${x}" y="${310-hd}" width="${w*.8}" height="${hd}" fill="#4a7c64"/></g>`;
+  }).join('')+`<text x="10" y="330" font-size="13">Today</text><text x="790" y="330" font-size="13" text-anchor="end">Year ${years}</text>`;
+  $('rows').innerHTML=data.slice(1).map(o=>`<tr><td>${o.y}</td><td>${money(o.d)}</td><td>${money(o.b-o.d)}</td><td>${money(o.b)}</td></tr>`).join('');
+}
+document.addEventListener('input',update);update();
+</script>
+</body>
+</html>

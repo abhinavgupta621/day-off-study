@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unit Converter</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --card: #ffffff;
+      --text: #1d2433;
+      --muted: #6b7385;
+      --accent: #3b6fd8;
+      --accent-dark: #2a55b0;
+      --border: #d7dce6;
+      --radius: 14px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12151c;
+        --card: #1b2029;
+        --text: #e6e9f0;
+        --muted: #9099ab;
+        --accent: #6b93ec;
+        --accent-dark: #8fb0f5;
+        --border: #2f3644;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+    main {
+      width: 100%;
+      max-width: 640px;
+    }
+    h1 {
+      font-size: 1.75rem;
+      margin: 0 0 1.25rem;
+      text-align: center;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+    }
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+      background: var(--bg);
+      padding: 0.3rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    .tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 0.6rem 0.5rem;
+      border-radius: 999px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] {
+      background: var(--accent);
+      color: #fff;
+    }
+    .tab:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
+      outline-offset: 2px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 0.75rem;
+      align-items: end;
+    }
+    label, .label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+      font-weight: 600;
+    }
+    input, select {
+      width: 100%;
+      font: inherit;
+      font-size: 1.05rem;
+      padding: 0.7rem 0.8rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    input[aria-invalid="true"] { border-color: #d64545; }
+    .swap {
+      height: 2.9rem;
+      width: 2.9rem;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--accent);
+      font-size: 1.25rem;
+      cursor: pointer;
+      align-self: end;
+      transition: transform 0.25s;
+    }
+    .swap:hover { transform: rotate(180deg); border-color: var(--accent); }
+    .result {
+      margin-top: 1.5rem;
+      padding: 1.25rem;
+      border-radius: 10px;
+      background: var(--bg);
+      text-align: center;
+    }
+    .result .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+      word-break: break-all;
+    }
+    .result .formula {
+      color: var(--muted);
+      margin-top: 0.35rem;
+      font-size: 0.95rem;
+    }
+    .error {
+      color: #d64545;
+      font-size: 0.9rem;
+      min-height: 1.2em;
+      margin-top: 0.5rem;
+    }
+    h2 {
+      font-size: 1rem;
+      margin: 1.5rem 0 0.6rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+    td {
+      padding: 0.5rem 0.4rem;
+      border-bottom: 1px solid var(--border);
+    }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.unit { color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    tr.current td { font-weight: 700; color: var(--accent-dark); }
+    .footer {
+      margin-top: 1rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    @media (max-width: 480px) {
+      .row { grid-template-columns: 1fr; }
+      .swap { justify-self: center; transform: rotate(90deg); }
+      .swap:hover { transform: rotate(270deg); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Unit Converter</h1>
+    <div class="card">
+      <div class="tabs" role="tablist" aria-label="Unit category">
+        <button class="tab" role="tab" id="tab-length" aria-controls="panel" aria-selected="true" data-cat="length">Length</button>
+        <button class="tab" role="tab" id="tab-weight" aria-controls="panel" aria-selected="false" data-cat="weight">Weight</button>
+        <button class="tab" role="tab" id="tab-temperature" aria-controls="panel" aria-selected="false" data-cat="temperature">Temperature</button>
+      </div>
+
+      <div id="panel" role="tabpanel" aria-labelledby="tab-length">
+        <div class="row">
+          <div>
+            <label for="fromUnit">From</label>
+            <select id="fromUnit"></select>
+          </div>
+          <button class="swap" id="swapBtn" type="button" title="Swap units" aria-label="Swap units">&#8644;</button>
+          <div>
+            <label for="toUnit">To</label>
+            <select id="toUnit"></select>
+          </div>
+        </div>
+
+        <div style="margin-top:1rem">
+          <label for="amount">Value</label>
+          <input id="amount" type="text" inputmode="decimal" value="1" autocomplete="off" aria-describedby="amountError">
+          <div class="error" id="amountError" role="alert"></div>
+        </div>
+
+        <div class="result" aria-live="polite">
+          <div class="value" id="resultValue">—</div>
+          <div class="formula" id="resultFormula"></div>
+        </div>
+
+        <h2>All units</h2>
+        <table aria-label="Conversion of the value into every unit">
+          <tbody id="allUnits"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="footer">Type a number, then pick units. Scientific notation (e.g. 1e6) is accepted.</div>
+  </main>
+
+  <script>
+    // Each category: linear units are defined by a factor to the base unit.
+    // Temperature uses explicit conversion functions to/from Kelvin (the base).
+    const CATEGORIES = {
+      length: {
+        label: "Length",
+        defaults: ["m", "ft"],
+        units: {
+          mm:   { name: "Millimeter",     symbol: "mm",  factor: 0.001 },
+          cm:   { name: "Centimeter",     symbol: "cm",  factor: 0.01 },
+          m:    { name: "Meter",          symbol: "m",   factor: 1 },
+          km:   { name: "Kilometer",      symbol: "km",  factor: 1000 },
+          in:   { name: "Inch",           symbol: "in",  factor: 0.0254 },
+          ft:   { name: "Foot",           symbol: "ft",  factor: 0.3048 },
+          yd:   { name: "Yard",           symbol: "yd",  factor: 0.9144 },
+          mi:   { name: "Mile",           symbol: "mi",  factor: 1609.344 },
+          nmi:  { name: "Nautical mile",  symbol: "nmi", factor: 1852 }
+        }
+      },
+      weight: {
+        label: "Weight",
+        defaults: ["kg", "lb"],
+        units: {
+          mg:   { name: "Milligram",      symbol: "mg",  factor: 0.000001 },
+          g:    { name: "Gram",           symbol: "g",   factor: 0.001 },
+          kg:   { name: "Kilogram",       symbol: "kg",  factor: 1 },
+          t:    { name: "Metric tonne",   symbol: "t",   factor: 1000 },
+          oz:   { name: "Ounce",          symbol: "oz",  factor: 0.028349523125 },
+          lb:   { name: "Pound",          symbol: "lb",  factor: 0.45359237 },
+          st:   { name: "Stone",          symbol: "st",  factor: 6.35029318 },
+          uston:{ name: "US ton (short)", symbol: "short tn", factor: 907.18474 },
+          uklt: { name: "UK ton (long)",  symbol: "long tn",  factor: 1016.0469088 }
+        }
+      },
+      temperature: {
+        label: "Temperature",
+        defaults: ["C", "F"],
+        units: {
+          C: { name: "Celsius",    symbol: "°C", toK: c => c + 273.15, fromK: k => k - 273.15 },
+          F: { name: "Fahrenheit", symbol: "°F", toK: f => (f - 32) * 5 / 9 + 273.15, fromK: k => (k - 273.15) * 9 / 5 + 32 },
+          K: { name: "Kelvin",     symbol: "K",  toK: k => k, fromK: k => k }
+        }
+      }
+    };
+
+    const state = { cat: "length", from: "m", to: "ft" };
+
+    const $ = id => document.getElementById(id);
+    const amountEl = $("amount");
+    const fromEl = $("fromUnit");
+    const toEl = $("toUnit");
+    const errEl = $("amountError");
+
+    // Convert a value between two units in the given category.
+    function convert(value, fromKey, toKey, cat) {
+      const c = CATEGORIES[cat];
+      if (cat === "temperature") {
+        const kelvin = c.units[fromKey].toK(value);
+        return c.units[toKey].fromK(kelvin);
+      }
+      const base = value * c.units[fromKey].factor;
+      return base / c.units[toKey].factor;
+    }
+
+    // Format numbers: readable decimals, or scientific notation at extremes.
+    function formatNumber(v) {
+      if (!Number.isFinite(v)) return "—";
+      if (v === 0) return "0";
+      const a = Math.abs(v);
+      if (a >= 1e12 || a < 1e-6) {
+        return v.toExponential(6).replace(/\.?0+e/, "e").replace("e+", "e");
+      }
+      // Keep ~10 significant digits, then strip trailing zeros.
+      const s = parseFloat(v.toPrecision(10));
+      return s.toLocaleString(undefined, { maximumFractionDigits: 10 });
+    }
+
+    // Accepts plain decimals, negatives, and scientific notation. Returns null if invalid.
+    function parseAmount(text) {
+      const t = text.trim().replace(/,/g, "");
+      if (t === "") return null;
+      if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) return NaN;
+      return Number(t);
+    }
+
+    function fillSelect(sel, cat, selected) {
+      sel.innerHTML = "";
+      for (const [key, u] of Object.entries(CATEGORIES[cat].units)) {
+        const opt = document.createElement("option");
+        opt.value = key;
+        opt.textContent = `${u.name} (${u.symbol})`;
+        if (key === selected) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function renderAllUnits() {
+      const { cat, from } = state;
+      const value = parseAmount(amountEl.value);
+      const tbody = $("allUnits");
+      tbody.innerHTML = "";
+      if (typeof value !== "number" || Number.isNaN(value)) {
+        return;
+      }
+      for (const [key, u] of Object.entries(CATEGORIES[cat].units)) {
+        const tr = document.createElement("tr");
+        if (key === state.to) tr.className = "current";
+        const converted = convert(value, from, key, cat);
+        tr.innerHTML = `<td>${u.name}</td><td class="unit">${u.symbol}</td><td class="num">${formatNumber(converted)}</td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function update() {
+      const { cat, from, to } = state;
+      const value = parseAmount(amountEl.value);
+      amountEl.setAttribute("aria-invalid", "false");
+      errEl.textContent = "";
+
+      if (value === null) {
+        $("resultValue").textContent = "—";
+        $("resultFormula").textContent = "Enter a value to convert.";
+        $("allUnits").innerHTML = "";
+        return;
+      }
+      if (Number.isNaN(value)) {
+        amountEl.setAttribute("aria-invalid", "true");
+        errEl.textContent = "Please enter a valid number (e.g. 12.5 or 3e4).";
+        $("resultValue").textContent = "—";
+        $("resultFormula").textContent = "";
+        $("allUnits").innerHTML = "";
+        return;
+      }
+
+      const units = CATEGORIES[cat].units;
+      const result = convert(value, from, to, cat);
+      $("resultValue").textContent = `${formatNumber(result)} ${units[to].symbol}`;
+      $("resultFormula").textContent =
+        `${formatNumber(value)} ${units[from].symbol} = ${formatNumber(result)} ${units[to].symbol}`;
+      renderAllUnits();
+    }
+
+    function setCategory(cat) {
+      state.cat = cat;
+      const [from, to] = CATEGORIES[cat].defaults;
+      state.from = from;
+      state.to = to;
+      fillSelect(fromEl, cat, from);
+      fillSelect(toEl, cat, to);
+      document.querySelectorAll(".tab").forEach(btn => {
+        const active = btn.dataset.cat === cat;
+        btn.setAttribute("aria-selected", String(active));
+        btn.tabIndex = active ? 0 : -1;
+      });
+      $("panel").setAttribute("aria-labelledby", `tab-${cat}`);
+      update();
+    }
+
+    // Events
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => setCategory(btn.dataset.cat));
+    });
+    fromEl.addEventListener("change", () => { state.from = fromEl.value; update(); });
+    toEl.addEventListener("change", () => { state.to = toEl.value; update(); });
+    amountEl.addEventListener("input", update);
+    $("swapBtn").addEventListener("click", () => {
+      const a = state.from;
+      state.from = state.to;
+      state.to = a;
+      fromEl.value = state.from;
+      toEl.value = state.to;
+      update();
+    });
+
+    setCategory("length");
+  </script>
+</body>
+</html>

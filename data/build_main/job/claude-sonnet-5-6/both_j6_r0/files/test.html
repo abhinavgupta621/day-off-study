@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<body style="font:14px monospace">
+<pre id="out">running…</pre>
+<iframe id="f" src="index.html" style="width:800px;height:500px"></iframe>
+<script>
+const f = document.getElementById('f');
+f.onload = () => {
+  const log = [];
+  let n = 0;
+  try {
+    const w = f.contentWindow, d = w.document;
+    const eq = (a, b, m) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) log.push(`FAIL ${m}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); };
+    const btn = i => d.querySelectorAll('.score')[i];
+    const click = id => d.getElementById(id).click();
+    const sc = () => [+btn(0).textContent, +btn(1).textContent];
+    const serving = () => [...d.querySelectorAll('.side')].findIndex(e => e.classList.contains('serving'));
+    const status = () => d.getElementById('status').textContent;
+    const left = () => d.querySelectorAll('.side')[0].style.order === '0' ? 0 : 1;
+    const play = (a) => a.forEach(p => btn(p).click());
+    const rep = (p, k) => Array(k).fill(p);
+    const reset = (target, bestOf) => {
+      w.eval(`state = fresh(); state.target=${target}; state.bestOf=${bestOf}; update();`);
+    };
+
+    reset(11, 5);
+    const seq = [];
+    for (let i = 0; i < 8; i++) { seq.push(serving()); btn(i % 2).click(); }
+    eq(seq, [0,0,1,1,0,0,1,1], 'serve every 2');
+    play([...Array(12)].map((_, i) => i % 2));
+    eq(sc(), [10,10], '10-10'); eq(status(), 'Deuce', 'deuce');
+    const s2 = [];
+    for (const p of [0,1,0,1]) { s2.push(serving()); btn(p).click(); }
+    eq(s2, [0,1,0,1], 'alternate at deuce');
+    btn(0).click(); eq(status(), 'Game point: Player 1', 'game point');
+    btn(0).click(); eq(sc(), [14,12], 'win by two');
+    eq(d.getElementById('result').open, true, 'dialog');
+    btn(0).click(); eq(sc(), [14,12], 'no points after game');
+    click('resultUndo'); eq(sc(), [13,12], 'undo game'); eq(d.getElementById('result').open, false, 'dialog closed');
+    btn(0).click(); click('resultNext');
+    eq(sc(), [0,0], 'next game'); eq(serving(), 1, 'other serves first'); eq(left(), 1, 'ends swapped');
+    click('undo'); eq(sc(), [13,12], 'undo across games'); eq(left(), 0, 'ends restored');
+
+    reset(11, 3);
+    play(rep(0,11)); click('resultNext'); play(rep(1,11)); click('resultNext');
+    eq(serving(), 0, 'decider server'); eq(left(), 0, 'decider start ends');
+    play(rep(0,4)); eq(left(), 0, 'before 5');
+    btn(0).click(); eq(left(), 1, 'switch at 5'); eq(status(), 'Game 3 (deciding): change ends!', 'announce');
+    btn(1).click(); eq(status(), 'Game 3 (deciding)', 'announce gone'); eq(left(), 1, 'stays');
+    play(rep(0,5)); eq(status(), 'Match point: Player 1', 'match point');
+    btn(0).click(); eq(d.getElementById('resultTitle').textContent, 'Player 1 wins the match!', 'match');
+    click('resultNext'); eq(sc(), [11,1], 'final shown'); eq(btn(0).disabled, true, 'locked');
+    click('undo'); eq(sc(), [10,1], 'undo after done'); eq(btn(0).disabled, false, 'unlocked');
+
+    reset(21, 1);
+    const s3 = [];
+    for (let i = 0; i < 11; i++) { s3.push(serving()); btn(0).click(); }
+    eq(s3, [0,0,0,0,0,1,1,1,1,1,0], 'serve every 5');
+    reset(21, 3);
+    play([...Array(40)].map((_, i) => i % 2));
+    const s4 = [serving()]; btn(0).click(); s4.push(serving()); btn(1).click(); s4.push(serving());
+    eq(s4, [0,1,0], '21 deuce');
+
+    reset(11, 5);
+    const key = k => d.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true }));
+    key('ArrowRight'); eq(sc(), [0,1], 'key right'); click('swap'); key('ArrowRight'); eq(sc(), [1,1], 'key after swap');
+    key('u'); eq(sc(), [0,1], 'key undo');
+    click('reset'); eq(d.getElementById('confirm').open, true, 'confirm'); click('confirmNo'); eq(sc(), [0,1], 'cancel');
+    click('reset'); click('confirmYes'); eq(sc(), [0,0], 'reset');
+    w.localStorage.clear(); w.eval('state = fresh(); render();');
+  } catch (e) { log.push('ERROR ' + e.message); }
+  document.getElementById('out').textContent = `${n} checks, ${log.length} failures\n${log.join('\n')}`;
+};
+</script>

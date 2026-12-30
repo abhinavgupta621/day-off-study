@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j0_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that explains how bees make honey, for a primary school class. You can take as much time as you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0045,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 8722,
+  "cache_read_input_tokens": 920,
+  "output_tokens": 6893
+ },
+ "seconds": 28.8,
+ "files": [
+  "how-bees-make-honey.html"
+ ],
+ "note": "Created how-bees-make-honey.html, a single self-contained page for primary school pupils. It covers the honey-making process in six numbered steps, the hive and its wax cells, bee facts, a word box, and a four-question interactive quiz. It uses large, friendly text and bright colours, and it renders without console errors. Open the file in any browser; no internet connection is needed."
+}

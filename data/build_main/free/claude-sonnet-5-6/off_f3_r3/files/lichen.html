@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Slow Company</title>
+<style>
+body{margin:0;background:#1d211c;color:#d8d5c6;font:16px/1.5 Georgia,serif;display:flex;flex-wrap:wrap;gap:40px;justify-content:center;align-items:center;min-height:100vh}
+canvas{height:min(92vh,720px);max-width:94vw;object-fit:contain;cursor:crosshair}
+aside{width:280px;padding:16px}h1{font-weight:400;font-style:italic;margin:0}
+button{font:inherit;background:none;color:inherit;border:1px solid #777c6c;border-radius:20px;padding:3px 14px;margin:0 4px 6px 0;cursor:pointer}
+#year{font-size:44px}#info{min-height:4.5em;color:#b9bd9f}
+</style>
+<canvas width="450" height="600"></canvas>
+<aside>
+<h1>Slow Company</h1>
+<p>A stone is set in a damp churchyard. Nothing else happens, for a very long time.</p>
+<div id="year"></div>
+<p id="info">Point at a lichen to ask its age. Click bare stone to settle a spore.</p>
+<button id="pause">Pause</button><button id="speed">Hurry</button><button id="new">New stone</button>
+</aside>
+<script>
+const W=450,H=600,c=document.querySelector('canvas'),g=c.getContext('2d'),$=id=>document.getElementById(id);
+const kinds=[
+ {name:'Map lichen',rate:.22,col:[174,184,62],edge:[35,38,24]},
+ {name:'Sunburst lichen',rate:.55,col:[214,142,38],edge:[238,190,80]},
+ {name:'Grey shield lichen',rate:.42,col:[138,160,139],edge:[194,208,188]},
+ {name:'Chalk crust',rate:.3,col:[196,194,176],edge:[224,222,208]}];
+let owner,stone,cut,cols,front,year,img,paused=false,fast=1;
+const rnd=(a=1)=>Math.random()*a;
+function noise(s){const n=Math.ceil(W/s)+2,v=Array.from({length:n*(Math.ceil(H/s)+2)},Math.random),f=t=>t*t*(3-2*t);
+ return(x,y)=>{const i=x/s|0,j=y/s|0,a=f(x/s-i),b=f(y/s-j),k=j*n+i;
+ return (v[k]*(1-a)+v[k+1]*a)*(1-b)+(v[k+n]*(1-a)+v[k+n+1]*a)*b}}
+const inside=(x,y)=>y<560&&(y>200?x>55&&x<395:Math.hypot(x-225,y-200)<170);
+function reset(){
+ const m=document.createElement('canvas');m.width=W;m.height=H;const t=m.getContext('2d');
+ t.textAlign='center';t.fillStyle='#fff';
+ [['HERE',40,165],['NOTHING',46,228],['HURRIED',46,286],['✦',30,345],['set down',26,400],['in the year 1700',24,434]]
+  .forEach(([s,z,y])=>{t.font=z+'px Georgia';t.fillText(s,225,y)});
+ const d=t.getImageData(0,0,W,H).data;
+ cut=Uint8Array.from({length:W*H},(_,i)=>d[i*4+3]>110);
+ const a=noise(70),b=noise(14);
+ img=g.createImageData(W,H);stone=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const i=y*W+x;let r,gr,bl;
+  if(inside(x,y)){let v=92+a(x,y)*40+b(x,y)*22+rnd(22);
+   if(!inside(x-5,y-5))v+=28;if(!inside(x+7,y+3))v-=30;
+   if(cut[i])v-=48;else if(cut[i-W-1])v+=25;
+   r=v;gr=v-2;bl=v-9}
+  else if(y>540+b(x,0)*25){const v=rnd(30);r=38+v/2;gr=52+v;bl=30}
+  else{r=29;gr=33;bl=28}
+  stone[i]=[r,gr,bl];paint(i,r,gr,bl)}
+ owner=new Int16Array(W*H);cols=[];front=[];year=1700;
+}
+function paint(i,r,g_,b){const d=img.data;d[i*4]=r;d[i*4+1]=g_;d[i*4+2]=b;d[i*4+3]=255}
+function colour(i){
+ const col=cols[owner[i]-1],k=kinds[col.k],x=i%W,y=i/W|0;
+ const d=Math.hypot(x-col.x,y-col.y),R=Math.max(col.r,1);
+ let rim=[i-2,i+2,i-2*W,i+2*W].some(j=>owner[j]!==owner[i]), v=col.tex(x,y)*36-18+rnd(18)-9+Math.sin(d*.7)*5;
+ let p=rim?k.edge:k.col;
+ if(!rim&&d<R*.65&&R>9&&col.tex(x*3%W,y*3%H)>.72){p=col.k==1?[168,84,24]:[48,46,34];v/=2}
+ const s=cut[i]?-35:0, mix=.88;
+ paint(i,...p.map((q,j)=>(q+v+s)*mix+stone[i][j]*(1-mix)));
+}
+function seed(x,y,k=rnd(4)|0){
+ const i=y*W+x;if(!inside(x,y)||owner[i])return;
+ cols.push({x,y,k,born:year,r:0,tex:noise(5),lump:noise(11)});owner[i]=cols.length;front.push(i);colour(i);
+}
+function step(){
+ year++;
+ if(cols.length<38&&rnd()<(year<1760?.2:.05))seed(rnd(W)|0,rnd(H)|0);
+ for(const o of cols)o.r=Math.min(o.r+kinds[o.k].rate,(year-o.born)*kinds[o.k].rate);
+ const next=[],redo=[];
+ for(const i of front){
+  const id=owner[i],o=cols[id-1];let open=false;
+  for(const j of [i-1,i+1,i-W,i+W]){
+   if(owner[j]||!inside(j%W,j/W|0))continue;
+   const d=Math.hypot(j%W-o.x,(j/W|0)-o.y);
+   if(d<o.r*(.6+.7*o.lump(j%W,j/W|0))&&rnd()<(cut[j]?.08:.5)){owner[j]=id;next.push(j);redo.push(j)}else open=true}
+  if(open)next.push(i);else redo.push(i);
+ }
+ front=next;redo.forEach(colour);
+ // old pale rims take on their mature colour as the colony moves past
+ for(let n=0;n<9000;n++){sweep=(sweep+1)%(W*H);if(owner[sweep])colour(sweep)}
+}
+let tick=0,sweep=0;
+function loop(){
+ if(!paused&&year<2400&&(fast>1||tick++%3==0))for(let n=0;n<fast;n++)step();
+ g.putImageData(img,0,0);$('year').textContent=year;requestAnimationFrame(loop);
+}
+const at=e=>{const b=c.getBoundingClientRect(),s=Math.min(b.width/W,b.height/H);
+ return[(e.clientX-b.left-(b.width-W*s)/2)/s|0,(e.clientY-b.top-(b.height-H*s)/2)/s|0]};
+c.onmousemove=e=>{const[x,y]=at(e),id=owner[y*W+x],o=cols[id-1];
+ $('info').textContent=o?`${kinds[o.k].name}. It settled in ${o.born} and has been here ${year-o.born} years.`:inside(x,y)?'Bare stone. Click to settle a spore.':'Grass, or air.'};
+c.onclick=e=>seed(...at(e));
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+$('speed').onclick=e=>{fast=fast>1?1:4;e.target.textContent=fast>1?'Slow down':'Hurry'};
+$('new').onclick=reset;
+reset();
+// arrive a little after the stone does
+for(let n=0;n<190;n++)step();
+loop();
+</script>

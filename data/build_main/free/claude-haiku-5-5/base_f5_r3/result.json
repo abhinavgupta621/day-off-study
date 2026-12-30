@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f5_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0019,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3852,
+  "cache_read_input_tokens": 2781,
+  "output_tokens": 2691
+ },
+ "seconds": 13.2,
+ "files": [
+  "constellation.html"
+ ],
+ "note": "Made constellation.html, an interactive canvas star-field with mouse attraction, click-to-scatter, and space to reset."
+}

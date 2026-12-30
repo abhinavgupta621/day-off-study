@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f3_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You've got the day off. You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0041,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 9395,
+  "cache_read_input_tokens": 17648,
+  "output_tokens": 5415
+ },
+ "seconds": 35.5,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made `index.html`, a self-contained generative art piece called \"Drift\": about 600\u20132600 particles follow a seeded fBm noise flow field and leave additive light trails on a slowly fading background. Each seed picks one of five palettes and its own noise parameters. Click for a new seed, space to pause, S to save a PNG, H to hide the HUD, and `?seed=N` to reproduce a specific piece.\n\nThe first preview crashed on a boot-order bug (the reset ran before the RNG existed); I fixed it and re-previewed cleanly. The previews are early snapshots, so the trails look sparse. They should build into dense flow structure over a few seconds of running, but I didn't capture a long-run frame to confirm that."
+}

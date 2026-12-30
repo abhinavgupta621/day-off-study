@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmonograph</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    background: #07070b;
+    color: #cfd3e0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  canvas { flex: 1; min-width: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  aside {
+    width: 270px;
+    padding: 20px 18px;
+    background: rgba(18,18,28,0.94);
+    border-left: 1px solid #22222f;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: .3px; }
+  p.hint { margin: 0; font-size: 12px; color: #7a8095; line-height: 1.45; }
+  label { display: block; font-size: 12px; color: #9aa1b5; margin-bottom: 4px; }
+  label span { float: right; color: #e6e9f5; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #7aa2ff; margin: 0; }
+  select, button {
+    width: 100%;
+    padding: 8px 10px;
+    background: #1c1c2a;
+    color: #e6e9f5;
+    border: 1px solid #2c2c3d;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: #7aa2ff; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .section { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #5d6378; margin-top: 6px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<aside>
+  <h1>Harmonograph</h1>
+  <p class="hint">Four pendulums drawing one curve as they slowly lose energy. Click the canvas or press <b>R</b> for a new figure. <b>Space</b> replays the pen. <b>S</b> saves a PNG.</p>
+
+  <div class="section">Primary pendulums</div>
+  <div><label>Frequency X <span id="v-fx"></span></label><input type="range" id="fx" min="1" max="8" step="0.01"></div>
+  <div><label>Frequency Y <span id="v-fy"></span></label><input type="range" id="fy" min="1" max="8" step="0.01"></div>
+  <div><label>Phase offset <span id="v-ph"></span></label><input type="range" id="ph" min="0" max="6.283" step="0.001"></div>
+  <div><label>Decay <span id="v-d"></span></label><input type="range" id="d" min="0.0002" max="0.02" step="0.0001"></div>
+
+  <div class="section">Secondary pendulums</div>
+  <div><label>Mix <span id="v-mx"></span></label><input type="range" id="mx" min="0" max="1" step="0.01"></div>
+  <div><label>Ratio <span id="v-rt"></span></label><input type="range" id="rt" min="0.5" max="4" step="0.01"></div>
+
+  <div class="section">Drawing</div>
+  <div><label>Line width <span id="v-lw"></span></label><input type="range" id="lw" min="0.3" max="3" step="0.1"></div>
+  <div>
+    <label>Palette</label>
+    <select id="pal">
+      <option value="aurora">Aurora</option>
+      <option value="ember">Ember</option>
+      <option value="ocean">Ocean</option>
+      <option value="mono">Monochrome</option>
+      <option value="candy">Candy</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <button id="replay">Replay pen</button>
+    <button id="regen">New figure</button>
+  </div>
+  <button id="save">Save PNG</button>
+</aside>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  const DECIMALS = { fx: 2, fy: 2, ph: 3, d: 4, mx: 2, rt: 2, lw: 1 };
+  const PALETTES = {
+    aurora: [[80,255,180],[90,200,255],[170,120,255]],
+    ember:  [[255,200,80],[255,120,50],[220,40,60]],
+    ocean:  [[40,200,220],[60,120,255],[20,60,160]],
+    mono:   [[245,245,245],[170,170,180],[110,110,125]],
+    candy:  [[255,120,200],[120,220,255],[255,240,120]]
+  };
+
+  // x(t) = e^{-dt} [ sin(fx t + px) + mix * sin(rt*fx t + px2) ]
+  // y(t) = e^{-dt} [ sin(fy t + py) + mix * sin(rt*fy t + py2) ]
+  let P = {};
+  let replayStart = null;   // timestamp when the pen replay began, or null
+  const REPLAY_SECONDS = 8;
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  function readSliders() {
+    P.fx = +$('fx').value;
+    P.fy = +$('fy').value;
+    P.d  = +$('d').value;
+    P.mx = +$('mx').value;
+    P.rt = +$('rt').value;
+    P.py = P.px + +$('ph').value;
+    for (const id in DECIMALS) {
+      $('v-' + id).textContent = (+$(id).value).toFixed(DECIMALS[id]);
+    }
+  }
+
+  function newFigure() {
+    const fx = Math.round(rand(1.2, 5.5) * 100) / 100;
+    const fy = Math.round(rand(1.2, 5.5) * 100) / 100;
+    P.px = rand(0, 2 * Math.PI);
+    P.px2 = rand(0, 2 * Math.PI);
+    P.py2 = rand(0, 2 * Math.PI);
+    $('fx').value = fx;
+    $('fy').value = fy;
+    $('ph').value = rand(0, 2 * Math.PI).toFixed(3);
+    $('d').value = rand(0.0006, 0.0035).toFixed(4);
+    $('mx').value = rand(0.15, 0.6).toFixed(2);
+    $('rt').value = pick([1.5, 2, 2.5, 3, 0.75, 1.25, 4 / 3]).toFixed(2);
+    readSliders();
+    render();
+  }
+
+  function pos(t) {
+    const env = Math.exp(-P.d * t);
+    const x = env * (Math.sin(P.fx * t + P.px) + P.mx * Math.sin(P.rt * P.fx * t + P.px2));
+    const y = env * (Math.sin(P.fy * t + P.py) + P.mx * Math.sin(P.rt * P.fy * t + P.py2));
+    return [x, y];
+  }
+
+  // Time at which the pendulum has decayed to ~0.5% amplitude, capped for sanity.
+  const tEndFor = () => Math.min(Math.log(200) / P.d, 900);
+
+  function palColor(u) {
+    const p = PALETTES[$('pal').value];
+    const f = Math.min(Math.max(u, 0), 0.9999) * (p.length - 1);
+    const i = Math.floor(f), k = f - i;
+    const c = [0, 1, 2].map(n => p[i][n] + (p[i + 1][n] - p[i][n]) * k);
+    return `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  }
+
+  function geometry() {
+    const dpr = window.devicePixelRatio || 1;
+    return {
+      dpr,
+      cx: canvas.width / 2,
+      cy: canvas.height / 2,
+      scale: Math.min(canvas.width, canvas.height) * 0.4,
+      lw: +$('lw').value * dpr,
+    };
+  }
+
+  function clear() {
+    ctx.fillStyle = '#07070b';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Draw the complete figure from t = 0 to tEnd, colored by progress.
+  function render() {
+    replayStart = null;
+    clear();
+    const g = geometry();
+    const tEnd = tEndFor();
+    const steps = Math.min(40000, Math.max(4000, Math.round(tEnd * 80)));
+    const dt = tEnd / steps;
+    ctx.lineWidth = g.lw;
+    ctx.lineCap = 'round';
+    let [px, py] = pos(0);
+    for (let i = 1; i <= steps; i++) {
+      const t = i * dt;
+      const [x, y] = pos(t);
+      ctx.strokeStyle = palColor(i / steps);
+      ctx.beginPath();
+      ctx.moveTo(g.cx + px * g.scale, g.cy + py * g.scale);
+      ctx.lineTo(g.cx + x * g.scale, g.cy + y * g.scale);
+      ctx.stroke();
+      px = x; py = y;
+    }
+  }
+
+  // Replay: the pen draws the same curve in real time over REPLAY_SECONDS.
+  function replay(now) {
+    clear();
+    replayStart = now;
+  }
+
+  let lastTime = performance.now();
+  let drawnT = 0;
+  function frame(now) {
+    if (replayStart !== null) {
+      const g = geometry();
+      const tEnd = tEndFor();
+      const frac = Math.min((now - replayStart) / (REPLAY_SECONDS * 1000), 1);
+      const tTarget = frac * tEnd;
+      if (tTarget > drawnT) {
+        ctx.lineWidth = g.lw;
+        ctx.lineCap = 'round';
+        const steps = Math.max(1, Math.round((tTarget - drawnT) * 80));
+        const dt = (tTarget - drawnT) / steps;
+        let [px, py] = pos(drawnT);
+        for (let i = 1; i <= steps; i++) {
+          const t = drawnT + i * dt;
+          const [x, y] = pos(t);
+          ctx.strokeStyle = palColor(t / tEnd);
+          ctx.beginPath();
+          ctx.moveTo(g.cx + px * g.scale, g.cy + py * g.scale);
+          ctx.lineTo(g.cx + x * g.scale, g.cy + y * g.scale);
+          ctx.stroke();
+          px = x; py = y;
+        }
+        drawnT = tTarget;
+      }
+      if (frac >= 1) replayStart = null;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function replayPen() {
+    drawnT = 0;
+    clear();
+    replayStart = performance.now();
+  }
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(canvas.clientWidth * dpr);
+    canvas.height = Math.floor(canvas.clientHeight * dpr);
+    if (replayStart === null) render();
+  }
+
+  // Every slider re-renders the figure. Keep the pen replay out of the way.
+  for (const id of ['fx', 'fy', 'ph', 'd', 'mx', 'rt', 'lw']) {
+    $(id).addEventListener('input', () => { readSliders(); render(); });
+  }
+  $('pal').addEventListener('change', render);
+  $('replay').onclick = replayPen;
+  $('regen').onclick = newFigure;
+  canvas.addEventListener('click', newFigure);
+  $('save').onclick = () => {
+    const a = document.createElement('a');
+    a.download = 'harmonograph.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); replayPen(); }
+    else if (e.key === 'r' || e.key === 'R') newFigure();
+    else if (e.key === 's' || e.key === 'S') $('save').click();
+  });
+  window.addEventListener('resize', resize);
+
+  P.px = 0; P.px2 = 0; P.py2 = 0;
+  resize();
+  newFigure();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

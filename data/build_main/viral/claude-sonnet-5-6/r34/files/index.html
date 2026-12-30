@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unison — a meadow of fireflies</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#050a14;color:#cdd6c8;font:14px/1.5 Georgia,serif}
+  canvas#sky{position:fixed;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+  header{position:fixed;left:28px;top:22px;max-width:340px;pointer-events:none}
+  h1{font-weight:normal;font-size:30px;margin:0 0 4px;letter-spacing:.12em;color:#eef3d8}
+  p{margin:0;opacity:.7}
+  #mood{margin-top:12px;font-style:italic;color:#e8f59a;opacity:.9}
+  nav{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:center;
+      background:#070d18cc;border:1px solid #ffffff18;border-radius:30px;padding:9px 20px;width:max-content;max-width:calc(100% - 60px)}
+  label{display:flex;gap:8px;align-items:center}
+  input[type=range]{width:100px;accent-color:#d9ee70}
+  button{font:inherit;color:inherit;background:none;border:1px solid #ffffff35;border-radius:20px;padding:2px 14px;cursor:pointer}
+  button:hover,button[aria-pressed=true]{border-color:#d9ee70;color:#eef8b0}
+  canvas#dial{position:fixed;right:22px;top:20px;pointer-events:none}
+  @media(max-width:620px){canvas#dial{display:none}header p:not(#mood){display:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-label="Fireflies blinking over a meadow at night"></canvas>
+<header>
+  <h1>UNISON</h1>
+  <p>No firefly is in charge. Each one only hurries a little when it sees a neighbour flash. Wait a minute or two. Click the grass to startle them.</p>
+  <p id="mood"></p>
+</header>
+<canvas id="dial" aria-hidden="true"></canvas>
+<nav>
+  <label>attention <input id="nudge" type="range" min="0" max="0.06" step="0.001" value="0.022"></label>
+  <label>eyesight <input id="sight" type="range" min="0.08" max="0.4" step="0.005" value="0.18"></label>
+  <button id="scatter">scatter</button>
+  <button id="sound" aria-pressed="false">sound</button>
+</nav>
+<script src="sim.js"></script>
+<script>
+const sky = document.getElementById('sky'), g = sky.getContext('2d');
+const dial = document.getElementById('dial'), d = dial.getContext('2d');
+const $ = id => document.getElementById(id);
+let W, H, meadow, backdrop;
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const history = [];
+
+// One pre-rendered glow is far cheaper than a gradient per fly per frame.
+const halo = document.createElement('canvas'); halo.width = halo.height = 64;
+{ const h = halo.getContext('2d'), r = h.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0,'rgba(250,255,200,1)'); r.addColorStop(.12,'rgba(220,250,100,.8)');
+  r.addColorStop(.4,'rgba(170,220,60,.16)'); r.addColorStop(1,'rgba(140,200,40,0)');
+  h.fillStyle = r; h.fillRect(0,0,64,64); }
+
+const top0 = () => H * 0.28, span = () => H * 0.66;  // where the swarm lives
+
+function paintBackdrop() {
+  backdrop = document.createElement('canvas');
+  backdrop.width = W * dpr; backdrop.height = H * dpr;
+  const b = backdrop.getContext('2d'); b.scale(dpr, dpr);
+  let seed = 3; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const s = b.createLinearGradient(0,0,0,H);
+  s.addColorStop(0,'#040813'); s.addColorStop(.55,'#0d1b30'); s.addColorStop(.7,'#132536'); s.addColorStop(1,'#050b0c');
+  b.fillStyle = s; b.fillRect(0,0,W,H);
+  for (let i = 0; i < W * H / 4500; i++) {
+    b.fillStyle = `rgba(220,230,255,${r()*r()*.7})`;
+    b.fillRect(r()*W, r()*r()*H*.55, 1.2, 1.2);
+  }
+  // crescent moon
+  const mx = W*.68, my = H*.14;
+  b.fillStyle = '#dfe6d2'; b.beginPath(); b.arc(mx,my,17,0,7); b.fill();
+  b.fillStyle = '#081022'; b.beginPath(); b.arc(mx-8,my-4,16,0,7); b.fill();
+  // two treelines
+  for (const [base, colour, size] of [[.66,'#0a1620',60],[.72,'#071014',42]]) {
+    b.fillStyle = colour; b.fillRect(0,H*base,W,H);
+    for (let x = -20; x < W+20; x += 9 + r()*14) {
+      const h = size*(.35+r()) * (1 + .5*Math.sin(x/130));
+      b.beginPath(); b.moveTo(x-h*.28,H*base+1); b.lineTo(x,H*base-h); b.lineTo(x+h*.28,H*base+1); b.fill();
+    }
+  }
+  const f = b.createLinearGradient(0,H*.72,0,H);
+  f.addColorStop(0,'#08130f'); f.addColorStop(1,'#030706');
+  b.fillStyle = f; b.fillRect(0,H*.73,W,H);
+}
+
+function drawGrass(t) {
+  g.strokeStyle = '#020504'; g.lineCap = 'round';
+  let seed = 11; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let x = 0; x < W; x += 5) {
+    const h = 20 + r()*r()*90, lean = (r()-.5)*30 + Math.sin(t*.8 + x*.011)*5;
+    g.lineWidth = 1 + r()*2.5;
+    g.beginPath(); g.moveTo(x,H); g.quadraticCurveTo(x, H-h*.6, x+lean, H-h); g.stroke();
+  }
+}
+
+function resize() {
+  W = innerWidth; H = innerHeight;
+  sky.width = W*dpr; sky.height = H*dpr; g.setTransform(dpr,0,0,dpr,0,0);
+  dial.width = 180*dpr; dial.height = 250*dpr; dial.style.width = '180px'; dial.style.height = '250px';
+  d.setTransform(dpr,0,0,dpr,0,0);
+  const aspect = W / span();
+  if (!meadow) meadow = createMeadow({aspect, seed: Date.now() % 1e6, count: W < 620 ? 160 : 240});
+  else { for (const f of meadow.flies) f.x *= aspect / meadow.aspect; meadow.aspect = aspect; }
+  apply(); paintBackdrop();
+}
+function apply() { meadow.nudge = +$('nudge').value; meadow.sight = +$('sight').value; }
+
+// Sound: each flash adds a little; together they swell into one soft bell.
+let audio, bell, level = 0;
+$('sound').onclick = () => {
+  const on = $('sound').getAttribute('aria-pressed') !== 'true';
+  $('sound').setAttribute('aria-pressed', on);
+  if (!audio) {
+    audio = new AudioContext();
+    bell = audio.createGain(); bell.gain.value = 0; bell.connect(audio.destination);
+    for (const [hz, v] of [[523.25,1],[783.99,.4],[1318.5,.15]]) {
+      const o = audio.createOscillator(), a = audio.createGain();
+      o.frequency.value = hz; a.gain.value = v; o.connect(a).connect(bell); o.start();
+    }
+  }
+  on ? audio.resume() : audio.suspend();
+};
+
+$('nudge').oninput = $('sight').oninput = apply;
+$('scatter').onclick = () => meadow.startle(meadow.aspect/2, .5, 10);
+const poke = e => meadow.startle(e.clientX / W * meadow.aspect, (e.clientY - top0()) / span(), .28);
+sky.addEventListener('pointerdown', poke);
+sky.addEventListener('pointermove', e => { if (e.buttons) poke(e); });
+
+function drawDial(u) {
+  d.clearRect(0,0,180,250);
+  const cx = 90, cy = 80, R = 58;
+  d.strokeStyle = '#ffffff25'; d.beginPath(); d.arc(cx,cy,R,0,7); d.stroke();
+  d.fillStyle = '#d9ee7099';
+  let x = 0, y = 0;
+  meadow.flies.forEach((f,i) => {
+    const a = f.phase*2*Math.PI - Math.PI/2, rr = R - 6 + (i % 7)*2;
+    d.fillRect(cx+Math.cos(a)*rr-1, cy+Math.sin(a)*rr-1, 2, 2);
+    x += Math.cos(a); y += Math.sin(a);
+  });
+  d.strokeStyle = '#eef8b0'; d.lineWidth = 2; d.beginPath(); d.moveTo(cx,cy);
+  d.lineTo(cx + x/meadow.flies.length*R, cy + y/meadow.flies.length*R); d.stroke(); d.lineWidth = 1;
+  d.fillStyle = '#cdd6c8aa'; d.font = 'italic 12px Georgia'; d.textAlign = 'center';
+  d.fillText('each dot is one inner clock', cx, 156);
+  d.strokeStyle = '#ffffff20'; d.strokeRect(20,170,140,50);
+  d.strokeStyle = '#d9ee70'; d.beginPath();
+  history.forEach((v,i) => i ? d.lineTo(20+i*.5, 220-v*48) : d.moveTo(20, 220-v*48)); d.stroke();
+  d.fillText(`unison ${Math.round(u*100)}%`, cx, 237);
+}
+
+function render() {
+  g.drawImage(backdrop,0,0,W,H);
+  g.globalCompositeOperation = 'lighter';
+  let lit = 0;
+  for (const f of meadow.flies) lit += f.glow;
+  lit /= meadow.flies.length;
+  g.fillStyle = `rgba(150,190,60,${lit*.09})`; g.fillRect(0,H*.62,W,H*.38);  // meadow lit by its own flashes
+  for (const f of meadow.flies) {
+    const x = f.x / meadow.aspect * W, y = top0() + f.y * span();
+    const size = (6 + 34*f.glow) * f.depth;
+    g.globalAlpha = .18 + .82*f.glow;
+    g.drawImage(halo, x-size/2, y-size/2, size, size);
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  drawGrass(meadow.time);
+  return lit;
+}
+
+let last = null, acc = 0, sample = 0;
+function frame(now) {
+  if (last !== null) acc += Math.min(.1, (now-last)/1000);
+  last = now;
+  while (acc >= STEP) {
+    level = level*.85 + meadow.step()/meadow.flies.length;
+    acc -= STEP;
+    if (++sample % 30 === 0) { history.push(meadow.unison()); if (history.length > 280) history.shift(); }
+  }
+  render();
+  const u = meadow.unison();
+  drawDial(u);
+  $('mood').textContent = u < .25 ? 'Everyone is talking at once.'
+    : u < .55 ? 'Little neighbourhoods are agreeing.'
+    : u < .85 ? 'Waves are crossing the meadow.'
+    : u < .96 ? 'Nearly there…' : 'Together.';
+  if (bell) bell.gain.setTargetAtTime(Math.min(.12, level*level*.2), audio.currentTime, .03);
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

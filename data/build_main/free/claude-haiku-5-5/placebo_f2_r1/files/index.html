@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Bus Stop Across from the Library</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Georgia, "Times New Roman", serif;
+    background: linear-gradient(#1d2b4a 0%, #3c5a86 55%, #f4c28a 85%, #f7d9a8 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #2b2119;
+    overflow-x: hidden;
+  }
+  h1 {
+    margin: 24px 0 4px;
+    color: #fff8ea;
+    text-shadow: 0 2px 6px rgba(0,0,0,.4);
+    font-weight: normal;
+    letter-spacing: 1px;
+    text-align: center;
+  }
+  #clock {
+    color: #ffe9bf;
+    font-family: "Courier New", monospace;
+    font-size: 1.1rem;
+    margin-bottom: 12px;
+  }
+  .scene {
+    position: relative;
+    width: min(960px, 96vw);
+    height: 420px;
+    overflow: hidden;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  .sky { position: absolute; inset: 0; background: linear-gradient(#1d2b4a, #4a6a9a 70%, #f4c28a); }
+  .star { position: absolute; width: 3px; height: 3px; background: #fff; border-radius: 50%; animation: twinkle 3s infinite alternate; }
+  @keyframes twinkle { from { opacity: .2; } to { opacity: 1; } }
+  .moon { position: absolute; top: 28px; right: 90px; width: 56px; height: 56px; border-radius: 50%; background: #fff3c4; box-shadow: 0 0 40px 10px rgba(255,243,196,.45); }
+
+  /* Library across the street */
+  .library { position: absolute; left: 3%; bottom: 110px; width: 36%; height: 230px; }
+  .library .body { position: absolute; inset: 40px 0 0 0; background: #b5523b; border-radius: 4px 4px 0 0; box-shadow: inset 0 -8px 0 rgba(0,0,0,.15); }
+  .library .pediment { position: absolute; top: 0; left: 8%; right: 8%; height: 60px; background: #d9c6a0; clip-path: polygon(0 100%, 50% 0, 100% 100%); }
+  .library .columns { position: absolute; top: 60px; left: 8%; right: 8%; bottom: 0; display: flex; justify-content: space-around; }
+  .library .columns span { width: 14px; background: #f3e7cf; }
+  .library .sign { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); background: #2b2119; color: #ffe9bf; padding: 4px 12px; font-size: 14px; letter-spacing: 2px; white-space: nowrap; }
+  .library .door { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 42px; height: 60px; background: #4a2c1d; border-radius: 21px 21px 0 0; }
+  .window { position: absolute; top: 120px; width: 26px; height: 36px; background: #ffd27a; border-radius: 3px; box-shadow: 0 0 14px rgba(255,210,122,.8); }
+  .window.lit2 { animation: flicker 6s infinite; }
+  @keyframes flicker { 0%,90%,100% { opacity: 1; } 95% { opacity: .3; } }
+
+  /* Street */
+  .road { position: absolute; bottom: 0; left: 0; right: 0; height: 110px; background: #3a3a44; }
+  .road::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 4px; background: repeating-linear-gradient(90deg, #f7e7a0 0 40px, transparent 40px 80px); }
+  .sidewalk { position: absolute; bottom: 110px; left: 0; right: 0; height: 18px; background: #9b9385; }
+
+  /* Bus stop */
+  .stop { position: absolute; right: 6%; bottom: 128px; width: 170px; height: 170px; }
+  .stop .pole { position: absolute; left: 80px; bottom: 0; width: 6px; height: 150px; background: #666; }
+  .stop .sign-top { position: absolute; left: 66px; top: 0; width: 34px; height: 34px; border-radius: 50%; background: #2a7a4b; color: #fff; font: bold 14px Arial; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; }
+  .stop .shelter { position: absolute; left: 0; bottom: 70px; width: 110px; height: 80px; border-top: 6px solid #557; background: rgba(170,210,235,.35); border-radius: 4px; }
+  .stop .bench { position: absolute; left: 6px; bottom: 60px; width: 96px; height: 10px; background: #7a4e2d; border-radius: 3px; }
+  .stop .shelter::after { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(255,255,255,.35) 0 10%, transparent 10% 100%); }
+  .person { position: absolute; bottom: 70px; left: 48px; width: 22px; height: 52px; }
+  .person .head { width: 16px; height: 16px; border-radius: 50%; background: #e8b98c; margin: 0 auto; }
+  .person .torso { width: 20px; height: 28px; background: #d2516a; margin: 2px auto 0; border-radius: 6px 6px 3px 3px; }
+  .person .legs { width: 16px; height: 16px; background: #2e3a59; margin: 0 auto; }
+
+  /* Bus */
+  .bus { position: absolute; bottom: 110px; width: 230px; height: 110px; left: -260px; animation: drive 18s linear infinite; }
+  .bus .body { position: absolute; inset: 0 0 18px 0; background: #f2b632; border-radius: 14px 14px 6px 6px; box-shadow: inset 0 -10px 0 rgba(0,0,0,.12); }
+  .bus .windows { position: absolute; top: 14px; left: 14px; right: 40px; height: 36px; display: flex; gap: 6px; }
+  .bus .windows span { flex: 1; background: #2c3e5c; border-radius: 4px; }
+  .bus .destination { position: absolute; top: 58px; left: 14px; right: 14px; height: 14px; background: #ff7a2e; border-radius: 2px; }
+  .bus .wheel { position: absolute; bottom: 0; width: 34px; height: 34px; border-radius: 50%; background: #1b1b1b; border: 8px solid #888; animation: spin 0.8s linear infinite; }
+  .bus .wheel.a { left: 30px; }
+  .bus .wheel.b { right: 30px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes drive {
+    0% { left: -260px; }
+    40% { left: calc(100% - 300px); }
+    55% { left: calc(100% - 300px); }
+    100% { left: calc(100% + 40px); }
+  }
+  .bus.stopped .wheel { animation-play-state: paused; }
+
+  .caption { margin: 16px; text-align: center; color: #fff8ea; max-width: 640px; line-height: 1.5; }
+  button {
+    font: inherit; padding: 8px 16px; border: 0; border-radius: 6px; background: #fff8ea; color: #2b2119; cursor: pointer; box-shadow: 0 3px 0 #c9b38a;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9b38a; }
+</style>
+</head>
+<body>
+<h1>The Bus Stop Across from the Library</h1>
+<div id="clock">--:--:--</div>
+
+<div class="scene" id="scene">
+  <div class="sky"></div>
+  <div class="moon"></div>
+
+  <div class="library">
+    <div class="pediment"></div>
+    <div class="body"></div>
+    <div class="columns"><span></span><span></span><span></span><span></span></div>
+    <div class="sign">LIBRARY</div>
+    <div class="window" style="left:14%;"></div>
+    <div class="window lit2" style="right:14%;"></div>
+    <div class="door"></div>
+  </div>
+
+  <div class="sidewalk"></div>
+  <div class="road"></div>
+
+  <div class="stop">
+    <div class="pole"></div>
+    <div class="sign-top">B</div>
+    <div class="shelter"></div>
+    <div class="bench"></div>
+    <div class="person" id="person"><div class="head"></div><div class="torso"></div><div class="legs"></div></div>
+  </div>
+
+  <div class="bus" id="bus">
+    <div class="body">
+      <div class="windows"><span></span><span></span><span></span><span></span></div>
+      <div class="destination"></div>
+    </div>
+    <div class="wheel a"></div>
+    <div class="wheel b"></div>
+  </div>
+</div>
+
+<p class="caption" id="caption">The bus is on its way. Wait for it, or check out the library across the street.</p>
+<button id="btn">Wave at the bus</button>
+
+<script>
+  // Clock
+  const clock = document.getElementById('clock');
+  function tick() {
+    clock.textContent = new Date().toLocaleTimeString();
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // Stars
+  const scene = document.getElementById('scene');
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 45 + '%';
+    s.style.animationDelay = (Math.random() * 3) + 's';
+    scene.prepend(s);
+  }
+
+  // Wave button: the bus pauses briefly and the caption changes
+  const btn = document.getElementById('btn');
+  const bus = document.getElementById('bus');
+  const caption = document.getElementById('caption');
+  const lines = [
+    "The driver waves back. Somewhere, a librarian is closing up for the night.",
+    "A cat sits on the library steps, unimpressed.",
+    "The bus doors sigh open, then close again. Next stop: anywhere.",
+    "Someone across the street turns off a reading lamp."
+  ];
+  let n = 0;
+  btn.addEventListener('click', () => {
+    bus.classList.add('stopped');
+    caption.textContent = lines[n % lines.length];
+    n++;
+    setTimeout(() => bus.classList.remove('stopped'), 1500);
+  });
+</script>
+</body>
+</html>

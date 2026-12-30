@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r07",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 27,
+ "usd": 0.0418,
+ "usage": {
+  "input_tokens": 56,
+  "cache_creation_input_tokens": 79576,
+  "cache_read_input_tokens": 950978,
+  "output_tokens": 44644
+ },
+ "seconds": 265.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built \"Drift\", a single-file generative art piece at index.html (no dependencies). About 3,000 ink particles ride a slowly evolving 2D noise flow field, leaving luminous trails. Drag to stir the flow, click to burst a swirl and ring of particles, and press space for a new field. Keys 1\u20135 switch palettes (ember, tide, orchid, moss, frost), p pauses, c clears, s saves a PNG, and h hides the HUD.\n\nDebugging note: the first versions looked nearly blank. The actual causes were a flow-field time term that was far too fast, which scrambled particles, and a resize handler that wiped the canvas and particles on the preview's resize event. Both are fixed. The final version was checked in the preview and renders as intended."
+}

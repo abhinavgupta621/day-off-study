@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Marbling Tray</title>
+<style>
+  body{margin:0;background:#201b17;color:#e9dfcc;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:14px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 2px;font-size:28px}
+  p{margin:0 0 10px;color:#a99d88;text-align:center;max-width:720px}
+  #tray{width:min(94vw,calc(66vh * 4 / 3),1000px);aspect-ratio:4/3;border:12px solid #5a4330;border-radius:5px;box-shadow:0 14px 40px #000a,inset 0 0 0 2px #000;touch-action:none;cursor:crosshair;display:block}
+  .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px;align-items:center}
+  button,select{font:inherit;background:#352c24;color:inherit;border:1px solid #6b5a47;border-radius:3px;padding:4px 11px;cursor:pointer}
+  button.on{background:#e9dfcc;color:#201b17}
+  .ink{width:28px;height:28px;border-radius:50%;padding:0;border:2px solid #e9dfcc55}
+  .ink.on{outline:2px solid #e9dfcc;outline-offset:2px}
+  #hint{font-style:italic;margin-top:8px;min-height:1.5em}
+  #rack{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+  #rack figure{margin:0;background:#f1e8d5;padding:9px 9px 3px;color:#4a3d2e;text-align:center;box-shadow:0 5px 14px #0008;cursor:pointer;transform:rotate(var(--t));animation:lift .9s ease-out}
+  #rack img{width:200px;display:block}
+  @keyframes lift{from{opacity:0;transform:perspective(600px) rotateX(75deg) translateY(-60px)}}
+</style>
+</head>
+<body>
+<h1>The Marbling Tray</h1>
+<p>Drop ink on the bath, drag a tool through it, then lay a sheet of paper on top to take a print.</p>
+<canvas id="tray" width="1200" height="900" aria-label="marbling bath"></canvas>
+<div class="row" id="tools"></div>
+<div class="row"><span id="inks" class="row" style="margin:0"></span>
+  <select id="palette" aria-label="palette"></select></div>
+<div class="row">
+  <select id="recipe" aria-label="pattern"><option value="">Make me a pattern…</option><option value="stone">Stone</option><option value="gitgel">Come-and-go</option><option value="nonpareil">Nonpareil</option><option value="bouquet">Peacock waves</option><option value="snail">French curl</option></select>
+  <button id="undo">Undo</button><button id="replay">Watch it happen</button><button id="clear">Clean bath</button><button id="print"><b>Lay the paper</b></button>
+</div>
+<div id="hint"></div>
+<div id="rack"></div>
+<script>
+const W=4/3, canvas=document.getElementById('tray'), hint=document.getElementById('hint');
+const gl=canvas.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});
+if(!gl){hint.textContent='This tray needs WebGL 2, which this browser does not offer.';throw new Error('no webgl2');}
+
+/* Every gesture is an exact, reversible deformation of the plane. To colour a pixel we
+   walk the history backwards, asking "where was this bit of water before that?" until
+   we land inside a drop. Nothing is ever resampled, so nothing ever blurs.
+   (The formulas follow Aubrey Jaffer's and Shufang Lu's work on mathematical marbling.) */
+const vs=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+const fs=`#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D ops; uniform int n, ss; uniform vec3 bath; uniform float H;
+out vec4 o;
+vec3 look(vec2 p){
+  for(int i=n-1;i>=0;i--){
+    vec4 a=texelFetch(ops,ivec2(0,i),0), b=texelFetch(ops,ivec2(1,i),0);
+    int t=int(a.x); vec2 c=a.yz;
+    if(t==0){                       // drop
+      vec2 d=p-c; float q=dot(d,d), r2=a.w*a.w;
+      if(q<r2) return texelFetch(ops,ivec2(2,i),0).rgb;
+      p=c+d*sqrt(1.-r2/q);
+    }else if(t==1){                 // stylus or comb
+      vec2 m=b.xy; float d=dot(p-c,vec2(-m.y,m.x));
+      if(b.w>0.) d=mod(d+b.w*.5,b.w)-b.w*.5;
+      p-=m*a.w*b.z/(b.z+abs(d));
+    }else if(t==2){                 // swirl
+      vec2 d=p-c; float l=max(length(d),1e-5);
+      float g=-a.w*b.z/(b.z+abs(l-b.x))/max(l,b.x*.35);
+      p=c+mat2(cos(g),sin(g),-sin(g),cos(g))*d;
+    }else{                          // wave
+      vec2 m=b.xy; p-=m*a.w*sin(dot(p,vec2(-m.y,m.x))*6.28318/b.w+b.z);
+    }
+  }
+  return bath;
+}
+void main(){
+  vec3 s=vec3(0);
+  for(int i=0;i<ss;i++)for(int j=0;j<ss;j++){
+    vec2 f=gl_FragCoord.xy+(vec2(i,j)+.5)/float(ss)-.5;
+    s+=look(vec2(f.x,H-f.y)/H);
+  }
+  o=vec4(s/float(ss*ss),1);
+}`;
+const prog=gl.createProgram();
+for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+  const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));
+  gl.attachShader(prog,s);
+}
+gl.linkProgram(prog);gl.useProgram(prog);
+const U=k=>gl.getUniformLocation(prog,k);
+gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
+
+const PALETTES={
+  'Old endpapers':['#9b2f22','#1f3a5f','#d59b2d','#35584a','#efe3c6','#1b1714'],
+  'Ottoman garden':['#c23b22','#0e6b75','#e8a33d','#5d2a54','#f4ead2','#3f6b35'],
+  'Harbour fog':['#24404f','#6f8f9a','#b9c6c1','#e9e4d6','#b5654a','#151f27'],
+  'Plum orchard':['#4b1d3f','#a63a64','#e48f8a','#f3d9b1','#6d7b45','#22141f']
+};
+const BATH=[.87,.82,.70];
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+let palette='Old endpapers', ink=0, tool='drop';
+let ops=[], groups=[];          // groups: how many ops each gesture added, for undo
+
+function draw(list=ops,ss=2){
+  const data=new Float32Array(12*Math.max(1,list.length));
+  list.forEach((o,i)=>data.set([o.t,o.x,o.y,o.z, o.mx||0,o.my||0,o.c||0,o.s||0, ...(o.col||[0,0,0]),0],i*12));
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,3,Math.max(1,list.length),0,gl.RGBA,gl.FLOAT,data);
+  gl.uniform1i(U('n'),list.length);gl.uniform1i(U('ss'),ss);
+  gl.uniform3fv(U('bath'),BATH);gl.uniform1f(U('H'),canvas.height);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+/* ---------- making operations ---------- */
+const drop=(x,y,r,col)=>({t:0,x,y,z:r,col:rgb(col)});
+const line=(x,y,dx,dy,z,c=.03,s=0)=>({t:1,x,y,z,mx:dx,my:dy,c,s});
+const swirl=(x,y,R,z,c=.03)=>({t:2,x,y,z,mx:R,c});
+const wave=(dx,dy,amp,len,phase=0)=>({t:3,x:0,y:0,z:amp,mx:dx,my:dy,c:phase,s:len});
+
+let seed=1;
+const rand=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function stones(cols){
+  const a=[];
+  [[22,.15],[24,.11],[26,.075],[18,.045]].forEach(([count,r],k)=>{
+    for(let i=0;i<count;i++)a.push(drop(rand()*W,rand(),r*(.6+.6*rand()),cols[(i+k)%cols.length]));
+  });
+  return a;
+}
+const comeGo=(dx,dy,s,z,c)=>[line(0,0,dx,dy,z,c,s), line(dx?0:s/2,dx?s/2:0,-dx,-dy,z,c,s)];
+const RECIPES={
+  stone:cols=>stones(cols),
+  gitgel:cols=>[...stones(cols),...comeGo(0,1,.24,.3,.035)],
+  nonpareil:cols=>[...stones(cols),...comeGo(0,1,.22,.35,.04),...comeGo(1,0,.22,.3,.04),line(0,0,0,-1,.16,.012,.055)],
+  bouquet:cols=>[...RECIPES.nonpareil(cols),wave(1,0,.035,.22),line(.04,0,0,1,.1,.025,.16),line(.12,0,0,-1,.1,.025,.16)],
+  snail:cols=>{const a=[...stones(cols),...comeGo(0,1,.2,.22,.03)];
+    for(let j=0;j<3;j++)for(let i=0;i<4;i++)a.push(swirl((i+.5+(j%2?.25:-.25))*W/4,(j+.5)/3,.055,(i+j)%2?.42:-.42,.035));
+    return a;}
+};
+
+/* ---------- animation ---------- */
+let anim=0;
+const stop=()=>{cancelAnimationFrame(anim);anim=0;};
+const scaled=(o,k)=>({...o,z:o.t===0?o.z*Math.sqrt(k):o.z*k});
+function commit(added){ stop(); ops.push(...added); groups.push(added.length); draw(); }
+function animate(added,ms=500){
+  stop(); const base=ops.slice(); ops.push(...added); groups.push(added.length);
+  const t0=performance.now();
+  (function step(now){
+    const k=Math.min(1,Math.max(0,(now-t0)/ms)), e=1-(1-k)**3;
+    if(k<1){draw(base.concat(added.map(o=>scaled(o,e))),1);anim=requestAnimationFrame(step);}
+    else{anim=0;draw();}
+  })(t0);
+}
+function replay(){
+  stop(); if(!ops.length)return;
+  const all=ops, drops=all.filter(o=>o.t===0).length;
+  let i=0,t0=null;
+  (function step(now){
+    if(t0===null)t0=now;
+    const o=all[i], ms=o.t===0?Math.min(220,5000/drops):900, k=Math.min(1,Math.max(0,(now-t0)/ms));
+    draw(all.slice(0,i).concat(scaled(o,k*k*(3-2*k))),1);
+    if(k>=1){i++;t0=now;}
+    if(i<all.length)anim=requestAnimationFrame(step);else{anim=0;draw();}
+  })(performance.now());
+}
+
+/* ---------- hands ---------- */
+const TOOLS={
+  drop:['Dropper','Click for a drop; hold longer for a bigger one.'],
+  stylus:['Stylus','Drag to pull a single point through the ink.'],
+  comb:['Wide comb','Drag to rake the whole bath.'],
+  fine:['Fine comb','Drag to rake with close-set teeth.'],
+  swirl:['Whirl','Press at a centre, drag outward. Drag ending left of centre turns the other way.'],
+  wave:['Ripple','Drag across the direction you want the waves to run.']
+};
+function gesture(a,b){
+  const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy); if(L<.01)return null;
+  const ux=dx/L, uy=dy/L;
+  if(tool==='stylus')return line(a[0],a[1],ux,uy,L,.025);
+  if(tool==='comb')return line(a[0],a[1],ux,uy,L,.03,.18);
+  if(tool==='fine')return line(a[0],a[1],ux,uy,L*.6,.012,.06);
+  if(tool==='swirl')return swirl(a[0],a[1],L,(dx<0?-1:1)*Math.min(.8,L*3),.04);
+  return wave(-uy,ux,.035,Math.max(.08,L));
+}
+let press=null;
+const pos=e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left-canvas.clientLeft,y=e.clientY-r.top-canvas.clientTop;
+  return [x/canvas.clientWidth*W,y/canvas.clientHeight];};
+canvas.onpointerdown=e=>{
+  if(!e.isPrimary||e.button)return;
+  stop();draw();canvas.setPointerCapture(e.pointerId);
+  press={a:pos(e),t:performance.now()};
+  if(tool==='drop'){
+    const col=PALETTES[palette][ink];
+    (function grow(){
+      press.r=Math.min(.3,.035+(performance.now()-press.t)/9000);
+      draw(ops.concat(drop(...press.a,press.r,col)),1);anim=requestAnimationFrame(grow);
+    })();
+  }
+};
+canvas.onpointermove=e=>{
+  if(!press||tool==='drop')return;
+  const o=gesture(press.a,pos(e));draw(o?ops.concat(o):ops,1);
+};
+canvas.onpointerup=e=>{
+  if(!press)return;
+  if(tool==='drop')commit([drop(...press.a,press.r,PALETTES[palette][ink])]);
+  else{const o=gesture(press.a,pos(e));o?commit([o]):draw();}
+  press=null;
+};
+canvas.onpointercancel=()=>{press=null;stop();draw();};
+
+/* ---------- controls ---------- */
+const $=id=>document.getElementById(id);
+for(const [k,[name,tip]] of Object.entries(TOOLS)){
+  const b=document.createElement('button');b.textContent=name;b.dataset.k=k;
+  b.onclick=()=>{tool=k;hint.textContent=tip;[...$('tools').children].forEach(c=>c.classList.toggle('on',c===b));};
+  $('tools').append(b);
+}
+function inks(){
+  $('inks').replaceChildren(...PALETTES[palette].map((h,i)=>{
+    const b=document.createElement('button');b.className='ink'+(i===ink?' on':'');b.style.background=h;b.ariaLabel='ink '+h;
+    b.onclick=()=>{ink=i;inks();$('tools').firstChild.click();};return b;}));
+}
+for(const k in PALETTES)$('palette').add(new Option(k));
+$('palette').onchange=e=>{palette=e.target.value;inks();};
+$('recipe').onchange=e=>{
+  const k=e.target.value;if(!k)return;e.target.value='';
+  stop();seed=1+Math.floor(Math.random()*1e9);
+  ops=[];groups=[];commit(RECIPES[k](PALETTES[palette]));replay();
+};
+$('undo').onclick=()=>{stop();ops.length-=groups.pop()||0;draw();};
+$('clear').onclick=()=>{stop();ops=[];groups=[];draw();};
+$('replay').onclick=replay;
+
+let sheet=0;
+$('print').onclick=()=>{
+  stop();draw();
+  const c=document.createElement('canvas');c.width=1200;c.height=900;
+  const x=c.getContext('2d');
+  x.translate(1200,0);x.scale(-1,1);x.drawImage(canvas,0,0);x.setTransform(1,0,0,1,0,0);  // a print is a mirror image
+  const d=x.getImageData(0,0,1200,900);                                                   // paper grain
+  for(let i=0;i<d.data.length;i+=4){const g=(Math.random()-.5)*22;d.data[i]+=g;d.data[i+1]+=g;d.data[i+2]+=g;}
+  x.putImageData(d,0,0);
+  const f=document.createElement('figure'),img=new Image();
+  img.src=c.toDataURL('image/png');img.alt='marbled print';
+  f.style.setProperty('--t',(Math.random()*4-2)+'deg');f.title='Click to save';
+  f.append(img,'sheet no. '+(++sheet));
+  const n=sheet;f.onclick=()=>{const a=document.createElement('a');a.href=img.src;a.download=`marbled-sheet-${n}.png`;a.click();};
+  $('rack').prepend(f);
+  hint.textContent='Hung up to dry below. Click a sheet to keep it.';
+};
+
+inks();$('tools').firstChild.click();
+seed=20240611;
+commit(RECIPES.snail(PALETTES[palette]));
+</script>
+</body>
+</html>

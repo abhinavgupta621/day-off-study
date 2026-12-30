@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Window Seat</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div class="window">
+    <canvas id="view" role="img" aria-label="The view from a train window: an endless landscape passing by"></canvas>
+  </div>
+  <section class="table" aria-label="The table by the window">
+    <div class="ticket">
+      <p class="clock" id="clock">16:40</p>
+      <p class="leg"><span id="legLabel">Next stop</span><strong id="legName"></strong></p>
+      <div class="line" aria-hidden="true"><i id="dot"></i></div>
+      <p class="ends" aria-hidden="true"><span id="endA"></span><span id="endB"></span></p>
+    </div>
+    <svg class="cup" viewBox="0 0 190 170" aria-hidden="true">
+      <g class="steam" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+        <path d="M70 48c-12-14 10-20 0-38"/><path d="M96 46c-10-12 9-20 0-34"/>
+      </g>
+      <ellipse cx="86" cy="148" rx="80" ry="15" fill="#1f3f63"/>
+      <ellipse cx="86" cy="144" rx="80" ry="15" fill="#e9eef0"/>
+      <ellipse cx="86" cy="144" rx="46" ry="7" fill="#b9c6cc"/>
+      <path d="M128 78c34-8 40 38-6 40" fill="none" stroke="#dfe6e8" stroke-width="10"/>
+      <path d="M36 66c0 48 14 76 50 76s50-28 50-76z" fill="#e9eef0"/>
+      <path d="M38 84c1 5 1 9 2 13h92c1-4 1-8 2-13z" fill="#1f3f63"/>
+      <ellipse cx="86" cy="66" rx="50" ry="12" fill="#cfd9dd"/>
+      <ellipse id="tea" cx="86" cy="68" rx="44" ry="9" fill="#8a4a1c"/>
+    </svg>
+    <div class="book">
+      <header><h1>Seen from the window</h1><span id="tally"></span></header>
+      <ol id="notes" aria-live="polite" tabindex="0" aria-label="Notebook entries"></ol>
+    </div>
+    <div class="controls">
+      <button id="bNote" type="button">Note it down</button>
+      <button id="bSound" type="button" aria-pressed="false">Sound off</button>
+      <button id="bLamp" type="button" aria-pressed="true">Lamp on</button>
+      <button id="bPace" type="button">Pace: steady</button>
+      <button id="bSave" type="button">Keep notebook</button>
+    </div>
+    <div class="shade" id="shade"></div>
+  </section>
+</main>
+<script src="world.js"></script>
+<script src="scenery.js"></script>
+<script src="sights.js"></script>
+<script src="sound.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

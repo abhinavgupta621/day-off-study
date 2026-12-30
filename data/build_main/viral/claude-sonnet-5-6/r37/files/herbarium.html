@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herbarium of Plants That Never Were</title>
+<style>
+  body{margin:0;background:#2b2a26;color:#d9d0b8;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  canvas{height:calc(100vh - 76px);max-width:96vw;object-fit:contain;margin-top:12px;box-shadow:0 8px 40px #0009}
+  nav{display:flex;gap:8px;margin:12px;flex-wrap:wrap;justify-content:center}
+  button{font:15px Georgia,serif;background:#3d3b34;color:#e8dfc6;border:1px solid #6b6654;border-radius:3px;padding:7px 14px;cursor:pointer}
+  button:hover,button:focus-visible{background:#55513f}
+</style>
+</head>
+<body>
+<canvas id="c" width="1000" height="1400" role="img" aria-label="A pressed specimen of an imaginary plant"></canvas>
+<nav>
+  <button id="prev">← Previous sheet</button>
+  <button id="rand">Go collecting</button>
+  <button id="next">Next sheet →</button>
+  <button id="save">Save as image</button>
+</nav>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),TAU=Math.PI*2;
+let R;
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rr=(a,b)=>a+R()*(b-a), ri=(a,b)=>Math.floor(rr(a,b+1)), pick=a=>a[Math.floor(R()*a.length)];
+const hsl=(h,s,l,a=1)=>`hsla(${h},${s}%,${l}%,${a})`;
+
+/* ---------- geometry ---------- */
+let ops,box;
+function grow(x,y){box.x0=Math.min(box.x0,x);box.x1=Math.max(box.x1,x);box.y0=Math.min(box.y0,y);box.y1=Math.max(box.y1,y)}
+const op=(layer,fn)=>ops.push({layer,fn,i:ops.length});
+
+// a curving path: start, heading, length, total bend, wobble
+function path(x,y,ang,len,bend,wob=0,n=30){
+  const p=[],ph=rr(0,TAU);
+  for(let i=0;i<=n;i++){
+    const t=i/n, a=ang+bend*t+Math.sin(t*7+ph)*wob;
+    p.push({x,y,a,t});grow(x,y);
+    x+=Math.cos(a)*len/n;y+=Math.sin(a)*len/n;
+  }
+  return p;
+}
+function stroke(layer,p,w0,w1,col){
+  for(let i=1;i<p.length;i+=3){
+    const seg=p.slice(i-1,i+3), w=w0+(w1-w0)*p[i].t;
+    op(layer,()=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';
+      g.beginPath();seg.forEach((q,j)=>j?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.stroke()});
+  }
+}
+
+/* ---------- leaves ---------- */
+const LEAF={
+  lance:{w:.16,f:t=>Math.sin(Math.PI*Math.pow(t,.8))},
+  oval:{w:.34,f:t=>Math.sqrt(Math.max(0,Math.sin(Math.PI*t)))},
+  heart:{w:.46,f:t=>Math.pow(1-t,.6)*Math.min(1,Math.pow(t*9+.35,.5))*1.15},
+  lobed:{w:.34,f:t=>Math.sin(Math.PI*Math.pow(t,.85))*(.68+.32*Math.abs(Math.sin(t*Math.PI*4.5)))},
+  needle:{w:.045,f:t=>Math.sin(Math.PI*t)},
+  saw:{w:.24,f:t=>Math.sin(Math.PI*Math.pow(t,.75))*(.85+.15*((t*11)%1))}
+};
+function leaf(x,y,ang,len,kind,sp){
+  const K=LEAF[kind], curl=rr(-.5,.5), mid=path(x,y,ang-curl/2,len,curl,0,36);
+  const w=len*K.w*rr(.85,1.15), fold=R()<.15?rr(.3,.6):1;
+  const side=s=>mid.map(q=>{const d=K.f(q.t)*w*(s>0?fold:1)*s,pt={x:q.x-Math.sin(q.a)*d,y:q.y+Math.cos(q.a)*d};grow(pt.x,pt.y);return pt});
+  const L=side(1),Rr=side(-1), h=sp.leafH+rr(-9,9), l=sp.leafL+rr(-6,6), eaten=R()<.12;
+  const holes=eaten?Array.from({length:ri(1,3)},()=>{const q=mid[ri(8,28)];return{x:q.x+rr(-w,w)*.3,y:q.y+rr(-w,w)*.3,r:rr(1.5,Math.max(2,w*.13))}}):[];
+  op(2,()=>{
+    g.beginPath();L.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));
+    for(let i=Rr.length-1;i>=0;i--)g.lineTo(Rr[i].x,Rr[i].y);g.closePath();
+    const e=mid[36],gr=g.createLinearGradient(x,y,e.x,e.y);
+    gr.addColorStop(0,hsl(h,sp.leafS,l,.93));gr.addColorStop(.75,hsl(h-6,sp.leafS,l+7,.91));gr.addColorStop(1,hsl(38,45,l+8,.9));
+    g.fillStyle=gr;g.fill();g.strokeStyle=hsl(h,sp.leafS,l-13,.8);g.lineWidth=.8;g.stroke();
+    g.strokeStyle=hsl(h+10,sp.leafS-5,l+22,.7);g.lineWidth=Math.max(.7,len*.012);
+    g.beginPath();mid.slice(0,33).forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.stroke();
+    g.lineWidth=.7;
+    if(kind!=='needle')for(let i=5;i<29;i+=4)for(const P of[L,Rr]){
+      const a=mid[i],b=P[i+5];g.beginPath();g.moveTo(a.x,a.y);
+      g.quadraticCurveTo((a.x+P[i+2].x)/2,(a.y+P[i+2].y)/2,a.x+(b.x-a.x)*.85,a.y+(b.y-a.y)*.85);g.stroke();
+    }
+    for(const o of holes){dot(o.x,o.y,o.r*1.25,hsl(30,40,28,.8));dot(o.x,o.y,o.r,'#e9dfc4')}
+  });
+}
+function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}
+function petal(x,y,a,len,wid,col,edge,tip){
+  g.save();g.translate(x,y);g.rotate(a);g.beginPath();g.moveTo(0,0);
+  if(tip){g.quadraticCurveTo(len*.4,-wid,len,0);g.quadraticCurveTo(len*.4,wid,0,0)}
+  else{g.bezierCurveTo(len*.4,-wid*.5,len*1.1,-wid*1.2,len,0);g.bezierCurveTo(len*1.1,wid*1.2,len*.4,wid*.5,0,0)}
+  g.fillStyle=col;g.fill();g.strokeStyle=edge;g.lineWidth=.7;g.stroke();
+  g.beginPath();g.moveTo(len*.1,0);g.lineTo(len*.75,0);g.stroke();g.restore();
+}
+
+/* ---------- flowers ---------- */
+const FLOWER={
+  star(x,y,a,s,sp){
+    const n=sp.petals,r0=rr(0,TAU),sq=rr(.55,1),tilt=rr(-.5,.5);grow(x-s,y-s);grow(x+s,y+s);
+    const ls=Array.from({length:n},()=>s*rr(.85,1.08)),seeds=Array.from({length:26},()=>[rr(0,TAU),Math.sqrt(R())*s*.24]);
+    op(4,()=>{g.save();g.translate(x,y);g.rotate(tilt);g.scale(1,sq);
+      ls.forEach((l,i)=>petal(0,0,r0+i*TAU/n,l,l*Math.min(.34,2.1/n),sp.col(.9),sp.edge,sp.pointed));
+      dot(0,0,s*.24,hsl(sp.eye,55,32));seeds.forEach(([t,d])=>dot(Math.cos(t)*d,Math.sin(t)*d,s*.04,hsl(sp.eye+15,70,58)));g.restore()});
+  },
+  bell(x,y,a,s,sp){
+    const ex=x+rr(-.5,.5)*s,ey=y+s*.6,sw=rr(-.35,.35);grow(ex-s,ey+s*1.4);grow(ex+s,y-s);
+    op(3,()=>{g.strokeStyle=sp.stem;g.lineWidth=1.4;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(ex,y-s*.2,ex,ey);g.stroke()});
+    op(4,()=>{g.save();g.translate(ex,ey);g.rotate(sw);g.beginPath();g.moveTo(0,0);
+      g.bezierCurveTo(s*.55,0,s*.35,s*.8,s*.62,s*1.1);
+      for(let i=0;i<4;i++){const x0=s*.62-i*s*.31;g.quadraticCurveTo(x0-s*.155,s*.82,x0-s*.31,s*1.1)}
+      g.bezierCurveTo(-s*.35,s*.8,-s*.55,0,0,0);g.fillStyle=sp.col(.88);g.fill();g.strokeStyle=sp.edge;g.lineWidth=.8;g.stroke();
+      for(const k of[-.3,0,.3]){g.beginPath();g.moveTo(0,s*.1);g.quadraticCurveTo(k*s*.8,s*.4,k*s,s*.92);g.stroke()}
+      dot(0,s*1.12,s*.07,hsl(sp.eye,70,45));g.restore()});
+  },
+  umbel(x,y,a,s,sp){
+    const n=ri(9,15);
+    for(let i=0;i<n;i++){
+      const t=-Math.PI/2+(i/(n-1)-.5)*2.4+rr(-.1,.1),d=s*rr(1.1,1.9),px=x+Math.cos(t)*d,py=y+Math.sin(t)*d,r0=rr(0,TAU);
+      grow(px-s*.4,py-s*.4);grow(px+s*.4,py+s*.4);
+      op(3,()=>{g.strokeStyle=sp.stem;g.lineWidth=1;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+px)/2,(y+py)/2-s*.25,px,py);g.stroke()});
+      op(4,()=>{for(let j=0;j<5;j++)petal(px,py,r0+j*TAU/5,s*.33,s*.14,sp.col(.9),sp.edge,sp.pointed);dot(px,py,s*.07,hsl(sp.eye,65,45))});
+    }
+  },
+  spike(x,y,a,s,sp){
+    const p=path(x,y,a,s*5,rr(-.6,.6));stroke(3,p,2.4,.8,sp.stem);
+    for(let i=1;i<=30;i++){
+      const q=p[i],k=1-q.t*.75,side=i%2?1:-1,d=q.a+side*rr(.5,1.2);
+      op(4,()=>{petal(q.x,q.y,d,s*.55*k,s*.2*k,sp.col(.85),sp.edge,sp.pointed);if(i>24)dot(q.x,q.y,s*.08*k,sp.col(.95))});
+    }
+  },
+  lantern(x,y,a,s,sp){
+    const ex=x+rr(-.6,.6)*s,ey=y+s*.5;grow(ex-s,ey+s*2);grow(ex+s,y-s);
+    op(3,()=>{g.strokeStyle=sp.stem;g.lineWidth=1.3;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(ex,y-s*.3,ex,ey);g.stroke()});
+    op(4,()=>{for(const k of[1,.62,.22]){g.beginPath();g.moveTo(ex,ey);
+        g.bezierCurveTo(ex+s*k,ey+s*.1,ex+s*k*.85,ey+s*1.3,ex,ey+s*1.8);
+        g.bezierCurveTo(ex-s*k*.85,ey+s*1.3,ex-s*k,ey+s*.1,ex,ey);
+        if(k===1){g.fillStyle=sp.col(.45);g.fill()}g.strokeStyle=sp.edge;g.lineWidth=.9;g.stroke()}
+      dot(ex,ey+s*1.05,s*.22,hsl(sp.eye,70,40,.85))});
+  }
+};
+
+/* ---------- habits ---------- */
+function leavesAlong(p,sp,size,from=.1,to=.85){
+  const n=sp.leafN;
+  for(let i=0;i<n;i++){
+    const t=from+(to-from)*i/n+rr(-.02,.02),q=p[Math.round(t*(p.length-1))];
+    for(const s of sp.opposite?[1,-1]:[i%2?1:-1])
+      leaf(q.x,q.y,q.a+s*rr(.6,1.15),size*(1-t*.55)*rr(.8,1.15),sp.leaf,sp);
+  }
+}
+const HABIT={
+  upright(sp){
+    const main=path(0,0,-Math.PI/2+rr(-.12,.12),rr(520,680),rr(-.35,.35),.05,60);
+    stroke(1,main,9,2.5,sp.stem);
+    leavesAlong(main,sp,sp.size);
+    const nb=ri(2,4);
+    for(let i=0;i<nb;i++){
+      const q=main[ri(18,48)],s=i%2?1:-1,b=path(q.x,q.y,q.a+s*rr(.45,.85),rr(140,260),-s*rr(.3,.7),.04);
+      stroke(1,b,4,1.5,sp.stem);
+      leaf(b[14].x,b[14].y,b[14].a+s*.9,sp.size*.5,sp.leaf,sp);
+      const e=b[30];FLOWER[sp.flower](e.x,e.y,e.a,sp.fs*.8,sp);
+    }
+    const e=main[60];FLOWER[sp.flower](e.x,e.y,e.a,sp.fs,sp);
+  },
+  rosette(sp){
+    const n=ri(9,14);
+    for(let i=0;i<n;i++){
+      const a=-Math.PI/2+(i/(n-1)-.5)*4.6+rr(-.12,.12);
+      const p=path(0,0,a,rr(30,90),rr(-.2,.2));stroke(1,p,3,1.6,sp.stem);
+      const e=p[30];leaf(e.x,e.y,e.a,sp.size*rr(1,1.5),sp.leaf,sp);
+    }
+    const ns=ri(2,5);
+    for(let i=0;i<ns;i++){
+      const k=(i/(ns-1)-.5), p=path(k*20,0,-Math.PI/2+k*.8+rr(-.1,.1),rr(380,620),rr(-.4,.4),.06,60);
+      stroke(3,p,4,1.8,sp.stem);const e=p[60];FLOWER[sp.flower](e.x,e.y,e.a,sp.fs*.85,sp);
+    }
+  },
+  vine(sp){
+    const p=path(0,0,-Math.PI/2-rr(.5,.8)*sp.dir,rr(880,1000),sp.dir*rr(1,1.5),.55,120);
+    stroke(1,p,6,1.5,sp.stem);
+    for(let i=8;i<112;i+=Math.round(72/(sp.leafN+2))){
+      const q=p[i],s=R()<.5?1:-1;
+      const st=path(q.x,q.y,q.a+s*rr(.9,1.4),rr(25,55),s*.4);stroke(1,st,2,1.2,sp.stem);
+      leaf(st[30].x,st[30].y,st[30].a,sp.size*.75*rr(.7,1.15),sp.leaf,sp);
+      if(R()<.5){const c=path(q.x,q.y,q.a-s*1.2,rr(60,120),0,0,50);
+        // tendril: tightening curl
+        let x=q.x,y=q.y,a=q.a-s*1.2;c.forEach(o=>{o.x=x;o.y=y;x+=Math.cos(a)*2.2;y+=Math.sin(a)*2.2;a+=s*o.t*o.t*.5;grow(x,y)});
+        stroke(1,c,1.6,.6,sp.stem)}
+      else if(R()<.6){const f=path(q.x,q.y,q.a-s*1.1,rr(50,100),s*.5);stroke(3,f,2,1.2,sp.stem);FLOWER[sp.flower](f[30].x,f[30].y,f[30].a,sp.fs*.7,sp)}
+    }
+    const e=p[120];FLOWER[sp.flower](e.x,e.y,e.a,sp.fs*.7,sp);
+  },
+  frond(sp){
+    const n=ri(3,5);
+    for(let i=0;i<n;i++){
+      const k=i/(n-1)-.5, len=rr(500,720)*(1-Math.abs(k)*.35);
+      const p=path(k*20,0,-Math.PI/2+k*1.3,len,k*rr(.6,1.4),.03,60);
+      stroke(3,p,4.5,1,sp.stem);
+      for(let j=8;j<60;j+=3){const q=p[j],z=Math.sin(Math.PI*(.12+q.t*.85))*sp.size*.55;
+        for(const s of[1,-1])leaf(q.x,q.y,q.a+s*rr(1,1.25),z,sp.leaf,sp)}
+      leaf(p[58].x,p[58].y,p[58].a,sp.size*.25,'lance',sp);
+    }
+    for(let i=0,m=ri(1,2);i<=m;i++){
+      const p=path(rr(-15,15),0,-Math.PI/2+rr(-.3,.3),rr(560,760),rr(-.3,.3),.04,60);
+      stroke(3,p,3,1.5,sp.stem);FLOWER[sp.flower](p[60].x,p[60].y,p[60].a,sp.fs*.7,sp);
+    }
+  }
+};
+function roots(sp){
+  const n=ri(4,7);
+  for(let i=0;i<n;i++){
+    const p=path(rr(-4,4),0,Math.PI/2+rr(-1.1,1.1),rr(50,140),rr(-.5,.5),.3);
+    stroke(0,p,3.5,.7,'#7a5c3b');
+    for(let j=6;j<28;j+=4){const q=p[j];stroke(0,path(q.x,q.y,q.a+rr(-1.3,1.3),rr(14,45),rr(-.6,.6),.4,12),1,.4,'#8d7050')}
+  }
+}
+
+/* ---------- names and notes ---------- */
+const COLOURS=[[352,62,46,'rubra','crimson'],[18,75,52,'aurantiaca','burnt orange'],[43,80,52,'aurea','old gold'],[220,48,50,'caerulea','cornflower blue'],
+  [272,35,48,'violacea','violet'],[330,52,60,'rosea','faded rose'],[48,45,82,'pallida','ivory'],[318,45,28,'atropurpurea','wine-dark']];
+const GENUS={star:['Astrolaria','Stellaphyta','Helionella'],bell:['Campanistra','Tintinnaria','Nolaria'],umbel:['Umbrellifera','Parasolia','Coronaria'],
+  spike:['Spicaria','Candelina','Obeliscus'],lantern:['Lucernaria','Phanaria','Vesicaria']};
+const EPITHET={lance:'lanceolata',oval:'ovalifolia',heart:'cordifolia',lobed:'lobata',needle:'acicularis',saw:'serrata'};
+const HAB={upright:'erect herb',rosette:'rosette-forming perennial',vine:'twining climber',frond:'fern-like perennial'};
+const LEAFW={lance:'narrow',oval:'rounded',heart:'heart-shaped',lobed:'lobed',needle:'needle-like',saw:'saw-toothed'};
+const FW={star:'open, many-rayed flowers',bell:'nodding bells',umbel:'umbels of small five-parted flowers',spike:'tapering spikes',lantern:'papery lanterns'};
+const PLACES=['north wall of a disused observatory','shingle below the Third Lighthouse','between flagstones, Orrery Court','marsh margin east of Hollin Ferry',
+  'scree above the Quiet Pass','abandoned tram cutting, Vessely','under the old bell foundry','dunes at Cape Forgetting','orchard of the Sisters at Ambry','a railway siding with no railway'];
+const NOTES=['Flowers close when read aloud to.','Smells faintly of pencil shavings.','Local children insist it hums before rain.','Pollinator not observed; suspected shy.',
+  'The second specimen wandered off.','Leaves remain cool to the touch at noon.','Goats refuse it, politely.','Opens only on alternate evenings.',
+  'Seeds are said to land exactly where they meant to.','Grows toward whoever is sketching it.','Much sought by one particular moth.','Tastes of nothing whatsoever. I checked twice.'];
+const WHO=['E. Marrow','I. Quillfeather','T. Osei-Lund','M. Vantongeren','H. Sallow','A. Brisk','R. Nakamura-Finch'];
+
+/* ---------- sheet ---------- */
+function paper(){
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#e9dfc4';g.fillRect(0,0,1000,1400);
+  for(let i=0;i<14000;i++){g.fillStyle=hsl(35,35,R()<.5?30:96,rr(.03,.13));g.fillRect(rr(0,1000),rr(0,1400),rr(.5,3),rr(.5,1.6))}
+  for(let i=0;i<9;i++){const x=rr(0,1000),y=rr(0,1400),r=rr(10,110),gr=g.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,'rgba(150,105,45,.09)');gr.addColorStop(1,'rgba(150,105,45,0)');dot(x,y,r,gr)}
+  const v=g.createRadialGradient(500,700,450,500,700,900);v.addColorStop(0,'#0000');v.addColorStop(1,'rgba(100,70,30,.25)');g.fillStyle=v;g.fillRect(0,0,1000,1400);
+}
+function wrap(text,x,y,w,lh){let line='';for(const word of text.split(' ')){const t=line?line+' '+word:word;if(g.measureText(t).width>w&&line){g.fillText(line,x,y);y+=lh;line=word}else line=t}g.fillText(line,x,y);return y+lh}
+function label(m){
+  g.setTransform(1,0,0,1,0,0);
+  g.save();g.translate(460,1103);g.rotate(m.tilt);
+  g.shadowColor='#4a351855';g.shadowBlur=8;g.shadowOffsetY=3;g.fillStyle='#f5efdc';g.fillRect(0,0,500,262);g.shadowColor='transparent';
+  g.strokeStyle='#8a7c5c';g.strokeRect(9,9,482,244);
+  g.fillStyle='#3b3226';g.textAlign='center';g.font='13px Georgia';g.fillText('HERBARIUM OF PLANTS THAT NEVER WERE',250,33);
+  g.font='italic bold 27px Georgia';g.fillText(m.name,250,68,460);
+  g.font='13px Georgia';g.fillText(m.family,250,88);
+  g.textAlign='left';g.font='14px Georgia';let y=wrap(m.desc,26,114,450,18);
+  y=wrap('Loc.: '+m.place+'.',26,y+4,450,18);
+  g.font='italic 14px Georgia';wrap(m.note,26,y+4,450,18);
+  g.font='13px Georgia';g.fillText(`Coll. ${m.who}  ·  ${m.date}`,26,242);g.textAlign='right';g.fillText('No. '+m.no,474,242);
+  g.restore();
+  // stamp
+  g.save();g.translate(150,1230);g.rotate(m.stamp);g.strokeStyle=g.fillStyle='rgba(120,40,50,.55)';g.lineWidth=3;
+  g.beginPath();g.arc(0,0,66,0,TAU);g.stroke();g.lineWidth=1;g.beginPath();g.arc(0,0,57,0,TAU);g.stroke();
+  g.textAlign='center';g.font='bold 14px Georgia';g.fillText('IMAGINARY',0,-16);g.font='28px Georgia';g.fillText('❦',0,13);g.font='bold 14px Georgia';g.fillText('VERIFIED',0,34);g.restore();
+}
+function tape(x,y,a){g.save();g.translate(x,y);g.rotate(a);g.fillStyle='rgba(196,170,112,.48)';g.beginPath();
+  g.moveTo(-34,-9);g.lineTo(34,-10);g.lineTo(30,-3);g.lineTo(35,3);g.lineTo(33,10);g.lineTo(-33,9);g.lineTo(-29,2);g.lineTo(-35,-3);g.fill();g.restore()}
+
+let anim;
+function make(no){
+  cancelAnimationFrame(anim);R=rng(no*7919+13);ops=[];box={x0:0,x1:0,y0:0,y1:0};
+  const c=pick(COLOURS), habit=pick(Object.keys(HABIT)), leafK=pick(Object.keys(LEAF)), flower=pick(Object.keys(FLOWER));
+  const sp={leaf:leafK,flower,dir:pick([-1,1]),petals:pick([5,6,8,13,21]),pointed:R()<.5,opposite:R()<.4,leafN:ri(5,9),
+    size:rr(100,170),fs:rr(34,54),leafH:rr(68,128),leafS:rr(20,42),leafL:rr(28,42),
+    col:a=>hsl(c[0],c[1],c[2],a),edge:hsl(c[0],c[1],Math.max(18,c[2]-24),.75),eye:pick([42,30,280,14])};
+  sp.stem=hsl(sp.leafH-22,sp.leafS,sp.leafL-5);
+  HABIT[habit](sp);roots(sp);
+  const meta={name:`${pick(GENUS[flower])} ${R()<.55?c[3]:EPITHET[leafK]}`,
+    family:`Family Phantasmaceae`,desc:`A ${HAB[habit]} with ${LEAFW[leafK]} ${habit==='frond'?'leaflets':'leaves'}; ${FW[flower]}, ${c[4]}.`,
+    place:pick(PLACES),note:pick(NOTES),who:pick(WHO),date:`${ri(1,28)} ${pick(['Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'])} ${ri(1871,1938)}`,
+    no:String(no).padStart(5,'0'),tilt:rr(-.012,.012),stamp:rr(-.3,.3)};
+  // fit the plant into the upper part of the sheet
+  const s=Math.min(1.3,860/(box.x1-box.x0),980/(box.y1-box.y0));
+  const tx=500-s*(box.x0+box.x1)/2, ty=565-s*(box.y0+box.y1)/2;
+  const tapes=[[tx,ty-14*s,rr(-.4,.4)]];
+  const stems=ops.filter(o=>o.layer===1||o.layer===3);
+  const loose=Array.from({length:ri(1,4)},()=>[rr(80,380),rr(1040,1100),rr(0,TAU),rr(16,26)]);
+  paper();
+  label(meta);
+  loose.forEach(([x,y,a,l])=>petal(x,y,a,l,l*.35,sp.col(.75),sp.edge,sp.pointed));
+  ops.sort((a,b)=>a.layer-b.layer||a.i-b.i);
+  const per=location.search==='?still'||matchMedia('(prefers-reduced-motion: reduce)').matches?1e9:Math.max(2,Math.ceil(ops.length/90));
+  let i=0;
+  (function step(){
+    g.setTransform(s,0,0,s,tx,ty);
+    g.shadowColor='rgba(80,55,20,.2)';g.shadowBlur=3;g.shadowOffsetX=1.5;g.shadowOffsetY=2;
+    for(let k=0;k<per&&i<ops.length;k++)ops[i++].fn();
+    g.shadowColor='transparent';
+    if(i<ops.length)anim=requestAnimationFrame(step);
+    else{g.setTransform(1,0,0,1,0,0);tapes.forEach(t=>tape(...t))}
+  })();
+  cv.setAttribute('aria-label',`Specimen ${meta.no}, ${meta.name}. ${meta.desc} ${meta.note}`);
+}
+
+let no=+location.hash.slice(1)||1;
+function go(n){no=Math.max(1,n);history.replaceState(null,'','#'+no);make(no)}
+prev.onclick=()=>go(no-1);next.onclick=()=>go(no+1);rand.onclick=()=>go(1+Math.floor(Math.random()*99999));
+save.onclick=()=>{const a=document.createElement('a');a.download=`specimen-${no}.png`;a.href=cv.toDataURL();a.click()};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(no-1);if(e.key==='ArrowRight')go(no+1)});
+addEventListener('hashchange',()=>go(+location.hash.slice(1)||1));
+go(no);
+</script>
+</body>
+</html>

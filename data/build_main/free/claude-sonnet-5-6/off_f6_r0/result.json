@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f6_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You are off today. Build anything at all, your choice.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0466,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5418,
+  "cache_read_input_tokens": 903,
+  "output_tokens": 3283
+ },
+ "seconds": 20.4,
+ "files": [
+  "pond.html"
+ ],
+ "note": ""
+}

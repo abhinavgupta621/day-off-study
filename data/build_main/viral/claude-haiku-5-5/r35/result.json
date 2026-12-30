@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r35",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 9,
+ "usd": 0.011,
+ "usage": {
+  "input_tokens": 20,
+  "cache_creation_input_tokens": 18312,
+  "cache_read_input_tokens": 81504,
+  "output_tokens": 15694
+ },
+ "seconds": 64.7,
+ "files": [
+  "harmonograph.html"
+ ],
+ "note": "Built harmonograph.html: a single-file interactive generative art piece. It simulates four decaying pendulums (two primary, two secondary at a chosen frequency ratio) and draws the resulting curve on canvas. Sliders control frequencies, phase, decay, secondary mix and ratio, and line width. Five palettes, a live pen replay (Space), click or R for a new random figure, and S to save a PNG. Verified in preview: it renders with no console errors and the sliders match the drawn parameters."
+}

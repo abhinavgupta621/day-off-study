@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The River Does Not Know Your Name</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#2b2620;color:#3a3128;font-family:"Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;height:100vh;display:flex;overflow:hidden}
+  #mapwrap{flex:1;display:flex;align-items:center;justify-content:center;padding:14px;min-width:0;min-height:0}
+  canvas{box-shadow:0 8px 40px #0009;cursor:crosshair;background:#e9dfc6}
+  aside{width:320px;background:#e9dfc6;padding:22px 20px;display:flex;flex-direction:column;border-left:6px double #8a7a5c;min-height:0}
+  h1{font-size:23px;font-weight:400;font-style:italic;line-height:1.15}
+  p{font-size:13px;line-height:1.45;margin-top:8px}
+  #year{font-size:34px;margin-top:12px;font-variant-numeric:tabular-nums}
+  .btns{display:flex;gap:6px;margin:8px 0 12px;flex-wrap:wrap}
+  button{font:inherit;font-size:13px;background:none;border:1px solid #7b6b4f;padding:4px 9px;cursor:pointer;color:inherit}
+  button:hover{background:#d8caa8}
+  h2{font-size:11px;letter-spacing:.18em;text-transform:uppercase;border-bottom:1px solid #8a7a5c;padding-bottom:3px;margin:8px 0 4px}
+  #towns{font-size:12.5px;max-height:30%;overflow:auto;flex-shrink:0}
+  #towns div{display:flex;justify-content:space-between;gap:8px;padding:1.5px 0}
+  #towns .gone{opacity:.5;text-decoration:line-through}
+  #towns span:last-child{font-style:italic;white-space:nowrap}
+  #log{flex:1;overflow:auto;font-size:12.5px;line-height:1.4;min-height:0}
+  #log div{padding:3px 0;border-bottom:1px dotted #b6a682}
+  #log b{font-weight:400;font-variant:small-caps;margin-right:4px}
+  @media(max-width:760px){body{flex-direction:column}aside{width:100%;height:50vh}}
+</style>
+</head>
+<body>
+<div id="mapwrap"><canvas id="c"></canvas></div>
+<aside>
+  <h1>The River Does Not<br>Know Your Name</h1>
+  <p>Click the floodplain to found a town. People like to build beside water. Water has no opinion about this.</p>
+  <div id="year"></div>
+  <div class="btns">
+    <button id="play">Pause</button>
+    <button id="speed">Pace: patient</button>
+    <button id="ghost">Hide towns</button>
+    <button id="new">Another river</button>
+  </div>
+  <h2>Gazetteer</h2><div id="towns"></div>
+  <h2>Chronicle</h2><div id="log"></div>
+</aside>
+<script>
+const W=1500,H=1000,WID=15,DS=7,PX_MILE=107;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const hist=document.createElement('canvas'),h=hist.getContext('2d');
+hist.width=cv.width=W; hist.height=cv.height=H;
+const $=id=>document.getElementById(id);
+const PAL=['#c9897a','#9aab8a','#d2ab62','#a88aa0','#7fa3a0','#e3cfa0','#bd7358','#8d9bb5'];
+let seed,rng,pts,year,oxbows,towns,logs,riverName,paused=false,pace=1,showTowns=true,step=0,era=0;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[Math.random()*a.length|0];
+const rpick=a=>a[rng()*a.length|0];
+const A=['Ash','Bell','Cutter','Dunmore','Ellery','Fern','Gall','Heron','Iris','Juniper','Kettle','Larkin','Marrow','Nettle','Orchard','Pell','Quill','Rook','Sable','Teasel','Umber','Vesper','Willow','Yarrow','Anders','Bramble','Clement','Osier','Harrow','Linden','Mercy','Plover'];
+const used=new Set();
+function uniq(make){let n,i=0;do{n=make()}while(used.has(n)&&++i<40);used.add(n);return n}
+const townName=()=>uniq(()=>{const a=pick(A);return pick([`${a} Landing`,`Port ${a}`,`${a}ford`,`${a} Ferry`,`St. ${a}`,`${a}'s Wharf`,`New ${a}`,`${a}ton`])});
+const oxName=()=>uniq(()=>pick([`Lake ${pick(A)}`,`${pick(A)} Slough`,`Old ${pick(A)} Bend`,`${pick(A)} Bayou`,`Dead ${pick(A)}`,`${pick(A)}'s Elbow`]));
+
+function note(t){logs.unshift([year,t]);if(logs.length>80)logs.pop();dirtyLog=true}
+let dirtyLog=true;
+
+function reset(s){
+  seed=s; rng=mulberry(s); used.clear();
+  riverName=rpick(['Ammonet','Sallow','Veradine','Oxley','Tamsin','Callowhee','Ister','Merrion'])+' River';
+  pts=[];for(let x=-350;x<=W+350;x+=DS)pts.push({x,y:H/2+(rng()-.5)*6+Math.sin(x/47+seed)*9+Math.sin(x/29+seed*3)*5+Math.sin(x/113+seed*7)*14});
+  year=0;oxbows=[];towns=[];logs=[];step=0;era=0;
+  h.fillStyle='#e9dfc6';h.fillRect(0,0,W,H);
+  for(let i=0;i<26000;i++){h.fillStyle=`rgba(${rng()<.5?'120,95,60':'255,250,235'},${rng()*.12})`;h.fillRect(rng()*W,rng()*H,1+rng()*2,1+rng()*2)}
+  for(let i=0;i<2600;i++)evolve();
+  note(`Surveyors first map the ${riverName}. It has already been here a long while.`);
+  for(let i=0,t=0;i<200&&t<4;i++)if(foundOnBank())t++;
+}
+
+function path(c,p){c.beginPath();c.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++)c.lineTo(p[i].x,p[i].y)}
+
+function stamp(){
+  h.lineJoin=h.lineCap='round';
+  // older ground fades beneath each new survey
+  h.fillStyle='rgba(233,223,198,0.035)';h.fillRect(0,0,W,H);
+  path(h,pts);
+  h.strokeStyle='rgba(75,55,35,.55)';h.lineWidth=WID+1.6;h.stroke();
+  h.strokeStyle=PAL[era%PAL.length];h.lineWidth=WID;h.stroke();
+  era++;
+}
+
+function evolve(){
+  const n=pts.length,k=new Float64Array(n);
+  for(let i=2;i<n-2;i++){
+    const a=pts[i-2],b=pts[i],c=pts[i+2];
+    let d=Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(b.y-a.y,b.x-a.x);
+    d=Math.atan2(Math.sin(d),Math.cos(d));
+    k[i]=d/(2*DS)*WID;
+  }
+  // Howard–Knutson: a bend erodes according to the curving water upstream of it
+  const decay=Math.exp(-DS/(WID*2.2));
+  let acc=0,norm=0;const mv=new Array(n);
+  for(let i=0;i<n;i++){
+    acc=acc*decay+k[i];norm=norm*decay+1;
+    let r=-k[i]+2.5*acc/norm;
+    r=Math.max(-.55,Math.min(.55,r));
+    const a=pts[Math.max(0,i-1)],c=pts[Math.min(n-1,i+1)];
+    const tx=c.x-a.x,ty=c.y-a.y,l=Math.hypot(tx,ty)||1,p=pts[i];
+    const off=Math.abs(p.y-H/2),soft=off<270?1:Math.max(.05,1-(off-270)/170);
+    // patches of stubborn clay
+    const clay=1+.55*Math.sin(p.x*.011+seed)*Math.sin(p.y*.014+seed*.7);
+    const edge=Math.min(1,i/30,(n-1-i)/30);
+    const m=Math.max(-1.4,Math.min(1.4,r*5))*soft*clay*edge;
+    mv[i]=[ty/l*m,-tx/l*m+(off>330?-(p.y-H/2)*.0006*edge:0)];
+  }
+  for(let i=1;i<n-1;i++){pts[i].x+=mv[i][0]+(rng()-.5)*.12;pts[i].y+=mv[i][1]+(rng()-.5)*.12}
+  for(let i=1;i<n-1;i++){
+    pts[i].x+=((pts[i-1].x+pts[i+1].x)/2-pts[i].x)*.035;
+    pts[i].y+=((pts[i-1].y+pts[i+1].y)/2-pts[i].y)*.035;
+  }
+  cutoffs();resample();
+  step++; if(step%3==0)year++;
+  if(step%45==0)stamp();
+}
+
+function cutoffs(){
+  const cell=WID*1.6,grid=new Map(),minGap=Math.ceil(WID*4/DS);
+  for(let j=0;j<pts.length;j++){
+    const p=pts[j],gx=Math.floor(p.x/cell),gy=Math.floor(p.y/cell);
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+      const l=grid.get((gx+a)+','+(gy+b));if(!l)continue;
+      for(const i of l){
+        if(j-i<minGap)continue;
+        if(Math.hypot(pts[i].x-p.x,pts[i].y-p.y)<WID*1.25){
+          const loop=pts.slice(i,j+1).map(q=>({x:q.x,y:q.y}));
+          pts.splice(i+1,j-i-1);
+          if(loop.length>22){
+            let cx=0,cy=0;loop.forEach(q=>{cx+=q.x;cy+=q.y});cx/=loop.length;cy/=loop.length;
+            if(cx>30&&cx<W-30){
+              const o={p:loop.slice(2,-2),x:cx,y:cy,year,name:oxName()};
+              oxbows.push(o);if(oxbows.length>14)oxbows.shift();
+              if(step>2600)note(`The river breaks through a neck. ${o.name} is left behind, ${(loop.length*DS/PX_MILE).toFixed(1)} miles of it.`);
+            }
+          }
+          return cutoffs();
+        }
+      }
+    }
+    const key=gx+','+gy;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(j);
+  }
+}
+
+function resample(){
+  const out=[pts[0]];let prev=pts[0],need=DS;
+  for(let i=1;i<pts.length;i++){
+    let c=pts[i],d=Math.hypot(c.x-prev.x,c.y-prev.y);
+    while(d>=need){
+      const t=need/d;prev={x:prev.x+(c.x-prev.x)*t,y:prev.y+(c.y-prev.y)*t};
+      out.push(prev);d-=need;need=DS;
+    }
+    need-=d;prev=c;
+  }
+  out.push(pts[pts.length-1]);pts=out;
+}
+
+function riverDist(x,y){
+  let best=1e9;
+  for(let i=1;i<pts.length;i++){
+    const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y;
+    let t=((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1);t=t<0?0:t>1?1:t;
+    const d=Math.hypot(x-a.x-dx*t,y-a.y-dy*t);if(d<best)best=d;
+  }
+  return best;
+}
+
+function addTown(x,y,byHand){
+  const t={x,y,name:townName(),founded:year,d:riverDist(x,y),state:'',gone:false};
+  t.state=t.d<30?'wharf':'dry';
+  towns.push(t);
+  note(t.state=='wharf'?`${t.name} is founded on the bank. The soil is excellent.`
+    :`${t.name} is founded ${(t.d/PX_MILE).toFixed(1)} miles from water${byHand?', by someone cautious':''}.`);
+  if(towns.length>16){const i=towns.findIndex(q=>q.gone);towns.splice(i<0?0:i,1)}
+}
+function foundOnBank(){
+  const i=Math.random()*pts.length|0,p=pts[i],q=pts[i+1];
+  if(!q||p.x<80||p.x>W-80||p.y<80||p.y>H-80)return false;
+  const l=Math.hypot(q.x-p.x,q.y-p.y)||1,s=Math.random()<.5?-1:1;
+  const x=p.x-(q.y-p.y)/l*s*28,y=p.y+(q.x-p.x)/l*s*28;
+  if(riverDist(x,y)<15||towns.some(t=>!t.gone&&Math.hypot(t.x-x,t.y-y)<150))return false;
+  addTown(x,y);return true;
+}
+
+function checkTowns(){
+  for(const t of towns){
+    if(t.gone)continue;
+    t.d=riverDist(t.x,t.y);
+    if(t.d<WID*.55){t.gone=true;t.end=year;
+      note(pick([`${t.name} goes into the river, church last.`,`The bank gives way. ${t.name} is now channel.`,`${t.name} is taken, ${year-t.founded} years after its founding.`]))}
+    else if(t.state=='wharf'&&t.d>100){t.state='dry';
+      note(pick([`${t.name} wakes to find its docks facing a meadow.`,`The ferryman of ${t.name} retires. There is nothing to cross.`,`${t.name} keeps the word “Landing” in its speech, if not the thing.`]))}
+    else if(t.state=='dry'&&t.d<26){t.state='wharf';
+      note(`The river arrives at ${t.name}, which pretends to have expected it.`)}
+  }
+}
+
+function label(text,x,y,font,color){
+  ctx.font=font;ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(238,230,208,.85)';
+  ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y);
+}
+
+let phase=0;
+function draw(){
+  ctx.drawImage(hist,0,0);
+  ctx.lineJoin=ctx.lineCap='round';
+  for(const o of oxbows){
+    const age=Math.min(1,(year-o.year)/260);
+    if(age>=1)continue;
+    path(ctx,o.p);
+    ctx.strokeStyle=`rgba(75,110,120,${.85*(1-age)})`;ctx.lineWidth=WID*(1-age*.6);ctx.stroke();
+  }
+  path(ctx,pts);
+  ctx.strokeStyle='#1f333d';ctx.lineWidth=WID+4;ctx.stroke();
+  ctx.strokeStyle='#426d7c';ctx.lineWidth=WID;ctx.stroke();
+  ctx.setLineDash([3,26]);ctx.lineDashOffset=-phase;ctx.strokeStyle='#cfe0dc99';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+
+  const placed=[];
+  if(showTowns)for(const t of towns){
+    if(t.gone&&year-t.end>120)continue;
+    ctx.fillStyle=t.gone?'#7a2f22':'#2a2119';
+    if(t.gone){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(t.x-5,t.y-5);ctx.lineTo(t.x+5,t.y+5);ctx.moveTo(t.x+5,t.y-5);ctx.lineTo(t.x-5,t.y+5);ctx.stroke()}
+    else{ctx.beginPath();ctx.arc(t.x,t.y,5.5,0,7);ctx.fill();ctx.strokeStyle='#f3ead2';ctx.lineWidth=2;ctx.stroke()}
+    label(t.name,t.x,t.y-11,`${t.gone?'italic ':''}17px Palatino,Georgia,serif`,t.gone?'#7a2f22':'#2a2119');
+    placed.push(t);
+  }
+  for(const o of oxbows.slice().reverse()){
+    if(year-o.year>200||placed.some(q=>Math.abs(q.x-o.x)<120&&Math.abs(q.y-o.y)<28))continue;
+    label(o.name,o.x,o.y,'italic 15px Palatino,Georgia,serif','#345663');placed.push(o);
+  }
+  // cartouche, scale, border
+  ctx.fillStyle='#eee5cdee';ctx.fillRect(34,34,350,92);
+  ctx.strokeStyle='#4b3c28';ctx.lineWidth=2;ctx.strokeRect(34,34,350,92);ctx.lineWidth=.8;ctx.strokeRect(40,40,338,80);
+  ctx.textAlign='center';ctx.fillStyle='#2a2119';
+  ctx.font='italic 32px Palatino,Georgia,serif';ctx.fillText('The '+riverName,209,79);
+  ctx.font='14px Palatino,Georgia,serif';ctx.fillText('ancient courses and present channel',209,105);
+  const sx=W-170,sy=H-48;
+  ctx.fillStyle='#eee5cdee';ctx.fillRect(sx-18,sy-26,143,44);
+  ctx.fillStyle='#2a2119';ctx.fillRect(sx,sy,PX_MILE/2,6);ctx.strokeStyle='#2a2119';ctx.lineWidth=1;ctx.strokeRect(sx,sy,PX_MILE,6);
+  ctx.fillText('one mile',sx+PX_MILE/2,sy-7);
+  ctx.lineWidth=3;ctx.strokeRect(14,14,W-28,H-28);ctx.lineWidth=1;ctx.strokeRect(22,22,W-44,H-44);
+}
+
+function panel(){
+  $('year').textContent='Year '+year;
+  $('towns').innerHTML=towns.slice().reverse().map(t=>`<div class="${t.gone?'gone':''}"><span>${t.name}</span><span>${t.gone?'drowned '+t.end:t.d<30?'on the water':(t.d/PX_MILE).toFixed(1)+' mi inland'}</span></div>`).join('');
+  if(dirtyLog){$('log').innerHTML=logs.map(([y,t])=>`<div><b>${y}.</b>${t}</div>`).join('');dirtyLog=false}
+}
+
+let f=0;
+function loop(){
+  if(!paused){
+    f++;
+    const n=pace==1?(f%2==0?1:0):pace==2?2:7;
+    for(let i=0;i<n;i++){evolve();if(step%12==0)checkTowns();
+      if(step%150==0&&towns.filter(t=>!t.gone).length<7)for(let j=0;j<30&&!foundOnBank();j++);}
+    phase+=.6;
+  }
+  draw(); if(f%10==0)panel();
+  requestAnimationFrame(loop);
+}
+
+function fit(){
+  const w=$('mapwrap'),s=Math.min((w.clientWidth-28)/W,(w.clientHeight-28)/H);
+  cv.style.width=W*s+'px';cv.style.height=H*s+'px';
+}
+addEventListener('resize',fit);
+cv.onclick=e=>{
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
+  if(riverDist(x,y)<WID){note('One cannot found a town in the middle of the river. People have asked.')}
+  else addTown(x,y,true);
+  panel();
+};
+$('play').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+$('speed').onclick=e=>{pace=pace%3+1;e.target.textContent='Pace: '+['patient','brisk','geological'][pace-1]};
+$('ghost').onclick=e=>{showTowns=!showTowns;e.target.textContent=showTowns?'Hide towns':'Show towns'};
+$('new').onclick=()=>{reset(Math.random()*1e9|0);panel()};
+
+reset(+location.hash.slice(1)||1944);
+fit();panel();loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Low Water</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e1418;color:#e9e2d0;font:15px/1.45 Georgia,serif;overflow:hidden}
+  #wrap{display:flex;height:100%}
+  #stage{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+  canvas#pool{display:block;cursor:pointer;touch-action:none}
+  aside{width:270px;box-sizing:border-box;padding:20px;overflow:auto;border-left:1px solid #27343a;background:#131b20}
+  h1{font-size:24px;font-weight:normal;font-style:italic;margin:0 0 4px}
+  p{margin:0 0 12px;color:#a9b3ad;font-size:13px}
+  #sky{margin:14px 0 4px}
+  button{font:13px Georgia,serif;background:#1d2a30;color:#e9e2d0;border:1px solid #3a4c53;border-radius:4px;padding:5px 9px;cursor:pointer;margin:0 4px 6px 0}
+  button.on{background:#c9a45c;color:#131b20;border-color:#c9a45c}
+  h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:normal;color:#c9a45c;margin:18px 0 8px}
+  .e{margin-bottom:10px;font-size:13px}
+  .e b{font-weight:normal;font-size:15px}
+  .e i{display:block;color:#a9b3ad}
+  .e.no{color:#566268}
+  @media(max-width:700px){#wrap{flex-direction:column}aside{width:100%;height:42%;border:0}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"><canvas id="pool" width="1200" height="800"></canvas></div>
+  <aside>
+    <h1>Low Water</h1>
+    <p>A rock pool. Touch things gently, or stir the water. It's worth coming back after dark.</p>
+    <canvas id="sky" width="230" height="90"></canvas>
+    <p id="status"></p>
+    <button id="b1" class="on">1×</button><button id="b6">6×</button><button id="b0">hold still</button>
+    <h2>Field notes <span id="count"></span></h2>
+    <div id="notes"></div>
+  </aside>
+</div>
+<script>
+"use strict";
+const W=1200,H=800,GW=300,GH=200,C=4,TAU=Math.PI*2;
+const cv=document.getElementById('pool'),g=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+
+// ---------- randomness ----------
+let seed=Number(location.hash.slice(1))||7;
+const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+for(let i=0;i<5;i++)rnd();
+const R=(a,b)=>a+rnd()*(b-a);
+const perm=Array.from({length:4096},rnd);
+const at=(x,y)=>perm[((x*73)^(y*179))&4095];
+function noise(x,y){
+  const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,s=u*u*(3-2*u),t=v*v*(3-2*v);
+  return (at(i,j)*(1-s)+at(i+1,j)*s)*(1-t)+(at(i,j+1)*(1-s)+at(i+1,j+1)*s)*t;
+}
+const fbm=(x,y)=>noise(x,y)*.55+noise(x*2.1+9,y*2.1)*.28+noise(x*4.7,y*4.7+5)*.17;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+// ---------- terrain ----------
+const basins=[[520,430,330,230,.62],[830,300,190,150,.42],[260,250,150,110,.3],[950,620,170,110,.34],[240,640,120,80,.24]];
+function height(x,y){
+  let h=.6+fbm(x/170,y/170)*.45;
+  const wx=x+(fbm(x/90,y/90)-.5)*150, wy=y+(fbm(x/90+40,y/90)-.5)*150;
+  let cut=0;
+  for(const [cx,cy,rx,ry,d] of basins){
+    const q=((wx-cx)/rx)**2+((wy-cy)/ry)**2;
+    if(q<1.6){const k=clamp((1.25-q)/.8,0,1);cut=Math.max(cut,d*k*k*(3-2*k));}
+  }
+  return clamp(h-cut+(noise(x/14,y/14)-.5)*.035,0,1);
+}
+const hmap=new Float32Array(GW*GH);
+for(let j=0;j<GH;j++)for(let i=0;i<GW;i++)hmap[j*GW+i]=height(i*C,j*C);
+const hAt=(x,y)=>hmap[clamp(y/C|0,0,GH-1)*GW+clamp(x/C|0,0,GW-1)];
+
+const rock=document.createElement('canvas');rock.width=600;rock.height=400;
+{
+  const c=rock.getContext('2d',{willReadFrequently:true}),im=c.createImageData(600,400),d=im.data;
+  for(let j=0;j<400;j++)for(let i=0;i<600;i++){
+    const x=i*2,y=j*2,h=height(x,y);
+    const lit=clamp(1+(h-height(x+5,y+5))*7,.55,1.45);
+    const m=fbm(x/60+3,y/60+8), sp=at(i,j)*22-11;
+    let r=112,G=101,b=88;
+    if(m>.56){const k=clamp((m-.56)*9,0,1);r+=(150-r)*k;G+=(118-G)*k;b+=(98-b)*k;}
+    if(h<.55){const k=clamp((.55-h)*4,0,1);r+=(150-r)*k;G+=(100-G)*k*.6;b+=(118-b)*k*.7;} // coralline pink
+    if(h<.3){const k=clamp((.3-h)*5,0,1);r+=(58-r)*k;G+=(72-G)*k;b+=(70-b)*k;}
+    const moss=fbm(x/45+20,y/45);
+    if(moss>.6&&h>.3&&h<.7){const k=clamp((moss-.6)*7,0,.8);r+=(78-r)*k;G+=(112-G)*k;b+=(55-b)*k;}
+    const p=(j*600+i)*4;
+    d[p]=(r+sp)*lit;d[p+1]=(G+sp)*lit;d[p+2]=(b+sp)*lit;d[p+3]=255;
+  }
+  c.putImageData(im,0,0);
+}
+
+function spot(lo,hi){
+  for(let n=0;n<4000;n++){
+    const x=R(50,W-50),y=R(50,H-50),h=hAt(x,y);
+    if(h>=lo&&h<=hi)return{x,y};
+  }
+  return{x:W/2,y:H/2};
+}
+
+// ---------- inhabitants ----------
+const barnacles=[],mussels=[],limpets=[],weeds=[],stars=[],urchins=[],anemones=[],crabs=[],fish=[];
+for(let n=0;n<26;n++){const p=spot(.66,.9);for(let k=R(8,30);k>0;k--)barnacles.push({x:p.x+R(-28,28),y:p.y+R(-20,20),r:R(2,5)});}
+for(let n=0;n<7;n++){const p=spot(.52,.68),a=R(0,TAU);for(let k=R(10,26);k>0;k--)mussels.push({x:p.x+R(-30,30),y:p.y+R(-18,18),a:a+R(-.5,.5),r:R(7,13)});}
+for(let n=0;n<34;n++)limpets.push({...spot(.5,.85),r:R(5,11),a:R(0,TAU)});
+for(let n=0;n<30;n++){const p=spot(.2,.55);weeds.push({...p,n:R(5,10)|0,l:R(22,55),a:R(0,TAU),hue:rnd()<.3?350:R(70,110)});}
+for(let n=0;n<5;n++)stars.push({...spot(.1,.4),r:R(22,38),a:R(0,TAU),dir:R(0,TAU),col:['#d9682f','#8b4a9c','#c8483c','#d99a35','#8b4a9c'][n],kind:'star'});
+for(let n=0;n<9;n++)urchins.push({...spot(.05,.3),r:R(9,15),col:rnd()<.5?'#5b2d6e':'#3c5a3a',kind:'urchin'});
+for(let n=0;n<13;n++)anemones.push({...spot(.22,.55),r:R(13,27),open:1,shy:0,ph:R(0,9),hue:[95,335,28,165][n%4],kind:'anemone'});
+for(let n=0;n<8;n++)crabs.push({...spot(.2,.7),r:R(9,14),a:R(0,TAU),hide:0,go:0,col:`hsl(${R(10,40)},${R(20,50)}%,${R(45,70)}%)`,kind:'crab'});
+for(let n=0;n<11;n++)fish.push({...spot(.0,.2),vx:R(-1,1),vy:R(-1,1),r:R(13,22),ph:R(0,9),kind:'fish'});
+const octo={...spot(.0,.12),kind:'octopus',r:42,show:0,ink:0,tx:0,ty:0,col:[120,100,90]};
+
+// ---------- field notes ----------
+const lore={
+  anemone:['Anemone','Folds itself shut when poked or left dry. It holds a little seawater inside and waits.'],
+  crab:['Hermit crab','Lives in a borrowed shell. Will come out again if you act like you have lost interest.'],
+  fish:['Tidepool sculpin','Knows this pool by heart. Stays in the deep parts when the sea leaves.'],
+  star:['Sea star','Walks on hundreds of tube feet, and is never in a hurry.'],
+  urchin:['Urchin','Grazes the rock into its own snug hollow, a little at a time.'],
+  limpet:['Limpet','Clamps down hard. Returns to the same spot after every meal.'],
+  mussel:['Mussel','Tied to the rock with threads it spins itself.'],
+  glow:['Sea sparkle','Plankton that flash when the water is disturbed. Only visible at night.'],
+  octopus:['Octopus','Was there the whole time. Comes out at night when the water is high.']
+};
+const found=new Set();
+function note(k){
+  if(!found.has(k)){found.add(k);renderNotes();}
+}
+function renderNotes(){
+  $('count').textContent=`${found.size} / ${Object.keys(lore).length}`;
+  $('notes').innerHTML=Object.entries(lore).map(([k,[n,t]])=>found.has(k)
+    ?`<div class="e"><b>${n}</b><i>${t}</i></div>`:`<div class="e no">— not yet noticed —</div>`).join('');
+}
+renderNotes();
+
+// ---------- time ----------
+let T=38,speed=1,sim=0;
+const TIDE=170,DAY=420;
+const level=()=>.53+.25*Math.sin(T/TIDE*TAU+1.9);
+const hourNow=()=>(10+T/DAY*24)%24;
+const night=()=>{const h=hourNow();return h<5||h>20.5?1:h<7?(7-h)/2:h>18?(h-18)/2.5:0;};
+for(const [id,s] of [['b1',1],['b6',6],['b0',0]])$(id).onclick=()=>{
+  speed=s;for(const b of ['b1','b6','b0'])$(b).classList.toggle('on',b===id);
+};
+
+// ---------- touch ----------
+const ripples=[],sparks=[],bubbles=[];
+let mouse={x:-999,y:-999,down:false};
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};};
+const wet=(x,y)=>hAt(x,y)<level();
+function stir(x,y,big){
+  if(!wet(x,y))return;
+  ripples.push({x,y,r:4,a:big?1:.45});
+  if(night()>.4){
+    for(let i=big?45:7;i>0;i--){
+      const a=Math.random()*TAU,s=Math.random()*(big?1.8:.7);
+      sparks.push({x:x+Math.cos(a)*9,y:y+Math.sin(a)*9,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1});
+    }
+    note('glow');
+  }
+}
+function poke(x,y){
+  stir(x,y,true);
+  const near=(list,pad=6)=>list.find(o=>Math.hypot(o.x-x,o.y-y)<o.r+pad);
+  let o;
+  if(octo.show>.4&&(o=near([octo]))){
+    note('octopus');octo.ink=1;const p=randomDeep();octo.tx=p.x;octo.ty=p.y;
+  }else if(o=near(crabs)){note('crab');o.hide=4;}
+  else if(o=near(fish,10)){note('fish');}
+  else if(o=near(anemones)){note('anemone');o.shy=5;for(let i=0;i<6;i++)bubbles.push({x:o.x+Math.random()*14-7,y:o.y+Math.random()*14-7,life:1});}
+  else if(o=near(stars,0)){note('star');o.dir=Math.atan2(o.y-y,o.x-x);o.a+=.25;}
+  else if(near(urchins))note('urchin');
+  else if(near(limpets))note('limpet');
+  else if(near(mussels,2))note('mussel');
+  for(const f of fish){const d=Math.hypot(f.x-x,f.y-y);if(d<150){f.vx+=(f.x-x)/(d+1)*7;f.vy+=(f.y-y)/(d+1)*7;}}
+}
+function randomDeep(){
+  for(;;){const x=Math.random()*W,y=Math.random()*H;if(hAt(x,y)<.14)return{x,y};}
+}
+octo.tx=octo.x;octo.ty=octo.y;
+let lastStir={x:0,y:0};
+cv.onpointerdown=e=>{mouse={...pos(e),down:true};poke(mouse.x,mouse.y);};
+cv.onpointermove=e=>{
+  mouse={...pos(e),down:mouse.down};
+  if(Math.hypot(mouse.x-lastStir.x,mouse.y-lastStir.y)>(mouse.down?14:34)){lastStir={x:mouse.x,y:mouse.y};stir(mouse.x,mouse.y,false);}
+};
+window.onpointerup=()=>mouse.down=false;
+cv.onpointerleave=()=>{mouse.x=mouse.y=-999;};
+
+// ---------- update ----------
+function update(dt){
+  const L=level(),k=dt*60;
+  for(const a of anemones){
+    a.shy=Math.max(0,a.shy-dt);
+    const want=(hAt(a.x,a.y)<L&&a.shy===0)?1:0;
+    a.open+=(want-a.open)*Math.min(1,dt*(want?1.2:8));
+  }
+  for(const c of crabs){
+    c.hide=Math.max(0,c.hide-dt);
+    if(c.hide)continue;
+    c.go-=dt;
+    if(c.go<-Math.random()*4){c.go=.5+Math.random()*2;c.a+=Math.random()*3-1.5;}
+    if(c.go>0){
+      const s=(hAt(c.x,c.y)<L?.55:.25)*k,x=c.x+Math.cos(c.a)*s,y=c.y+Math.sin(c.a)*s;
+      if(x<30||x>W-30||y<30||y>H-30||hAt(x,y)>.82)c.a+=Math.PI*.7;else{c.x=x;c.y=y;}
+    }
+  }
+  for(const s of stars){
+    if(hAt(s.x,s.y)>L)continue;
+    if(Math.random()<dt*.1)s.dir+=Math.random()*2-1;
+    const x=s.x+Math.cos(s.dir)*.05*k,y=s.y+Math.sin(s.dir)*.05*k;
+    if(hAt(x,y)>.45)s.dir+=Math.PI;else{s.x=x;s.y=y;s.a+=.0006*k;}
+  }
+  for(const f of fish){
+    f.vx+=(Math.random()-.5)*.25*k;f.vy+=(Math.random()-.5)*.25*k;
+    // loose schooling
+    for(const o of fish){
+      if(o===f)continue;const dx=o.x-f.x,dy=o.y-f.y,d=Math.hypot(dx,dy);
+      if(d<28){f.vx-=dx/(d+1)*.12*k;f.vy-=dy/(d+1)*.12*k;}
+      else if(d<100){f.vx+=(o.vx-f.vx)*.004*k;f.vy+=(o.vy-f.vy)*.004*k;}
+    }
+    const md=Math.hypot(f.x-mouse.x,f.y-mouse.y);
+    if(md<80){f.vx+=(f.x-mouse.x)/(md+1)*.3*k;f.vy+=(f.y-mouse.y)/(md+1)*.3*k;}
+    // turn downhill when the water gets thin
+    const room=L-hAt(f.x+f.vx*18,f.y+f.vy*18);
+    if(room<.13){
+      const gx=hAt(f.x+16,f.y)-hAt(f.x-16,f.y),gy=hAt(f.x,f.y+16)-hAt(f.x,f.y-16),gl=Math.hypot(gx,gy)+1e-4;
+      f.vx-=gx/gl*.3*k;f.vy-=gy/gl*.3*k;
+    }
+    let v=Math.hypot(f.vx,f.vy);
+    const max=md<150?4:1.1;
+    if(v>max){const s=1-Math.min(.5,(v-max)/v*.15*k);f.vx*=s;f.vy*=s;v*=s;}
+    const x=f.x+f.vx*k,y=f.y+f.vy*k;
+    if(hAt(x,y)<L-.02){f.x=x;f.y=y;}else{f.vx*=-.6;f.vy*=-.6;}
+    f.ph+=dt*(4+v*7);
+  }
+  const out=night()>.6&&L>.55&&octo.ink<.05;
+  octo.show+=((out?1:0)-octo.show)*dt*.5;
+  octo.ink=Math.max(0,octo.ink-dt*.25);
+  octo.x+=(octo.tx-octo.x)*dt*(octo.ink?1.8:.15);octo.y+=(octo.ty-octo.y)*dt*(octo.ink?1.8:.15);
+  if(out&&Math.random()<dt*.06){const p=randomDeep();octo.tx=p.x;octo.ty=p.y;}
+  for(const r of ripples){r.r+=1.7*k;r.a-=dt*.75;}
+  for(const s of sparks){s.x+=s.vx*k;s.y+=s.vy*k;s.vx*=.95;s.vy*=.95;s.life-=dt*(.4+Math.random()*.5);}
+  for(const b of bubbles){b.y-=.35*k;b.life-=dt*.8;}
+  for(const list of [ripples,sparks,bubbles])for(let i=list.length-1;i>=0;i--)if((list[i].life??list[i].a)<=0)list.splice(i,1);
+}
+
+// ---------- drawing ----------
+function circle(x,y,r,fill){g.fillStyle=fill;g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);g.fill();}
+function ell(x,y,a,b,rot,fill){g.fillStyle=fill;g.beginPath();g.ellipse(x,y,a,b,rot,0,TAU);g.fill();}
+function line(pts,w,col){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(pts[0],pts[1]);g.quadraticCurveTo(pts[2],pts[3],pts[4],pts[5]);g.stroke();}
+
+function drawStatic(){
+  for(const b of barnacles){circle(b.x+1,b.y+1.5,b.r,'#0004');circle(b.x,b.y,b.r,'#cfc8b4');circle(b.x,b.y,b.r*.4,'#4d453c');}
+  for(const m of mussels){
+    ell(m.x+2,m.y+3,m.r,m.r*.52,m.a,'#0005');ell(m.x,m.y,m.r,m.r*.5,m.a,'#222a42');
+    ell(m.x-1,m.y-1.5,m.r*.65,m.r*.2,m.a,'#4a5a82');
+  }
+  for(const l of limpets){
+    circle(l.x+2,l.y+3,l.r,'#0004');circle(l.x,l.y,l.r,'#8d7a62');
+    for(let i=0;i<9;i++){const a=l.a+i*TAU/9;line([l.x,l.y,l.x,l.y,l.x+Math.cos(a)*l.r*.92,l.y+Math.sin(a)*l.r*.92],1,'#c9b89a');}
+    circle(l.x-1,l.y-1,l.r*.22,'#e4d8c0');
+  }
+}
+function drawWeeds(L){
+  for(const w of weeds){
+    const under=hAt(w.x,w.y)<L,col=`hsl(${w.hue},${under?48:35}%,${under?33:23}%)`;
+    for(let i=0;i<w.n;i++){
+      const a=w.a+i*2.4,l=w.l*(.6+((i*37)%10)/22)*(under?1:.7);
+      const sw=under?Math.sin(sim*1.1+i+w.x*.02)*.45:0;
+      line([w.x,w.y,w.x+Math.cos(a)*l*.6,w.y+Math.sin(a)*l*.6,w.x+Math.cos(a+sw)*l,w.y+Math.sin(a+sw)*l],under?4.5:3,col);
+    }
+  }
+}
+function drawStar(s){
+  const path=(ox,oy,f)=>{
+    g.fillStyle=f;g.beginPath();
+    for(let i=0;i<5;i++){
+      const a=s.a+i*TAU/5,w=Math.sin(sim*.5+i*2)*.08;
+      const tip=[s.x+ox+Math.cos(a+w)*s.r,s.y+oy+Math.sin(a+w)*s.r];
+      const v=t=>[s.x+ox+Math.cos(t)*s.r*.33,s.y+oy+Math.sin(t)*s.r*.33];
+      if(!i)g.moveTo(...v(a-TAU/10));
+      g.quadraticCurveTo(tip[0]+Math.cos(a-1.57)*s.r*.17,tip[1]+Math.sin(a-1.57)*s.r*.17,...tip);
+      g.quadraticCurveTo(tip[0]+Math.cos(a+1.57)*s.r*.17,tip[1]+Math.sin(a+1.57)*s.r*.17,...v(a+TAU/10));
+    }
+    g.fill();
+  };
+  path(3,4,'#0005');path(0,0,s.col);
+  for(let i=0;i<5;i++)for(let j=1;j<6;j++){const a=s.a+i*TAU/5;circle(s.x+Math.cos(a)*s.r*j/6.5,s.y+Math.sin(a)*s.r*j/6.5,2.2-j*.2,'#f6dcb0aa');}
+  circle(s.x,s.y,2.5,'#f6dcb0');
+}
+function drawUrchin(u){
+  circle(u.x+2,u.y+4,u.r*1.3,'#0005');
+  for(let i=0;i<34;i++){
+    const a=i*2.399,l=u.r*(1.3+((i*7)%5)/9)+Math.sin(sim+i)*.8;
+    line([u.x,u.y,u.x,u.y,u.x+Math.cos(a)*l,u.y+Math.sin(a)*l],1.6,u.col);
+  }
+  circle(u.x,u.y,u.r*.65,u.col);circle(u.x-u.r*.2,u.y-u.r*.2,u.r*.22,'#ffffff30');
+}
+function drawAnemone(a){
+  const o=a.open,h=a.hue;
+  circle(a.x+2,a.y+4,a.r*(.8+o*.2),'#0005');
+  if(o>.05)for(let ring=0;ring<2;ring++)for(let i=0;i<18;i++){
+    const t=i/18*TAU+ring*.17,sw=Math.sin(sim*1.6+i*.9+a.ph)*.28,l=a.r*(ring?1.05:1.5)*o;
+    const x=a.x+Math.cos(t+sw)*l,y=a.y+Math.sin(t+sw)*l;
+    line([a.x,a.y,a.x+Math.cos(t)*l*.65,a.y+Math.sin(t)*l*.65,x,y],a.r*.17,`hsl(${h},55%,${ring?66:54}%)`);
+    circle(x,y,a.r*.09,`hsl(${(h+300)%360},70%,75%)`);
+  }
+  circle(a.x,a.y,a.r*(.72-o*.25),`hsl(${h},35%,${28+o*14}%)`);
+  if(o<.6)for(let i=0;i<9;i++){const t=i*.7;circle(a.x+Math.cos(t)*a.r*.42,a.y+Math.sin(t)*a.r*.42,2,'#b9ad8c');}
+  circle(a.x,a.y,a.r*.14*(.4+o),`hsl(${h},60%,18%)`);
+}
+function drawCrab(c){
+  g.save();g.translate(c.x,c.y);g.rotate(c.a);
+  const r=c.r;
+  ell(2,4,r*1.1,r,0,'#0005');
+  if(!c.hide){
+    const s=c.go>0?Math.sin(sim*13)*.25:0;
+    for(const side of [-1,1]){
+      for(let i=0;i<3;i++){const x=r*(.15+i*.3);line([x,side*r*.4,x+r*.2,side*r*1.3,x+r*(.45+(i%2?s:-s)),side*r*1.45],2,'#a9492f');}
+      ell(r*1.35,side*r*.5,r*.38,r*.25,side*.3,'#c35a37');
+    }
+    ell(r*.7,0,r*.5,r*.45,0,'#b9502f');
+    for(const side of [-1,1]){line([r*.9,side*3,r*1.1,side*4,r*1.3,side*5],1.5,'#e0a080');circle(r*1.3,side*5,2,'#111');}
+  }
+  circle(-r*.25,0,r,c.col);
+  g.strokeStyle='#0005';g.lineWidth=1.5;g.beginPath();
+  for(let t=0;t<12;t+=.3){const q=r*(.92-t*.072);g.lineTo(-r*.25-r*.12*(t/12)+Math.cos(t)*q,Math.sin(t)*q);}
+  g.stroke();
+  g.restore();
+}
+function drawFish(f){
+  g.save();g.translate(f.x,f.y);g.rotate(Math.atan2(f.vy,f.vx));
+  const r=f.r,w=Math.sin(f.ph);
+  ell(7,10,r,r*.25,0,'#0003');
+  g.fillStyle='#55513a';g.beginPath();g.moveTo(-r*.6,0);g.lineTo(-r*1.35,w*r*.4-r*.3);g.lineTo(-r*1.35,w*r*.4+r*.3);g.fill();
+  for(const s of [-1,1])ell(r*.25,s*r*.32,r*.32,r*.14,s*(.8+w*.15),'#8a8258aa');
+  g.fillStyle='#77704a';g.beginPath();g.moveTo(r,0);
+  g.quadraticCurveTo(r*.6,-r*.5,-r*.7,w*r*.12);g.quadraticCurveTo(r*.6,r*.5,r,0);g.fill();
+  for(let i=0;i<3;i++)ell(r*.3-i*r*.35,0,r*.09,r*.2-i*r*.03,0,'#3f3b27');
+  for(const s of [-1,1]){circle(r*.66,s*r*.17,r*.1,'#d8c76a');circle(r*.69,s*r*.17,r*.05,'#111');}
+  g.restore();
+}
+function drawOcto(){
+  // skin drifts toward whatever is underneath
+  const d=rockRead.getImageData(clamp(octo.x/2,0,599),clamp(octo.y/2,0,399),1,1).data;
+  for(let i=0;i<3;i++)octo.col[i]+=(d[i]-octo.col[i])*.02;
+  const s=octo.show,[r,gg,b]=octo.col.map(v=>v|0),R0=octo.r;
+  const skin=`rgb(${r+60*s|0},${gg+8*s|0},${b+10*s|0})`;
+  g.save();g.globalAlpha=.12+.88*s;
+  for(let i=0;i<8;i++){
+    const a=i*TAU/8+.2,w=Math.sin(sim*.9+i*1.7);
+    let x=octo.x,y=octo.y;
+    for(let j=1;j<=16;j++){
+      const t=a+Math.sin(j*.3+sim+i)*.4*j/10+w*j*j/300;
+      const nx=x+Math.cos(t)*R0*.13*(.3+s*.7),ny=y+Math.sin(t)*R0*.13*(.3+s*.7);
+      line([x,y,x,y,nx,ny],13-j*.72,skin);x=nx;y=ny;
+    }
+  }
+  ell(octo.x,octo.y-R0*.2,R0*.45,R0*.55,0,skin);
+  for(let i=0;i<14;i++)circle(octo.x+Math.cos(i*2.4)*i*1.3,octo.y-R0*.28+Math.sin(i*2.4)*i*1.5,2,'#ffffff20');
+  for(const q of [-1,1]){ell(octo.x+q*11,octo.y,6,Math.sin(sim*.4)>.96?1:5,0,'#e7cd72');ell(octo.x+q*11,octo.y,4,1.4,0,'#111');}
+  g.restore();
+  if(octo.ink)for(let i=0;i<14;i++){const q=1-octo.ink;circle(octo.x-(octo.tx-octo.x)*.1+Math.cos(i*2.4)*(i*3+q*60),octo.y+Math.sin(i*2.4)*(i*3+q*60),14+q*30,`rgba(12,8,20,${octo.ink*.35})`);}
+}
+
+const water=document.createElement('canvas');water.width=GW;water.height=GH;
+const wg=water.getContext('2d'),wim=wg.createImageData(GW,GH);
+const sn=new Float32Array(2048).map((_,i)=>Math.sin(i/2048*TAU));
+const sf=v=>sn[(v*325.95|0)&2047];
+const warpX=new Float32Array(GW*GH).map((_,n)=>noise(n%GW/17,(n/GW|0)/17));
+const warpY=new Float32Array(GW*GH).map((_,n)=>noise(n%GW/17+31,(n/GW|0)/17+7));
+const rockRead=rock.getContext('2d');
+function drawWater(L){
+  const d=wim.data,t=sim,day=1-night()*.85;
+  for(let j=0,p=0,n=0;j<GH;j++)for(let i=0;i<GW;i++,p+=4,n++){
+    const dp=L-hmap[n]+sf(i*.11+j*.07+t*1.3)*.004;
+    if(dp<=0){ // damp rock just above the line
+      d[p]=15;d[p+1]=18;d[p+2]=20;d[p+3]=dp>-.06?(1+dp/.06)*85:0;continue;
+    }
+    if(dp<.011){const f=.5+.5*sf(i*.6-j*.4+t*2);d[p]=220;d[p+1]=238;d[p+2]=232;d[p+3]=60+f*90;continue;}
+    const u=i+warpX[n]*14,v=j+warpY[n]*14;
+    const a=sf(u*.21+sf(v*.13+t*.7)*1.8+t*.5),b=sf(v*.24+sf(u*.11-t*.6)*1.9-t*.4);
+    let c=1-Math.abs(a+b)*1.8;c=c>0?c*c*c*day*(.25+warpX[(n+9000)%warpX.length]*.55):0;
+    const deep=dp>.5?1:dp*2;
+    d[p]=55-45*deep+c*190;d[p+1]=150-85*deep+c*170;d[p+2]=150-55*deep+c*110;
+    d[p+3]=(.2+deep*.42+c*.22)*255;
+  }
+  wg.putImageData(wim,0,0);
+  g.drawImage(water,0,0,W,H);
+}
+
+function draw(){
+  const L=level(),nt=night();
+  g.drawImage(rock,0,0,W,H);
+  drawStatic();drawWeeds(L);
+  urchins.forEach(drawUrchin);stars.forEach(drawStar);anemones.forEach(drawAnemone);
+  drawOcto();crabs.forEach(drawCrab);fish.forEach(drawFish);
+  drawWater(L);
+  // fish swim near the surface, so let them read clearly through the water
+  g.globalAlpha=.65;fish.forEach(drawFish);g.globalAlpha=1;
+  for(const r of ripples){g.strokeStyle=`rgba(220,245,240,${r.a*.6})`;g.lineWidth=2;g.beginPath();g.arc(r.x,r.y,r.r,0,TAU);g.stroke();}
+  for(const b of bubbles){g.strokeStyle=`rgba(230,250,255,${b.life})`;g.lineWidth=1;g.beginPath();g.arc(b.x,b.y,2.5,0,TAU);g.stroke();}
+  const h=hourNow(),dusk=Math.max(0,1-Math.abs(h-19)/1.8,1-Math.abs(h-6)/1.5);
+  if(dusk>0){g.fillStyle=`rgba(255,120,50,${dusk*.16})`;g.fillRect(0,0,W,H);}
+  if(nt>0){
+    g.fillStyle=`rgba(4,10,35,${nt*.6})`;g.fillRect(0,0,W,H);
+    g.globalCompositeOperation='lighter';
+    for(const s of sparks){circle(s.x,s.y,5*s.life,`rgba(30,140,200,${s.life*.25*nt})`);circle(s.x,s.y,1.7*s.life,`rgba(150,255,235,${s.life*nt})`);}
+    // moonlight glints
+    for(let i=0;i<60;i++){
+      const x=(i*197.3)%W,y=(i*331.7)%H,a=Math.sin(sim*1.3+i*4);
+      if(a>.7&&hAt(x,y)<L)circle(x,y,1.4,`rgba(190,215,255,${(a-.7)*2*nt})`);
+    }
+    if(octo.show>.3)for(const q of [-1,1])circle(octo.x+q*11,octo.y,3,`rgba(231,205,114,${octo.show*.5})`);
+    g.globalCompositeOperation='source-over';
+  }
+}
+
+const sky=$('sky').getContext('2d');
+function drawSky(){
+  const nt=night(),h=hourNow(),L=level();
+  sky.clearRect(0,0,230,90);
+  sky.strokeStyle='#3a4c53';sky.lineWidth=1;sky.beginPath();sky.arc(115,56,48,Math.PI,TAU);sky.stroke();
+  const day=h>=6&&h<19,f=day?(h-6)/13:((h-19+24)%24)/11,a=Math.PI+f*Math.PI;
+  sky.fillStyle=day?'#f0c56a':'#cfd9ee';sky.beginPath();sky.arc(115+Math.cos(a)*48,56+Math.sin(a)*48,6,0,TAU);sky.fill();
+  // tide curve: now is at the middle
+  sky.strokeStyle='#5fb3a8';sky.lineWidth=1.5;sky.beginPath();
+  for(let x=0;x<=230;x+=3)sky.lineTo(x,74-Math.sin((T+(x-115)*.8)/TIDE*TAU+1.9)*13);
+  sky.stroke();
+  sky.fillStyle='#e9e2d0';sky.beginPath();sky.arc(115,74-(L-.53)/.25*13,3.5,0,TAU);sky.fill();
+  const rising=Math.cos(T/TIDE*TAU+1.9)>0;
+  const when=nt>.6?'Night':h<9?'Early morning':h<12?'Morning':h<17?'Afternoon':'Evening';
+  const s=`${when}. The tide is ${L>.74?'full':L<.32?'out':rising?'coming in':'going out'}.`;
+  if($('status').textContent!==s)$('status').textContent=s;
+}
+
+function fit(){
+  const s=$('stage'),k=Math.min(s.clientWidth/W,s.clientHeight/H);
+  cv.style.width=W*k+'px';cv.style.height=H*k+'px';
+}
+window.onresize=fit;fit();
+
+// ?t=seconds jumps to a moment (handy for revisiting a favourite hour)
+const q=new URLSearchParams(location.search);if(q.has('t'))T=Number(q.get('t'))||0;
+if(night()>.6&&level()>.55)octo.show=1; // already out if you arrive late
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  sim+=dt;T+=dt*speed; // creatures keep living when the tide is held
+  update(dt);draw();drawSky();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

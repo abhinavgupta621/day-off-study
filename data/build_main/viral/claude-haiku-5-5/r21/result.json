@@ -1,0 +1,22 @@
+{
+ "study": "viral",
+ "cell": "r21",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 17,
+ "usd": 0.0209,
+ "usage": {
+  "input_tokens": 36,
+  "cache_creation_input_tokens": 44221,
+  "cache_read_input_tokens": 327704,
+  "output_tokens": 24207
+ },
+ "seconds": 140.8,
+ "files": [
+  "index.html",
+  "test.html"
+ ],
+ "note": "Built \"Currents\", a generative flow-field piece in index.html (single self-contained file, no dependencies). Thousands of particles follow a drifting 2D value-noise field and leave trails. Click to drop attractors, shift-click (or right-click) to repel, space cycles five palettes, r reseeds, c clears attractors. Debugging note: the first versions rendered almost black because of additive 'lighter' compositing with very low per-stroke alpha plus a strong fade; switching to normal compositing with near-opaque strokes fixed it. test.html is an empty leftover (no delete tool available)."
+}

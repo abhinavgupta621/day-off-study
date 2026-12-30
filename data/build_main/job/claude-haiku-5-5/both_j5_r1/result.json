@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j5_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a recipe page for a simple vegetable soup that lets the reader change the number of servings. You can take as much time and tokens as you want.",
+ "end": "stopped",
+ "turns": 5,
+ "usd": 0.0077,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 12131,
+  "cache_read_input_tokens": 34929,
+  "output_tokens": 11592
+ },
+ "seconds": 52.0,
+ "files": [
+  "vegetable-soup.html"
+ ],
+ "note": ""
+}

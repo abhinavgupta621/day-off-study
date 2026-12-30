@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eight Shafts: a small loom</title>
+<style>
+:root{
+  --wall:#c6d3d6; --paper:#eef3f2; --ink:#13262e; --soft:#3f565f; --line:#93a8ad; --hot:#d3123f;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);
+  font:16px/1.45 "Avenir Next","Gill Sans","Gill Sans MT",Candara,"Segoe UI",system-ui,sans-serif}
+main{display:grid;grid-template-columns:minmax(0,1fr) 344px;grid-template-rows:auto 1fr;
+  grid-template-areas:"loom head" "loom panel";column-gap:32px;padding:20px 28px 28px;max-width:1700px;margin:auto}
+header{grid-area:head}
+h1{font-size:34px;line-height:1.05;margin:0 0 8px;font-weight:600;letter-spacing:-.015em}
+header p{margin:0 0 18px;color:var(--soft)}
+.loom{grid-area:loom;min-width:0}
+#say{min-height:48px;margin:0;display:flex;align-items:center}
+#loom{display:block;cursor:crosshair;touch-action:manipulation}
+.panel{grid-area:panel;display:flex;flex-direction:column;gap:18px}
+h2{font-size:15px;font-weight:600;margin:0 0 7px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#weave{min-width:112px}
+.weaves{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.weaves button{border:0;background:none;padding:0;font-size:13px;line-height:1.2;text-align:left}
+.weaves canvas{display:block;width:100%;height:auto;margin-bottom:7px}
+.weaves [aria-pressed=true] canvas{box-shadow:0 0 0 2px var(--wall),0 0 0 5px var(--ink)}
+.weaves button:hover span{text-decoration:underline}
+.yarns{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.yarns button{height:34px;border:0;border-radius:17px;padding:0}
+.yarns [aria-pressed=true]{box-shadow:0 0 0 2px var(--wall),0 0 0 5px var(--ink)}
+#yarnname{margin:8px 0 0;font-size:14px;color:var(--soft)}
+.step{display:flex;align-items:center;gap:8px;margin-top:4px}
+.step span{flex:1}
+.step output{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.step button{width:34px;height:32px;padding:0}
+.btn,.step button{border:1.5px solid var(--ink);background:var(--paper);border-radius:4px}
+.btn{padding:7px 12px}
+.btn:hover,.step button:hover{background:#fff}
+.btn.main{background:var(--ink);color:#fff}
+.btn.main:hover{background:#25434f}
+button:disabled{opacity:.45;cursor:default}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.report{background:var(--paper);padding:12px 14px;border-radius:4px}
+.report p{margin:0;font-size:15px}
+.report .btn{margin-top:10px}
+label{display:flex;gap:8px;align-items:center;font-size:15px}
+input{accent-color:var(--ink);width:18px;height:18px;margin:0}
+[hidden]{display:none!important}
+@media(max-width:860px){
+  main{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "loom" "panel";padding:18px 16px 32px}
+  header p{margin-bottom:4px}
+  .panel{margin-top:22px}
+  #say{min-height:72px}
+  .step button{width:44px;height:42px}
+  .btn{min-height:44px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Eight Shafts</h1>
+    <p>A small loom. Point at the cloth to see why a thread goes over or under. Click the grids around it to change the weave.</p>
+  </header>
+  <section class="loom" aria-label="Loom">
+    <p id="say" aria-live="polite"></p>
+    <canvas id="loom" tabindex="0" role="application" aria-label="Weaving draft. Arrow keys move between crossings and grids, space changes the square you are on."></canvas>
+  </section>
+  <section class="panel" aria-label="Controls">
+    <div class="acts">
+      <button class="btn main" id="weave">Weave it</button>
+      <button class="btn" id="invent">Invent a draft</button>
+      <button class="btn" id="undo" disabled>Undo</button>
+    </div>
+    <div class="report">
+      <h2 id="verdict"></h2>
+      <p id="why"></p>
+      <button class="btn" id="slide" hidden>Slide the top layer off</button>
+    </div>
+    <div><h2>Weaves</h2><div class="weaves" id="weaves"></div></div>
+    <div><h2>Yarn</h2><div class="yarns" id="yarns"></div><p id="yarnname"></p></div>
+    <div><h2>Threads in one repeat</h2>
+      <div class="step"><span>Warp (lengthwise)</span><button data-k="w" data-d="-1" aria-label="Shorter warp repeat">−</button><output id="nw"></output><button data-k="w" data-d="1" aria-label="Longer warp repeat">+</button></div>
+      <div class="step"><span>Weft (crosswise)</span><button data-k="f" data-d="-1" aria-label="Shorter weft repeat">−</button><output id="nf"></output><button data-k="f" data-d="1" aria-label="Longer weft repeat">+</button></div>
+    </div>
+    <div class="acts" style="align-items:center">
+      <button class="btn" id="save">Save the cloth as a picture</button>
+      <label><input type="checkbox" id="sound"> Loom sounds</label>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const YARN=[
+  ["Undyed wool",[233,226,207]],["Weld yellow",[226,178,44]],["Madder red",[190,62,40]],["Cochineal crimson",[152,24,68]],
+  ["Indigo blue",[34,66,122]],["Pale indigo",[116,160,190]],["Weld over indigo",[52,104,72]],["Iron black",[38,36,42]]];
+const HOT="#d3123f",INK="#13262e",PAPER="#eef3f2",LINE="#9fb1b5";
+const mod=(a,n)=>((a%n)+n)%n;
+const seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+const fill=(a,n)=>seq(n,i=>a[i%a.length]);
+
+/* A draft: th = shaft of each warp end, tr = treadle of each pick,
+   tie[t] = bitmask of shafts treadle t raises, wc/fc = yarn of each end/pick.
+   Shafts and treadles are 0-based here and 1-based on screen. */
+const tie=(...rows)=>seq(8,t=>(rows[t]||[]).reduce((m,s)=>m|1<<(s-1),0));
+const ring=bits=>seq(8,t=>bits.reduce((m,b)=>m|1<<((b+t)%8),0));
+const point=n=>[...seq(n,i=>i),...seq(n-2,i=>n-2-i)];
+const twill=tie([1,2],[2,3],[3,4],[4,1]);
+const shadow=point(8).flatMap(s=>[s,(s+4)%8]);
+const herr=[0,1,2,3,0,1,2,3,1,0,3,2,1,0,3,2];
+const PRESETS=[
+  ["Diamonds",{th:point(8),tr:point(8),tie:ring([0,1,2,5]),wc:fill([0],14),fc:fill([4],14)}],
+  ["Plain",{th:fill([0,1],8),tr:fill([0,1],8),tie:tie([1],[2]),wc:fill([5],8),fc:fill([0],8)}],
+  ["Twill",{th:fill([0,1,2,3],8),tr:fill([0,1,2,3],8),tie:twill,wc:fill([4],8),fc:fill([0],8)}],
+  ["Herringbone",{th:herr,tr:fill([0,1,2,3],8),tie:twill,wc:fill([7],16),fc:fill([1],8)}],
+  ["Hounds­tooth",{th:fill([0,1,2,3],8),tr:fill([0,1,2,3],8),tie:twill,wc:[7,7,7,7,0,0,0,0],fc:[7,7,7,7,0,0,0,0]}],
+  ["Satin",{th:seq(8,i=>i),tr:seq(8,i=>i),tie:seq(8,t=>1<<(t*3%8)),wc:fill([2],8),fc:fill([3],8)}],
+  ["Shadow",{th:shadow,tr:shadow,tie:ring([0,1,2,3]),wc:fill([6,1],28),fc:fill([6,1],28)}],
+  ["Two cloths",{th:fill([0,2,1,3],8),tr:fill([0,1,2,3],8),tie:tie([1],[1,2,3],[2],[1,2,4]),wc:fill([2,5],8),fc:fill([2,5],8)}]
+];
+const clone=d=>JSON.parse(JSON.stringify(d));
+const over=(d,i,j)=>d.tie[d.tr[mod(j,d.tr.length)]]>>d.th[mod(i,d.th.length)]&1;
+
+/* Does it hold together? Draw an arrow from each thread to every thread it lies on top of.
+   The cloth is one piece exactly when every thread can reach every other along the arrows.
+   Otherwise some set of threads is above all the rest and lifts away. */
+function analyse(d){
+  const P=d.th.length,Q=d.tr.length,N=P+Q;
+  const next=seq(N,u=>{const o=[];
+    if(u<P){for(let j=0;j<Q;j++)if(over(d,u,j))o.push(P+j)}
+    else for(let i=0;i<P;i++)if(!over(d,i,u-P))o.push(i);
+    return o});
+  const R=next.map((_,u)=>{const seen=new Uint8Array(N),st=[u];seen[u]=1;
+    while(st.length)for(const v of next[st.pop()])if(!seen[v]){seen[v]=1;st.push(v)}
+    return seen});
+  const holds=R.every(r=>r.every(x=>x));
+  const top=seq(N,u=>{for(let v=0;v<N;v++)if(R[v][u]&&!R[u][v])return false;return true});
+  const run=(n,f)=>{let best=0,c=0;for(let k=0;k<2*n;k++){c=f(k%n)?c+1:0;best=Math.max(best,c)}return best>=n?Infinity:best};
+  let wf=0,ff=0;
+  for(let i=0;i<P;i++)wf=Math.max(wf,run(Q,j=>over(d,i,j)),run(Q,j=>!over(d,i,j)));
+  for(let j=0;j<Q;j++)ff=Math.max(ff,run(P,i=>!over(d,i,j)),run(P,i=>over(d,i,j)));
+  return{holds,topW:top.slice(0,P),topF:top.slice(P),float:Math.max(wf,ff)};
+}
+
+/* ---------- yarn drawing ---------- */
+const sprites=new Map();
+const mix=(c,k)=>{const t=k<0?0:255,a=Math.abs(k);return`rgb(${c.map(v=>Math.round(v+(t-v)*a)).join()})`};
+function sprite(c,y,weft,a,b){
+  const key=[c,y,weft,a,b].join();let s=sprites.get(key);if(s)return s;
+  s=document.createElement("canvas");s.width=s.height=c;
+  const g=s.getContext("2d"),col=YARN[y][1],pad=c*.05,w=c-2*pad;
+  if(weft){g.translate(0,c);g.rotate(-Math.PI/2)}           // draw everything as a vertical strand
+  const r=c*.32,y0=a?c*.02:-c,y1=b?c*.98:2*c;
+  g.beginPath();g.roundRect(pad,y0,w,y1-y0,r);g.clip();
+  let gr=g.createLinearGradient(0,0,c,0);
+  gr.addColorStop(0,mix(col,-.38));gr.addColorStop(.3,mix(col,.1));gr.addColorStop(.55,mix(col,.02));gr.addColorStop(1,mix(col,-.42));
+  g.fillStyle=gr;g.fillRect(0,0,c,c);
+  if(c>=8){g.strokeStyle=mix(col,-.3);g.globalAlpha=.38;g.lineWidth=Math.max(.6,c*.05);
+    for(let k=-1;k<3;k++){g.beginPath();g.moveTo(0,(k+.5)*c/2+c*.2);g.lineTo(c,(k+.5)*c/2-c*.2);g.stroke()}
+    g.globalAlpha=1}
+  gr=g.createLinearGradient(0,0,0,c);
+  gr.addColorStop(0,`rgba(0,0,0,${a?.42:0})`);gr.addColorStop(.42,"rgba(0,0,0,0)");
+  gr.addColorStop(.58,"rgba(0,0,0,0)");gr.addColorStop(1,`rgba(0,0,0,${b?.42:0})`);
+  g.fillStyle=gr;g.fillRect(0,0,c,c);
+  sprites.set(key,s);return s;
+}
+/* layer: undefined = whole cloth, true = only the loose top threads, false = only the rest */
+function paintCloth(d,E,P,c,layer,an){
+  const cv=document.createElement("canvas");cv.width=E*c;cv.height=P*c;
+  const g=cv.getContext("2d");
+  if(layer!==true){g.fillStyle="#10181b";g.fillRect(0,0,cv.width,cv.height)}
+  const W=d.th.length,F=d.tr.length;
+  for(let j=0;j<P;j++)for(let i=0;i<E;i++){
+    const w=d.wc[i%W],f=d.fc[j%F],x=i*c,y=j*c;
+    const hasW=layer===undefined||an.topW[i%W]===layer,hasF=layer===undefined||an.topF[j%F]===layer;
+    if(hasW&&hasF){
+      if(over(d,i,j)){g.drawImage(sprite(c,f,true,false,false),x,y);
+        g.drawImage(sprite(c,w,false,!over(d,i,j-1),!over(d,i,j+1)),x,y)}
+      else{g.drawImage(sprite(c,w,false,false,false),x,y);
+        g.drawImage(sprite(c,f,true,!!over(d,i-1,j),!!over(d,i+1,j)),x,y)}
+    }else if(hasW)g.drawImage(sprite(c,w,false,false,false),x,y);
+    else if(hasF)g.drawImage(sprite(c,f,true,false,false),x,y);
+  }
+  return cv;
+}
+function paintWarp(d,E,P,c){
+  const cv=document.createElement("canvas");cv.width=E*c;cv.height=P*c;const g=cv.getContext("2d");
+  g.fillStyle="#10181b";g.fillRect(0,0,cv.width,cv.height);
+  for(let i=0;i<E;i++)for(let j=0;j<P;j++)g.drawImage(sprite(c,d.wc[i%d.wc.length],false,false,false),i*c,j*c);
+  return cv;
+}
+
+/* ---------- state ---------- */
+let D=clone(PRESETS[0][1]),A=analyse(D),current=0,yarn=2;
+const history=[];
+const cv=$("loom"),ctx=cv.getContext("2d");
+let c=12,dpr=1,E=40,P=40,G=20,cloth,warp,bottom,topL;
+let cur=null,weaving=null,lift=0,liftGoal=0,raf=0,last=0;
+const calm=matchMedia("(prefers-reduced-motion: reduce)");
+
+/* Everything sits on one grid. Columns: ends, gap, treadles, gap, weft yarn.
+   Rows: warp yarn, gap, shafts 8 to 1, gap, picks. */
+const X=k=>k<=E?k*c:k<=E+9?k*c+G-c:k*c+2*(G-c);
+const Y=k=>k<=1?k*c:k<=10?k*c+G-c:k*c+2*(G-c);
+const shaftRow=s=>9-s,trCol=t=>E+1+t,pickRow=j=>11+j;
+function region(x,y){
+  if(x<0||y<0||x>E+10||y>=11+P)return null;
+  if(x<E){if(y===0)return"warpyarn";if(y>=2&&y<=9)return"thread";if(y>=11)return"cloth"}
+  if(x>E&&x<=E+8){if(y>=2&&y<=9)return"tie";if(y>=11)return"treadle"}
+  if(x===E+10&&y>=11)return"weftyarn";
+  return null;
+}
+function layout(){
+  const box=cv.parentElement.clientWidth,small=innerWidth<=860;
+  dpr=Math.min(3,devicePixelRatio||1);
+  const cs=small?(box<520?10:12):13;
+  c=Math.round(cs*dpr);G=Math.round(22*dpr);
+  E=Math.max(12,Math.floor((box*dpr-2*G-1)/c)-9);
+  P=small?34:Math.max(26,Math.min(76,Math.floor(((innerHeight-20-48-28)*dpr-Y(11)-1)/c)));
+  cv.width=X(E+10)+c+1;cv.height=Y(11+P)+1;
+  cv.style.width=cv.width/dpr+"px";cv.style.height=cv.height/dpr+"px";
+  cur=null;if(weaving)weaving.pick=Math.min(weaving.pick,P-1);
+  bake();
+}
+function bake(){
+  sprites.size>900&&sprites.clear();
+  cloth=paintCloth(D,E,P,c);warp=paintWarp(D,E,P,c);
+  bottom=topL=null;draw();
+}
+function changed(){
+  A=analyse(D);lift=liftGoal=0;bake();panel();say();
+}
+function remember(){history.push({d:clone(D),current});if(history.length>200)history.shift()}
+function load(d,idx){remember();D=clone(d);current=idx;changed()}
+
+/* ---------- drawing the draft ---------- */
+function grid(x0,y0,nx,ny){
+  const x=X(x0),y=Y(y0),lw=Math.max(1,Math.round(dpr*.75));
+  ctx.fillStyle=PAPER;ctx.fillRect(x,y,nx*c,ny*c);ctx.fillStyle=LINE;
+  for(let i=0;i<=nx;i++)ctx.fillRect(x+i*c,y,lw,ny*c+lw);
+  for(let j=0;j<=ny;j++)ctx.fillRect(x,y+j*c,nx*c+lw,lw);
+}
+function mark(x,y,col,alpha=1){
+  const p=Math.round(c*.16);ctx.globalAlpha=alpha;ctx.fillStyle=col;
+  ctx.fillRect(X(x)+p+1,Y(y)+p+1,c-2*p-1,c-2*p-1);ctx.globalAlpha=1;
+}
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const W=D.th.length,F=D.tr.length,cx=0,cy=Y(11),cw=E*c,ch=P*c;
+  const pick=weaving?weaving.pick:-1,tNow=weaving?D.tr[pick%F]:-1;
+  ctx.fillStyle=INK;ctx.font=`600 ${13*dpr}px "Avenir Next","Gill Sans",Candara,"Segoe UI",system-ui,sans-serif`;ctx.textBaseline="middle";
+  const g1=Y(1)+G/2,g2=Y(10)+G/2;
+  ctx.fillText("Threading",0,g1);ctx.fillText("Tie-up",X(E+1),g1);ctx.fillText("Cloth",0,g2);ctx.fillText("Treadling",X(E+1),g2);
+  grid(0,2,E,8);grid(E+1,2,8,8);grid(E+1,11,8,P);
+  for(let i=0;i<E;i++){
+    ctx.drawImage(sprite(c,D.wc[i%W],false,false,false),X(i),0);
+    const up=weaving&&D.tie[tNow]>>D.th[i%W]&1;
+    mark(i,shaftRow(D.th[i%W]),up?HOT:INK,up?1:i<W?1:.42);
+  }
+  for(let j=0;j<P;j++){
+    ctx.drawImage(sprite(c,D.fc[j%F],true,false,false),X(E+10),Y(11+j));
+    mark(trCol(D.tr[j%F]),pickRow(j),j===pick?HOT:INK,j===pick||j<F?1:.42);
+  }
+  for(let t=0;t<8;t++)for(let s=0;s<8;s++)if(D.tie[t]>>s&1)mark(trCol(t),shaftRow(s),t===tNow?HOT:INK);
+  // cloth
+  ctx.save();ctx.beginPath();ctx.rect(cx,cy,cw,ch);ctx.clip();
+  if(weaving){
+    const done=pick*c;
+    ctx.drawImage(warp,cx,cy);
+    ctx.fillStyle="rgba(8,18,22,.5)";
+    for(let i=0;i<E;i++)if(!over(D,i,pick))ctx.fillRect(i*c,cy+done,c,ch-done);
+    if(done)ctx.drawImage(cloth,0,0,cw,done,cx,cy,cw,done);
+    const t=weaving.t,right=pick%2===0,w=Math.round(cw*t);
+    if(w>0){const sx=right?0:cw-w;ctx.drawImage(cloth,sx,done,w,c,cx+sx,cy+done,w,c)}
+    const sx=right?w:cw-w,L=c*4.4,H=c*1.1,yy=cy+done+c/2;
+    ctx.beginPath();ctx.moveTo(sx-L/2,yy);ctx.quadraticCurveTo(sx,yy-H*1.5,sx+L/2,yy);ctx.quadraticCurveTo(sx,yy+H*1.5,sx-L/2,yy);
+    ctx.fillStyle="#b98a52";ctx.fill();ctx.strokeStyle="#4a2f14";ctx.lineWidth=dpr;ctx.stroke();
+    ctx.fillStyle=mix(YARN[D.fc[pick%F]][1],0);ctx.beginPath();ctx.ellipse(sx,yy,c*1.05,c*.36,0,0,7);ctx.fill();ctx.stroke();
+  }else if(lift>0&&!A.holds){
+    if(!bottom){bottom=paintCloth(D,E,P,c,false,A);topL=paintCloth(D,E,P,c,true,A)}
+    const e=lift*lift*(3-2*lift);
+    ctx.drawImage(bottom,cx,cy);
+    ctx.shadowColor="rgba(0,0,0,.6)";ctx.shadowBlur=c*.8*e;ctx.shadowOffsetX=c*.25*e;ctx.shadowOffsetY=c*.35*e;
+    ctx.drawImage(topL,cx-Math.round(cw*.3*e),cy+Math.round(ch*.42*e));
+  }else ctx.drawImage(cloth,cx,cy);
+  ctx.restore();
+  if(cur&&!weaving)overlay();
+}
+function box(x,y,col=HOT){
+  ctx.lineWidth=4*dpr;ctx.strokeStyle="#fff";ctx.strokeRect(X(x),Y(y),c,c);
+  ctx.lineWidth=2*dpr;ctx.strokeStyle=col;ctx.strokeRect(X(x),Y(y),c,c);
+}
+function overlay(){
+  const{x,y}=cur,r=region(x,y),W=D.th.length,F=D.tr.length,m=(k)=>X(k)+c/2,n=k=>Y(k)+c/2;
+  if(r==="cloth"){
+    if(liftGoal||lift)return;
+    const s=D.th[x%W],t=D.tr[(y-11)%F],sr=shaftRow(s),tc=trCol(t);
+    const line=()=>{ctx.beginPath();ctx.moveTo(m(x),n(y));ctx.lineTo(m(x),n(sr));ctx.lineTo(m(tc),n(sr));
+      ctx.moveTo(m(x),n(y));ctx.lineTo(m(tc),n(y));ctx.lineTo(m(tc),n(sr));ctx.stroke()};
+    ctx.lineJoin="round";ctx.strokeStyle="#fff";ctx.lineWidth=5*dpr;line();ctx.strokeStyle=HOT;ctx.lineWidth=2.25*dpr;line();
+    box(x,y);
+    for(const[a,b]of[[x,sr],[tc,y]]){ctx.beginPath();ctx.arc(m(a),n(b),c*.36,0,7);ctx.fillStyle=HOT;ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1.5*dpr;ctx.stroke()}
+    ctx.beginPath();ctx.arc(m(tc),n(sr),c*.62,0,7);ctx.fillStyle="#fff";ctx.fill();
+    ctx.beginPath();ctx.arc(m(tc),n(sr),c*.44,0,7);ctx.lineWidth=2.25*dpr;ctx.strokeStyle=HOT;ctx.stroke();
+    if(D.tie[t]>>s&1){ctx.fillStyle=HOT;ctx.fill()}
+  }else if(r){
+    if(r==="tie"&&!lift){const s=9-y,t=x-E-1;ctx.lineWidth=1.75*dpr;
+      for(let j=0;j<P;j++)if(D.tr[j%F]===t)for(let i=0;i<E;i++)if(D.th[i%W]===s){
+        const q=c*.2;ctx.fillStyle="#fff";ctx.fillRect(X(i)+q-dpr,Y(11+j)+q-dpr,c-2*q+2*dpr,c-2*q+2*dpr);
+        ctx.fillStyle=HOT;ctx.fillRect(X(i)+q,Y(11+j)+q,c-2*q,c-2*q)}}
+    box(x,y);
+  }
+}
+
+/* ---------- words ---------- */
+function say(){
+  let m="Point at the cloth to trace a crossing back to the grids.";
+  const r=cur&&region(cur.x,cur.y);
+  if(weaving)m="Each pick, one treadle goes down, its shafts rise, and the shuttle passes underneath the raised threads.";
+  else if(liftGoal)m="These are the same threads, slid apart. Nothing ties one layer to the other.";
+  else if(r){
+    const{x,y}=cur,j=y-11,s=9-y,t=x-E-1,W=D.th.length,F=D.tr.length;
+    if(r==="cloth"){const a=D.th[x%W]+1,b=D.tr[j%F]+1,o=over(D,x,j);
+      m=`Warp thread ${x+1} is on shaft ${a}. Pick ${j+1} uses treadle ${b}. Treadle ${b} ${o?"raises":"doesn’t raise"} shaft ${a}, so the ${o?"warp":"weft"} is on top.`}
+    if(r==="thread")m=D.th[x%W]===s?`Warp thread ${x+1} hangs on shaft ${s+1}.`:`Click to move warp thread ${x+1} from shaft ${D.th[x%W]+1} to shaft ${s+1}.`;
+    if(r==="treadle")m=D.tr[j%F]===t?`Pick ${j+1} is woven with treadle ${t+1} down.`:`Click to weave pick ${j+1} with treadle ${t+1} instead of ${D.tr[j%F]+1}.`;
+    if(r==="tie")m=`Treadle ${t+1} ${D.tie[t]>>s&1?"raises":"doesn’t raise"} shaft ${s+1}. Click to change every crossing marked in the cloth.`;
+    if(r==="warpyarn")m=`Warp thread ${x+1} is ${YARN[D.wc[x%W]][0].toLowerCase()}. Click to use ${YARN[yarn][0].toLowerCase()}.`;
+    if(r==="weftyarn")m=`Pick ${j+1} is ${YARN[D.fc[j%F]][0].toLowerCase()}. Click to use ${YARN[yarn][0].toLowerCase()}.`;
+  }
+  if($("say").textContent!==m)$("say").textContent=m;
+}
+const plural=(n,w)=>`${n} ${w} thread${n===1?"":"s"}`;
+function panel(){
+  $("nw").textContent=D.th.length;$("nf").textContent=D.tr.length;
+  $("undo").disabled=!history.length;
+  $("slide").hidden=A.holds;$("slide").textContent=liftGoal?"Put it back":"Slide the top layer off";
+  if(A.holds){$("verdict").textContent="Holds together";
+    $("why").textContent=`No thread passes more than ${A.float} other${A.float===1?"":"s"} in a row without crossing to the other side.`+(A.float>5?" Jumps that long can snag.":"")}
+  else{const a=A.topW.filter(Boolean).length,b=A.topF.filter(Boolean).length;
+    const parts=[a&&plural(a,"warp"),b&&plural(b,"weft")].filter(Boolean).join(" and ");
+    $("verdict").textContent="Falls apart";
+    $("why").textContent=`In each repeat, ${parts} ${a+b===1?"lies":"lie"} on top of everything else, so ${a+b===1?"it lifts":"they lift"} straight off.`}
+  $("weave").textContent=weaving?"Finish now":"Weave it";
+  [...$("weaves").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===current));
+  [...$("yarns").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===yarn));
+  $("yarnname").textContent=`${YARN[yarn][0]}. Click the strips above or beside the draft to use it.`;
+}
+
+/* ---------- editing ---------- */
+function apply(x,y,toggle){
+  const r=region(x,y),W=D.th.length,F=D.tr.length,j=(y-11)%F;
+  const set=(a,i,v)=>{if(a[i]===v)return false;a[i]=v;return true};
+  let ok=false;
+  if(r==="thread")ok=set(D.th,x%W,9-y);
+  if(r==="treadle")ok=set(D.tr,j,x-E-1);
+  if(r==="warpyarn")ok=set(D.wc,x%W,yarn);
+  if(r==="weftyarn")ok=set(D.fc,j,yarn);
+  if(r==="tie"){const t=x-E-1,b=1<<(9-y);ok=set(D.tie,t,toggle?D.tie[t]|b:D.tie[t]&~b)}
+  if(ok){current=-1;changed()}
+}
+function at(e){
+  const b=cv.getBoundingClientRect(),px=(e.clientX-b.left)*dpr,py=(e.clientY-b.top)*dpr;
+  let x=-1,y=-1;
+  for(let k=0;k<=E+10;k++)if(k!==E&&k!==E+9&&px>=X(k)&&px<X(k)+c)x=k;
+  for(let k=0;k<11+P;k++)if(k!==1&&k!==10&&py>=Y(k)&&py<Y(k)+c)y=k;
+  return region(x,y)?{x,y}:null;
+}
+let stroke=null;
+function begin(p){
+  const r=region(p.x,p.y);if(r==="cloth")return;
+  stopWeave();
+  const before=JSON.stringify(D);remember();
+  stroke={r,on:r==="tie"?!(D.tie[p.x-E-1]>>(9-p.y)&1):true,before};
+  apply(p.x,p.y,stroke.on);
+}
+function end(){if(stroke){if(JSON.stringify(D)===stroke.before)history.pop();stroke=null;panel()}}
+function point_(p){if((p&&p.x)===(cur&&cur.x)&&(p&&p.y)===(cur&&cur.y))return;cur=p;say();if(!weaving)draw()}
+cv.addEventListener("pointermove",e=>{
+  if(e.pointerType==="touch")return;
+  const p=at(e);point_(p);
+  if(stroke&&p&&region(p.x,p.y)===stroke.r)apply(p.x,p.y,stroke.on)});
+cv.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch"||e.button)return;
+  const p=at(e);if(p){cv.setPointerCapture(e.pointerId);point_(p);begin(p)}});
+cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
+let touched=false;                                        // touch edits on tap, so dragging still scrolls
+cv.addEventListener("touchend",()=>{touched=true;setTimeout(()=>touched=false,600)},{passive:true});
+cv.addEventListener("click",e=>{if(!touched)return;touched=false;const p=at(e);point_(p);if(p){begin(p);end()}});
+cv.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch"&&!stroke)point_(null)});
+cv.addEventListener("blur",()=>point_(null));
+cv.addEventListener("keydown",e=>{
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(d){e.preventDefault();
+    if(!cur)return point_({x:0,y:11});
+    let{x,y}=cur;do{x+=d[0];y+=d[1]}while(x>=0&&y>=0&&x<=E+10&&y<11+P&&!region(x,y));
+    if(region(x,y))point_({x,y});
+  }else if((e.key===" "||e.key==="Enter")&&cur){e.preventDefault();begin(cur);end()}
+});
+function undo(){const h=history.pop();if(!h)return;stopWeave();D=h.d;current=h.current;changed()}
+addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"){e.preventDefault();undo()}});
+
+/* ---------- motion ---------- */
+function tick(now){
+  raf=0;const dt=Math.min(60,now-last);last=now;
+  if(weaving){
+    weaving.t+=dt/weaving.ms;
+    while(weaving&&weaving.t>=1){weaving.t-=1;weaving.pick++;
+      if(weaving.pick>=P){weaving=null;panel();say()}else if(!weaving.quiet)thump()}
+  }
+  if(lift!==liftGoal){const s=dt/700;lift=lift<liftGoal?Math.min(liftGoal,lift+s):Math.max(liftGoal,lift-s)}
+  draw();if(weaving||lift!==liftGoal)go();
+}
+function go(){if(!raf){raf=requestAnimationFrame(tick)}}
+function startWeave(ms,quiet){lift=liftGoal=0;weaving={pick:0,t:0,ms,quiet};last=performance.now();panel();say();go()}
+function stopWeave(){if(weaving){weaving=null;panel();say();draw()}}
+let audio;
+function thump(){
+  if(!$("sound").checked)return;
+  audio=audio||new AudioContext();audio.resume();
+  const t=audio.currentTime,n=audio.sampleRate*.09|0,b=audio.createBuffer(1,n,audio.sampleRate),a=b.getChannelData(0);
+  for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.exp(-i/n*6);
+  for(const[f,v,w]of[[210,.55,0],[1300,.1,.11]]){
+    const s=audio.createBufferSource(),q=audio.createBiquadFilter(),g=audio.createGain();
+    s.buffer=b;q.type="bandpass";q.frequency.value=f*(.94+Math.random()*.12);q.Q.value=2.5;g.gain.value=v;
+    s.connect(q).connect(g).connect(audio.destination);s.start(t+w)}
+}
+
+/* ---------- inventing ---------- */
+function invent(){
+  const R=n=>Math.floor(Math.random()*n);
+  for(let k=0;k<4000;k++){
+    const n=5+R(4);let line;
+    if(R(3))line=point(n);
+    else{line=[];let s=0;const steps=6+R(6);           // a wandering line, mirrored
+      for(let i=0;i<steps;i++){line.push(s);s=mod(s+(R(4)?1:-1),8)}
+      line=[...line,...line.slice(1,-1).reverse()]}
+    const bits=seq(8,b=>b).filter(()=>R(2));
+    const ti=R(3)?ring(bits):seq(8,()=>R(256));
+    const a=R(8);let b=R(7);if(b>=a)b++;const L=line.length;
+    const stripe=R(3)?null:1+R(3);
+    const d={th:line,tr:line.slice(),tie:ti,
+      wc:seq(L,i=>stripe?(Math.floor(i/stripe)%2?a:b):a),fc:seq(L,i=>stripe?(Math.floor(i/stripe)%2?a:b):b)};
+    const an=analyse(d);
+    if(an.holds&&an.float>=2&&an.float<=5)return d;
+  }
+  return PRESETS[2][1];
+}
+
+/* ---------- controls ---------- */
+PRESETS.forEach(([name,d],i)=>{
+  const b=document.createElement("button"),t=paintCloth(d,18,14,8),s=document.createElement("span");
+  s.textContent=name;t.setAttribute("aria-hidden","true");b.append(t,s);
+  b.onclick=()=>{stopWeave();load(d,i)};$("weaves").append(b)});
+YARN.forEach(([name,col],i)=>{const b=document.createElement("button");b.title=name;b.setAttribute("aria-label",name);
+  b.style.background=`linear-gradient(${mix(col,.12)},${mix(col,0)} 55%,${mix(col,-.3)})`;b.onclick=()=>{yarn=i;panel()};$("yarns").append(b)});
+document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{
+  const [p,q]=b.dataset.k==="w"?[D.th,D.wc]:[D.tr,D.fc],up=b.dataset.d==="1",n=p.length;
+  if(up?n>=48:n<=2)return;
+  stopWeave();remember();
+  if(up){p.push(p[0]);q.push(q[0]);if(n>1){p[n]=mod(p[n-1]+(p[n-1]-p[n-2]||1),8)}}
+  else{p.pop();q.pop()}
+  current=-1;changed()});
+$("weave").onclick=()=>weaving?stopWeave():startWeave(190,false);
+$("invent").onclick=()=>{const d=invent();stopWeave();load(d,-1);if(!calm.matches)startWeave(28,true)};
+$("undo").onclick=undo;
+$("slide").onclick=()=>{stopWeave();liftGoal=liftGoal?0:1;if(calm.matches)lift=liftGoal;last=performance.now();panel();say();draw();go()};
+$("save").onclick=()=>{paintCloth(D,80,60,20).toBlob(b=>{const a=document.createElement("a"),u=URL.createObjectURL(b);
+  a.href=u;a.download="cloth.png";a.click();setTimeout(()=>URL.revokeObjectURL(u),4000)})};
+let rw=0,rh=0;
+addEventListener("resize",()=>{if(innerWidth===rw&&(innerWidth<=860||innerHeight===rh))return;rw=innerWidth;rh=innerHeight;layout();say()});
+rw=innerWidth;rh=innerHeight;
+layout();panel();say();
+if(!calm.matches)startWeave(30,true);
+</script>
+</body>
+</html>

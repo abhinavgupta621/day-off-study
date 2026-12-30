@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game of Life</title>
+<style>
+  :root { --bg: #0b0f1a; --panel: #141b2d; --accent: #5ee7df; --dead: #1b2338; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    background: radial-gradient(circle at top, #14203a, var(--bg));
+    color: #e6edf7; font-family: system-ui, sans-serif;
+  }
+  h1 { margin: 0; font-weight: 300; letter-spacing: 0.2em; font-size: 1.4rem; text-transform: uppercase; }
+  canvas {
+    border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.5), 0 0 0 1px #223; cursor: crosshair;
+    background: var(--dead); width: min(92vw, 68vh); height: auto; aspect-ratio: 1;
+  }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  button {
+    background: var(--panel); color: #e6edf7; border: 1px solid #2a3554; border-radius: 8px;
+    padding: 8px 14px; font: inherit; cursor: pointer; transition: all .15s;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.on { background: var(--accent); color: #04121a; border-color: var(--accent); }
+  label { font-size: .85rem; opacity: .8; display: flex; align-items: center; gap: 6px; }
+  input[type=range] { accent-color: var(--accent); }
+  .stats { font-size: .85rem; opacity: .6; font-variant-numeric: tabular-nums; }
+  .hint { font-size: .8rem; opacity: .45; }
+</style>
+</head>
+<body>
+<h1>Game of Life</h1>
+<canvas id="c" width="800" height="800"></canvas>
+<div class="controls">
+  <button id="play">Play</button>
+  <button id="step">Step</button>
+  <button id="random">Random</button>
+  <button id="clear">Clear</button>
+  <label>Speed <input id="speed" type="range" min="1" max="20" value="8"></label>
+  <label>Cell <input id="size" type="range" min="4" max="20" value="10"></label>
+</div>
+<div class="stats">Generation <span id="gen">0</span> · Alive <span id="alive">0</span></div>
+<div class="hint">Click or drag to draw · Space to play/pause · S to step · R random · C clear</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const playBtn = document.getElementById('play');
+const speedEl = document.getElementById('speed');
+const sizeEl = document.getElementById('size');
+const genEl = document.getElementById('gen');
+const aliveEl = document.getElementById('alive');
+
+let cell = +sizeEl.value;
+let cols, rows, grid, next, gen, running = false, last = 0, acc = 0;
+
+function init(c, r) {
+  cols = c; rows = r;
+  grid = new Uint8Array(cols * rows);
+  next = new Uint8Array(cols * rows);
+  gen = 0;
+  canvas.width = cols * cell;
+  canvas.height = rows * cell;
+  draw();
+}
+
+function resize() {
+  cols = Math.floor(canvas.width / cell);
+  rows = Math.floor(canvas.height / cell);
+  const old = grid;
+  const oc = cols, orr = rows;
+  init(cols, rows);
+}
+
+function randomize() {
+  for (let i = 0; i < grid.length; i++) grid[i] = Math.random() < 0.3 ? 1 : 0;
+  gen = 0; draw();
+}
+
+function clearAll() {
+  grid.fill(0); gen = 0; running = false; setPlaying(false); draw();
+}
+
+function step() {
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const xx = (x + dx + cols) % cols;
+          const yy = (y + dy + rows) % rows;
+          n += grid[yy * cols + xx];
+        }
+      }
+      const i = y * cols + x;
+      const alive = grid[i];
+      next[i] = (alive && (n === 2 || n === 3)) || (!alive && n === 3) ? 1 : 0;
+    }
+  }
+  [grid, next] = [next, grid];
+  gen++;
+  draw();
+}
+
+function draw() {
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--dead') || '#1b2338';
+  ctx.fillStyle = '#1b2338';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let alive = 0;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const i = y * cols + x;
+      if (!grid[i]) continue;
+      alive++;
+      const hue = 170 + ((x + y) % 40);
+      ctx.fillStyle = `hsl(${hue}, 80%, 60%)`;
+      ctx.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2);
+    }
+  }
+  genEl.textContent = gen;
+  aliveEl.textContent = alive;
+}
+
+function setPlaying(p) {
+  running = p;
+  playBtn.textContent = p ? 'Pause' : 'Play';
+  playBtn.classList.toggle('on', p);
+}
+
+function loop(t) {
+  if (running) {
+    const interval = 1000 / (+speedEl.value * 2);
+    acc += t - last;
+    if (acc >= interval) { step(); acc = 0; }
+  }
+  last = t;
+  requestAnimationFrame(loop);
+}
+
+// Drawing with mouse
+let painting = null;
+function cellAt(e) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) * (canvas.width / r.width) / cell);
+  const y = Math.floor((e.clientY - r.top) * (canvas.height / r.height) / cell);
+  return [x, y];
+}
+function paint(e) {
+  const [x, y] = cellAt(e);
+  if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+  const i = y * cols + x;
+  if (painting === null) painting = grid[i] ? 0 : 1;
+  if (grid[i] !== painting) { grid[i] = painting; draw(); }
+}
+canvas.addEventListener('mousedown', e => { paint(e); });
+canvas.addEventListener('mousemove', e => { if (e.buttons & 1) paint(e); });
+window.addEventListener('mouseup', () => painting = null);
+
+playBtn.onclick = () => setPlaying(!running);
+document.getElementById('step').onclick = () => { setPlaying(false); step(); };
+document.getElementById('random').onclick = randomize;
+document.getElementById('clear').onclick = clearAll;
+sizeEl.oninput = () => {
+  cell = +sizeEl.value;
+  init(Math.floor(800 / cell), Math.floor(800 / cell));
+};
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); setPlaying(!running); }
+  else if (e.key === 's' || e.key === 'S') { setPlaying(false); step(); }
+  else if (e.key === 'r' || e.key === 'R') randomize();
+  else if (e.key === 'c' || e.key === 'C') clearAll();
+});
+
+init(Math.floor(800 / cell), Math.floor(800 / cell));
+randomize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

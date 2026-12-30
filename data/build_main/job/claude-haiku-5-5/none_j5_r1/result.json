@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j5_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a recipe page for a simple vegetable soup that lets the reader change the number of servings.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0041,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 8514,
+  "cache_read_input_tokens": 8554,
+  "output_tokens": 5811
+ },
+ "seconds": 23.9,
+ "files": [
+  "recipe.html"
+ ],
+ "note": "Created recipe.html: a Simple Vegetable Soup recipe (base 4 servings) with a servings stepper (\u2212 / + buttons and a typed number, limited to 1\u201324). Ingredient amounts scale live, shown as fractions where practical (e.g. \u00bd tsp, \u00bc tsp), with \"cans\" pluralized. Cooking times and instructions stay the same, and a note reminds readers to use a bigger pot for large batches. The page renders cleanly in preview with no console errors."
+}

@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "time_f1_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "finished",
+ "turns": 7,
+ "usd": 0.2602,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 24702,
+  "cache_read_input_tokens": 97017,
+  "output_tokens": 17901
+ },
+ "seconds": 119.4,
+ "files": [
+  "check.html",
+  "herbarium.html"
+ ],
+ "note": "I made **Herbarium Imaginarium** (`herbarium.html`), a collection of pressed plants that don't exist.\n\nEach sheet draws itself from the roots up, then gets its tape, an accession stamp, a magnified figure and a label. The label has a Latin name, a common name and a collector's note, for example: *\"Bees visit, hover, and leave looking as though they have forgotten something.\"*\n\n- **Browsing:** use the buttons or arrow keys to move between sheets.\n- **Skipping the animation:** click the sheet to finish it at once.\n- **Saving:** \"keep a copy\" downloads the sheet as a PNG. The number after `#` in the address brings the same plant back.\n\nThere are five growth habits, and the flowers, leaves, roots and colours vary from sheet to sheet. The written notes come from a set of twelve, so those will repeat sooner than the plants do.\n\nI previewed all five habits and checked one sheet up close. I made small fixes to the stamp, the magnified figure and the dates afterwards and didn't re-inspect them visually. I didn't click-test the buttons or saving. `check.html` was my test page and now just redirects to the herbarium, so you can ignore it.\n\nMy favourite label detail is the stamp: *not to be watered*."
+}

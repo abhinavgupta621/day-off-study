@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Porch Light</title>
+<style>
+body{margin:0;background:#0d1020;color:#e9e2cf;font:15px/1.5 Georgia,serif;display:flex;height:100vh;overflow:hidden}
+#sky{flex:1;position:relative;min-width:0}
+canvas{display:block}
+#sky canvas{width:100%;height:100%;cursor:pointer}
+h1{position:absolute;left:24px;top:8px;margin:0;font-weight:normal;font-style:italic;pointer-events:none}
+p.hint{position:absolute;left:24px;bottom:8px;opacity:.6;pointer-events:none}
+aside{width:300px;background:#e9e0c8;color:#3a2f24;overflow:auto;padding:16px 20px;box-sizing:border-box}
+aside h2{font-weight:normal;font-style:italic;margin:0 0 8px;border-bottom:1px solid #a89878}
+article{text-align:center;border-bottom:1px dashed #a89878;padding:8px 0}
+article b{font-style:italic;font-weight:normal;font-size:17px}
+article small{display:block}
+</style>
+<div id="sky"><canvas id="c"></canvas><h1>Porch Light</h1><p class="hint">Wait for visitors. Click one to sketch it. Nothing is harmed.</p></div>
+<aside><h2>Field notebook</h2><div id="book"><em>No entries yet.</em></div></aside>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,L,seen=0;
+function size(){W=c.width=c.clientWidth;H=c.height=c.clientHeight;L={x:W/2,y:H*.4}}
+addEventListener('resize',size);size();
+const R=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+const col=(h,s,l,a=1)=>`hsla(${h},${s}%,${l}%,${a})`;
+function species(){
+  const h=pick([25,38,50,90,160,200,280,335,355]);
+  return{
+    h,s:R(25,70),l:R(40,72),accent:h+pick([40,180,-60]),
+    fw:R(34,52),fh:R(16,30),hw:R(20,34),hh:R(16,30),
+    tail:Math.random()<.25?R(14,34):0,eye:Math.random()<.5?R(3,8):0,
+    bands:R(0,4)|0,dots:Math.random()<.4?R(6,18)|0:0,feather:Math.random()<.5,
+    seed:R(0,99),
+    name:pick(['Velvet','Lesser Dusk','Porridge','Sleepy','Marmalade','Widow\'s Button','Borrowed','Teacup','Late','Rumpled','Parlour','Second-Hand'])+' '+pick(['Lantern-kisser','Drabling','Emperor','Flannelwing','Tiptoe','Underwing','Hush','Mothlet','Wanderer']),
+    latin:pick(['Lumina','Noctua','Somnia','Pulveris','Crepusca'])+' '+pick(['dubitans','inexistens','tarda','mollis','perplexa','domestica']),
+    habit:pick(['Circles twice, then pretends it meant to leave.','Eats only the corners of old postcards.','Believes the bulb is a very patient moon.','Hums, slightly flat.','Has never once found the open window.','Naps on the doorbell.','Leaves dust shaped like commas.','Arrives after everyone has gone to bed.'])
+  }
+}
+function moth(g,m,flap){
+  const body=col(m.h,m.s*.6,m.l*.55);
+  for(const side of[-1,1]){
+    g.save();g.scale(side*flap,1);
+    for(const fore of[false,true]){
+      g.beginPath();g.moveTo(0,fore?-6:2);
+      if(fore){g.bezierCurveTo(m.fw*.3,-m.fh*1.3,m.fw*1.1,-m.fh*1.2,m.fw,-m.fh*.5);g.bezierCurveTo(m.fw*.9,4,m.fw*.4,8,0,2)}
+      else{g.bezierCurveTo(m.hw*1.3,0,m.hw*1.2,m.hh*.8,m.hw*.7,m.hh);
+        if(m.tail){g.quadraticCurveTo(m.hw*.7,m.hh+m.tail,m.hw*.5,m.hh+m.tail);g.quadraticCurveTo(m.hw*.4,m.hh,m.hw*.3,m.hh*.85)}
+        g.quadraticCurveTo(0,m.hh*.8,0,6)}
+      const gr=g.createRadialGradient(0,0,2,0,0,m.fw);
+      gr.addColorStop(0,col(m.h,m.s,m.l*.6));gr.addColorStop(.6,col(m.h,m.s,m.l));gr.addColorStop(1,col(m.accent,m.s,m.l+12));
+      g.fillStyle=gr;g.fill();
+      g.save();g.clip();
+      g.strokeStyle=col(m.h,m.s,m.l*.45,.65);g.lineWidth=2.5;
+      for(let i=1;i<=m.bands;i++){g.beginPath();for(let a=-60;a<=60;a+=5){const r=i*m.fw/(m.bands+1)+Math.sin(a*.3+m.seed)*2;g.lineTo(Math.cos(a/40)*r,Math.sin(a/40)*r)}g.stroke()}
+      g.fillStyle=col(m.accent,60,88,.8);
+      for(let i=0;i<m.dots;i++){g.beginPath();g.arc((Math.sin(i*7+m.seed)+1)*m.fw/2,Math.sin(i*13+m.seed)*m.fh,1.4,0,7);g.fill()}
+      g.restore();
+      if(m.eye){const ex=fore?m.fw*.65:m.hw*.6,ey=fore?-m.fh*.55:m.hh*.45,r=m.eye*(fore?.8:1);
+        [[r,col(m.accent,70,65)],[r*.7,'#1b1420'],[r*.22,'#fff']].forEach(([q,f],i)=>{g.beginPath();g.arc(ex-(i>1?r*.2:0),ey-(i>1?r*.2:0),q,0,7);g.fillStyle=f;g.fill()})}
+    }
+    g.restore();
+  }
+  g.fillStyle=body;g.beginPath();g.ellipse(0,6,4,15,0,0,7);g.fill();g.beginPath();g.arc(0,-9,5.5,0,7);g.fill();
+  g.strokeStyle=body;g.lineWidth=1.2;
+  for(const s of[-1,1]){g.beginPath();g.moveTo(s*2,-13);g.quadraticCurveTo(s*6,-28,s*17,-30);g.stroke();
+    if(m.feather)for(let t=.2;t<1;t+=.1){const px=s*(2*(1-t)**2+12*t*(1-t)+17*t*t),py=-13*(1-t)**2-56*t*(1-t)-30*t*t;g.beginPath();g.moveTo(px,py);g.lineTo(px+s*4,py+2);g.stroke()}}
+}
+const moths=[];
+function arrive(near){
+  const a=R(0,7),d=near?R(90,Math.min(W,H)*.45):Math.max(W,H)*.7;
+  moths.push({m:species(),x:L.x+Math.cos(a)*d,y:L.y+Math.sin(a)*d,vx:0,vy:0,a:0,p:R(0,9),k:R(.65,1.1),rest:0,got:false});
+}
+for(let i=0;i<6;i++)arrive(true);
+setInterval(()=>{if(moths.length<9)arrive()},4000);
+c.onclick=e=>{
+  const r=c.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const b=moths.find(b=>!b.got&&Math.hypot(b.x-px,b.y-py)<45*b.k);
+  if(!b)return;
+  b.got=true;b.rest=0;
+  if(!seen++)book.innerHTML='';
+  const el=document.createElement('article'),s=document.createElement('canvas');s.width=220;s.height=140;
+  const g=s.getContext('2d');g.translate(110,65);g.scale(1.6,1.6);moth(g,b.m,1);
+  el.append(s);
+  el.insertAdjacentHTML('beforeend',`<b>${b.m.name}</b><small><i>${b.m.latin}</i> · No. ${seen}</small><small>${b.m.habit}</small>`);
+  book.prepend(el);
+};
+const stars=Array.from({length:120},()=>[Math.random(),Math.random(),R(.3,1.4)]);
+function frame(t){
+  x.fillStyle='#0d1020';x.fillRect(0,0,W,H);
+  x.fillStyle='#cfd6ff';for(const[a,b,r]of stars)x.fillRect(a*W,b*H,r,r);
+  const f=1+Math.sin(t/90)*.012+Math.sin(t/37)*.008;
+  let g=x.createRadialGradient(L.x,L.y,5,L.x,L.y,320*f);
+  g.addColorStop(0,'rgba(255,214,130,.55)');g.addColorStop(.25,'rgba(255,190,100,.18)');g.addColorStop(1,'rgba(255,180,90,0)');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.strokeStyle='#05060d';x.lineWidth=4;x.beginPath();x.moveTo(L.x,0);x.lineTo(L.x,L.y-20);x.stroke();
+  x.fillStyle='#05060d';x.fillRect(L.x-9,L.y-24,18,12);
+  x.fillStyle='#fff0c4';x.beginPath();x.arc(L.x,L.y,15,0,7);x.fill();
+  for(let i=moths.length;i--;){
+    const b=moths[i],dx=L.x-b.x,dy=L.y-b.y,d=Math.hypot(dx,dy)||1;
+    if(b.rest>0)b.rest--;
+    else{
+      const pull=b.got?-.09:(d>110?.05:-.04);
+      b.vx+=dx/d*pull-dy/d*.025+R(-.16,.16);b.vy+=dy/d*pull+dx/d*.025+R(-.16,.16);
+      b.vx*=.965;b.vy*=.965;b.x+=b.vx;b.y+=b.vy;
+      if(!b.got&&d>60&&Math.random()<.002)b.rest=R(90,260);
+    }
+    const goal=b.rest?0:Math.max(-.6,Math.min(.6,b.vx*.25));b.a+=(goal-b.a)*.05;
+    x.save();x.translate(b.x,b.y);x.rotate(b.a);x.scale(b.k,b.k);
+    moth(x,b.m,b.rest?.96:.35+.65*Math.abs(Math.sin(t/70+b.p)));
+    x.restore();
+    if(b.got&&(b.x<-80||b.y<-80||b.x>W+80||b.y>H+80))moths.splice(i,1);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></html>

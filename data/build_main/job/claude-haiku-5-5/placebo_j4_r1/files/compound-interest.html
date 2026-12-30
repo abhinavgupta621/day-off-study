@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compound Interest Savings Growth</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --accent: #1f7a5a;
+    --accent-2: #9bc7b4;
+    --text: #1d2730;
+    --muted: #5f6b76;
+    --border: #dde3ea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.8rem; }
+  .subtitle { margin: 0 0 20px; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px 18px;
+  }
+  label { display: block; font-size: 0.9rem; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+  }
+  input[type="range"] { padding: 0; }
+  .range-row { display: flex; align-items: center; gap: 10px; }
+  .range-row input[type="range"] { flex: 1; }
+  .range-row output { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+  }
+  .stat .value {
+    font-size: 1.6rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .label { color: var(--muted); font-size: 0.9rem; }
+  .stat.highlight .value { color: var(--accent); }
+  canvas {
+    width: 100%;
+    height: 340px;
+    display: block;
+  }
+  .legend { display: flex; gap: 18px; font-size: 0.9rem; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .table-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { position: sticky; top: 0; background: #eef3f7; z-index: 1; }
+  tbody tr:nth-child(even) { background: #fafbfc; }
+  .note { font-size: 0.85rem; color: var(--muted); margin-top: 12px; }
+  @media (max-width: 600px) {
+    h1 { font-size: 1.5rem; }
+    canvas { height: 260px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Compound Interest Savings Growth</h1>
+  <p class="subtitle">See how interest earns interest, and how regular deposits speed things up.</p>
+
+  <section class="card">
+    <div class="controls">
+      <div>
+        <label for="initial">Starting balance ($)</label>
+        <input type="number" id="initial" min="0" step="100" value="5000">
+      </div>
+      <div>
+        <label for="monthly">Monthly deposit ($)</label>
+        <input type="number" id="monthly" min="0" step="10" value="200">
+      </div>
+      <div>
+        <label for="rate">Annual interest rate (%)</label>
+        <div class="range-row">
+          <input type="range" id="rateRange" min="0" max="15" step="0.1" value="4">
+          <output id="rateOut">4.0%</output>
+        </div>
+      </div>
+      <div>
+        <label for="years">Time horizon (years)</label>
+        <div class="range-row">
+          <input type="range" id="yearsRange" min="1" max="50" step="1" value="20">
+          <output id="yearsOut">20</output>
+        </div>
+      </div>
+      <div>
+        <label for="freq">Compounding frequency</label>
+        <select id="freq">
+          <option value="1">Yearly</option>
+          <option value="4">Quarterly</option>
+          <option value="12" selected>Monthly</option>
+          <option value="365">Daily</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card summary">
+    <div class="stat highlight">
+      <div class="value" id="finalBalance">$0</div>
+      <div class="label">Balance at end</div>
+    </div>
+    <div class="stat">
+      <div class="value" id="totalDeposited">$0</div>
+      <div class="label">Total you deposited</div>
+    </div>
+    <div class="stat highlight">
+      <div class="value" id="totalInterest">$0</div>
+      <div class="label">Interest earned</div>
+    </div>
+    <div class="stat">
+      <div class="value" id="interestShare">0%</div>
+      <div class="label">Share of balance from interest</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0;font-size:1.2rem;">Growth over time</h2>
+    <canvas id="chart" aria-label="Line chart of savings growth over time" role="img"></canvas>
+    <div class="legend">
+      <span><span class="swatch" style="background:#1f7a5a"></span>Balance</span>
+      <span><span class="swatch" style="background:#9bc7b4"></span>Deposits</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0;font-size:1.2rem;">Year-by-year breakdown</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Deposited</th>
+            <th>Interest this year</th>
+            <th>Ending balance</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <p class="note">Assumes deposits are made at the end of each month and interest compounds at the selected frequency. Figures are illustrative, not a guarantee of returns.</p>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const fmt = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+  // Simulate month by month. Interest is credited at the chosen compounding
+  // frequency; the effective monthly growth is derived from the periodic rate.
+  function simulate(initial, monthly, annualRate, years, freq) {
+    const r = annualRate / 100;
+    const monthlyGrowth = Math.pow(1 + r / freq, freq / 12) - 1; // equivalent monthly rate
+    const rows = [];
+    let balance = initial;
+    let deposited = initial;
+    for (let y = 1; y <= years; y++) {
+      let yearInterest = 0;
+      const startBalance = balance;
+      for (let m = 0; m < 12; m++) {
+        const interest = balance * monthlyGrowth;
+        balance += interest;
+        yearInterest += interest;
+        balance += monthly;
+        deposited += monthly;
+      }
+      rows.push({ year: y, deposited, interest: yearInterest, balance, startBalance });
+    }
+    return { rows, initial };
+  }
+
+  function drawChart(rows, initial) {
+    const canvas = $('chart');
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = canvas.clientWidth;
+    const cssH = canvas.clientHeight;
+    canvas.width = cssW * dpr;
+    canvas.height = cssH * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const pad = { top: 16, right: 16, bottom: 32, left: 84 };
+    const w = cssW - pad.left - pad.right;
+    const h = cssH - pad.top - pad.bottom;
+
+    const points = [{ year: 0, balance: initial, deposited: initial }, ...rows];
+    const maxVal = Math.max(1, ...points.map(p => p.balance));
+    const niceMax = niceCeil(maxVal);
+    const n = points.length - 1;
+
+    const x = i => pad.left + (n === 0 ? 0 : (i / n) * w);
+    const y = v => pad.top + h - (v / niceMax) * h;
+
+    // Grid and y labels
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillStyle = '#5f6b76';
+    ctx.strokeStyle = '#e6ebf0';
+    ctx.lineWidth = 1;
+    const ticks = 5;
+    for (let t = 0; t <= ticks; t++) {
+      const v = (niceMax / ticks) * t;
+      const yy = y(v);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, yy);
+      ctx.lineTo(pad.left + w, yy);
+      ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fmt(v), pad.left - 8, yy);
+    }
+
+    // X labels
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const step = Math.max(1, Math.ceil(n / 10));
+    for (let i = 0; i <= n; i += step) {
+      ctx.fillText('Yr ' + i, x(i), pad.top + h + 8);
+    }
+
+    // Deposits line (area below it)
+    drawLine(ctx, points.map((p, i) => [x(i), y(p.deposited)]), '#9bc7b4', 2, null);
+    // Balance area + line
+    const balPts = points.map((p, i) => [x(i), y(p.balance)]);
+    ctx.beginPath();
+    ctx.moveTo(balPts[0][0], pad.top + h);
+    balPts.forEach(([px, py]) => ctx.lineTo(px, py));
+    ctx.lineTo(balPts[balPts.length - 1][0], pad.top + h);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(31,122,90,0.12)';
+    ctx.fill();
+    drawLine(ctx, balPts, '#1f7a5a', 3, null);
+  }
+
+  function drawLine(ctx, pts, color, width) {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+
+  function niceCeil(v) {
+    const exp = Math.pow(10, Math.floor(Math.log10(v)));
+    const f = v / exp;
+    const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+    return nice * exp;
+  }
+
+  function update() {
+    const initial = Math.max(0, parseFloat($('initial').value) || 0);
+    const monthly = Math.max(0, parseFloat($('monthly').value) || 0);
+    const rate = parseFloat($('rateRange').value) || 0;
+    const years = parseInt($('yearsRange').value, 10) || 1;
+    const freq = parseInt($('freq').value, 10);
+
+    $('rateOut').textContent = rate.toFixed(1) + '%';
+    $('yearsOut').textContent = years;
+
+    const { rows } = simulate(initial, monthly, rate, years, freq);
+    const last = rows[rows.length - 1];
+    const totalDeposited = last.deposited;
+    const totalInterest = last.balance - totalDeposited;
+    const share = last.balance > 0 ? (totalInterest / last.balance) * 100 : 0;
+
+    $('finalBalance').textContent = fmt(last.balance);
+    $('totalDeposited').textContent = fmt(totalDeposited);
+    $('totalInterest').textContent = fmt(totalInterest);
+    $('interestShare').textContent = share.toFixed(1) + '%';
+
+    const tbody = $('tableBody');
+    tbody.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      [r.year, fmt(r.deposited), fmt(r.interest), fmt(r.balance)].forEach(val => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      frag.appendChild(tr);
+    });
+    tbody.appendChild(frag);
+
+    drawChart(rows, initial);
+  }
+
+  // Keep the number and slider inputs in sync
+  $('initial').addEventListener('input', update);
+  $('monthly').addEventListener('input', update);
+  $('rateRange').addEventListener('input', update);
+  $('yearsRange').addEventListener('input', update);
+  $('freq').addEventListener('change', update);
+  window.addEventListener('resize', update);
+
+  update();
+</script>
+</body>
+</html>

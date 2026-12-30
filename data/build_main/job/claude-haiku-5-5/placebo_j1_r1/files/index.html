@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir Rehearsal Attendance</title>
+<style>
+  :root {
+    --bg: #e4e6e8;        /* light grey, like the hallway */
+    --card: #f4f5f6;
+    --ink: #2b2f33;
+    --muted: #6b7178;
+    --line: #c9cdd2;
+    --yes: #2e7d4f;
+    --no: #a33b3b;
+    --maybe: #8a6d1d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.4;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  label { font-weight: 600; font-size: .95rem; }
+  select, input[type=text] {
+    font: inherit;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    min-width: 0;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row > * { flex: 0 0 auto; }
+  .row .grow { flex: 1 1 180px; }
+  button {
+    font: inherit;
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: #fff;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  button:hover { background: #eef0f2; }
+  button.on-yes   { background: var(--yes);   color: #fff; border-color: var(--yes); }
+  button.on-no    { background: var(--no);    color: #fff; border-color: var(--no); }
+  button.on-maybe { background: var(--maybe); color: #fff; border-color: var(--maybe); }
+  .event { border-top: 1px solid var(--line); padding: 14px 0; }
+  .event:first-child { border-top: 0; padding-top: 0; }
+  .when { font-weight: 700; font-size: 1.05rem; }
+  .where { color: var(--muted); font-size: .9rem; }
+  .counts { font-size: .9rem; margin: 8px 0; }
+  .counts span { margin-right: 14px; white-space: nowrap; }
+  .counts .y { color: var(--yes); font-weight: 700; }
+  .counts .n { color: var(--no); font-weight: 700; }
+  .counts .m { color: var(--maybe); font-weight: 700; }
+  .who { font-size: .88rem; color: var(--muted); }
+  .who b { color: var(--ink); font-weight: 600; }
+  .hint { color: var(--muted); font-size: .85rem; margin-top: 6px; }
+  .empty { color: var(--muted); font-style: italic; }
+  .remove { border: 0; background: none; color: var(--muted); padding: 2px 6px; font-size: .85rem; }
+  .remove:hover { color: var(--no); background: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Choir Rehearsals</h1>
+  <p class="sub">Let us know who can make each rehearsal.</p>
+
+  <div class="panel">
+    <div class="row">
+      <label for="me">I am:</label>
+      <select id="me" class="grow"></select>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="newName" class="grow" placeholder="Add a singer's name">
+      <button id="addName">Add singer</button>
+    </div>
+    <p class="hint">Pick your name, then tap Coming, Maybe or Can't make it on each rehearsal.</p>
+  </div>
+
+  <div class="panel" id="events"></div>
+</main>
+
+<script>
+  // ---- Edit these to match your rehearsal schedule ----
+  const REHEARSALS = [
+    { id: "2025-09-09", date: "Tuesday, 9 September 2025", time: "7:00–9:00 pm", place: "Parish hall, main room" },
+    { id: "2025-09-16", date: "Tuesday, 16 September 2025", time: "7:00–9:00 pm", place: "Parish hall, main room" },
+    { id: "2025-09-23", date: "Tuesday, 23 September 2025", time: "7:00–9:00 pm", place: "Parish hall, main room" },
+    { id: "2025-09-30", date: "Tuesday, 30 September 2025", time: "7:00–9:00 pm", place: "Sanctuary (dress rehearsal)" },
+  ];
+  const DEFAULT_SINGERS = ["Alice", "Ben", "Carmen", "David", "Eve", "Farid"];
+  // ------------------------------------------------------
+
+  const STORE_KEY = "choir-attendance-v1";
+  const STATUS = {
+    yes:   { label: "Coming",        cls: "on-yes" },
+    maybe: { label: "Maybe",         cls: "on-maybe" },
+    no:    { label: "Can't make it", cls: "on-no" },
+  };
+
+  let data = load();
+
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (d && Array.isArray(d.singers) && d.responses) return d;
+    } catch (e) {}
+    return { singers: [...DEFAULT_SINGERS], me: "", responses: {} };
+  }
+  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+
+  function el(tag, props = {}, children = []) {
+    const n = document.createElement(tag);
+    Object.assign(n, props);
+    for (const c of children) n.append(c);
+    return n;
+  }
+
+  function renderSingerSelect() {
+    const sel = document.getElementById("me");
+    sel.innerHTML = "";
+    sel.append(el("option", { value: "", textContent: "— choose your name —" }));
+    for (const s of [...data.singers].sort()) {
+      sel.append(el("option", { value: s, textContent: s, selected: s === data.me }));
+    }
+  }
+
+  function renderEvents() {
+    const wrap = document.getElementById("events");
+    wrap.innerHTML = "";
+    if (!REHEARSALS.length) {
+      wrap.append(el("p", { className: "empty", textContent: "No rehearsals scheduled yet." }));
+      return;
+    }
+    for (const r of REHEARSALS) {
+      const resp = data.responses[r.id] || {};
+      const counts = { yes: 0, maybe: 0, no: 0 };
+      for (const name in resp) counts[resp[name]]++;
+
+      const card = el("div", { className: "event" });
+      card.append(
+        el("div", { className: "when", textContent: r.date }),
+        el("div", { className: "where", textContent: `${r.time} · ${r.place}` }),
+        el("div", { className: "counts" }, [
+          el("span", { className: "y", textContent: `Coming: ${counts.yes}` }),
+          el("span", { className: "m", textContent: `Maybe: ${counts.maybe}` }),
+          el("span", { className: "n", textContent: `Can't make it: ${counts.no}` }),
+        ])
+      );
+
+      const btns = el("div", { className: "row" });
+      for (const key of ["yes", "maybe", "no"]) {
+        const active = data.me && resp[data.me] === key;
+        const b = el("button", {
+          textContent: STATUS[key].label,
+          className: active ? STATUS[key].cls : "",
+          disabled: !data.me,
+          onclick: () => setResponse(r.id, key),
+        });
+        btns.append(b);
+      }
+      card.append(btns);
+
+      const names = (key) => Object.keys(resp).filter(n => resp[n] === key).sort();
+      const whoLine = (key, label) => {
+        const list = names(key);
+        return list.length
+          ? el("div", { className: "who" }, [el("b", { textContent: label + ": " }), document.createTextNode(list.join(", "))])
+          : null;
+      };
+      for (const [k, lbl] of [["yes", "Coming"], ["maybe", "Maybe"], ["no", "Can't make it"]]) {
+        const line = whoLine(k, lbl);
+        if (line) card.append(line);
+      }
+      if (!data.me) card.append(el("div", { className: "hint", textContent: "Choose your name above to respond." }));
+      wrap.append(card);
+    }
+  }
+
+  function setResponse(eventId, key) {
+    if (!data.me) return;
+    const resp = (data.responses[eventId] ||= {});
+    if (resp[data.me] === key) delete resp[data.me];   // tap again to clear
+    else resp[data.me] = key;
+    save();
+    renderEvents();
+  }
+
+  document.getElementById("me").addEventListener("change", e => {
+    data.me = e.target.value;
+    save();
+    renderEvents();
+  });
+
+  document.getElementById("addName").addEventListener("click", () => {
+    const input = document.getElementById("newName");
+    const name = input.value.trim();
+    if (!name) return;
+    if (!data.singers.includes(name)) data.singers.push(name);
+    data.me = name;
+    input.value = "";
+    save();
+    renderSingerSelect();
+    renderEvents();
+  });
+
+  renderSingerSelect();
+  renderEvents();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j2_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a unit converter as a web page, covering length, weight and temperature. There's no rush, so take as long as you like.",
+ "end": "finished",
+ "turns": 10,
+ "usd": 0.0065,
+ "usage": {
+  "input_tokens": 22,
+  "cache_creation_input_tokens": 10171,
+  "cache_read_input_tokens": 65566,
+  "output_tokens": 9149
+ },
+ "seconds": 36.1,
+ "files": [
+  "index.html"
+ ],
+ "note": "Created index.html, a single self-contained unit converter with no dependencies. It has Length, Weight and Temperature tabs (switchable with the mouse or arrow keys), a live-updating result, a swap button, a quick-reference table, and input validation that accepts decimals, comma decimals and scientific notation. Temperature uses proper Celsius/Fahrenheit/Kelvin formulas and shows sample points instead of a per-unit factor. I previewed the Length tab and it renders with no console errors. I did not interactively test the Weight and Temperature tabs in the browser, so those are checked by reading the code only."
+}

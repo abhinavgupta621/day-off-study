@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#efe5cf">
+<canvas id="c" width="1280" height="800"></canvas>
+<iframe id="f" src="moths.html" style="width:0;height:0;border:0"></iframe>
+<script>
+document.getElementById("f").onload=e=>{
+  const w=e.target.contentWindow, g=document.getElementById("c").getContext("2d");
+  w.eval(`window.__draw=(g)=>{ let seed=1, shown=0; const seen={};
+    while(shown<12){ const s=makeSpecies(seed); const want = shown<6 ? s.tail : !s.tail;
+      if(want && !seen[s.pal.n+s.tail]){ seen[s.pal.n+s.tail]=1;
+        g.save(); g.translate(160+(shown%4)*320,120+Math.floor(shown/4)*265); g.scale(.45,.45); drawMoth(g,renderLayers(s),1); g.restore();
+        g.fillStyle="#222"; g.fillText(seed+" "+s.common,100+(shown%4)*320,255+Math.floor(shown/4)*265); shown++; }
+      seed++; if(seed>5000) break; } }`);
+  w.__draw(g);
+};
+</script>

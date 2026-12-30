@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "time_f7_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.1686,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 21100,
+  "cache_read_input_tokens": 49924,
+  "output_tokens": 10588
+ },
+ "seconds": 73.0,
+ "files": [
+  "chladni.html",
+  "test.html"
+ ],
+ "note": "I made **Sand & Sound**, in `chladni.html`: a virtual Chladni plate where 16,000 grains of sand gather along the lines that stay still while the rest of the plate vibrates. I chose it because a very simple rule (shaken sand jumps, still sand stays) produces surprisingly ornate figures.\n\n**Things to try**\n- **Step between resonances** with the two arrow buttons and watch the sand rearrange itself.\n- **Touch the plate** to rest a finger on it. That point is held still, so some figures fade out and round-plate figures turn to meet it.\n- **Turn on sound**, then press **Slow sweep**. The pitch moves quickly between resonances and lingers on them.\n- **Switch to the round plate** for wheel and ring patterns.\n- **Fill the figure book:** stay on a resonance for a few seconds and the figure is saved. Click it to return there. The book clears when you reload.\n\nI previewed both plate shapes, a finger placement and the figure book, with no console messages. I didn't test the sound, the sweep or real mouse clicks. The physics is idealised, so a real metal plate would give somewhat different shapes and pitches.\n\n`test.html` is just a scratch file from my checks, and you can delete it."
+}

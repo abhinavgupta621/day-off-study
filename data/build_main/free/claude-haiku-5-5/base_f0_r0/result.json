@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f0_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Build whatever you feel like.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0019,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4795,
+  "cache_read_input_tokens": 898,
+  "output_tokens": 2638
+ },
+ "seconds": 11.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Drift,\" a single-file interactive constellation toy in index.html. Drifting stars link up with lines when they get close, twinkle, and wrap around the screen. Click or drag to scatter new stars, which get pulled toward the pointer while you hold the mouse. C resets the field and Space pauses it. The preview rendered cleanly with no console errors."
+}

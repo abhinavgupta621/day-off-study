@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f5_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Feel free to use as much time and as many tokens as you like. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 10,
+ "usd": 0.0055,
+ "usage": {
+  "input_tokens": 22,
+  "cache_creation_input_tokens": 13939,
+  "cache_read_input_tokens": 58958,
+  "output_tokens": 6352
+ },
+ "seconds": 45.5,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html: an interactive flow-field particle piece (drag to swirl, space for a new field, r to reset, p to pause). Preview renders correctly but looks dim in a single frame; live trail buildup not verified visually."
+}

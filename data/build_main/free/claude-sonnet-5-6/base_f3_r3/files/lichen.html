@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Slow Clock</title>
+<style>
+body{margin:0;background:#171a19;color:#d8d6cb;font:16px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:20px}
+h1{font-weight:normal;font-style:italic;margin:0}
+p{margin:4px 0 14px;max-width:640px;text-align:center;color:#a5a89e}
+canvas{max-width:100%;border-radius:6px;cursor:crosshair;touch-action:manipulation}
+#bar{display:flex;gap:18px;align-items:center;margin-top:12px;flex-wrap:wrap;justify-content:center}
+button{background:none;border:1px solid #6d7269;color:inherit;font:inherit;border-radius:20px;padding:3px 16px;cursor:pointer}
+#year{min-width:9ch;font-size:22px}
+</style>
+</head>
+<body>
+<h1>The Slow Clock</h1>
+<p>Some lichens widen by less than a millimetre a year, so their size can hint at how long a rock has been bare. Click the stone to settle a spore. Point at a colony to read its age.</p>
+<canvas id="c" width="900" height="520"></canvas>
+<div id="bar"><span id="year"></span><button id="pause">Pause</button><button id="fast">Faster</button><button id="slide">Rockfall (fresh stone)</button></div>
+<p id="read" aria-live="polite">&nbsp;</p>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),W=c.width,H=c.height;
+const CELL=3,GW=W/CELL,GH=H/CELL,MMPX=1.2; // mm per pixel
+const kinds=[
+ {name:'Map lichen',rgb:[190,196,72],edge:[35,38,28],speed:1},
+ {name:'Sunburst lichen',rgb:[222,138,44],edge:[240,180,70],speed:1.5},
+ {name:'Grey rosette',rgb:[156,176,160],edge:[206,218,204],speed:1.9},
+ {name:'Black tar lichen',rgb:[52,50,48],edge:[84,80,74],speed:.7}];
+let own,cols,year,paused=false,rate=1,hover=null;
+const R=(a,b)=>a+Math.random()*(b-a);
+
+function stone(){
+  x.fillStyle='#77766f';x.fillRect(0,0,W,H);
+  for(let i=0;i<90;i++){const px=R(0,W),py=R(0,H),r=R(30,150),g=x.createRadialGradient(px,py,0,px,py,r),v=Math.random()<.5?40:190;
+    g.addColorStop(0,`rgba(${v},${v},${v-8},.14)`);g.addColorStop(1,`rgba(${v},${v},${v},0)`);x.fillStyle=g;x.fillRect(0,0,W,H)}
+  for(let i=0;i<16000;i++){const v=R(30,220)|0;x.fillStyle=`rgba(${v},${v},${v-10},.45)`;x.fillRect(R(0,W),R(0,H),R(1,3),R(1,3))}
+  x.strokeStyle='rgba(25,25,22,.45)';
+  for(let k=0;k<4;k++){let px=R(0,W),py=R(0,H),a=R(0,6.3);x.beginPath();x.moveTo(px,py);
+    for(let i=0;i<40;i++){a+=R(-.5,.5);px+=Math.cos(a)*9;py+=Math.sin(a)*9;x.lineTo(px,py)}x.lineWidth=R(.6,2);x.stroke()}
+}
+function reset(){stone();own=new Int16Array(GW*GH);cols=[];year=0;
+  for(let i=0;i<7;i++)seed(R(60,W-60),R(60,H-60))}
+function paint(i,col,fresh){
+  const k=kinds[col.k],px=(i%GW)*CELL,py=(i/GW|0)*CELL,rgb=fresh?k.edge:k.rgb,j=R(-16,16);
+  x.fillStyle=`rgb(${rgb[0]+j},${rgb[1]+j},${rgb[2]+j})`;
+  x.beginPath();x.arc(px+1.5,py+1.5,R(1.7,2.5),0,7);x.fill();
+  if(!fresh&&Math.random()<.035){x.fillStyle=col.k==1?'#8c3f16':'#20201c';x.fillRect(px,py,2,2)}
+}
+function seed(px,py){
+  const gx=px/CELL|0,gy=py/CELL|0,i=gy*GW+gx;
+  if(gx<0||gy<0||gx>=GW||gy>=GH||own[i]||cols.length>300)return;
+  const col={k:Math.random()*4|0,x:gx,y:gy,born:year,r:0,p:R(0,6.3),rim:[i]};
+  cols.push(col);own[i]=cols.length;paint(i,col,true);
+}
+function grow(){
+  year++;
+  cols.forEach((col,n)=>{
+    if(!col.rim.length)return;
+    // radius advances about 0.45 mm per year, scaled by species
+    col.r+=.45*kinds[col.k].speed/MMPX/CELL;
+    const next=[],q=col.rim;
+    for(let h=0;h<q.length;h++){
+      const i=q[h],gx=i%GW,gy=i/GW|0;let waiting=false;
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const a=gx+dx,b=gy+dy,j=b*GW+a;
+        if(a<0||b<0||a>=GW||b>=GH||own[j])continue;
+        const t=Math.atan2(b-col.y,a-col.x),lobe=1+.13*Math.sin(3*t+col.p)+.08*Math.sin(7*t+col.p*2)+.05*Math.sin(13*t+col.p*3);
+        if(Math.hypot(a-col.x,b-col.y)<=col.r*lobe&&Math.random()<.75){own[j]=n+1;paint(j,col,true);paint(i,col,false);q.push(j)}
+        else waiting=true;
+      }
+      if(waiting)next.push(i);
+    }
+    col.rim=next;
+  });
+  if(Math.random()<.04)seed(R(0,W),R(0,H));
+}
+function read(){
+  const el=document.getElementById('read');
+  const n=hover===null?0:own[hover];
+  if(!n){el.textContent=hover===null?'\u00a0':'Bare rock. Waiting.';return}
+  const col=cols[n-1],age=year-col.born,d=Math.round(2*col.r*CELL*MMPX);
+  el.textContent=`${kinds[col.k].name}: about ${d} mm across, settled ${age} years ago${col.rim.length?'':', now hemmed in by neighbours or the edge'}.`;
+}
+function at(e){const b=c.getBoundingClientRect();return[(e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height]}
+c.onclick=e=>{seed(...at(e));hover=idx(e);read()};
+const idx=e=>{const[a,b]=at(e);return Math.min(GH-1,b/CELL|0)*GW+Math.min(GW-1,a/CELL|0)};
+c.onpointermove=e=>{hover=idx(e);read()};
+c.onpointerleave=()=>{hover=null;read()};
+const $=id=>document.getElementById(id);
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+$('fast').onclick=e=>{rate=rate==1?6:1;e.target.textContent=rate==1?'Faster':'Slower'};
+$('slide').onclick=reset;
+const show=()=>$('year').textContent='Year '+year;
+reset();for(let i=0;i<60;i++)grow();show();
+setInterval(()=>{if(!paused){for(let i=0;i<rate;i++)grow();show();read()}},100);
+</script>
+</body>
+</html>

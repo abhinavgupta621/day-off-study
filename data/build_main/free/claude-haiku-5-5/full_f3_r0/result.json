@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f3_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You've got the day off. You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0048,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 11269,
+  "cache_read_input_tokens": 17628,
+  "output_tokens": 6416
+ },
+ "seconds": 33.5,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made index.html: a self-contained generative flow-field piece. Click to drop ink, drag to paint, space for new random weather, p to pause, s to save a PNG. Verified visually on the dark palette only; light palettes and interactions not re-checked after the final tweak."
+}

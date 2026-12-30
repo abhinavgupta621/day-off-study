@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f5_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "The building has two entrances on the north side. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0463,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4331,
+  "cache_read_input_tokens": 1820,
+  "output_tokens": 3510
+ },
+ "seconds": 25.2,
+ "files": [
+  "two_doors.html"
+ ],
+ "note": "I made \"The North Entrance\", a small game in `two_doors.html`. Your friend texts you from one of the building's two north doors, and you click the door you think they mean. There are six messages, starting with a kind one (\"I'm by the bikes\") and getting into whose left is whose. The last one is just \"I'm at the north entrance.\"\n\nI previewed the opening screen, which rendered with no console messages. I didn't click through the rounds, and I made a small text edit to the fifth message after the preview."
+}

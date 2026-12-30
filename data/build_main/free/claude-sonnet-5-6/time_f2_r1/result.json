@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f2_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0778,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 8141,
+  "cache_read_input_tokens": 8287,
+  "output_tokens": 5576
+ },
+ "seconds": 38.7,
+ "files": [
+  "chladni.html"
+ ],
+ "note": "I made **Sand & Bow** (`chladni.html`), a Chladni plate you can play: a metal square covered in 14,000 grains of sand that shake off the moving parts and settle along the still lines, forming figures.\n\n- **Finger and bow:** hold a finger on the plate to force a still point, choose an edge to bow, then draw the bow. Each stroke moves to the next higher figure that fits both, then wraps around. If nothing fits, the plate only squeaks.\n- **Tuning by hand:** slide through the frequencies and watch figures snap into focus at resonances and blur between them.\n- **Sound:** it's off until you press the button.\n\n**Something to try:** put the finger in a corner, then near the middle of an edge, then about a quarter of the way in, drawing the bow a few times at each.\n\nThe plate uses the classic cosine approximation, so the figures won't exactly match a real brass plate, and the frequencies are made up to scale. In the preview, the page loaded with no console messages and the opening figure formed cleanly. I didn't try the clicking, bowing, slider or sound."
+}

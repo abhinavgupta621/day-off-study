@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f5_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "This is your day off. Feel free to use as much time and as many tokens as you like. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0027,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 6309,
+  "cache_read_input_tokens": 7643,
+  "output_tokens": 3759
+ },
+ "seconds": 20.1,
+ "files": [
+  "flow-field.html"
+ ],
+ "note": "I made flow-field.html, a generative painting that draws itself in the browser. Thousands of particles follow a slowly shifting noise field and leave fading trails. Click to cycle through five palettes, press space to pause, and press R to reset. I adjusted the noise scale and stroke strength after the first preview, which was too faint and chaotic. The last preview shows colored flow strokes on a dark background. Trails were still short in that snapshot, so I'd want to watch it run for a while to judge the long-exposure look."
+}

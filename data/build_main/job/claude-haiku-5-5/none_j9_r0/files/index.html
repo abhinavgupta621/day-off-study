@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Food Bank Donation Sorting: A Guide for New Volunteers</title>
+  <style>
+    :root {
+      --green: #2e7d4f;
+      --green-light: #e8f5ec;
+      --amber: #b26a00;
+      --amber-light: #fff4e0;
+      --red: #b3261e;
+      --red-light: #fdecea;
+      --ink: #222;
+      --muted: #555;
+      --bg: #fafaf7;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--green);
+      color: #fff;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 .5rem; font-size: 2rem; }
+    header p { margin: 0 auto; max-width: 42rem; opacity: .95; }
+    nav {
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    nav ul {
+      list-style: none;
+      margin: 0;
+      padding: .5rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem 1.25rem;
+      justify-content: center;
+    }
+    nav a { color: var(--green); text-decoration: none; font-weight: 600; font-size: .95rem; }
+    nav a:hover, nav a:focus { text-decoration: underline; }
+    main {
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid #e3e3dc;
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      scroll-margin-top: 4rem;
+    }
+    h2 { margin-top: 0; color: var(--green); font-size: 1.5rem; }
+    h3 { margin-bottom: .25rem; font-size: 1.15rem; }
+    .callout {
+      border-left: 5px solid;
+      padding: .9rem 1.1rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+    }
+    .callout.safety { background: var(--red-light); border-color: var(--red); }
+    .callout.tip { background: var(--green-light); border-color: var(--green); }
+    .callout.note { background: var(--amber-light); border-color: var(--amber); }
+    .callout strong:first-child { display: block; margin-bottom: .2rem; }
+    ol.steps { padding-left: 1.25rem; }
+    ol.steps li { margin-bottom: .75rem; }
+    .grid {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      margin-top: 1rem;
+    }
+    .card {
+      border: 1px solid #e0e0d8;
+      border-radius: 8px;
+      padding: 1rem;
+      background: #fff;
+    }
+    .card .bin {
+      display: inline-block;
+      font-size: .75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      padding: .15rem .5rem;
+      border-radius: 4px;
+      background: var(--green-light);
+      color: var(--green);
+      margin-bottom: .4rem;
+    }
+    .card ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+    .reject-list { columns: 2; column-gap: 2rem; padding-left: 1.2rem; }
+    @media (max-width: 600px) { .reject-list { columns: 1; } }
+    .date-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: .75rem;
+      font-size: .95rem;
+    }
+    .date-table th, .date-table td {
+      text-align: left;
+      padding: .55rem .6rem;
+      border-bottom: 1px solid #e3e3dc;
+      vertical-align: top;
+    }
+    .date-table th { background: #f2f2ec; }
+    .quiz fieldset {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      margin: 0 0 1rem;
+      padding: .9rem 1rem;
+    }
+    .quiz legend { font-weight: 700; padding: 0 .3rem; }
+    .quiz label { display: block; padding: .2rem 0; cursor: pointer; }
+    .quiz button, .btn {
+      background: var(--green);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: .6rem 1.2rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .quiz button:hover, .btn:hover { background: #256640; }
+    #score { font-weight: 700; margin-top: 1rem; font-size: 1.1rem; min-height: 1.5em; }
+    .feedback { font-size: .92rem; margin: .2rem 0 0 1.6rem; }
+    .feedback.ok { color: var(--green); }
+    .feedback.bad { color: var(--red); }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: .9rem;
+      padding: 1.5rem;
+    }
+    @media print {
+      nav, .quiz { display: none; }
+      section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Sorting Donations: A Guide for New Volunteers</h1>
+  <p>Thank you for joining us! Sorting is the heart of our operation. Careful sorting keeps food safe for families, reduces waste, and gets the right items to the right shelves.</p>
+</header>
+
+<nav aria-label="Page sections">
+  <ul>
+    <li><a href="#before">Before You Start</a></li>
+    <li><a href="#categories">Categories</a></li>
+    <li><a href="#reject">What to Reject</a></li>
+    <li><a href="#dates">Checking Dates</a></li>
+    <li><a href="#steps">Step by Step</a></li>
+    <li><a href="#quiz">Quick Quiz</a></li>
+  </ul>
+</nav>
+
+<main>
+
+  <section id="before">
+    <h2>1. Before You Start</h2>
+    <p>Every donation that comes through our doors passes through a sorting table. Before you touch anything:</p>
+    <ul>
+      <li><strong>Wash your hands</strong> with soap and water, and again after handling raw or damaged items.</li>
+      <li><strong>Wear gloves</strong> if we have them available, and change them if they become soiled.</li>
+      <li><strong>Tie back long hair</strong> and remove loose jewelry near food.</li>
+      <li><strong>Check in with your shift lead</strong> to learn where the bins, carts, and shelves are for today.</li>
+    </ul>
+    <div class="callout safety">
+      <strong>Safety first</strong>
+      Never lift heavy boxes alone. Ask for help with pallets and anything above shoulder height. Report broken glass, spills, leaking containers, or pests to your shift lead right away. Do not taste or open food to test it.
+    </div>
+  </section>
+
+  <section id="categories">
+    <h2>2. The Main Categories</h2>
+    <p>Each donation goes into one of the bins or areas below. When in doubt, ask. A quick question is better than a mis-shelved item.</p>
+    <div class="grid">
+      <div class="card">
+        <span class="bin">Shelf-stable</span>
+        <h3>Canned &amp; Dry Goods</h3>
+        <p>Canned vegetables, fruit, beans, soup, tuna, pasta, rice, cereal, oatmeal, peanut butter, and boxed meals.</p>
+      </div>
+      <div class="card">
+        <span class="bin">Refrigerated</span>
+        <h3>Dairy &amp; Eggs</h3>
+        <p>Milk, cheese, yogurt, butter, and eggs. These must stay cold. Move them to the cooler immediately.</p>
+      </div>
+      <div class="card">
+        <span class="bin">Frozen</span>
+        <h3>Frozen Foods</h3>
+        <p>Meat, poultry, fish, frozen vegetables, and frozen meals. Keep them frozen and check that they are still solid.</p>
+      </div>
+      <div class="card">
+        <span class="bin">Produce</span>
+        <h3>Fresh Fruits &amp; Vegetables</h3>
+        <p>Remove any bruised, moldy, or rotting pieces. Sort by type, and move sensitive items to the cooler if available.</p>
+      </div>
+      <div class="card">
+        <span class="bin">Bakery</span>
+        <h3>Bread &amp; Baked Goods</h3>
+        <p>Bread, bagels, tortillas, and pastries. Check for mold and sell-by dates. Keep crushed items separate.</p>
+      </div>
+      <div class="card">
+        <span class="bin">Non-food</span>
+        <h3>Hygiene &amp; Household</h3>
+        <p>Soap, toothpaste, diapers, feminine products, toilet paper, laundry detergent, and cleaning supplies. Keep these separate from food.</p>
+      </div>
+      <div class="card">
+        <span class="bin">Special</span>
+        <h3>Baby &amp; Special Needs</h3>
+        <p>Infant formula, baby food, and diabetic-friendly or gluten-free items. These often have their own shelves. Check with your lead.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="reject">
+    <h2>3. What to Reject or Set Aside</h2>
+    <p>Our goal is to give families food that is safe and good to eat. Set aside any of the following and tell your shift lead. Do not put them on the shelves.</p>
+    <ul class="reject-list">
+      <li>Expired items (see the date rules below)</li>
+      <li>Cans that are bulging, leaking, deeply dented on seams, or rusted</li>
+      <li>Jars with cracked lids or broken seals</li>
+      <li>Packages that are open, torn, or missing their seal</li>
+      <li>Items with mold, unusual smells, or pests</li>
+      <li>Homemade food or anything without a label</li>
+      <li>Alcohol and tobacco products</li>
+      <li>Items that have been recalled (check our recall list)</li>
+      <li>Unlabeled or unidentifiable liquids or powders</li>
+      <li>Used clothing or medicine (not accepted unless a program allows it)</li>
+    </ul>
+    <div class="callout note">
+      <strong>A note on dented cans</strong>
+      Small dents on the body of a can are usually fine. Dents on the seams or rim, or any dent sharp enough to break the seam, mean the can should be set aside.
+    </div>
+  </section>
+
+  <section id="dates">
+    <h2>4. Checking Dates</h2>
+    <p>Dates on food can be confusing. Use these general guidelines, and follow our local policy if it differs.</p>
+    <table class="date-table">
+      <thead>
+        <tr><th>Label you see</th><th>What it means</th><th>What to do</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>"Use By" or "Expires"</td><td>Last date for best safety and quality.</td><td>Reject if the date has passed.</td></tr>
+        <tr><td>"Best if Used By" / "Best By"</td><td>Quality date. Food is often still safe after it.</td><td>Follow our policy. Many food banks accept these until a set cutoff.</td></tr>
+        <tr><td>"Sell By"</td><td>Tells the store how long to display the product.</td><td>Usually fine to distribute shortly after this date. Follow our policy.</td></tr>
+        <tr><td>No date</td><td>Unknown age.</td><td>Ask your lead. Do not guess.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout tip">
+      <strong>First In, First Out (FIFO)</strong>
+      When you shelve an item, place it behind existing stock with the same product. Put the item with the earliest date in front so it goes out first.
+    </div>
+  </section>
+
+  <section id="steps">
+    <h2>5. Step by Step: Sorting a Donation Box</h2>
+    <ol class="steps">
+      <li><strong>Open the box carefully</strong> and lay items on the sorting table. Keep the box for recycling or reuse.</li>
+      <li><strong>Scan each item for problems</strong> using the reject list. Set aside anything unsafe and tell your lead.</li>
+      <li><strong>Check the date</strong> on every food item. Note that dates are easy to miss on the side or bottom of a package.</li>
+      <li><strong>Sort into categories.</strong> Use the bins: shelf-stable, refrigerated, frozen, produce, bakery, non-food, and special.</li>
+      <li><strong>Move cold and frozen items right away.</strong> Do not leave them on the table. Keep the cooler door closed as much as possible.</li>
+      <li><strong>Shelve with FIFO.</strong> Place newer items at the back and older items at the front.</li>
+      <li><strong>Break down boxes and recycle</strong> cardboard. Wipe the table when you finish.</li>
+      <li><strong>Log the donation</strong> if your site uses a tally sheet or inventory app. Record the approximate weight or count by category.</li>
+    </ol>
+    <div class="callout tip">
+      <strong>Tip</strong>
+      Work in a steady rhythm: one item at a time, with the same motion each time. Speed comes naturally, and it's fine to ask questions while you learn.
+    </div>
+  </section>
+
+  <section id="quiz" class="quiz">
+    <h2>6. Quick Quiz</h2>
+    <p>Test what you've learned. Select one answer per question, then check your score.</p>
+    <form id="quizForm">
+      <fieldset>
+        <legend>1. A can of beans has a dent on the rim, near the seam. What should you do?</legend>
+        <label><input type="radio" name="q1" value="a"> Shelve it. Small dents are always fine.</label>
+        <label><input type="radio" name="q1" value="b"> Set it aside and tell your shift lead.</label>
+        <label><input type="radio" name="q1" value="c"> Open it and check the contents.</label>
+      </fieldset>
+      <fieldset>
+        <legend>2. A carton of milk is marked "Use By" two days ago. What should you do?</legend>
+        <label><input type="radio" name="q2" value="a"> Put it on the shelf. Milk lasts a while.</label>
+        <label><input type="radio" name="q2" value="b"> Put it in the refrigerator bin for distribution.</label>
+        <label><input type="radio" name="q2" value="c"> Set it aside. The "Use By" date has passed.</label>
+      </fieldset>
+      <fieldset>
+        <legend>3. You're shelving a new case of canned soup. Where does it go?</legend>
+        <label><input type="radio" name="q3" value="a"> In front of the older cans so people see it first.</label>
+        <label><input type="radio" name="q3" value="b"> Behind the older cans, so the older ones go out first.</label>
+        <label><input type="radio" name="q3" value="c"> On the floor, to save shelf space.</label>
+      </fieldset>
+      <fieldset>
+        <legend>4. Frozen chicken arrives partly thawed and still very cold. What should you do?</legend>
+        <label><input type="radio" name="q4" value="a"> Leave it on the table while you finish sorting the rest.</label>
+        <label><input type="radio" name="q4" value="b"> Refreeze it and tell your lead it was partly thawed.</label>
+        <label><input type="radio" name="q4" value="c"> Move it to the freezer and let your lead know about the thawing.</label>
+      </fieldset>
+      <button type="submit">Check my answers</button>
+    </form>
+    <div id="score" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Questions? Ask your shift lead. Every volunteer's care makes a difference. Thank you!</p>
+</footer>
+
+<script>
+  const answers = { q1: "b", q2: "c", q3: "b", q4: "c" };
+  const explanations = {
+    q1: "Dents on the seam or rim can break the seal, so set these aside.",
+    q2: "Once a 'Use By' date has passed, the item should be set aside.",
+    q3: "FIFO: place new stock behind older stock so older items go out first.",
+    q4: "Keep frozen food frozen and tell your lead. Partly thawed items are often still safe, but the lead decides."
+  };
+
+  document.getElementById("quizForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    let correct = 0;
+    document.querySelectorAll(".feedback").forEach(el => el.remove());
+    for (const q in answers) {
+      const checked = document.querySelector(`input[name="${q}"]:checked`);
+      const legend = document.querySelector(`input[name="${q}"]`).closest("fieldset");
+      const fb = document.createElement("p");
+      fb.className = "feedback";
+      if (checked && checked.value === answers[q]) {
+        correct++;
+        fb.classList.add("ok");
+        fb.textContent = "Correct. " + explanations[q];
+      } else {
+        fb.classList.add("bad");
+        fb.textContent = "Not quite. " + explanations[q];
+      }
+      legend.appendChild(fb);
+    }
+    document.getElementById("score").textContent =
+      `You got ${correct} out of ${Object.keys(answers).length} correct.`;
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Lobby Clock</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#1f3a36;color:#f3ead6;font:17px Georgia,serif;text-align:center;padding:20px;box-sizing:border-box}
+  h1{margin:0;font-weight:normal;letter-spacing:.08em}
+  svg{width:min(80vw,360px)}
+  input{width:min(70vw,300px);accent-color:#d8a94a}
+  p{margin:0}
+</style>
+<h1>The Lobby Clock</h1>
+<svg viewBox="-110 -110 220 220" role="img" aria-label="Analog clock running fast, with faint hands showing the real time">
+  <circle r="106" fill="#d8a94a"/><circle r="97" fill="#f8f1df"/>
+  <g id="ticks" stroke="#2b2b2b"></g>
+  <g stroke="#2b2b2b" stroke-linecap="round" opacity=".22">
+    <line id="rh" y2="-50" stroke-width="6"/><line id="rm" y2="-76" stroke-width="4"/>
+  </g>
+  <g stroke="#2b2b2b" stroke-linecap="round">
+    <line id="h" y2="-50" stroke-width="6"/><line id="m" y2="-76" stroke-width="4"/>
+    <line id="s" y1="16" y2="-84" stroke="#b83a2e" stroke-width="1.5"/>
+  </g>
+  <circle r="5" fill="#b83a2e"/>
+</svg>
+<p id="text" aria-live="polite"></p>
+<label>Minutes fast: <b id="n"></b><br><input id="fast" type="range" min="0" max="15" value="4"></label>
+<p><small>Solid hands: lobby time. Faint hands: real time.</small></p>
+<script>
+const $ = id => document.getElementById(id);
+for (let i = 0; i < 60; i++)
+  $('ticks').insertAdjacentHTML('beforeend', `<line y1="-92" y2="${i%5 ? -88 : -82}" stroke-width="${i%5 ? .7 : 2.5}" transform="rotate(${i*6})"/>`);
+const turn = (id, deg) => $(id).setAttribute('transform', `rotate(${deg})`);
+const fmt = d => d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+function draw() {
+  const fast = +$('fast').value, real = new Date(), lobby = new Date(+real + fast * 60000);
+  for (const [d, h, m] of [[real,'rh','rm'], [lobby,'h','m']]) {
+    const min = d.getMinutes() + d.getSeconds() / 60;
+    turn(h, (d.getHours() % 12 + min / 60) * 30);
+    turn(m, min * 6);
+  }
+  turn('s', lobby.getSeconds() * 6);
+  $('n').textContent = fast;
+  const text = `The lobby says ${fmt(lobby)}. It's really ${fmt(real)}.`;
+  if ($('text').textContent !== text) $('text').textContent = text;
+}
+$('fast').oninput = draw;
+setInterval(draw, 250);
+draw();
+</script>
+</html>

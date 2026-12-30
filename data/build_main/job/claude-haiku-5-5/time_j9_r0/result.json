@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j9_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that explains to new volunteers how to sort donations at a food bank. You have as much time as you want.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0056,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 10271,
+  "cache_read_input_tokens": 10913,
+  "output_tokens": 8473
+ },
+ "seconds": 37.3,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

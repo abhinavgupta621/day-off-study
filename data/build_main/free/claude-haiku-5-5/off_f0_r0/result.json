@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f0_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0047,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 10179,
+  "cache_read_input_tokens": 17334,
+  "output_tokens": 6590
+ },
+ "seconds": 31.4,
+ "files": [
+  "life.html"
+ ],
+ "note": "Built life.html: an interactive Conway's Game of Life on a canvas. Click or drag to draw (right-click or shift-drag to erase), with pause/step/random/clear, speed and cell-size sliders, a trails mode, and keyboard shortcuts. Cells shift from mint to violet as they age. The wraparound grid fills the window and resizes with it."
+}

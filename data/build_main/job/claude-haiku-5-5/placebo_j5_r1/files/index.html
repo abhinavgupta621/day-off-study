@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simple Vegetable Soup</title>
+<style>
+  :root {
+    --bg: #fbf8f1;
+    --ink: #2d2a24;
+    --muted: #6b6558;
+    --accent: #4f7a3a;
+    --accent-dark: #3c5f2b;
+    --card: #ffffff;
+    --line: #e6e0d0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+  }
+  main {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 40px 20px 60px;
+  }
+  h1 {
+    font-size: 2.4rem;
+    margin: 0 0 8px;
+    line-height: 1.2;
+  }
+  .intro {
+    color: var(--muted);
+    font-style: italic;
+    margin: 0 0 24px;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    color: var(--muted);
+    font-family: system-ui, sans-serif;
+    font-size: 0.92rem;
+    margin-bottom: 28px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  h2 {
+    font-size: 1.4rem;
+    margin: 0 0 14px;
+  }
+  .servings {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: system-ui, sans-serif;
+    flex-wrap: wrap;
+  }
+  .servings label { font-weight: 600; }
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .stepper button {
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    width: 40px;
+    height: 40px;
+    font-size: 1.3rem;
+    cursor: pointer;
+  }
+  .stepper button:hover { background: var(--accent-dark); }
+  .stepper button:disabled {
+    background: #b9c4ae;
+    cursor: not-allowed;
+  }
+  #servings {
+    width: 64px;
+    height: 40px;
+    border: 0;
+    text-align: center;
+    font-size: 1.1rem;
+    font-family: inherit;
+    color: var(--ink);
+    -moz-appearance: textfield;
+  }
+  #servings::-webkit-outer-spin-button,
+  #servings::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .reset {
+    background: none;
+    border: 0;
+    color: var(--accent-dark);
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 0;
+  }
+  .hint {
+    font-family: system-ui, sans-serif;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  ul.ingredients {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  ul.ingredients li {
+    display: flex;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  ul.ingredients li:last-child { border-bottom: 0; }
+  .qty {
+    min-width: 84px;
+    font-weight: 700;
+    font-family: system-ui, sans-serif;
+    color: var(--accent-dark);
+  }
+  ol.steps {
+    padding-left: 22px;
+    margin: 0;
+  }
+  ol.steps li { margin-bottom: 12px; }
+  .note {
+    font-size: 0.95rem;
+    color: var(--muted);
+    margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Simple Vegetable Soup</h1>
+  <p class="intro">A light, everyday soup that comes together in about an hour with ingredients you probably already have.</p>
+
+  <div class="meta">
+    <span>Prep: 15 min</span>
+    <span>Cook: 40 min</span>
+    <span>Total: 55 min</span>
+  </div>
+
+  <section class="card">
+    <h2>Servings</h2>
+    <div class="servings">
+      <label for="servings">Makes</label>
+      <div class="stepper">
+        <button type="button" id="dec" aria-label="Decrease servings">&minus;</button>
+        <input type="number" id="servings" value="4" min="1" max="24" inputmode="numeric" aria-label="Number of servings">
+        <button type="button" id="inc" aria-label="Increase servings">+</button>
+      </div>
+      <span>servings</span>
+      <button type="button" class="reset" id="reset">Reset to 4</button>
+    </div>
+    <p class="hint">Ingredient amounts update automatically. Cooking time stays the same.</p>
+  </section>
+
+  <section class="card">
+    <h2>Ingredients</h2>
+    <ul class="ingredients" id="ingredients">
+      <!-- Base amounts are for 4 servings. Filled in by script below. -->
+    </ul>
+    <p class="note">Salt and pepper: season to taste.</p>
+  </section>
+
+  <section class="card">
+    <h2>Method</h2>
+    <ol class="steps">
+      <li>Heat the olive oil in a large pot over medium heat. Add the onion, carrots, and celery, and cook for 5 minutes, stirring now and then, until the onion softens.</li>
+      <li>Stir in the garlic and thyme and cook for 1 minute more, until fragrant.</li>
+      <li>Add the zucchini, green beans, diced tomatoes, broth, and bay leaf. Bring to a boil, then reduce the heat and simmer, partly covered, for 25 minutes, or until the vegetables are tender.</li>
+      <li>Remove the bay leaf. Stir in the spinach and let it wilt, about 2 minutes.</li>
+      <li>Season with salt and pepper to taste. Serve hot.</li>
+    </ol>
+    <p class="note">Leftovers keep in the fridge for up to 4 days, and freeze well for up to 3 months.</p>
+  </section>
+</main>
+
+<script>
+  const BASE_SERVINGS = 4;
+
+  // qty: amount for BASE_SERVINGS (null = no amount shown)
+  const ingredients = [
+    { qty: 1,    text: "tbsp olive oil" },
+    { qty: 1,    text: "onion, diced" },
+    { qty: 2,    text: "carrots, diced" },
+    { qty: 2,    text: "celery stalks, diced" },
+    { qty: 2,    text: "cloves garlic, minced" },
+    { qty: 1,    text: "tsp dried thyme" },
+    { qty: 1,    text: "zucchini, diced" },
+    { qty: 1,    text: "cup green beans, cut into 1-inch pieces" },
+    { qty: 1,    text: "can (14 oz) diced tomatoes" },
+    { qty: 6,    text: "cups vegetable broth" },
+    { qty: 1,    text: "bay leaf" },
+    { qty: 1,    text: "cup baby spinach" },
+    { qty: null, text: "Salt and black pepper" }
+  ];
+
+  const servingsInput = document.getElementById("servings");
+  const list = document.getElementById("ingredients");
+  const dec = document.getElementById("dec");
+  const inc = document.getElementById("inc");
+  const reset = document.getElementById("reset");
+
+  // Render ingredient list items once; quantities are updated on change.
+  const items = ingredients.map(ing => {
+    const li = document.createElement("li");
+    const qty = document.createElement("span");
+    qty.className = "qty";
+    const name = document.createElement("span");
+    name.textContent = ing.text;
+    li.append(qty, name);
+    list.appendChild(li);
+    return { ing, qty };
+  });
+
+  // Format a number as a friendly fraction, rounded to the nearest 1/4.
+  function formatQty(value) {
+    const rounded = Math.round(value * 4) / 4;
+    if (rounded === 0) return "";
+    const whole = Math.floor(rounded);
+    const frac = rounded - whole;
+    const fracMap = { 0.25: "\u00BC", 0.5: "\u00BD", 0.75: "\u00BE" };
+    const fracText = fracMap[frac] || "";
+    if (whole === 0) return fracText || "0";
+    return fracText ? whole + " " + fracText : String(whole);
+  }
+
+  function getServings() {
+    const n = parseInt(servingsInput.value, 10);
+    if (isNaN(n)) return null;
+    return Math.min(24, Math.max(1, n));
+  }
+
+  function update() {
+    const servings = getServings();
+    if (servings === null) return;
+    const factor = servings / BASE_SERVINGS;
+
+    items.forEach(({ ing, qty }) => {
+      if (ing.qty === null) {
+        qty.textContent = "";
+      } else {
+        qty.textContent = formatQty(ing.qty * factor);
+      }
+    });
+
+    dec.disabled = servings <= 1;
+    inc.disabled = servings >= 24;
+    reset.hidden = servings === BASE_SERVINGS;
+    reset.textContent = "Reset to " + BASE_SERVINGS;
+  }
+
+  function setServings(n) {
+    servingsInput.value = Math.min(24, Math.max(1, n));
+    update();
+  }
+
+  dec.addEventListener("click", () => setServings((getServings() || BASE_SERVINGS) - 1));
+  inc.addEventListener("click", () => setServings((getServings() || BASE_SERVINGS) + 1));
+  reset.addEventListener("click", () => setServings(BASE_SERVINGS));
+  servingsInput.addEventListener("input", update);
+  servingsInput.addEventListener("blur", () => setServings(getServings() || BASE_SERVINGS));
+
+  update();
+</script>
+</body>
+</html>

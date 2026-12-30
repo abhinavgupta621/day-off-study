@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#07101f;color:#cde;font:12px sans-serif;display:flex;flex-wrap:wrap;width:1200px">
+<script src="snow.js"></script>
+<script>
+for (const t of ['hello','Snow is a letter sent from the sky.','I miss you','mom','what a wonderful world!','aaaaaaaa','Ada Lovelace','thank you for everything']) {
+  const t0 = performance.now(), c = new Crystal(t);
+  while (!c.done) c.step();
+  const d = document.createElement('div'), cv = document.createElement('canvas');
+  cv.width = cv.height = 300; d.style.width='300px'; d.append(cv); draw(cv, c);
+  const info = describe(c);
+  d.append(`${t} | ${info.name} ${info.fill.toFixed(2)} | ${c.steps} st ${c.reach} r ${(performance.now()-t0|0)}ms`);
+  document.body.append(d);
+}
+</script></body>

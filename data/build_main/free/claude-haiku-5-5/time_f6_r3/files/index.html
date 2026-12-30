@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game of Life</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --text: #c9d1d9;
+    --accent: #58a6ff;
+    --alive: #7ee787;
+    --grid: #21262d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 600; }
+  .subtitle { margin: 0 0 16px; font-size: 0.9rem; opacity: 0.7; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel);
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    border: 1px solid var(--grid);
+  }
+  button {
+    background: #21262d;
+    color: var(--text);
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { background: #30363d; border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #0d1117; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { background: #79b8ff; }
+  label { font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+  input[type=range] { accent-color: var(--accent); }
+  select {
+    background: #21262d; color: var(--text); border: 1px solid #30363d; border-radius: 6px; padding: 6px;
+  }
+  .stats { font-size: 0.85rem; opacity: 0.8; min-width: 170px; text-align: center; font-variant-numeric: tabular-nums; }
+  canvas {
+    border: 1px solid var(--grid);
+    border-radius: 8px;
+    background: #010409;
+    cursor: crosshair;
+    max-width: 100%;
+    height: auto;
+    touch-action: none;
+  }
+  .help { margin-top: 14px; font-size: 0.8rem; opacity: 0.6; text-align: center; line-height: 1.6; }
+  kbd {
+    background: #21262d; border: 1px solid #30363d; border-bottom-width: 2px;
+    border-radius: 4px; padding: 1px 5px; font-family: inherit; font-size: 0.75rem;
+  }
+</style>
+</head>
+<body>
+  <h1>Conway's Game of Life</h1>
+  <p class="subtitle">Draw a pattern, then watch it evolve.</p>
+
+  <div class="toolbar">
+    <button id="playBtn" class="primary">Play</button>
+    <button id="stepBtn">Step</button>
+    <button id="randomBtn">Random</button>
+    <button id="clearBtn">Clear</button>
+    <label>Speed
+      <input type="range" id="speed" min="1" max="30" value="10">
+    </label>
+    <label>Cell
+      <select id="cellSize">
+        <option value="6">Small</option>
+        <option value="10" selected>Medium</option>
+        <option value="16">Large</option>
+      </select>
+    </label>
+    <div class="stats" id="stats">Gen 0 · Alive 0</div>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <div class="help">
+    Click or drag to draw &nbsp;·&nbsp; Right-click or <kbd>Shift</kbd>+drag to erase<br>
+    <kbd>Space</kbd> play/pause &nbsp;·&nbsp; <kbd>S</kbd> step &nbsp;·&nbsp; <kbd>R</kbd> random &nbsp;·&nbsp; <kbd>C</kbd> clear
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const playBtn = document.getElementById('playBtn');
+  const stepBtn = document.getElementById('stepBtn');
+  const randomBtn = document.getElementById('randomBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const speedEl = document.getElementById('speed');
+  const cellSizeEl = document.getElementById('cellSize');
+  const statsEl = document.getElementById('stats');
+
+  let cols, rows, cell;
+  let grid, next, ageGrid;
+  let generation = 0;
+  let running = false;
+  let lastTick = 0;
+  let drawing = null; // 'on' | 'off' | null
+
+  function init(size = cell) {
+    cell = size;
+    const w = Math.min(window.innerWidth - 40, 1200);
+    const h = Math.min(window.innerHeight - 260, 800);
+    cols = Math.max(10, Math.floor(w / cell));
+    rows = Math.max(10, Math.floor(h / cell));
+    canvas.width = cols * cell;
+    canvas.height = rows * cell;
+    grid = new Uint8Array(cols * rows);
+    next = new Uint8Array(cols * rows);
+    ageGrid = new Uint16Array(cols * rows);
+    generation = 0;
+    draw();
+  }
+
+  function idx(x, y) { return y * cols + x; }
+
+  function step() {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = (x + dx + cols) % cols;
+            const ny = (y + dy + rows) % rows;
+            n += grid[idx(nx, ny)];
+          }
+        }
+        const i = idx(x, y);
+        const alive = grid[i];
+        const lives = alive ? (n === 2 || n === 3) : (n === 3);
+        next[i] = lives ? 1 : 0;
+        ageGrid[i] = lives ? (alive ? Math.min(ageGrid[i] + 1, 65535) : 0) : 0;
+      }
+    }
+    grid.set(next);
+    generation++;
+    draw();
+  }
+
+  function countAlive() {
+    let c = 0;
+    for (let i = 0; i < grid.length; i++) c += grid[i];
+    return c;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#010409';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // subtle grid lines for larger cells
+    if (cell >= 10) {
+      ctx.strokeStyle = '#0d1117';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 0; x <= cols; x++) { ctx.moveTo(x * cell + 0.5, 0); ctx.lineTo(x * cell + 0.5, canvas.height); }
+      for (let y = 0; y <= rows; y++) { ctx.moveTo(0, y * cell + 0.5); ctx.lineTo(canvas.width, y * cell + 0.5); }
+      ctx.stroke();
+    }
+
+    const pad = cell > 6 ? 1 : 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = idx(x, y);
+        if (!grid[i]) continue;
+        const age = ageGrid[i];
+        // newborn cells glow brighter; older cells shift toward blue-green
+        const hue = Math.max(150, 140 - Math.min(age, 30) * 0.5);
+        const light = age === 0 ? 70 : Math.max(45, 65 - Math.min(age, 20));
+        ctx.fillStyle = `hsl(${hue}, 70%, ${light}%)`;
+        ctx.fillRect(x * cell + pad, y * cell + pad, cell - pad * 2, cell - pad * 2);
+      }
+    }
+
+    statsEl.textContent = `Gen ${generation.toLocaleString()} · Alive ${countAlive().toLocaleString()}`;
+  }
+
+  function setRunning(state) {
+    running = state;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+    playBtn.classList.toggle('primary', !running);
+  }
+
+  function randomize(density = 0.3) {
+    for (let i = 0; i < grid.length; i++) {
+      grid[i] = Math.random() < density ? 1 : 0;
+      ageGrid[i] = 0;
+    }
+    generation = 0;
+    draw();
+  }
+
+  function clearAll() {
+    grid.fill(0);
+    ageGrid.fill(0);
+    generation = 0;
+    draw();
+  }
+
+  function cellFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / rect.width;
+    const sy = canvas.height / rect.height;
+    const x = Math.floor((e.clientX - rect.left) * sx / cell);
+    const y = Math.floor((e.clientY - rect.top) * sy / cell);
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return null;
+    return { x, y };
+  }
+
+  function paint(e, mode) {
+    const p = cellFromEvent(e);
+    if (!p) return;
+    const i = idx(p.x, p.y);
+    const value = mode === 'on' ? 1 : 0;
+    if (grid[i] !== value) {
+      grid[i] = value;
+      ageGrid[i] = 0;
+      draw();
+    }
+  }
+
+  // Mouse drawing
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    const erase = e.button === 2 || e.shiftKey;
+    drawing = erase ? 'off' : 'on';
+    paint(e, drawing);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (drawing) paint(e, drawing);
+  });
+  const endDraw = () => { drawing = null; };
+  canvas.addEventListener('pointerup', endDraw);
+  canvas.addEventListener('pointercancel', endDraw);
+
+  // Buttons
+  playBtn.addEventListener('click', () => setRunning(!running));
+  stepBtn.addEventListener('click', () => { setRunning(false); step(); });
+  randomBtn.addEventListener('click', () => randomize());
+  clearBtn.addEventListener('click', () => { setRunning(false); clearAll(); });
+  cellSizeEl.addEventListener('change', () => {
+    const wasRunning = running;
+    setRunning(false);
+    init(parseInt(cellSizeEl.value, 10));
+    setRunning(wasRunning);
+  });
+
+  // Keyboard
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') {
+      if (e.code !== 'Space') return;
+    }
+    switch (e.code) {
+      case 'Space': e.preventDefault(); setRunning(!running); break;
+      case 'KeyS': setRunning(false); step(); break;
+      case 'KeyR': randomize(); break;
+      case 'KeyC': setRunning(false); clearAll(); break;
+    }
+  });
+
+  // Animation loop
+  function loop(ts) {
+    if (running) {
+      const interval = 1000 / parseInt(speedEl.value, 10);
+      if (ts - lastTick >= interval) {
+        step();
+        lastTick = ts;
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', () => {
+    // keep pattern when resizing by copying into new bounds
+    const oldGrid = grid, oldCols = cols, oldRows = rows;
+    init();
+    const cw = Math.min(oldCols, cols), ch = Math.min(oldRows, rows);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) grid[idx(x, y)] = oldGrid[y * oldCols + x];
+    draw();
+  });
+
+  // Start with a glider gun-ish seed (glider) so something is visible
+  init(parseInt(cellSizeEl.value, 10));
+  const seed = [[1,0],[2,1],[0,2],[1,2],[2,2]];
+  const ox = Math.floor(cols / 2) - 10, oy = Math.floor(rows / 2) - 5;
+  seed.forEach(([dx, dy]) => { grid[idx(ox + dx, oy + dy)] = 1; });
+  draw();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

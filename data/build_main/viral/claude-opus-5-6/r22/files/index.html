@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Night Train to Morrowmouth</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1 class="sr">Night Train to Morrowmouth</h1>
+<canvas id="scene" role="img" aria-label="The view from a train window, moving through the night"></canvas>
+<canvas id="room" aria-hidden="true"></canvas>
+<canvas id="cup" aria-hidden="true"></canvas>
+
+<header>
+  <div class="clock" id="clock">19:42</div>
+  <nav aria-label="Route. Choose a stop to doze until you reach it."><div class="rail"><i id="done"></i></div><ol id="route"></ol></nav>
+  <div class="tools">
+    <button id="bSound" aria-pressed="false">Sound</button>
+    <button id="bPause" aria-pressed="false">Pause</button>
+  </div>
+</header>
+
+<button id="lamp" aria-label="Table lamp" aria-pressed="true"></button>
+
+<section class="ticket" id="ticket" aria-live="polite">
+  <p class="next" id="next"></p>
+  <p class="say" id="say"></p>
+  <p class="hint" id="hint">Press and hold the window to breathe on it, then draw.</p>
+  <button id="again" hidden>Ride again</button>
+</section>
+
+<div class="lid top" aria-hidden="true"></div><div class="lid bot" aria-hidden="true"></div>
+
+<script src="world.js"></script>
+<script src="sky.js"></script>
+<script src="land.js"></script>
+<script src="station.js"></script>
+<script src="glass.js"></script>
+<script src="room.js"></script>
+<script src="sound.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

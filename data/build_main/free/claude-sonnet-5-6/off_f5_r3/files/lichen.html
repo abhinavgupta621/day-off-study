@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A rock, with time</title>
+<style>
+ body{margin:0;background:#161514;color:#bbb5a8;font:italic 15px Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:14px}
+ canvas{width:min(94vw,130vh);border-radius:46% 42% 44% 48%/48% 44% 50% 42%;cursor:crosshair}
+</style>
+<canvas width="600" height="420"></canvas>
+<div id="t">year 0</div>
+<div>Click to land a spore. Press R for a different rock.</div>
+<script>
+const W=600,H=420,c=document.querySelector('canvas'),x=c.getContext('2d');
+const img=x.createImageData(W,H);
+// name, colour, speed
+const S=[['map lichen',[184,190,72],.30],['sunburst lichen',[214,135,42],.42],['shield lichen',[145,171,148],.55],['crab-eye lichen',[188,187,177],.24],['rock tripe',[112,96,82],.18]];
+let own,who,age,rough,front,cols,years,seed;
+function noise(s){const h=(i,j)=>{let n=Math.sin(i*127.1+j*311.7+seed)*43758.5;return n-Math.floor(n)};
+ return (px,py)=>{px/=s;py/=s;const i=Math.floor(px),j=Math.floor(py);let u=px-i,v=py-j;u*=u*(3-2*u);v*=v*(3-2*v);
+ return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v}}
+function paint(p,r,g,b){img.data.set([r,g,b,255],p*4)}
+function rock(){
+ seed=Math.random()*100;own=new Int16Array(W*H);who=[];front=[];years=0;rough=new Float32Array(W*H);cols=[];
+ const a=noise(90),b=noise(23),d=noise(5);
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const p=i+j*W,n=a(i,j)*.55+b(i,j)*.3+d(i,j)*.15;
+  rough[p]=b(i+999,j)*.6+d(i,j+999)*.4;
+  const g=55+n*75+(Math.random()-.5)*26-((i/W+j/H)-1)*25;cols[p]=g;paint(p,g+4,g,g-4)}
+ for(let k=0;k<14;k++)spore(Math.random()*W|0,Math.random()*H|0,k%5);
+}
+function spore(i,j,k=Math.random()*5|0){const p=i+j*W;if(own[p])return;who.push({k,i,j,tone:(Math.random()-.5)*22});own[p]=who.length;colour(p,who.length);front.push(p)}
+function colour(p,id){
+ const t=who[id-1],i=p%W,j=p/W|0,r=Math.hypot(i-t.i,j-t.j),[R,G,B]=S[t.k][1];
+ let v=t.tone+(Math.random()-.5)*30+(cols[p]-95)*.35+Math.sin(r*.55+rough[p]*5)*7;
+ if(Math.random()<[.09,.02,.01,.06,.03][t.k])v-=t.k==1?-45:75; // fruiting bodies
+ paint(p,R+v,G+v,B+v);
+}
+function grow(){
+ const next=[];
+ for(const p of front){
+  const id=own[p],i=p%W,j=p/W|0;let open=false;
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const a=i+di,b=j+dj;if(a<0||b<0||a>=W||b>=H)continue;const q=a+b*W;
+   if(!own[q]){
+    if(Math.random()<S[who[id-1].k][2]*(.15+rough[q]**2*1.7)){own[q]=id;colour(q,id);next.push(q)}else open=true;
+   }else if(own[q]!==id&&own[q]>0){const v=28+Math.random()*14;paint(p,v,v,v-4)} // the border
+  }
+  if(open)next.push(p);
+ }
+ front=next;
+}
+c.onclick=e=>{const r=c.getBoundingClientRect();spore((e.clientX-r.left)/r.width*W|0,(e.clientY-r.top)/r.height*H|0)};
+onkeydown=e=>{if(e.key.toLowerCase()=='r')rock()};
+let f=0;
+function tick(){if(front.length&&f++%3==0){grow();years+=2}x.putImageData(img,0,0);
+ t.textContent=front.length?`year ${years}`:`year ${years}. every place is taken, and everyone has agreed on the borders.`;requestAnimationFrame(tick)}
+const t=document.getElementById('t');rock();for(let k=0;k<70;k++){grow();years+=2}tick();
+</script>

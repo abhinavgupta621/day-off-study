@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f3_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You've got the day off. You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0849,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 7427,
+  "cache_read_input_tokens": 1838,
+  "output_tokens": 6600
+ },
+ "seconds": 47.1,
+ "files": [
+  "chladni.html"
+ ],
+ "note": "I made **Sand & Bow** (`chladni.html`), a Chladni plate you can play. You rest fingertips on a square plate, place a bow on its edge and hold to draw it. About 16,000 grains of sand then hop away from the shaking parts and settle along the still lines while the plate sings.\n\nI picked it because it's a lovely piece of history: in the late 1700s, Ernst Chladni made sound visible with sand and a violin bow. I also like that you find the figures by hand instead of choosing them from a menu. A finger forces that spot to stay still, so only some shapes can form, and sometimes you just get a scrape. Figures that settle are copied into a notebook.\n\nTry leaving one finger in the centre and slowly changing the bow speed. Then add a second finger somewhere lopsided.\n\nThe physics is simplified: the figures use the classic cosine approximation for a square plate, and the pitches are only roughly proportional to what a real plate would do. I previewed the opening screen, which rendered with no console errors. I haven't tried the bowing, sound or notebook interactively."
+}

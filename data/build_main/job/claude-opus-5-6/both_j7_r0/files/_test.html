@@ -1,0 +1,9 @@
+<!DOCTYPE html><body style="margin:0;background:#888;display:flex;gap:10px">
+<iframe src="index.html" width="375" height="780" style="border:0"></iframe>
+<iframe src="index.html#gaps" width="375" height="780" style="border:0"></iframe>
+<iframe src="index.html#quiz" width="320" height="780" style="border:0"></iframe>
+<script>onload=()=>{
+ const f=[...document.querySelectorAll('iframe')].map(x=>x.contentDocument);
+ f[2].querySelector('.choices .btn').click();
+ f.forEach((d,i)=>console.log(i,d.documentElement.scrollWidth,d.documentElement.clientWidth,d.getElementById('feedback').textContent));
+}</script></body>

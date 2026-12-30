@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r13",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0031,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 6738,
+  "cache_read_input_tokens": 8679,
+  "output_tokens": 4432
+ },
+ "seconds": 22.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html: \"Currents\", a generative flow-field piece with click-to-place gravity wells, pause/clear/regenerate keys. Verified only with short previews; long-run appearance and interactions untested."
+}

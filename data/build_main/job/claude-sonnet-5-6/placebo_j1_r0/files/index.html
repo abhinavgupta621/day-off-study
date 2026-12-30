@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir rehearsals</title>
+<style>
+  body{font:17px/1.45 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:20px;background:#faf8f4;color:#222}
+  h1{margin:0 0 4px}
+  section{background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px 16px;margin:14px 0}
+  h2{font-size:1.1rem;margin:0}
+  .row{display:flex;gap:6px;align-items:center;margin-top:8px}
+  .row span{flex:1;overflow-wrap:anywhere}
+  button,input{font:inherit;padding:6px 10px;border:1px solid #bbb;border-radius:6px;background:#fff;color:inherit}
+  button{cursor:pointer}
+  button[aria-pressed=true]{color:#fff;border-color:transparent}
+  .yes[aria-pressed=true]{background:#267a43}
+  .maybe[aria-pressed=true]{background:#8a6100}
+  .no[aria-pressed=true]{background:#a33a32}
+  .muted{color:#666;font-size:.9rem}
+  .link{border:0;background:none;color:#666;text-decoration:underline;font-size:.85rem;padding:4px 0}
+  form{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+</style>
+</head>
+<body>
+<h1>Choir rehearsals</h1>
+<p class="muted">Tap Yes, Maybe or No beside your name. Answers are saved only in this browser.</p>
+
+<form id="addMember">
+  <input id="name" placeholder="Singer's name" aria-label="Singer's name" required>
+  <button>Add singer</button>
+</form>
+<div id="list"></div>
+
+<section>
+  <h2>Add a rehearsal</h2>
+  <form id="addDate">
+    <input type="date" id="date" aria-label="Date" required>
+    <input type="time" id="time" aria-label="Time" value="19:00" required>
+    <input id="place" placeholder="Place (optional)" aria-label="Place">
+    <button>Add date</button>
+  </form>
+  <div id="members"></div>
+</section>
+
+<script>
+const KEY = 'choir-v1';
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+function starter() {
+  const d = new Date(), dates = [];
+  d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7)); // next Thursday
+  for (let i = 0; i < 4; i++) {
+    dates.push({id: 'r'+i, date: iso(d), time: '19:00', place: 'Example date', answers: {}});
+    d.setDate(d.getDate() + 7);
+  }
+  return {members: [], dates};
+}
+
+let data;
+try { data = JSON.parse(localStorage.getItem(KEY)) || starter(); } catch { data = starter(); }
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch { alert('This browser could not save your change.'); }
+  render();
+}
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function button(text, cls, onclick) {
+  const b = el('button', text, cls);
+  b.type = 'button';
+  b.onclick = onclick;
+  return b;
+}
+
+function render() {
+  const list = document.getElementById('list');
+  list.replaceChildren();
+  const upcoming = data.dates.filter(r => r.date >= iso(new Date()))
+    .sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+  if (!upcoming.length) list.append(el('p', 'No upcoming rehearsals. Add one below.'));
+
+  for (const r of upcoming) {
+    const s = el('section');
+    const when = new Date(r.date+'T12:00').toLocaleDateString(undefined, {weekday:'long', day:'numeric', month:'long'});
+    s.append(el('h2', `${when}, ${r.time}`));
+    if (r.place) s.append(el('div', r.place, 'muted'));
+    const count = v => data.members.filter(m => r.answers[m.id] === v).length;
+    const none = data.members.filter(m => !r.answers[m.id]).length;
+    s.append(el('div', `${count('yes')} coming · ${count('maybe')} maybe · ${count('no')} not coming · ${none} no answer`, 'muted'));
+
+    for (const m of data.members) {
+      const row = el('div', '', 'row');
+      row.append(el('span', m.name));
+      for (const [v, label] of [['yes','Yes'],['maybe','Maybe'],['no','No']]) {
+        const on = r.answers[m.id] === v;
+        const b = button(label, v, () => {
+          if (on) delete r.answers[m.id]; else r.answers[m.id] = v;
+          save();
+        });
+        b.setAttribute('aria-pressed', on);
+        b.setAttribute('aria-label', `${m.name}: ${label}, ${when}`);
+        row.append(b);
+      }
+      s.append(row);
+    }
+    s.append(button('Remove this date', 'link', () => {
+      if (!confirm(`Remove ${when}?`)) return;
+      data.dates = data.dates.filter(x => x !== r);
+      save();
+    }));
+    list.append(s);
+  }
+
+  const members = document.getElementById('members');
+  members.replaceChildren(...data.members.map(m => button(`Remove ${m.name}`, 'link', () => {
+    if (!confirm(`Remove ${m.name} and their answers?`)) return;
+    data.members = data.members.filter(x => x !== m);
+    data.dates.forEach(r => delete r.answers[m.id]);
+    save();
+  })).flatMap(b => [b, ' ']));
+}
+
+const $ = id => document.getElementById(id);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+$('addMember').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  if (!name) return;
+  data.members.push({id: newId(), name});
+  e.target.reset();
+  save();
+};
+$('addDate').onsubmit = e => {
+  e.preventDefault();
+  if ($('date').value < iso(new Date())) return alert('That date is in the past.');
+  data.dates.push({id: newId(), date: $('date').value, time: $('time').value, place: $('place').value.trim(), answers: {}});
+  e.target.reset();
+  save();
+};
+render();
+</script>
+</body>
+</html>

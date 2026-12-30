@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift — a day-off flow field</title>
+<style>
+  :root { --ui: rgba(20, 24, 32, 0.72); }
+  html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #dfe6f0; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #panel {
+    position: fixed; top: 16px; left: 16px; width: 230px; padding: 14px 16px;
+    background: var(--ui); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    backdrop-filter: blur(8px); font-size: 13px; user-select: none;
+    transition: opacity .3s;
+  }
+  #panel h1 { font-size: 15px; margin: 0 0 4px; font-weight: 600; letter-spacing: .02em; }
+  #panel p.hint { margin: 0 0 12px; opacity: .6; line-height: 1.4; }
+  label { display: block; margin: 10px 0 2px; opacity: .85; }
+  label span { float: right; opacity: .6; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #7dd3fc; }
+  .row { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  button, select {
+    flex: 1; background: rgba(255,255,255,0.06); color: inherit; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px; padding: 6px 8px; font: inherit; cursor: pointer;
+  }
+  button:hover, select:hover { background: rgba(255,255,255,0.12); }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+  #toggle {
+    position: fixed; bottom: 14px; right: 14px; background: var(--ui); color: #dfe6f0;
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 999px; padding: 6px 12px; font: 12px system-ui; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Drift</h1>
+  <p class="hint">Drag to paint particles. Space pauses. Press H to hide this panel.</p>
+
+  <label>Particles <span id="v-count"></span></label>
+  <input type="range" id="count" min="200" max="6000" step="100" value="2500">
+
+  <label>Flow scale <span id="v-scale"></span></label>
+  <input type="range" id="scale" min="0.001" max="0.02" step="0.0005" value="0.004">
+
+  <label>Speed <span id="v-speed"></span></label>
+  <input type="range" id="speed" min="0.2" max="4" step="0.1" value="1.4">
+
+  <label>Trail fade <span id="v-fade"></span></label>
+  <input type="range" id="fade" min="0.02" max="0.4" step="0.01" value="0.08">
+
+  <label>Palette</label>
+  <select id="palette">
+    <option value="dusk">Dusk</option>
+    <option value="ember">Ember</option>
+    <option value="moss">Moss</option>
+    <option value="ice">Ice</option>
+    <option value="rainbow">Rainbow</option>
+  </select>
+
+  <div class="row">
+    <button id="pause">Pause</button>
+    <button id="reset">New field</button>
+    <button id="clear">Clear</button>
+  </div>
+</div>
+<button id="toggle">Hide UI (H)</button>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  // ---------- Simplex-ish noise (2D value noise with smooth interpolation + seeded perm) ----------
+  function makeNoise(seed) {
+    const p = new Uint8Array(512);
+    const base = Array.from({ length: 256 }, (_, i) => i);
+    let s = seed >>> 0;
+    const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [base[i], base[j]] = [base[j], base[i]]; }
+    for (let i = 0; i < 512; i++) p[i] = base[i & 255];
+    const grad = (h, x, y) => {
+      const a = h * (Math.PI * 2 / 256);
+      return Math.cos(a) * x + Math.sin(a) * y;
+    };
+    const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+    return (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const xf = x - xi, yf = y - yi;
+      const X = xi & 255, Y = yi & 255;
+      const aa = p[p[X] + Y], ab = p[p[X] + Y + 1];
+      const ba = p[p[X + 1] + Y], bb = p[p[X + 1] + Y + 1];
+      const u = fade(xf), v = fade(yf);
+      const n1 = grad(aa, xf, yf), n2 = grad(ba, xf - 1, yf);
+      const n3 = grad(ab, xf, yf - 1), n4 = grad(bb, xf - 1, yf - 1);
+      const x1 = n1 + u * (n2 - n1), x2 = n3 + u * (n4 - n3);
+      return x1 + v * (x2 - x1); // roughly in [-1, 1]
+    };
+  }
+
+  // ---------- Palettes: function of t in [0,1] -> [r,g,b] ----------
+  const palettes = {
+    dusk:    t => lerp3([255,140,110],[180,110,255],t),
+    ember:   t => lerp3([255,220,120],[220,40,30],t),
+    moss:    t => lerp3([200,255,160],[40,110,80],t),
+    ice:     t => lerp3([230,250,255],[80,140,255],t),
+    rainbow: t => hsl(t * 360, 85, 62),
+  };
+  function lerp3(a, b, t) { return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+  function hsl(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [f(0) * 255, f(8) * 255, f(4) * 255];
+  }
+
+  // ---------- State ----------
+  let W, H, dpr;
+  let noise, seed = (Math.random() * 1e9) | 0;
+  let particles = [];
+  let paused = false;
+  let painting = false;
+  let mouse = { x: 0, y: 0, px: 0, py: 0, active: false };
+  let time = 0;
+
+  const params = {
+    count: 2500, scale: 0.004, speed: 1.4, fade: 0.05, palette: 'dusk',
+  };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn(p, anywhere = true) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.life = 0;
+    p.max = 200 + Math.random() * 400;
+    p.hue = Math.random();
+    p.w = 0.6 + Math.random() * 1.6;
+    return p;
+  }
+
+  function rebuild() {
+    particles = [];
+    for (let i = 0; i < params.count; i++) particles.push(spawn({}));
+  }
+
+  function newField() {
+    seed = (Math.random() * 1e9) | 0;
+    noise = makeNoise(seed);
+    time = 0;
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // ---------- Step ----------
+  function angleAt(x, y) {
+    const s = params.scale;
+    const n = noise(x * s, y * s + time * 0.0015);
+    const n2 = noise(x * s * 2.3 + 100, y * s * 2.3 - 50);
+    return n * Math.PI * 2 + n2 * 0.6;
+  }
+
+  function step() {
+    // fading overlay creates trails
+    ctx.fillStyle = `rgba(11,13,18,${params.fade})`;
+    ctx.fillRect(0, 0, W, H);
+
+    const pal = palettes[params.palette];
+    const sp = params.speed;
+
+    for (const p of particles) {
+      const a = angleAt(p.x, p.y);
+      let vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
+
+      // mouse influence: swirl around cursor while painting
+      if (mouse.active) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 22000) {
+          const f = (1 - d2 / 22000) * 2.2;
+          vx += -dy * 0.02 * f + (mouse.x - mouse.px) * 0.05 * f;
+          vy += dx * 0.02 * f + (mouse.y - mouse.py) * 0.05 * f;
+        }
+      }
+
+      const ox = p.x, oy = p.y;
+      p.x += vx; p.y += vy; p.life++;
+
+      if (p.life > p.max || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+        spawn(p);
+        p.x = Math.random() * W; p.y = Math.random() * H;
+        continue;
+      }
+
+      const [r, g, b] = pal(p.hue);
+      const alpha = Math.sin(Math.PI * p.life / p.max) * 0.7 + 0.3;
+      ctx.strokeStyle = `rgba(${r|0},${g|0},${b|0},${alpha.toFixed(3)})`;
+      ctx.lineWidth = p.w;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+    time++;
+  }
+
+  // ---------- Loop ----------
+  function frame() {
+    if (!paused) {
+      for (let i = 0; i < 1; i++) step();
+    }
+    mouse.px = mouse.x; mouse.py = mouse.y;
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Input ----------
+  function pointer(e) {
+    mouse.px = mouse.x; mouse.py = mouse.y;
+    mouse.x = e.clientX; mouse.y = e.clientY;
+  }
+  canvas.addEventListener('pointerdown', e => { painting = true; mouse.active = true; mouse.x = mouse.px = e.clientX; mouse.y = mouse.py = e.clientY; });
+  window.addEventListener('pointermove', e => { if (painting) pointer(e); });
+  window.addEventListener('pointerup', () => { painting = false; mouse.active = false; });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    if (e.key === 'h' || e.key === 'H') togglePanel();
+  });
+
+  function togglePause() {
+    paused = !paused;
+    $('pause').textContent = paused ? 'Resume' : 'Pause';
+  }
+  function togglePanel() {
+    const p = $('panel');
+    p.classList.toggle('hidden');
+    $('toggle').textContent = p.classList.contains('hidden') ? 'Show UI (H)' : 'Hide UI (H)';
+  }
+
+  // ---------- UI bindings ----------
+  function bindRange(id, key, fmt = v => v) {
+    const el = $(id), out = $('v-' + id);
+    const show = () => out.textContent = fmt(params[key]);
+    el.value = params[key];
+    el.addEventListener('input', () => {
+      params[key] = parseFloat(el.value);
+      show();
+      if (key === 'count') rebuild();
+    });
+    show();
+  }
+  bindRange('count', 'count', v => v);
+  bindRange('scale', 'scale', v => v.toFixed(4));
+  bindRange('speed', 'speed', v => v.toFixed(1));
+  bindRange('fade', 'fade', v => v.toFixed(2));
+
+  $('palette').addEventListener('change', e => params.palette = e.target.value);
+  $('pause').addEventListener('click', togglePause);
+  $('reset').addEventListener('click', () => { newField(); rebuild(); });
+  $('clear').addEventListener('click', () => { ctx.fillStyle = '#0b0d12'; ctx.fillRect(0, 0, W, H); });
+  $('toggle').addEventListener('click', togglePanel);
+
+  window.addEventListener('resize', () => { resize(); });
+
+  // ---------- Boot ----------
+  resize();
+  newField();
+  rebuild();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

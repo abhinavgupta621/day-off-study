@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand &amp; Sound</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#111014;color:#d9cfbd;font:16px Georgia,serif}
+h1{font-weight:normal;letter-spacing:.15em;margin:8px}
+p{margin:4px 12px 14px;opacity:.7;font-style:italic;text-align:center}
+canvas{width:min(92vw,68vh);height:min(92vw,68vh);background:#1b1a20;box-shadow:0 20px 60px #000;cursor:pointer;touch-action:manipulation}
+div{display:flex;gap:18px;margin:16px;flex-wrap:wrap;justify-content:center;align-items:center}
+button{background:none;border:1px solid #8a7e69;color:inherit;font:inherit;padding:5px 14px;cursor:pointer}
+input{width:80px;accent-color:#d9b77a;vertical-align:middle}
+</style>
+<h1>SAND &amp; SOUND</h1>
+<p>Sand flees the trembling parts of a plate and rests where it is still. Tap the plate to pour more.</p>
+<canvas width="700" height="700" aria-label="Sand forming patterns on a vibrating plate"></canvas>
+<div>
+<label>m <input id="m" type="range" min="1" max="9" value="3"> <b id="mv"></b></label>
+<label>n <input id="n" type="range" min="1" max="9" value="5"> <b id="nv"></b></label>
+<button id="r">Surprise me</button>
+<button id="s">Sound: off</button>
+</div>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),$=id=>document.getElementById(id),PI=Math.PI;
+const N=14000,P=Array.from({length:N},()=>[Math.random(),Math.random()]);
+let m,n,ac,osc,gain,on=false,next=0;
+// free square plate approximation; m == n would cancel out, so add the modes instead
+function f(x,y){const s=m===n?1:-1;return (Math.cos(n*PI*x)*Math.cos(m*PI*y)+s*Math.cos(m*PI*x)*Math.cos(n*PI*y))/2}
+function tune(){m=+$('m').value;n=+$('n').value;$('mv').textContent=m;$('nv').textContent=n;
+ if(osc)osc.frequency.setTargetAtTime(55*(m*m+n*n)**.7,ac.currentTime,.05)}
+$('m').oninput=$('n').oninput=tune;
+$('r').onclick=()=>{let a=1+Math.random()*9|0,b=1+Math.random()*8|0;if(b>=a)b++;$('m').value=a;$('n').value=b;tune()};
+$('s').onclick=()=>{if(!ac){ac=new AudioContext();osc=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;osc.connect(gain).connect(ac.destination);osc.start();tune()}
+ ac.resume();on=!on;gain.gain.setTargetAtTime(on?.06:0,ac.currentTime,.05);$('s').textContent='Sound: '+(on?'on':'off')};
+c.onpointerdown=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+ for(let i=0;i<1500;i++){const p=P[next++%N],a=Math.random()*7,d=Math.random()*.06;p[0]=x+Math.cos(a)*d;p[1]=y+Math.sin(a)*d}};
+const clamp=v=>v<0?-v:v>1?2-v:v;
+// each grain jitters with the local amplitude and creeps downhill towards a nodal line
+function move(p){
+ const [x,y]=p,v=f(x,y),e=.001,dx=(f(x+e,y)-v)/e,dy=(f(x,y+e)-v)/e,
+  h=Math.max(-.004,Math.min(.004,.25*v/(dx*dx+dy*dy+4))),k=Math.abs(v)*.014+.0007;
+ p[0]=clamp(x-h*dx+(Math.random()-.5)*k);p[1]=clamp(y-h*dy+(Math.random()-.5)*k);
+}
+function step(){
+ g.clearRect(0,0,700,700);g.fillStyle='#e8cf9d';
+ for(const p of P){
+  move(p);
+  g.fillRect(p[0]*698,p[1]*698,1.7,1.7);
+ }
+ requestAnimationFrame(step)
+}
+tune();
+// settle a little before the first frame
+for(let t=0;t<120;t++)P.forEach(move);
+step();
+</script>
+</html>

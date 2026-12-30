@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j4_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that shows how compound interest grows a savings account over time. You have as much time and as many tokens as you want.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0076,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 13475,
+  "cache_read_input_tokens": 925,
+  "output_tokens": 11781
+ },
+ "seconds": 43.5,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

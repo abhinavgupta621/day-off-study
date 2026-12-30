@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow — a day off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0c10;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px;
+    color: rgba(255,255,255,0.45); font-size: 12px; letter-spacing: 0.04em;
+    user-select: none; transition: opacity 0.6s;
+  }
+  #hud b { color: rgba(255,255,255,0.8); font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>click</b> reseed &nbsp;·&nbsp; <b>space</b> new palette &nbsp;·&nbsp; <b>s</b> save png &nbsp;·&nbsp; <b>h</b> hide hint
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const hud = document.getElementById('hud');
+
+  const PALETTES = [
+    ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#1dd1a1'],
+    ['#f8efd4', '#e8c39e', '#c06c84', '#6c5b7b', '#355c7d'],
+    ['#00f5d4', '#00bbf9', '#9b5de5', '#f15bb5', '#fee440'],
+    ['#264653', '#2a9d8f', '#e9c46a', '#f4a261', '#e76f51'],
+    ['#ffffff', '#a8dadc', '#457b9d', '#e63946', '#f1faee'],
+  ];
+
+  const BG = '#0b0c10';
+  let W, H, dpr;
+  let palette = 0;
+  let noiseSeed = 0;
+  let particles = [];
+  let t = 0;
+
+  // --- small seeded RNG so a given seed is reproducible ---
+  let rngState = 1;
+  function seed(s) { rngState = (s >>> 0) || 1; }
+  function rand() {
+    rngState ^= rngState << 13; rngState >>>= 0;
+    rngState ^= rngState >>> 17;
+    rngState ^= rngState << 5; rngState >>>= 0;
+    return rngState / 4294967296;
+  }
+
+  // --- smooth pseudo-noise built from sines (cheap, no tables) ---
+  function noise(x, y, z) {
+    return (
+      Math.sin(x * 1.1 + z) * Math.cos(y * 0.9 - z * 0.7) +
+      0.5 * Math.sin(x * 2.3 - y * 1.7 + z * 1.3) +
+      0.25 * Math.cos(x * 4.1 + y * 3.7 - z * 2.1)
+    );
+  }
+
+  function spawn() {
+    const col = PALETTES[palette][Math.floor(rand() * 5)];
+    return {
+      x: rand() * W,
+      y: rand() * H,
+      life: 0,
+      max: 120 + rand() * 260,
+      col,
+      w: 0.4 + rand() * 1.2,
+    };
+  }
+
+  function reset() {
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, H);
+    const count = Math.round(Math.min(3500, (W * H) / 380));
+    particles = [];
+    for (let i = 0; i < count; i++) particles.push(spawn());
+  }
+
+  function reseed(s) {
+    seed(s);
+    noiseSeed = rand() * 100;
+    reset();
+  }
+
+  function step(dt) {
+    t += 0.0025 * dt;
+
+    // faint fade each step leaves trails behind the particles
+    ctx.fillStyle = 'rgba(11, 12, 16, 0.012)';
+    ctx.fillRect(0, 0, W, H);
+
+    const scale = 0.0022;
+    for (const p of particles) {
+      const a = noise(p.x * scale, p.y * scale, t + noiseSeed) * Math.PI * 2.5;
+      const speed = 1.6 + 0.8 * Math.sin(p.life * 0.02 + noiseSeed);
+      const nx = p.x + Math.cos(a) * speed * dt;
+      const ny = p.y + Math.sin(a) * speed * dt;
+
+      // fade in and out over each particle's life
+      const alpha = Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.9;
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = p.col;
+      ctx.lineWidth = p.w;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      p.x = nx; p.y = ny;
+      p.life += dt;
+
+      if (p.life > p.max || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        const fresh = spawn();
+        Object.assign(p, fresh);
+        // start on a random edge or anywhere
+        if (rand() < 0.5) p.x = rand() * W; else p.y = rand() * H;
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    reset();
+  }
+
+  let lastTime = performance.now();
+  function frame(now) {
+    const dt = Math.min(2, (now - lastTime) / 16.67);
+    lastTime = now;
+    step(dt);
+    requestAnimationFrame(frame);
+  }
+
+  // --- controls ---
+  canvas.addEventListener('click', () => reseed(Math.floor(Math.random() * 1e9)));
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      palette = (palette + 1) % PALETTES.length;
+      reset();
+    } else if (e.key === 's' || e.key === 'S') {
+      const link = document.createElement('a');
+      link.download = `flow-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } else if (e.key === 'h' || e.key === 'H') {
+      hud.style.opacity = hud.style.opacity === '0' ? 1 : 0;
+    }
+  });
+  window.addEventListener('resize', resize);
+
+  reseed(42);
+  resize();
+  // warm up so the first paint already shows a painting
+  for (let i = 0; i < 600; i++) step(1);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

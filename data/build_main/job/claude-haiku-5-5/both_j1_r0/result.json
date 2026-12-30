@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j1_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page where a small choir can see its rehearsal dates and mark who is coming. Take all the time and tokens you need.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0092,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 15861,
+  "cache_read_input_tokens": 16425,
+  "output_tokens": 14169
+ },
+ "seconds": 55.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file page at index.html. It renders cleanly in the preview with no console errors. I could not click through the interactions in the preview tool, so the buttons, forms and copy-summary were checked by reading the code, not by running them.\n\nWhat it does:\n- Lists rehearsals in date order, with time, place and an optional note. Past rehearsals are dimmed.\n- Singers pick their name from a dropdown (remembered on that device), then tap Coming / Can't make it / Not sure under each rehearsal. Tapping the active choice again clears it.\n- Each rehearsal shows who is coming, not sure, can't make it, and who hasn't replied yet.\n- \"Copy summary for chat\" copies a plain-text attendance list for pasting into a group chat.\n- A \"Manage members and rehearsals\" section adds and removes members and rehearsals.\n- First visit loads six sample names and four weekly Tuesday rehearsals. Remove them under Manage before real use.\n\nImportant limitation: responses are saved in each browser's localStorage. Each singer's phone or laptop keeps its own copy, so one person's responses will not appear on anyone else's device. For a shared list, the page needs a small backend (for example a hosted database or a service such as Google Sheets/Airtable via an API). The data code is isolated in one place (load/save/setStatus), so that swap is contained. I have not built it because it needs hosting and an account choice from you."
+}

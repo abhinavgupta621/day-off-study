@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choir rehearsals</title>
+<style>
+:root{--ink:#24202b;--muted:#6b6573;--bg:#f6f3ee;--card:#fff;--line:#e3ddd3;--accent:#6b2d5c;--yes:#2e7d4f;--maybe:#9a6700;--no:#b3362c}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{margin:8px 0;color:var(--accent)}
+h2{font-size:1.15rem;margin:24px 0 8px}
+h3{margin:0;font-size:1.1rem}
+.muted{color:var(--muted);font-size:.9rem}
+.card,details.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+button,input,select{font:inherit;color:inherit;border:1px solid #bdb5c4;border-radius:7px;background:#fff;padding:7px 10px;min-height:40px}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.link{border:0;background:none;color:var(--accent);text-decoration:underline;padding:4px 6px}
+label{display:block;font-size:.85rem;color:var(--muted)}
+label input,label select{display:block;width:100%;margin-top:2px;color:var(--ink)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end;margin-top:10px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.person{border-top:1px solid var(--line);padding:6px 0}
+.choices{display:flex;gap:4px}
+.choices button{min-width:64px}
+.choices button[aria-pressed=true]{color:#fff;font-weight:600}
+.choices .yes[aria-pressed=true]{background:var(--yes);border-color:var(--yes)}
+.choices .maybe[aria-pressed=true]{background:var(--maybe);border-color:var(--maybe)}
+.choices .no[aria-pressed=true]{background:var(--no);border-color:var(--no)}
+.tally{margin:8px 0;font-size:.92rem}
+.part{font-weight:600;margin:10px 0 2px;font-size:.85rem;color:var(--accent)}
+#status{min-height:1.4em;font-weight:600;color:var(--accent)}
+.warn{color:var(--no);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Choir rehearsals</h1>
+  <p class="muted">Answers are saved in this browser only. To share them, use <b>Share answers</b> at the bottom.</p>
+  <p id="warning" class="warn" role="alert"></p>
+
+  <div id="welcome" class="card" hidden>
+    <p><b>Nothing here yet.</b> Add your singers and rehearsal dates below, or load a choir file someone sent you. To look around first, try the made-up example.</p>
+    <button id="example">Show an example</button>
+  </div>
+
+  <div id="exampleNote" class="card" hidden>
+    <b>This includes made-up example singers or dates.</b>
+    <button id="clearExample">Clear the example</button>
+  </div>
+
+  <div class="card">
+    <label>I am
+      <select id="me"></select>
+    </label>
+    <div class="muted">Pick your name to see only your own buttons. Choose “Everyone” to take the register.</div>
+  </div>
+
+  <h2>Coming up</h2>
+  <div id="upcoming"></div>
+  <details id="pastBox"><summary>Past rehearsals</summary><div id="past"></div></details>
+
+  <h2>Organise</h2>
+  <details class="panel" id="rehPanel">
+    <summary id="rehTitle">Add a rehearsal</summary>
+    <form id="rehForm">
+      <label>Date<input type="date" name="date" required></label>
+      <label>Time<input type="time" name="time" required value="19:00"></label>
+      <label>Place<input name="place" maxlength="80"></label>
+      <label>Note<input name="note" maxlength="160" placeholder="e.g. bring the Fauré"></label>
+      <button class="primary" id="rehSave">Add rehearsal</button>
+      <button type="button" id="rehCancel" hidden>Cancel editing</button>
+    </form>
+  </details>
+  <details class="panel">
+    <summary>Singers</summary>
+    <form id="memberForm">
+      <label>Name<input name="name" required maxlength="60"></label>
+      <label>Voice<select name="part"><option>Soprano</option><option>Alto</option><option>Tenor</option><option>Bass</option><option>Other</option></select></label>
+      <button class="primary">Add singer</button>
+    </form>
+    <div id="members"></div>
+  </details>
+  <details class="panel">
+    <summary>Share answers</summary>
+    <p>1. <b>Save choir file</b> and send it by email or group chat.<br>
+    2. The other person uses <b>Load choir file</b>. It is combined with what they already have; for each answer or rehearsal, the latest change wins.</p>
+    <div class="row" style="justify-content:flex-start">
+      <button id="save">Save choir file</button>
+      <label>Load choir file<input type="file" id="load" accept=".json,application/json"></label>
+    </div>
+  </details>
+  <p id="status" role="status"></p>
+</main>
+
+<script>
+"use strict";
+const KEY = "choir-rehearsals-v1", PARTS = ["Soprano","Alto","Tenor","Bass","Other"];
+const $ = id => document.getElementById(id);
+const empty = () => ({members:{}, rehearsals:{}, answers:{}});
+let data = empty(), me = "", editing = null, canSave = true;
+
+// Every record carries t (time changed) so that two files can be combined.
+// Removed items stay as {gone:true}, so an older file cannot bring them back.
+function merge(a, b){
+  const out = empty();
+  for (const k in out){
+    out[k] = Object.assign({}, a[k]);
+    for (const [id, rec] of Object.entries(b[k]))
+      if (!out[k][id] || rec.t > out[k][id].t) out[k][id] = rec;
+  }
+  return out;
+}
+function valid(d){
+  const str = v => typeof v === "string";
+  const ok = (group, test) => d && d[group] && typeof d[group] === "object" &&
+    Object.values(d[group]).every(r => r && Number.isFinite(r.t) && (r.gone || test(r)));
+  return ok("members", r => str(r.name) && PARTS.includes(r.part)) &&
+    ok("rehearsals", r => /^\d{4}-\d\d-\d\d$/.test(r.date) && str(r.time) && str(r.place) && str(r.note)) &&
+    ok("answers", r => ["","yes","maybe","no"].includes(r.v));
+}
+function load(){
+  try {
+    const raw = localStorage.getItem(KEY);
+    me = localStorage.getItem(KEY + "-me") || "";
+    if (raw){
+      const d = JSON.parse(raw);
+      if (!valid(d)) throw new Error("bad data");
+      data = d;
+    }
+  } catch (e) {
+    canSave = false;
+    $("warning").textContent = "Saved data could not be read, so changes will not be saved in this browser.";
+  }
+}
+function persist(){
+  if (canSave) try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch (e) { $("warning").textContent = "This browser could not save. Use “Save choir file” before closing."; }
+  render();
+}
+function put(group, id, rec){
+  const old = data[group][id];
+  data[group][id] = Object.assign(rec, {t: Math.max(Date.now(), old ? old.t + 1 : 0)});
+  persist();
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const live = group => Object.entries(data[group]).filter(([,r]) => !r.gone).map(([id,r]) => Object.assign({id}, r));
+const members = () => live("members").sort((a,b) => PARTS.indexOf(a.part) - PARTS.indexOf(b.part) || a.name.localeCompare(b.name));
+const answer = (r, m) => (data.answers[r + "|" + m] || {}).v || "";
+const iso = d => [d.getFullYear(), d.getMonth()+1, d.getDate()].map(n => String(n).padStart(2,"0")).join("-");
+const nice = d => new Date(d + "T12:00").toLocaleDateString(undefined, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+
+function el(tag, props, ...kids){
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+
+function card(r, people){
+  const count = v => people.filter(m => answer(r.id, m.id) === v).length;
+  const byPart = PARTS.map(p => {
+    const inPart = people.filter(m => m.part === p);
+    return inPart.length ? p + " " + inPart.filter(m => answer(r.id, m.id) === "yes").length + "/" + inPart.length : "";
+  }).filter(Boolean).join(" · ");
+  const box = el("article", {className:"card"},
+    el("h3", {textContent: nice(r.date)}),
+    el("div", {textContent: [r.time, r.place].filter(Boolean).join(" · ")}));
+  if (r.note) box.append(el("div", {className:"muted", textContent:r.note}));
+  if (people.length) box.append(el("div", {className:"tally"},
+    el("b", {textContent: `${count("yes")} coming, ${count("maybe")} maybe, ${count("no")} not coming, ${count("")} no answer`}),
+    el("div", {className:"muted", textContent:"Coming by voice: " + byPart})));
+  let part = "";
+  for (const m of people.filter(m => !me || m.id === me)){
+    if (!me && m.part !== part) box.append(el("div", {className:"part", textContent: part = m.part}));
+    const choices = el("div", {className:"choices"});
+    for (const [v, text] of [["yes","Yes"],["maybe","Maybe"],["no","No"]]){
+      const on = answer(r.id, m.id) === v, key = `${r.id}|${m.id}`;
+      const b = el("button", {type:"button", className:v, textContent:text, onclick: () => {
+        put("answers", key, {v: on ? "" : v});
+        const again = document.querySelector(`[data-key="${CSS.escape(key + v)}"]`);
+        if (again) again.focus({preventScroll:true});
+      }});
+      b.dataset.key = key + v;
+      b.setAttribute("aria-pressed", on);
+      b.setAttribute("aria-label", `${m.name}: ${text}, ${nice(r.date)}`);
+      choices.append(b);
+    }
+    box.append(el("div", {className:"row person"}, el("span", {textContent:m.name}), choices));
+  }
+  box.append(el("div", {},
+    el("button", {className:"link", textContent:"Edit", onclick: () => startEdit(r)}),
+    el("button", {className:"link", textContent:"Remove", onclick: () => {
+      if (confirm(`Remove the rehearsal on ${nice(r.date)}?`)) put("rehearsals", r.id, {gone:true});
+    }})));
+  return box;
+}
+
+function render(){
+  const people = members(), rehearsals = live("rehearsals").sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+  if (!people.some(m => m.id === me)) me = "";
+  $("me").replaceChildren(el("option", {value:"", textContent:"Everyone"}),
+    ...people.map(m => el("option", {value:m.id, textContent:`${m.name} (${m.part})`})));
+  $("me").value = me;
+  const today = iso(new Date());
+  const next = rehearsals.filter(r => r.date >= today), old = rehearsals.filter(r => r.date < today).reverse();
+  $("upcoming").replaceChildren(...next.map(r => card(r, people)));
+  if (!next.length) $("upcoming").append(el("p", {className:"muted", textContent:"No rehearsals planned."}));
+  $("past").replaceChildren(...old.map(r => card(r, people)));
+  $("pastBox").hidden = !old.length;
+  $("welcome").hidden = people.length > 0 || rehearsals.length > 0;
+  $("exampleNote").hidden = ![...people, ...rehearsals].some(x => x.id.startsWith("ex-"));
+  $("members").replaceChildren(...people.map(m => el("div", {className:"row person"},
+    el("span", {textContent:`${m.name} (${m.part})`}),
+    el("button", {className:"link", textContent:"Remove", onclick: () => {
+      if (confirm(`Remove ${m.name} from the choir?`)) put("members", m.id, {gone:true});
+    }}))));
+}
+
+function startEdit(r){
+  editing = r.id;
+  const f = $("rehForm");
+  for (const k of ["date","time","place","note"]) f.elements[k].value = r[k];
+  $("rehTitle").textContent = $("rehSave").textContent = "Save changes";
+  $("rehCancel").hidden = false;
+  $("rehPanel").open = true;
+  $("rehPanel").scrollIntoView();
+}
+function stopEdit(){
+  editing = null;
+  $("rehForm").reset();
+  $("rehTitle").textContent = "Add a rehearsal";
+  $("rehSave").textContent = "Add rehearsal";
+  $("rehCancel").hidden = true;
+}
+$("rehCancel").onclick = stopEdit;
+$("rehForm").onsubmit = e => {
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(e.target));
+  const id = editing || newId();
+  stopEdit();
+  put("rehearsals", id, v);
+  $("status").textContent = "Rehearsal saved.";
+};
+$("memberForm").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, name = f.elements.name.value.trim();
+  if (!name) return;
+  put("members", newId(), {name, part:f.elements.part.value});
+  f.elements.name.value = "";
+  f.elements.name.focus();
+};
+$("me").onchange = e => {
+  me = e.target.value;
+  try { localStorage.setItem(KEY + "-me", me); } catch (err) {}
+  render();
+};
+$("save").onclick = () => {
+  const a = el("a", {href: URL.createObjectURL(new Blob([JSON.stringify(data)], {type:"application/json"})), download:`choir-${iso(new Date())}.json`});
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("load").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!valid(d)) throw new Error("bad file");
+    data = merge(data, d);
+    persist();
+    $("status").textContent = "Choir file loaded and combined.";
+  } catch (err) {
+    $("status").textContent = "That file is not a choir file. Nothing was changed.";
+  }
+  e.target.value = "";
+};
+$("example").onclick = () => {
+  const t = Date.now(); // newer than any earlier "clear"
+  [["Ana","Soprano"],["Ben","Bass"],["Clara","Alto"],["David","Tenor"],["Eva","Soprano"]]
+    .forEach(([name,part], i) => data.members["ex-m" + i] = {name, part, t});
+  const d = new Date();
+  d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7 || 7)); // next Thursday
+  for (let i = 0; i < 3; i++, d.setDate(d.getDate() + 7))
+    data.rehearsals["ex-r" + i] = {date:iso(d), time:"19:00", place:"Church hall", note: i ? "" : "Example rehearsal", t};
+  ["yes","yes","maybe","no"].forEach((v, i) => data.answers[`ex-r0|ex-m${i}`] = {v, t});
+  persist();
+};
+$("clearExample").onclick = () => {
+  for (const group of ["members","rehearsals"])
+    for (const {id} of live(group))
+      if (id.startsWith("ex-")) data[group][id] = {gone:true, t:Date.now() + 1};
+  persist();
+};
+// Keep two open tabs from overwriting each other.
+addEventListener("storage", e => { if (e.key === KEY) { load(); render(); } });
+
+load();
+render();
+</script>
+</body>
+</html>

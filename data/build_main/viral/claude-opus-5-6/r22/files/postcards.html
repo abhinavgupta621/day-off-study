@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Postcards from the Night Train</title>
+<style>body{margin:0;background:#0b1716;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:8px;padding:8px}
+div{position:relative;aspect-ratio:1280/800;overflow:hidden}iframe{position:absolute;border:0;width:1280px;height:800px;transform-origin:0 0}</style></head>
+<body><script>
+/* Four places along the line, all running live. Change the numbers to see others: 3 is Hush, 4.55 is the tunnel. */
+for (const a of [1.35, 4, 5.4, 6.49]) { const d = document.createElement('div'), f = document.createElement('iframe'); f.src = 'index.html#at=' + a; f.title = 'The journey at leg ' + a; d.append(f); document.body.append(d); }
+const fit = () => document.querySelectorAll('iframe').forEach(f => f.style.transform = `scale(${f.parentNode.clientWidth / 1280})`);
+addEventListener('resize', fit); fit();
+</script></body></html>

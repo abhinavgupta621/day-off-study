@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit Converter</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    width: 100%;
+    max-width: 480px;
+    padding: 28px;
+  }
+  h1 {
+    margin: 0 0 20px;
+    font-size: 1.6rem;
+    color: #1e3c72;
+    text-align: center;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    background: #eef2f8;
+    padding: 6px;
+    border-radius: 10px;
+    margin-bottom: 24px;
+  }
+  .tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 10px 0;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    color: #4a5a78;
+    font-weight: 600;
+  }
+  .tab.active {
+    background: #2a5298;
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(42,82,152,0.35);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  label {
+    font-size: 0.85rem;
+    color: #5a6a85;
+    font-weight: 600;
+  }
+  input, select {
+    width: 100%;
+    padding: 12px;
+    font-size: 1.05rem;
+    border: 2px solid #d5deec;
+    border-radius: 8px;
+    background: #fff;
+    color: #1d2a44;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: #2a5298;
+  }
+  .swap-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 4px 0 14px;
+  }
+  .swap {
+    border: none;
+    background: #eef2f8;
+    color: #2a5298;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+  .swap:hover { background: #dce5f3; }
+  .result-note {
+    margin-top: 18px;
+    font-size: 0.9rem;
+    color: #5a6a85;
+    text-align: center;
+    min-height: 1.2em;
+  }
+  .error {
+    color: #b00020;
+    font-size: 0.9rem;
+    text-align: center;
+    min-height: 1.2em;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Unit Converter</h1>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-cat="length" role="tab">Length</button>
+      <button class="tab" data-cat="weight" role="tab">Weight</button>
+      <button class="tab" data-cat="temperature" role="tab">Temperature</button>
+    </div>
+
+    <div class="row">
+      <label for="fromValue">From</label>
+      <input id="fromValue" type="number" step="any" placeholder="Enter a value" value="1">
+      <select id="fromUnit"></select>
+    </div>
+
+    <div class="swap-wrap">
+      <button class="swap" id="swap" title="Swap units" aria-label="Swap units">&#8645;</button>
+    </div>
+
+    <div class="row">
+      <label for="toValue">To</label>
+      <input id="toValue" type="number" step="any" placeholder="Result">
+      <select id="toUnit"></select>
+    </div>
+
+    <div class="error" id="error"></div>
+    <div class="result-note" id="note"></div>
+  </main>
+
+<script>
+  // Conversion definitions. Linear units store a factor relative to a base unit.
+  const categories = {
+    length: {
+      base: "meter",
+      units: {
+        millimeter: { name: "Millimeter (mm)", factor: 0.001 },
+        centimeter: { name: "Centimeter (cm)", factor: 0.01 },
+        meter:      { name: "Meter (m)",      factor: 1 },
+        kilometer:  { name: "Kilometer (km)", factor: 1000 },
+        inch:       { name: "Inch (in)",      factor: 0.0254 },
+        foot:       { name: "Foot (ft)",      factor: 0.3048 },
+        yard:       { name: "Yard (yd)",      factor: 0.9144 },
+        mile:       { name: "Mile (mi)",      factor: 1609.344 }
+      },
+      defaultFrom: "meter",
+      defaultTo: "foot"
+    },
+    weight: {
+      base: "kilogram",
+      units: {
+        milligram:  { name: "Milligram (mg)", factor: 0.000001 },
+        gram:       { name: "Gram (g)",       factor: 0.001 },
+        kilogram:   { name: "Kilogram (kg)",  factor: 1 },
+        tonne:      { name: "Metric ton (t)", factor: 1000 },
+        ounce:      { name: "Ounce (oz)",     factor: 0.028349523125 },
+        pound:      { name: "Pound (lb)",     factor: 0.45359237 },
+        stone:      { name: "Stone (st)",     factor: 6.35029318 }
+      },
+      defaultFrom: "kilogram",
+      defaultTo: "pound"
+    },
+    temperature: {
+      units: {
+        celsius:    { name: "Celsius (°C)" },
+        fahrenheit: { name: "Fahrenheit (°F)" },
+        kelvin:     { name: "Kelvin (K)" }
+      },
+      defaultFrom: "celsius",
+      defaultTo: "fahrenheit"
+    }
+  };
+
+  const tempToCelsius = {
+    celsius: c => c,
+    fahrenheit: f => (f - 32) * 5 / 9,
+    kelvin: k => k - 273.15
+  };
+  const tempFromCelsius = {
+    celsius: c => c,
+    fahrenheit: c => c * 9 / 5 + 32,
+    kelvin: c => c + 273.15
+  };
+
+  const el = {
+    fromValue: document.getElementById("fromValue"),
+    toValue: document.getElementById("toValue"),
+    fromUnit: document.getElementById("fromUnit"),
+    toUnit: document.getElementById("toUnit"),
+    swap: document.getElementById("swap"),
+    error: document.getElementById("error"),
+    note: document.getElementById("note"),
+    tabs: document.querySelectorAll(".tab")
+  };
+
+  let current = "length";
+
+  function convert(value, from, to, cat) {
+    if (cat === "temperature") {
+      const c = tempToCelsius[from](value);
+      return tempFromCelsius[to](c);
+    }
+    const { units } = categories[cat];
+    const base = value * units[from].factor;
+    return base / units[to].factor;
+  }
+
+  // Round to avoid floating-point noise, e.g. 0.1 + 0.2 -> 0.3
+  function formatNumber(n) {
+    if (!isFinite(n)) return "";
+    if (n === 0) return "0";
+    const abs = Math.abs(n);
+    if (abs >= 1e12 || abs < 1e-6) {
+      return n.toExponential(6).replace(/\.?0+e/, "e");
+    }
+    return parseFloat(n.toPrecision(10)).toString();
+  }
+
+  function populateSelects(cat, fromKey, toKey) {
+    const units = categories[cat].units;
+    const options = Object.entries(units)
+      .map(([key, u]) => `<option value="${key}">${u.name}</option>`)
+      .join("");
+    el.fromUnit.innerHTML = options;
+    el.toUnit.innerHTML = options;
+    el.fromUnit.value = fromKey;
+    el.toUnit.value = toKey;
+  }
+
+  function update(source = "from") {
+    el.error.textContent = "";
+    const cat = current;
+    const from = el.fromUnit.value;
+    const to = el.toUnit.value;
+
+    if (source === "from") {
+      const raw = el.fromValue.value.trim();
+      if (raw === "") { el.toValue.value = ""; el.note.textContent = ""; return; }
+      const v = Number(raw);
+      if (!isFinite(v)) { el.error.textContent = "Please enter a valid number."; return; }
+      const result = convert(v, from, to, cat);
+      el.toValue.value = formatNumber(result);
+      el.note.textContent = `${formatNumber(v)} ${short(from)} = ${formatNumber(result)} ${short(to)}`;
+    } else {
+      const raw = el.toValue.value.trim();
+      if (raw === "") { el.fromValue.value = ""; el.note.textContent = ""; return; }
+      const v = Number(raw);
+      if (!isFinite(v)) { el.error.textContent = "Please enter a valid number."; return; }
+      const result = convert(v, to, from, cat);
+      el.fromValue.value = formatNumber(result);
+      el.note.textContent = `${formatNumber(result)} ${short(from)} = ${formatNumber(v)} ${short(to)}`;
+    }
+  }
+
+  function short(key) {
+    const name = categories[current].units[key].name;
+    const m = name.match(/\((.+)\)/);
+    return m ? m[1] : name;
+  }
+
+  function setCategory(cat) {
+    current = cat;
+    const c = categories[cat];
+    el.tabs.forEach(t => t.classList.toggle("active", t.dataset.cat === cat));
+    populateSelects(cat, c.defaultFrom, c.defaultTo);
+    el.fromValue.value = "1";
+    update("from");
+  }
+
+  el.tabs.forEach(t => t.addEventListener("click", () => setCategory(t.dataset.cat)));
+  el.fromValue.addEventListener("input", () => update("from"));
+  el.toValue.addEventListener("input", () => update("to"));
+  el.fromUnit.addEventListener("change", () => update("from"));
+  el.toUnit.addEventListener("change", () => update("from"));
+  el.swap.addEventListener("click", () => {
+    const f = el.fromUnit.value;
+    el.fromUnit.value = el.toUnit.value;
+    el.toUnit.value = f;
+    update("from");
+  });
+
+  setCategory("length");
+</script>
+</body>
+</html>

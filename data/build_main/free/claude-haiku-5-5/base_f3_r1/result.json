@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f3_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Create whatever you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0017,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3611,
+  "cache_read_input_tokens": 1792,
+  "output_tokens": 2409
+ },
+ "seconds": 10.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made index.html, an interactive flow-field animation. About 1,400 particles drift along a smooth sine-based field and leave fading teal-to-violet trails. Click or drag to stir the flow, and press space to clear the canvas. The preview rendered with no console errors. The trails are fairly faint in the static screenshot, so the piece is best seen running in a browser."
+}

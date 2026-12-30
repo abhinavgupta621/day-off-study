@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compound Interest Explorer</title>
+<style>
+body{font:16px system-ui,sans-serif;margin:0;background:#f5f7f6;color:#17231f}
+main{max-width:860px;margin:auto;padding:24px}
+.card{background:#fff;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 1px 4px #0002}
+.inputs,.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+input,select{display:block;width:100%;box-sizing:border-box;padding:8px;margin-top:4px;font:inherit}
+.stats b{display:block;font-size:1.6rem}
+svg{width:100%;height:auto;font-size:12px;fill:#56655f}
+.key span{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
+table{width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:6px;border-bottom:1px solid #ddd}
+</style>
+</head>
+<body>
+<main>
+<h1>How compound interest grows your savings</h1>
+<p>You earn interest on your deposits, and then on the interest itself. Change the numbers to see the effect over time.</p>
+<div class="card inputs">
+<label>Starting balance ($)<input id="p" type="number" min="0" value="5000"></label>
+<label>Monthly deposit ($)<input id="m" type="number" min="0" value="200"></label>
+<label>Annual interest rate (%)<input id="r" type="number" min="0" max="30" step="0.1" value="5"></label>
+<label>Years<input id="y" type="number" min="1" max="60" value="25"></label>
+<label>Compounded<select id="n"><option value="1">Yearly</option><option value="4">Quarterly</option><option value="12" selected>Monthly</option><option value="365">Daily</option></select></label>
+</div>
+<div class="card stats">
+<div>Final balance<b id="total"></b></div>
+<div>You deposited<b id="dep"></b></div>
+<div>Interest earned<b id="int"></b></div>
+</div>
+<div class="card">
+<div class="key"><span style="background:#8aa79b"></span>Deposits<span style="background:#e09b2d"></span>Interest</div>
+<svg id="chart" viewBox="0 0 800 320" role="img" aria-label="Stacked bar chart of deposits and interest by year"></svg>
+</div>
+<div class="card"><table><thead><tr><th>Year</th><th>Deposited</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><small>Assumes a fixed rate, deposits at the end of each month, and no taxes, fees or inflation. For non-monthly compounding, an equivalent monthly rate is used.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const money=v=>'$'+Math.round(v).toLocaleString('en-US');
+const num=(id,lo,hi)=>Math.min(hi,Math.max(lo,Number($(id).value)||0));
+function update(){
+  const p=num('p',0,1e9),m=num('m',0,1e7),r=num('r',0,30)/100,y=Math.round(num('y',1,60)),n=+$('n').value;
+  const rate=Math.pow(1+r/n,n/12)-1;
+  let bal=p,dep=p;const data=[];
+  for(let i=1;i<=y*12;i++){
+    bal=bal*(1+rate)+m;dep+=m;
+    if(i%12==0)data.push({year:i/12,dep,bal,int:bal-dep});
+  }
+  $('total').textContent=money(bal);$('dep').textContent=money(dep);$('int').textContent=money(bal-dep);
+  const max=bal||1,w=710/y;
+  let s='';
+  for(let i=0;i<=4;i++){
+    const gy=280-i*65;
+    s+=`<line x1="80" x2="790" y1="${gy}" y2="${gy}" stroke="#ddd"/><text x="74" y="${gy+4}" text-anchor="end">${money(max*i/4)}</text>`;
+  }
+  data.forEach((d,i)=>{
+    const x=80+i*w,h=d.dep/max*260,hi=Math.max(0,d.int)/max*260;
+    s+=`<g><title>Year ${d.year}: ${money(d.bal)} (${money(d.int)} interest)</title><rect x="${x+w*.1}" y="${280-h}" width="${w*.8}" height="${h}" fill="#8aa79b"/><rect x="${x+w*.1}" y="${280-h-hi}" width="${w*.8}" height="${hi}" fill="#e09b2d"/></g>`;
+    if(d.year==1||d.year%Math.ceil(y/12)==0)s+=`<text x="${x+w/2}" y="298" text-anchor="middle">${d.year}</text>`;
+  });
+  $('chart').innerHTML=s+'<text x="435" y="316" text-anchor="middle">Year</text>';
+  $('rows').innerHTML=data.map(d=>`<tr><td>${d.year}</td><td>${money(d.dep)}</td><td>${money(d.int)}</td><td>${money(d.bal)}</td></tr>`).join('');
+}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',update));
+update();
+</script>
+</body>
+</html>

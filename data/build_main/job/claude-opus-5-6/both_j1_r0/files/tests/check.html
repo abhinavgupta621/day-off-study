@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Checks for the choir page</title>
+<style>body{font:14px/1.35 system-ui;margin:1rem}iframe{border:1px solid #888;width:390px;height:700px}ol{columns:2}</style>
+<h1>Checks for the choir page</h1>
+<p>Open this file in a browser to run them. The shared server is imitated here, not run. Saved rehearsals in this browser are put back afterwards.</p>
+<ol id="out"></ol>
+<iframe id="f" src="../index.html#example"></iframe>
+<script>
+const out = document.getElementById('out');
+const log = (ok, t) => { const li = document.createElement('li'); li.textContent = (ok ? 'PASS ' : 'FAIL ') + t; out.append(li); console.log(li.textContent); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+addEventListener('load', async () => {
+  const KEYS = ['choir-rehearsals', 'choir-rehearsals-me'], saved = KEYS.map(k => localStorage.getItem(k));
+  try {
+    await wait(400);
+    const w = document.getElementById('f').contentWindow, d = w.document;
+    const js = s => w.eval(s), q = s => d.querySelector(s), qa = s => [...d.querySelectorAll(s)];
+    const button = t => qa('button').find(b => b.textContent.trim() === t);
+    const type = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    const fits = n => log(d.documentElement.scrollWidth <= 390, n + ' fits a phone (' + d.documentElement.scrollWidth + 'px)');
+    console.log('protocol ' + location.protocol);
+
+    fits('example');
+    log(qa('.row').length === 5, 'example shows five later rehearsals');
+    const btn = () => q('.row .answer button');
+    const id = btn().id; btn().focus(); btn().click();
+    log(d.getElementById(id).getAttribute('aria-pressed') === 'true', 'answer is marked');
+    log(d.activeElement.id === id, 'focus stays on the answer');
+    btn().click();
+    log(d.getElementById(id).getAttribute('aria-pressed') === 'false', 'pressing again clears it');
+    q('#change').click(); fits('name picker');
+    log(qa('.pick button').length === 13 && !q('.answer'), 'picker lists 13 names and hides answers');
+    log(localStorage.getItem(KEYS[0]) === saved[0], 'example saves nothing');
+
+    // Set up a choir from empty, in this browser only
+    KEYS.forEach(k => localStorage.removeItem(k));
+    js("state=blank(); mode=home='local'; me=null; render()");
+    button('Add singers and dates').click(); fits('editor');
+    type(q('#choir'), 'Test <b>Choir</b>');
+    type(q('[data-singer]'), 'Anna');
+    q('[data-singer]').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    log(qa('[data-singer]').length === 2 && d.activeElement.dataset.singer === '1', 'Enter adds and focuses the next singer');
+    type(qa('[data-singer]')[1], 'anna');
+    type(q('.erow.r input'), js("addDays(iso(new Date()),1)"));
+    q('#save').click();
+    log(/Two singers/.test(q('#problem').textContent), 'duplicate names are refused');
+    type(qa('[data-singer]')[1], 'Ben');
+    q('#add-r').click();
+    log(qa('.erow.r')[1].querySelector('input').value === js("addDays(iso(new Date()),8)"), 'new rehearsal is a week later');
+    q('#save').click();
+    log(q('h1').textContent === 'Test <b>Choir</b>', 'choir name is shown as plain text');
+    button('Ben').click();
+  } catch (e) { log(false, String(e)); }
+  try {
+    const w = document.getElementById('f').contentWindow, d = w.document;
+    const js = s => w.eval(s), q = s => d.querySelector(s);
+    q('.next .answer button').click();
+    const stored = JSON.parse(localStorage.getItem(KEYS[0]));
+    log(Object.values(stored.answers[stored.rehearsals[0].id])[0] === 'yes', 'answer is saved in the browser');
+    js("startEdit(); draft.singers.pop(); renderEdit()"); q('#save').click();
+    log(!JSON.stringify(js('state.answers')).includes('yes'), 'removing a singer removes their answers');
+    log(!!q('.pick'), 'a removed singer is asked to pick a name again');
+    js("state.rehearsals.push({id:'old',date:'2020-01-06',start:'',end:'',place:'',note:''}); render()");
+    log(/Past rehearsals \(1\)/.test(q('.past').textContent), 'old dates move to past rehearsals');
+
+    // Imitated shared server
+    w.srv = JSON.parse(JSON.stringify(js('state'))); w.fail = false;
+    w.fetch = async (url, o) => {
+      await wait(20);
+      if (w.fail) throw new TypeError('offline');
+      const b = o.body && JSON.parse(o.body);
+      if (url === 'api/answer') { const row = w.srv.answers[b.rehearsal] ||= {}; b.answer ? row[b.singer] = b.answer : delete row[b.singer]; }
+      if (url === 'api/setup') w.srv = { ...b, answers: w.srv.answers };
+      return new Response(JSON.stringify(w.srv));
+    };
+    js("mode=home='shared'; me=state.singers[0].id; render()");
+    const get = () => Object.values(w.srv.answers[w.srv.rehearsals[0].id] || {})[0];
+    q('.next .answer button').click(); q('.next .answer button:last-child').click(); await wait(120);
+    log(get() === 'no' && q('.next .answer button:last-child').getAttribute('aria-pressed') === 'true', 'quick changes reach the server in order');
+    w.fail = true; q('.next .answer button').click(); await wait(80);
+    log(/wasn’t saved/.test(q('.notice.bad')?.textContent) && q('.next .answer button:last-child').getAttribute('aria-pressed') === 'true', 'failed save says so and restores the old answer');
+    w.fail = false; w.srv.choir = 'Renamed elsewhere'; await js('refresh()');
+    log(q('h1').textContent === 'Renamed elsewhere', 'changes by others appear');
+    js("startEdit(); draft.choir='Shared edit'; renderEdit()"); q('#save').click(); await wait(80);
+    log(w.srv.choir === 'Shared edit' && q('h1').textContent === 'Shared edit', 'edits are sent to the server');
+  } catch (e) { log(false, String(e)); }
+  KEYS.forEach((k, i) => saved[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, saved[i]));
+});
+</script>
+</html>

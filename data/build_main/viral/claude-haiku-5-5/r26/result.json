@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r26",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0047,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 9293,
+  "cache_read_input_tokens": 15851,
+  "output_tokens": 6810
+ },
+ "seconds": 30.8,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Strange Attractors\", a single self-contained file at index.html with no dependencies. It integrates five chaotic systems (Lorenz, R\u00f6ssler, Aizawa, Thomas, Halvorsen) with RK4 and draws their trails as additive-blended glowing lines. Controls: arrow keys switch attractor, space pauses, P cycles five color palettes, click reseeds, H hides the HUD, and S saves a PNG. I fixed the scales for Thomas, Aizawa and Halvorsen, which were drawing off-screen. The preview only captured the first moments of the Lorenz trail, so the longer-running behavior of the other attractors is untested visually."
+}

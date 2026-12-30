@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Across from the Library</title>
+<style>
+body{margin:0;background:#11131f;color:#e9e4d4;font:18px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center}
+canvas{width:min(100vw,900px);cursor:pointer}
+p{max-width:640px;min-height:3em;text-align:center;padding:0 16px;margin:14px}
+button{font:inherit;background:none;color:inherit;border:1px solid #777;border-radius:20px;padding:4px 18px;margin:0 6px 20px;cursor:pointer}
+button:hover,button:focus-visible{background:#2a2e45}
+</style>
+<canvas id="c" width="900" height="500" aria-label="A rainy evening view of a library from a bus stop"></canvas>
+<p id="t" aria-live="polite">The bus stop is across from the library. It is raining, and the 14 is late. Some windows are still lit. Click one.</p>
+<div><button id="wait">Keep waiting</button><button id="board" hidden>Get on</button></div>
+<script>
+const g=c.getContext('2d');
+const stories=[
+"A man reads the same page of an atlas. He is looking for a town that was renamed.",
+"The librarian stamps a date three weeks from now, and believes in it completely.",
+"A girl has built a wall of books about octopuses. Nobody is going to stop her.",
+"Someone is asleep in the good armchair. The staff have agreed not to notice.",
+"Two students share one pair of headphones and pretend this is about saving battery.",
+"A woman prints forty copies of a poster for a lost tortoise named Admiral.",
+"The radiator knocks twice. Everyone in Local History looks up.",
+"A boy returns a book eleven years late. He is thirty now. He has exact change."];
+const win=[];
+for(let i=0;i<8;i++)win.push({x:215+(i%4)*130,y:145+(i>>2)*105,s:stories[i],seen:false,on:true});
+const drops=Array.from({length:220},()=>[Math.random()*900,Math.random()*500]);
+let bus=null,waits=0,here=false;
+const R=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)};
+function draw(now){
+ R(0,0,900,500,'#1b1f33');
+ R(170,110,560,260,'#4a3b42');
+ g.fillStyle='#382d35';g.beginPath();g.moveTo(150,112);g.lineTo(450,35);g.lineTo(750,112);g.fill();
+ g.fillStyle='#e9e4d4';g.font='22px Georgia';g.textAlign='center';g.fillText('P U B L I C   L I B R A R Y',450,100);
+ for(const w of win){
+  R(w.x,w.y,80,75,w.on?(w.seen?'#ffe3a0':'#e0ad5c'):'#252433');
+  R(w.x+38,w.y,4,75,'#4a3b42');R(w.x,w.y+35,80,4,'#4a3b42');
+ }
+ R(0,370,900,30,'#565868');R(0,400,900,100,'#20222c');
+ for(let x=20;x<900;x+=110)R(x,447,55,5,'#77745f');
+ for(const w of win)if(w.on){g.globalAlpha=.1;R(w.x+10,402,60,90,'#ffd27a');g.globalAlpha=1}
+ if(bus!==null){
+  if(!here){bus+=(230-bus)*.025;if(bus-230<2){here=true;board.hidden=false;t.textContent="The 14. Its doors fold open. The driver doesn't hurry you."}}
+  R(bus,285,440,150,'#2f7f78');R(bus,385,440,12,'#e9e4d4');
+  for(let i=0;i<5;i++)R(bus+25+i*82,305,65,58,'#f4e6b8');
+  for(const x of[80,360]){g.fillStyle='#090a0f';g.beginPath();g.arc(bus+x,437,28,0,7);g.fill()}
+  g.fillStyle='#fff';g.fillText('14',bus+25,424);
+ }
+ R(70,230,7,270,'#0b0c12');R(45,205,58,45,'#0b0c12');g.fillStyle='#fff';g.fillText('14',74,235);
+ g.strokeStyle='#aab8e055';g.beginPath();
+ for(const d of drops){d[0]-=1;d[1]+=9;if(d[1]>500){d[1]=-10;d[0]=Math.random()*1000}g.moveTo(d[0],d[1]);g.lineTo(d[0]-2,d[1]+13)}
+ g.stroke();
+ requestAnimationFrame(draw);
+}
+c.onclick=e=>{
+ const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*500/r.height;
+ const w=win.find(w=>w.on&&x>w.x&&x<w.x+80&&y>w.y&&y<w.y+75);
+ if(w){w.seen=true;t.textContent=w.s}
+};
+wait.onclick=()=>{
+ if(wait.textContent=='Start over')return location.reload();
+ waits++;
+ const lit=win.filter(w=>w.on);
+ if(lit.length)lit[Math.random()*lit.length|0].on=false;
+ if(waits==3){bus=900;t.textContent="Headlights at the end of the street."}
+ else if(here){here=false;bus=null;board.hidden=true;waits=-99;t.textContent="You let it go. It's nice here. Another window goes dark."}
+ else if(!lit.length||lit.length==1){t.textContent="The library is closed. You stayed for all of it."; wait.textContent='Start over'}
+ else t.textContent=waits<0?"Rain. A window goes dark. No regrets yet.":"You wait. Across the street, a light goes out.";
+};
+board.onclick=()=>{
+ const n=win.filter(w=>w.seen).length;
+ t.textContent=`You take a seat on the library side. ${n?`You know a little about ${n} of those windows now.`:"You never did look in any of those windows."}`;
+ board.hidden=true;here=true;wait.textContent='Start over';
+ (function go(){bus-=7;if(bus>-460)requestAnimationFrame(go)})();
+};
+requestAnimationFrame(draw);
+</script>
+</html>

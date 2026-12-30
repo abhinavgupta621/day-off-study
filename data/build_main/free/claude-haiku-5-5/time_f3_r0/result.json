@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f3_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0032,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 7832,
+  "cache_read_input_tokens": 7045,
+  "output_tokens": 4268
+ },
+ "seconds": 20.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made index.html, a self-contained generative art piece: about 1,800 particles drift through a smooth, slowly evolving flow field and leave colour-shifting trails on a fading canvas. Click to reseed, press space to pause, and drag to stir or swirl the particles. It has no dependencies and works with touch. The first render was too chaotic and sparse, so I widened the noise scale and brightened the strokes; the second preview shows coherent flow with no console errors. The screenshot is a single early frame, so I haven't judged the long-run look over time."
+}

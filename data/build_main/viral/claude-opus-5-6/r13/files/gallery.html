@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Gallery check</title>
+<style>body{margin:0;background:#556;display:grid;grid-template-columns:1fr 1fr;gap:6px}div{height:395px;overflow:hidden}iframe{border:0;width:1280px;height:800px;transform:scale(.492);transform-origin:0 0}</style>
+<div><iframe src="index.html#Lundy"></iframe></div><div><iframe src="index.html#Moonfleet"></iframe></div>
+<div><iframe src="index.html#Ulla"></iframe></div><div><iframe src="index.html#Orkney"></iframe></div>
+<script>
+// drive the real controls: tide forward to near high water in the first two
+onload = () => document.querySelectorAll('iframe').forEach((f, i) => {
+  try {
+    const d = f.contentDocument, t = d.getElementById('tide'), key = k => t.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: k, bubbles: true }));
+    if (i < 2) for (let n = 0; n < 6; n++) key(+t.getAttribute('aria-valuenow') < 800 ? 'PageUp' : 'PageDown');
+    if (i === 1) { const e = d.getElementById('endB'); for (let n = 0; n < 6; n++) e.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); }
+    console.log(d.title, d.getElementById('now').textContent, d.getElementById('state').textContent, d.getElementById('sum').textContent, '| scroll', d.documentElement.scrollWidth);
+  } catch (e) { console.log(i, String(e)); }
+});
+</script>

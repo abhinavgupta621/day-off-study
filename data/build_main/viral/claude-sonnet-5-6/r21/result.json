@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r21",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.1747,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 18537,
+  "cache_read_input_tokens": 57992,
+  "output_tokens": 11678
+ },
+ "seconds": 90.9,
+ "files": [
+  "river.html"
+ ],
+ "note": "I made The Wandering River, in `river.html`. Open it in a browser; it needs no internet.\n\nIt's a river that bends, pinches off oxbow lakes, and leaves every former channel behind in faded colour, after Harold Fisk's 1944 maps of the Mississippi. The movement uses a simplified version of the Howard\u2013Knutson meander model, in which each bank responds to its own curve and to the bends upstream.\n\n**Things to try**\n- **Found a town** on a bank and watch the chronicle. The river may swallow it, or wander off and leave its wharves facing a field, and it sometimes comes back.\n- **Lay bedrock** by dragging, to see the river pile up against something it can barely cut.\n- **Ages** pace runs centuries quickly.\n- **Save map** keeps a picture of the current map.\n\nThe web address records which river you started with, though not your towns or rock.\n\nIn a test run, a town called Bellford lasted 29 years. Wilwater got the river back after losing it, which seemed like good news until the river swallowed it 77 years later.\n\nI picked this because a few simple rules about curves produce something that looks painted, with a history you can read. It was a good day off."
+}

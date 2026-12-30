@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learn the Planets in Order</title>
+  <style>
+    :root {
+      --bg: #0b1026;
+      --panel: #151d3d;
+      --accent: #ffb347;
+      --text: #f1f4ff;
+      --muted: #9aa6d1;
+      --good: #4cd98a;
+      --bad: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1b2a5c 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+    h1 { text-align: center; margin: 0 0 4px; font-size: 2rem; }
+    .subtitle { text-align: center; color: var(--muted); margin: 0 0 24px; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+    .tab {
+      background: var(--panel); color: var(--text); border: 1px solid #2a3766;
+      padding: 10px 18px; border-radius: 999px; cursor: pointer; font-size: 1rem;
+    }
+    .tab.active { background: var(--accent); color: #1a1a1a; border-color: var(--accent); font-weight: 600; }
+    .view { display: none; max-width: 760px; margin: 0 auto; }
+    .view.active { display: block; }
+
+    /* Learn view */
+    .planet-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+    .planet-card {
+      background: var(--panel); border: 1px solid #2a3766; border-radius: 14px;
+      padding: 14px 18px; display: flex; align-items: center; gap: 16px;
+    }
+    .num {
+      flex: 0 0 44px; height: 44px; border-radius: 50%;
+      background: var(--accent); color: #1a1a1a; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+    }
+    .planet-info h2 { margin: 0; font-size: 1.3rem; }
+    .planet-info p { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; }
+    .mnemonic {
+      margin-top: 20px; background: var(--panel); border-left: 4px solid var(--accent);
+      padding: 14px 18px; border-radius: 10px; color: var(--muted);
+    }
+    .mnemonic strong { color: var(--text); }
+
+    /* Quiz / recall views */
+    .card {
+      background: var(--panel); border: 1px solid #2a3766; border-radius: 16px;
+      padding: 28px; text-align: center;
+    }
+    .prompt { color: var(--muted); font-size: 1rem; margin-bottom: 8px; }
+    .big { font-size: 2rem; font-weight: 700; margin: 8px 0 20px; min-height: 2.4rem; }
+    .answer-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    input[type="text"] {
+      flex: 1 1 220px; max-width: 320px; padding: 12px 14px; font-size: 1.05rem;
+      border-radius: 10px; border: 1px solid #3a4a85; background: #0e1533; color: var(--text);
+    }
+    button.primary, button.secondary {
+      padding: 12px 20px; border-radius: 10px; font-size: 1rem; cursor: pointer; border: none;
+    }
+    button.primary { background: var(--accent); color: #1a1a1a; font-weight: 600; }
+    button.secondary { background: #2a3766; color: var(--text); }
+    .feedback { min-height: 1.5rem; margin-top: 16px; font-weight: 600; }
+    .feedback.good { color: var(--good); }
+    .feedback.bad { color: var(--bad); }
+    .score { margin-top: 14px; color: var(--muted); }
+    .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    .choice {
+      background: #0e1533; color: var(--text); border: 1px solid #3a4a85;
+      padding: 14px; border-radius: 10px; font-size: 1rem; cursor: pointer;
+    }
+    .choice:hover:not(:disabled) { border-color: var(--accent); }
+    .choice.right { background: var(--good); color: #0b1026; border-color: var(--good); }
+    .choice.wrong { background: var(--bad); color: #0b1026; border-color: var(--bad); }
+    .choice:disabled { cursor: default; }
+    .controls { margin-top: 18px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .hint { color: var(--muted); font-size: 0.9rem; margin-top: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>The Planets in Order</h1>
+  <p class="subtitle">Start at the Sun and move outward.</p>
+
+  <nav class="tabs">
+    <button class="tab active" data-view="learn">Learn</button>
+    <button class="tab" data-view="type">Type the Next</button>
+    <button class="tab" data-view="choose">Multiple Choice</button>
+  </nav>
+
+  <!-- LEARN -->
+  <section id="learn" class="view active">
+    <ol class="planet-list" id="planetList"></ol>
+    <div class="mnemonic">
+      <strong>Memory trick:</strong> <em>My Very Educated Mother Just Served Us Nachos</em><br>
+      Each word starts with the same letter as a planet: <strong>M</strong>ercury, <strong>V</strong>enus, <strong>E</strong>arth, <strong>M</strong>ars, <strong>J</strong>upiter, <strong>S</strong>aturn, <strong>U</strong>ranus, <strong>N</strong>eptune.
+    </div>
+  </section>
+
+  <!-- TYPE THE NEXT -->
+  <section id="type" class="view">
+    <div class="card">
+      <div class="prompt">What planet comes after...</div>
+      <div class="big" id="typePrompt"></div>
+      <div class="answer-row">
+        <input type="text" id="typeInput" placeholder="Type a planet name" autocomplete="off">
+        <button class="primary" id="typeCheck">Check</button>
+      </div>
+      <div class="feedback" id="typeFeedback"></div>
+      <div class="controls">
+        <button class="secondary" id="typeNext">Next question</button>
+      </div>
+      <div class="score" id="typeScore"></div>
+    </div>
+  </section>
+
+  <!-- MULTIPLE CHOICE -->
+  <section id="choose" class="view">
+    <div class="card">
+      <div class="prompt">What is planet number</div>
+      <div class="big" id="chooseQ"></div>
+      <div class="choices" id="chooseChoices"></div>
+      <div class="feedback" id="chooseFeedback"></div>
+      <div class="controls">
+        <button class="secondary" id="chooseNext">Next question</button>
+      </div>
+      <div class="score" id="chooseScore"></div>
+    </div>
+  </section>
+
+  <script>
+    const planets = [
+      { name: "Mercury", fact: "Smallest planet, closest to the Sun." },
+      { name: "Venus", fact: "Hottest planet, with thick clouds of sulfuric acid." },
+      { name: "Earth", fact: "The only known planet with life." },
+      { name: "Mars", fact: "The red planet, home to Olympus Mons, the tallest volcano known." },
+      { name: "Jupiter", fact: "Largest planet; more than twice as massive as all the others combined." },
+      { name: "Saturn", fact: "Famous for its bright ring system." },
+      { name: "Uranus", fact: "An ice giant that spins on its side." },
+      { name: "Neptune", fact: "The windiest planet, farthest from the Sun." }
+    ];
+
+    // ---------- Tabs ----------
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+        if (btn.dataset.view === 'type') { newTypeQuestion(); }
+        if (btn.dataset.view === 'choose') { newChooseQuestion(); }
+      });
+    });
+
+    // ---------- Learn ----------
+    const list = document.getElementById('planetList');
+    planets.forEach((p, i) => {
+      const li = document.createElement('li');
+      li.className = 'planet-card';
+      li.innerHTML = `
+        <div class="num">${i + 1}</div>
+        <div class="planet-info">
+          <h2>${p.name}</h2>
+          <p>${p.fact}</p>
+        </div>`;
+      list.appendChild(li);
+    });
+
+    // ---------- Type the next ----------
+    let typeIndex = 0;
+    let typeCorrect = 0, typeTotal = 0;
+    const typePrompt = document.getElementById('typePrompt');
+    const typeInput = document.getElementById('typeInput');
+    const typeFeedback = document.getElementById('typeFeedback');
+    const typeScore = document.getElementById('typeScore');
+
+    function newTypeQuestion() {
+      // Pick a planet that has a successor (index 0..6)
+      typeIndex = Math.floor(Math.random() * (planets.length - 1));
+      typePrompt.textContent = planets[typeIndex].name;
+      typeInput.value = '';
+      typeInput.disabled = false;
+      typeFeedback.textContent = '';
+      typeFeedback.className = 'feedback';
+      typeScore.textContent = typeTotal ? `Score: ${typeCorrect} / ${typeTotal}` : '';
+      typeInput.focus();
+    }
+
+    function checkType() {
+      if (typeInput.disabled || !typeInput.value.trim()) return;
+      const answer = typeInput.value.trim().toLowerCase();
+      const expected = planets[typeIndex + 1].name;
+      typeTotal++;
+      if (answer === expected.toLowerCase()) {
+        typeCorrect++;
+        typeFeedback.textContent = 'Correct!';
+        typeFeedback.className = 'feedback good';
+      } else {
+        typeFeedback.textContent = `Not quite. The answer is ${expected}.`;
+        typeFeedback.className = 'feedback bad';
+      }
+      typeInput.disabled = true;
+      typeScore.textContent = `Score: ${typeCorrect} / ${typeTotal}`;
+    }
+
+    document.getElementById('typeCheck').addEventListener('click', checkType);
+    document.getElementById('typeNext').addEventListener('click', newTypeQuestion);
+    typeInput.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      if (typeInput.disabled) newTypeQuestion(); else checkType();
+    });
+
+    // ---------- Multiple choice ----------
+    let chooseAnswered = false;
+    let chooseCorrect = 0, chooseTotal = 0;
+    const chooseQ = document.getElementById('chooseQ');
+    const chooseChoices = document.getElementById('chooseChoices');
+    const chooseFeedback = document.getElementById('chooseFeedback');
+    const chooseScore = document.getElementById('chooseScore');
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function newChooseQuestion() {
+      chooseAnswered = false;
+      const target = Math.floor(Math.random() * planets.length);
+      chooseQ.textContent = `${target + 1}`;
+      const wrongOptions = shuffle(planets.map((p, i) => i).filter(i => i !== target)).slice(0, 3);
+      const options = shuffle([target, ...wrongOptions]);
+      chooseChoices.innerHTML = '';
+      options.forEach(idx => {
+        const btn = document.createElement('button');
+        btn.className = 'choice';
+        btn.textContent = planets[idx].name;
+        btn.addEventListener('click', () => answerChoose(btn, idx === target, target));
+        chooseChoices.appendChild(btn);
+      });
+      chooseFeedback.textContent = '';
+      chooseFeedback.className = 'feedback';
+      chooseScore.textContent = chooseTotal ? `Score: ${chooseCorrect} / ${chooseTotal}` : '';
+    }
+
+    function answerChoose(btn, isRight, target) {
+      if (chooseAnswered) return;
+      chooseAnswered = true;
+      chooseTotal++;
+      const buttons = chooseChoices.querySelectorAll('.choice');
+      buttons.forEach(b => {
+        b.disabled = true;
+        if (b.textContent === planets[target].name) b.classList.add('right');
+      });
+      if (isRight) {
+        chooseCorrect++;
+        chooseFeedback.textContent = 'Correct!';
+        chooseFeedback.className = 'feedback good';
+      } else {
+        btn.classList.add('wrong');
+        chooseFeedback.textContent = `Not quite. That's ${planets[target].name}.`;
+        chooseFeedback.className = 'feedback bad';
+      }
+      chooseScore.textContent = `Score: ${chooseCorrect} / ${chooseTotal}`;
+    }
+
+    document.getElementById('chooseNext').addEventListener('click', newChooseQuestion);
+  </script>
+</body>
+</html>

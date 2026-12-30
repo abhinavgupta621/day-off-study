@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Stone, Slowly</title>
+<style>
+  body{margin:0;background:#171a19;color:#d8d5ca;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:24px 12px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 2px;font-size:28px}
+  p{margin:0 0 14px;color:#99998f;text-align:center}
+  canvas{width:min(1000px,100%,calc((100vh - 240px)*1.5625));min-width:min(600px,100%);height:auto;border-radius:6px;cursor:crosshair;box-shadow:0 12px 50px #0009}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+  button{font:inherit;background:#242927;color:inherit;border:1px solid #3b423f;border-radius:20px;padding:4px 14px;cursor:pointer}
+  button[aria-pressed=true]{border-color:#d8d5ca;background:#343b38}
+  i.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+  #info{margin-top:10px;min-height:1.5em;color:#bbb9ae}
+</style>
+<h1>A stone, slowly</h1>
+<p>Click to let a spore land. Where two different kinds meet, they draw a black line and stop.</p>
+<canvas id="c" width="1000" height="640"></canvas>
+<div class="bar" id="species"></div>
+<div class="bar">
+  <button id="pause">Pause</button>
+  <button id="speed">Pace: unhurried</button>
+  <button id="fresh">Turn over a new stone</button>
+</div>
+<div id="info"></div>
+<script>
+const W=500,H=320,N=W*H;
+const SP=[
+  {name:'Map lichen',      col:[181,190,72], rim:[36,37,28],    p:.55, fruit:[35,34,26]},
+  {name:'Sunburst lichen', col:[218,142,40], rim:[241,190,76],  p:.80, fruit:[166,80,28]},
+  {name:'Rock shield',     col:[143,164,143],rim:[190,204,184], p:1,   fruit:[94,68,48]},
+  {name:'Chalk crust',     col:[205,203,190],rim:[232,231,222], p:.65, fruit:[70,72,78]}
+];
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const small=document.createElement('canvas');small.width=W;small.height=H;
+const sctx=small.getContext('2d'),img=sctx.createImageData(W,H);
+let owner,born,stone,rough,crack,shade,fruit,front,year,chosen=0,paused=false,pace=1,thalli,hover=null;
+const PACES=[['glacial',1],['unhurried',5],['impatient',25]];
+const rnd=Math.random;
+
+function noise(scale){
+  const gw=Math.ceil(W/scale)+2,g=Array.from({length:gw*(Math.ceil(H/scale)+2)},rnd);
+  return (x,y)=>{
+    const fx=x/scale,fy=y/scale,ix=fx|0,iy=fy|0;
+    let u=fx-ix,v=fy-iy;u*=u*(3-2*u);v*=v*(3-2*v);
+    const i=iy*gw+ix,a=g[i]+(g[i+1]-g[i])*u,b=g[i+gw]+(g[i+gw+1]-g[i+gw])*u;
+    return a+(b-a)*v;
+  };
+}
+
+function newStone(){
+  owner=new Int8Array(N).fill(-1);born=new Float32Array(N);front=new Set();year=0;thalli=0;
+  stone=new Float32Array(N*3);rough=new Float32Array(N);crack=new Uint8Array(N);shade=new Float32Array(N);fruit=new Uint8Array(N);
+  const big=noise(90),mid=noise(22),fine=noise(5),vein=noise(60),wob=noise(14),C=8;
+  const pts=[];const cw=Math.ceil(W/C)+1;
+  for(let j=0;j<=Math.ceil(H/C);j++)for(let i=0;i<cw;i++)pts[j*cw+i]=[(i+rnd())*C,(j+rnd())*C,rnd()];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const k=y*W+x,m=mid(x,y),f=fine(x,y);
+    let l=62+big(x,y)*42+m*18+f*14+(rnd()-.5)*22;
+    if(rnd()<.015)l+=55;           // mica
+    if(rnd()<.03)l-=30;
+    const v=Math.abs(vein(x,y)+m*.15-.58);
+    if(v<.012)l+=48*(1-v/.012);    // quartz vein
+    stone.set([l+3,l+1,l-2],k*3);
+    rough[k]=.25+m*.9+f*.4;
+    // areoles: the cracked tiles of an old crust
+    let d1=1e9,d2=1e9,near;
+    const px=x+wob(x,y)*5,py=y+f*3,ci=px/C|0,cj=py/C|0;
+    for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++){
+      const q=pts[j*cw+i];if(!q||i<0||i>=cw)continue;
+      const d=Math.hypot(px-q[0],py-q[1]);
+      if(d<d1){d2=d1;d1=d;near=q}else if(d<d2)d2=d;
+    }
+    crack[k]=d2-d1<.9?1:0;
+    shade[k]=(near[2]-.5)*24+(f-.5)*26;
+  }
+  for(let s=0;s<9;s++)sow(20+rnd()*(W-40)|0,20+rnd()*(H-40)|0,s%4);
+}
+
+function set(k,s){owner[k]=s;born[k]=year;front.add(k);if(rnd()<.006)fruit[k]=1}
+
+function sow(x,y,s){
+  let any=false;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const X=x+dx,Y=y+dy;
+    if(X>=0&&Y>=0&&X<W&&Y<H&&owner[Y*W+X]<0){set(Y*W+X,s);any=true}
+  }
+  if(any)thalli++;
+}
+
+const DIR=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,.45],[-1,1,.45],[1,-1,.45],[-1,-1,.45]];
+function grow(){
+  year++;
+  for(const k of [...front]){
+    const x=k%W,y=k/W|0,s=owner[k],free=[];
+    for(const [dx,dy,w] of DIR){
+      const X=x+dx,Y=y+dy;
+      if(X>=0&&Y>=0&&X<W&&Y<H&&owner[Y*W+X]<0)free.push([Y*W+X,w]);
+    }
+    if(!free.length){front.delete(k);continue}
+    for(const [n,w] of free)
+      if(owner[n]<0&&rnd()<SP[s].p*rough[n]*w*.3)set(n,s);
+  }
+}
+
+function draw(){
+  const d=img.data;
+  for(let k=0;k<N;k++){
+    let r=stone[k*3],g=stone[k*3+1],b=stone[k*3+2];
+    const s=owner[k],x=k%W;
+    if(s>=0){
+      const sp=SP[s],age=year-born[k],sh=shade[k];
+      // is this a border with another thallus kind, or an open growing edge?
+      let war=false,edge=false;
+      for(const n of [x<W-1?k+1:k, x?k-1:k, k+W, k-W, k+2*W, x<W-2?k+2:k]){
+        if(n<0||n>=N)continue;
+        const o=owner[n];
+        if(o<0)edge=true;else if(o!==s)war=true;
+      }
+      let c=sp.col,a=.93;
+      if(war){c=[24,24,20];a=.9}
+      else if(edge||age<4){c=sp.rim;a=.85}
+      const t=war?0:sh-Math.min(age*.05,16);
+      r+=(c[0]+t-r)*a;g+=(c[1]+t-g)*a;b+=(c[2]+t-b)*a;
+      if(!war&&crack[k]&&age>18){const m=1-Math.min((age-18)/50,.5);r*=m;g*=m;b*=m}
+      if(!war&&age>40&&[0,-1,1,-W,W,-W-1,-W+1,W-1,W+1].some(o=>fruit[k+o]&&owner[k+o]===s)){const q=fruit[k]?1.5:1;r=sp.fruit[0]*q;g=sp.fruit[1]*q;b=sp.fruit[2]*q}
+    }else if(k>=W+1&&owner[k-W-1]>=0){r*=.65;g*=.65;b*=.65} // thin shadow
+    // low afternoon light
+    const l=1.12-.3*(x/W*.6+(k/W/H)*.4);
+    d[k*4]=r*l;d[k*4+1]=g*l;d[k*4+2]=b*l;d[k*4+3]=255;
+  }
+  sctx.putImageData(img,0,0);
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(small,0,0,cv.width,cv.height);
+  report();
+}
+
+function report(){
+  let covered=0;for(let k=0;k<N;k++)if(owner[k]>=0)covered++;
+  let t=`Year ${year} · ${thalli} spores have taken hold · ${Math.round(covered/N*100)}% of the stone is spoken for`;
+  if(hover!==null){
+    const s=owner[hover];
+    t=s<0?`Year ${year} · bare rock here`:`Year ${year} · ${SP[s].name.toLowerCase()} here, arrived ${year-born[hover]|0} years ago`;
+  }
+  document.getElementById('info').textContent=t;
+}
+
+const at=e=>{const r=cv.getBoundingClientRect();
+  return [Math.min(W-1,Math.max(0,(e.clientX-r.left)/r.width*W|0)),Math.min(H-1,Math.max(0,(e.clientY-r.top)/r.height*H|0))]};
+cv.onpointerdown=e=>{const [x,y]=at(e);sow(x,y,chosen);draw()};
+cv.onpointermove=e=>{const [x,y]=at(e);hover=y*W+x;report()};
+cv.onpointerleave=()=>{hover=null;report()};
+const bar=document.getElementById('species');
+SP.forEach((s,i)=>{
+  const b=document.createElement('button');
+  b.innerHTML=`<i class="dot" style="background:rgb(${s.col})"></i>${s.name}`;
+  b.setAttribute('aria-pressed',i===0);
+  b.onclick=()=>{chosen=i;[...bar.children].forEach((c,j)=>c.setAttribute('aria-pressed',i===j))};
+  bar.append(b);
+});
+pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Resume':'Pause'};
+speed.onclick=()=>{pace=(pace+1)%3;speed.textContent='Pace: '+PACES[pace][0]};
+fresh.onclick=()=>{newStone();start()};
+// open on a stone that has already had a few decades to itself
+function start(){for(let i=0;i<70;i++)grow();draw()}
+newStone();start();
+let last=0;
+requestAnimationFrame(function loop(t){
+  if(!paused&&t-last>1000/PACES[pace][1]){last=t;grow();draw()}
+  requestAnimationFrame(loop);
+});
+</script>
+</html>

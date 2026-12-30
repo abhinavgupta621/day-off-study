@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Checks</title>
+<style>body{font:15px/1.5 system-ui;margin:2rem}td,th{padding:.3rem .8rem;text-align:left;border-bottom:1px solid #ccc;word-break:break-all}</style>
+<h1>Checks on the methods</h1>
+<table id="t"><tr><th>Method<th>Plain course<th>Expected<th>True?<th>Extent calls found<th>ms</tr></table>
+<script src="changes.js"></script>
+<script>
+const expected = {'plain-bob-doubles':40,'grandsire-doubles':30,'stedman-doubles':60,'plain-bob-minor':60,'kent-minor':120,'cambridge-minor':120,'plain-bob-major':112};
+for (const m of Changes.METHODS) {
+  const r = Changes.ring(m, []);
+  const t0 = performance.now();
+  const e = Changes.findExtent(m);
+  const ms = Math.round(performance.now() - t0);
+  const adjacent = r.rows.every((row,i)=>!i||row.every((b,p)=>Math.abs(r.rows[i-1].indexOf(b)-p)<=1));
+  const ok = r.round && !r.repeats.length && adjacent && r.changes === expected[m.id];
+  const er = e && Changes.ring(m, e);
+  const tr = document.createElement('tr');
+  for (const v of [m.name, r.changes, expected[m.id], ok ? 'pass' : 'FAIL', e ? e.join('') + ' = ' + er.changes + ', repeats ' + er.repeats.length : 'none', ms]) tr.insertCell().textContent = v;
+  t.append(tr);
+}
+</script></html>

@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j6_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page for keeping score in a table tennis match between two players.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0446,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4266,
+  "cache_read_input_tokens": 1816,
+  "output_tokens": 3351
+ },
+ "seconds": 20.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made the scorekeeper in `index.html`; open it in any browser. I previewed the opening screen, which loaded with no console errors, but I didn't click through a match to test the scoring.\n\n**Using it**\n- Type the players' names, then pick a single game or best of 3, 5 or 7.\n- Use \"Change first server\" if the right-hand player serves first. This and the match length lock once play starts.\n- Tap a player's score to add a point, or press A (left) or L (right). Press U or \"Undo\" to fix a mistake.\n- Press \"Next game\" after each game.\n\n**What it handles**\n- Games go to 11 and must be won by 2.\n- The serve changes every 2 points, then every point from 10\u201310. The first server alternates each game.\n- It shows deuce, game point, match point and the winner, along with earlier game scores.\n- The match is saved in the browser, so refreshing the page shouldn't lose it.\n\nIt reminds you when to change ends, but the players' panels stay on the same sides of the screen."
+}

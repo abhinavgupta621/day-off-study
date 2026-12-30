@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Table Tennis Scorekeeper</title>
+<style>
+  :root {
+    --bg: #e4e6e8;
+    --panel: #f5f6f7;
+    --ink: #22272b;
+    --muted: #6b7378;
+    --a: #2f6fdb;
+    --b: #d9534f;
+    --line: #c5cacf;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 12px;
+  }
+  .wrap { width: 100%; max-width: 820px; }
+  h1 { text-align: center; margin: 0 0 16px; font-size: 1.6rem; letter-spacing: .02em; }
+
+  .setup, .board, .log {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .setup { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .setup label { font-size: .85rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  input[type=text], select {
+    width: 100%; padding: 8px 10px; font-size: 1rem;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+  }
+  .setup .full { grid-column: 1 / -1; }
+
+  .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: stretch; }
+  .player { text-align: center; border-radius: 12px; padding: 14px 8px; color: #fff; position: relative; }
+  .player.a { background: var(--a); }
+  .player.b { background: var(--b); }
+  .name { font-size: 1.2rem; font-weight: 600; min-height: 1.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .points { font-size: 5.5rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .games { font-size: .95rem; opacity: .9; }
+  .serve-dot {
+    display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+    background: #fff; margin-left: 6px; vertical-align: middle; visibility: hidden;
+  }
+  .serving .serve-dot { visibility: visible; }
+  .btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+  .btn {
+    border: 0; border-radius: 8px; padding: 10px 0; font-size: 1.1rem; font-weight: 600;
+    cursor: pointer; background: rgba(255,255,255,.22); color: #fff; min-width: 56px;
+  }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,.35); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.wide { flex: 1; }
+  .mid { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-width: 110px; }
+  .mid .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .mid .gnum { font-size: 1.3rem; font-weight: 700; }
+
+  .status {
+    text-align: center; margin-top: 14px; font-size: 1.05rem; min-height: 1.4em; font-weight: 600;
+  }
+  .status.over { color: #1d7a3a; font-size: 1.25rem; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+  .ctl {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 8px; padding: 9px 16px; font-size: .95rem; cursor: pointer;
+  }
+  .ctl:hover:not(:disabled) { background: #eef0f2; }
+  .ctl:disabled { opacity: .45; cursor: default; }
+  .ctl.danger { color: #a33; border-color: #d9b3b3; }
+
+  .log h2 { font-size: .95rem; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .log ol { margin: 0; padding-left: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+  .log li { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .log li.a { border-left: 4px solid var(--a); }
+  .log li.b { border-left: 4px solid var(--b); }
+  .log .empty { color: var(--muted); font-size: .9rem; }
+
+  .rules { font-size: .8rem; color: var(--muted); text-align: center; margin-top: 8px; }
+
+  @media (max-width: 560px) {
+    .setup { grid-template-columns: 1fr; }
+    .points { font-size: 3.8rem; }
+    .scoreboard { grid-template-columns: 1fr; }
+    .mid { flex-direction: row; min-width: 0; gap: 12px; padding: 4px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Table Tennis Scorekeeper</h1>
+
+  <section class="setup">
+    <div>
+      <label for="nameA">Player 1</label>
+      <input type="text" id="nameA" value="Player 1" maxlength="20">
+    </div>
+    <div>
+      <label for="nameB">Player 2</label>
+      <input type="text" id="nameB" value="Player 2" maxlength="20">
+    </div>
+    <div>
+      <label for="firstServe">Serves first</label>
+      <select id="firstServe">
+        <option value="0">Player 1</option>
+        <option value="1">Player 2</option>
+      </select>
+    </div>
+    <div>
+      <label for="format">Match format</label>
+      <select id="format">
+        <option value="3">Best of 5 games</option>
+        <option value="4" selected>Best of 7 games</option>
+        <option value="2">Best of 3 games</option>
+        <option value="1">Single game</option>
+      </select>
+    </div>
+    <div class="full">
+      <button class="ctl" id="newMatch" style="width:100%">Start new match</button>
+    </div>
+  </section>
+
+  <section class="board">
+    <div class="scoreboard">
+      <div class="player a" id="cardA">
+        <div class="name" id="dispNameA"></div>
+        <div class="points" id="ptsA">0</div>
+        <div class="games">Games: <span id="gamesA">0</span> <span class="serve-dot"></span></div>
+        <div class="btns">
+          <button class="btn" id="minusA" aria-label="Remove point from Player 1">&minus;</button>
+          <button class="btn wide" id="plusA">+1</button>
+        </div>
+      </div>
+
+      <div class="mid">
+        <div class="label">Game</div>
+        <div class="gnum" id="gameNum">1</div>
+        <div class="label">Serve</div>
+        <div id="serveName" style="font-weight:600;"></div>
+      </div>
+
+      <div class="player b" id="cardB">
+        <div class="name" id="dispNameB"></div>
+        <div class="points" id="ptsB">0</div>
+        <div class="games">Games: <span id="gamesB">0</span> <span class="serve-dot"></span></div>
+        <div class="btns">
+          <button class="btn" id="minusB" aria-label="Remove point from Player 2">&minus;</button>
+          <button class="btn wide" id="plusB">+1</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="controls">
+      <button class="ctl" id="undo">Undo</button>
+      <button class="ctl danger" id="resetGame">Reset this game</button>
+    </div>
+    <div class="rules">First to 11 points, win by 2. Service switches every 2 points, and every point after 10-all.</div>
+  </section>
+
+  <section class="log">
+    <h2>Point history (this game)</h2>
+    <ol id="history"></ol>
+  </section>
+</div>
+
+<script>
+(function () {
+  const TARGET = 11;
+  let state;
+  let history = [];   // snapshots for undo
+  let pointLog = [];  // sequence of points in current game: 0 or 1 (who scored)
+
+  const $ = id => document.getElementById(id);
+
+  function freshGame(firstServer) {
+    return { pts: [0, 0], games: [0, 0], gameNum: 1, gameFirst: firstServer, gameWinner: null, matchWinner: null };
+  }
+
+  function gamesNeeded() {
+    return Math.floor(Number($("format").value) / 2) + 1;
+  }
+
+  function maxGames() { return Number($("format").value); }
+
+  // Who serves at the current point, given the game's first server and total points so far
+  function currentServer() {
+    const t = state.pts[0] + state.pts[1];
+    const first = state.gameFirst;
+    if (t < 20) return first ^ (Math.floor(t / 2) % 2);
+    return first ^ (t % 2);
+  }
+
+  function snapshot() {
+    history.push(JSON.stringify({ state, pointLog }));
+    if (history.length > 500) history.shift();
+  }
+
+  function gameIsWon(p) {
+    const [a, b] = p;
+    return (a >= TARGET || b >= TARGET) && Math.abs(a - b) >= 2;
+  }
+
+  function addPoint(who) {
+    if (state.matchWinner !== null || state.gameWinner !== null) return;
+    snapshot();
+    state.pts[who]++;
+    pointLog.push(who);
+    if (gameIsWon(state.pts)) {
+      state.games[who]++;
+      state.gameWinner = who;
+      if (state.games[who] >= gamesNeeded() || state.games[0] + state.games[1] >= maxGames()) {
+        // Match decided when someone reaches the required games
+        if (state.games[who] >= gamesNeeded()) state.matchWinner = who;
+      }
+    }
+    render();
+  }
+
+  function removePoint(who) {
+    if (state.pts[who] === 0 || state.matchWinner !== null) return;
+    snapshot();
+    state.pts[who]--;
+    // remove last matching entry for that player
+    for (let i = pointLog.length - 1; i >= 0; i--) {
+      if (pointLog[i] === who) { pointLog.splice(i, 1); break; }
+    }
+    render();
+  }
+
+  function nextGame() {
+    const prevFirst = state.gameFirst;
+    const games = state.games;
+    const gameNum = state.gameNum + 1;
+    state = {
+      pts: [0, 0],
+      games: games,
+      gameNum: gameNum,
+      gameFirst: 1 - prevFirst,
+      gameWinner: null,
+      matchWinner: null
+    };
+    pointLog = [];
+  }
+
+  function undo() {
+    if (!history.length) return;
+    const snap = JSON.parse(history.pop());
+    state = snap.state;
+    pointLog = snap.pointLog;
+    render();
+  }
+
+  function names() {
+    return [$("nameA").value.trim() || "Player 1", $("nameB").value.trim() || "Player 2"];
+  }
+
+  function render() {
+    const [na, nb] = names();
+    $("dispNameA").textContent = na;
+    $("dispNameB").textContent = nb;
+    $("ptsA").textContent = state.pts[0];
+    $("ptsB").textContent = state.pts[1];
+    $("gamesA").textContent = state.games[0];
+    $("gamesB").textContent = state.games[1];
+    $("gameNum").textContent = state.gameNum;
+
+    const over = state.matchWinner !== null;
+    const gameOver = state.gameWinner !== null && !over;
+    const server = currentServer();
+
+    $("cardA").classList.toggle("serving", !over && !gameOver && server === 0);
+    $("cardB").classList.toggle("serving", !over && !gameOver && server === 1);
+    $("serveName").textContent = (over || gameOver) ? "—" : (server === 0 ? na : nb);
+
+    $("plusA").disabled = over || gameOver;
+    $("plusB").disabled = over || gameOver;
+    $("minusA").disabled = over || state.pts[0] === 0;
+    $("minusB").disabled = over || state.pts[1] === 0;
+    $("undo").disabled = history.length === 0;
+
+    const status = $("status");
+    status.className = "status";
+    if (over) {
+      const w = state.matchWinner === 0 ? na : nb;
+      status.classList.add("over");
+      status.textContent = `${w} wins the match ${state.games[0]}–${state.games[1]}!`;
+    } else if (gameOver) {
+      const w = state.gameWinner === 0 ? na : nb;
+      status.textContent = `${w} wins game ${state.gameNum}. Ready for the next game?`;
+    } else {
+      status.textContent = "";
+    }
+
+    renderHistory();
+    renderControlsForGame(over, gameOver);
+  }
+
+  function renderControlsForGame(over, gameOver) {
+    const btn = $("resetGame");
+    if (gameOver) {
+      btn.textContent = "Start next game";
+      btn.onclick = () => { snapshot(); nextGame(); render(); };
+    } else {
+      btn.textContent = "Reset this game";
+      btn.onclick = () => {
+        if (state.pts[0] + state.pts[1] === 0 && state.matchWinner === null) return;
+        if (!confirm("Reset the current game scores?")) return;
+        snapshot();
+        state.pts = [0, 0];
+        state.gameWinner = null;
+        pointLog = [];
+        render();
+      };
+    }
+  }
+
+  function renderHistory() {
+    const [na, nb] = names();
+    const ol = $("history");
+    ol.innerHTML = "";
+    if (!pointLog.length) {
+      const li = document.createElement("li");
+      li.className = "empty";
+      li.style.border = "none";
+      li.style.background = "none";
+      li.textContent = "No points yet.";
+      ol.appendChild(li);
+      return;
+    }
+    let a = 0, b = 0;
+    pointLog.forEach(w => {
+      if (w === 0) a++; else b++;
+      const li = document.createElement("li");
+      li.className = w === 0 ? "a" : "b";
+      li.textContent = `${w === 0 ? na : nb} ${a}–${b}`;
+      ol.appendChild(li);
+    });
+  }
+
+  function newMatch() {
+    if (history.length && !confirm("Start a new match? Current scores will be lost.")) return;
+    history = [];
+    pointLog = [];
+    state = freshGame(Number($("firstServe").value));
+    render();
+  }
+
+  $("plusA").onclick = () => addPoint(0);
+  $("plusB").onclick = () => addPoint(1);
+  $("minusA").onclick = () => removePoint(0);
+  $("minusB").onclick = () => removePoint(1);
+  $("undo").onclick = undo;
+  $("newMatch").onclick = newMatch;
+  $("nameA").addEventListener("input", render);
+  $("nameB").addEventListener("input", render);
+  $("firstServe").addEventListener("change", () => {
+    // Only meaningful at the very start of a game with no points
+    if (state.pts[0] + state.pts[1] === 0 && state.games[0] + state.games[1] === 0) {
+      state.gameFirst = Number($("firstServe").value);
+      render();
+    }
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.key === "a" || e.key === "A") addPoint(0);
+    else if (e.key === "l" || e.key === "L") addPoint(1);
+    else if (e.key === "z" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); }
+    else if (e.key === "z" || e.key === "Backspace") undo();
+  });
+
+  state = freshGame(0);
+  render();
+})();
+</script>
+</body>
+</html>

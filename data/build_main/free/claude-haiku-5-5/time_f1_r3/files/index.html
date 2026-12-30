@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field Painter</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #0b0d12; font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 16px;
+    color: #cfd6e4; font-size: 13px; line-height: 1.5;
+    background: rgba(11,13,18,0.55); padding: 10px 14px;
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+    backdrop-filter: blur(6px); user-select: none;
+    transition: opacity .6s;
+  }
+  #hud b { color: #fff; }
+  #hud.faded { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>Flow Field Painter</b><br>
+  Drag to stir · Click to burst<br>
+  <b>Space</b> pause · <b>C</b> clear · <b>S</b> save PNG · <b>P</b> palette<br>
+  <b>R</b> new field · <b>H</b> hide this
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  // ---------- palettes ----------
+  const palettes = [
+    { name: 'ember',   stops: ['#ff4e00', '#ff9a3c', '#ffd27a', '#fff3d6'] },
+    { name: 'glacier', stops: ['#0b3c5d', '#328cc1', '#7fd8ff', '#e8fbff'] },
+    { name: 'moss',    stops: ['#1b3a1f', '#4f8a3c', '#b5d66a', '#f4f9d8'] },
+    { name: 'dusk',    stops: ['#2b1055', '#7597de', '#f38baf', '#ffe3c2'] },
+  ];
+  let palIndex = 0;
+
+  // ---------- state ----------
+  let W, H, dpr;
+  let particles = [];
+  let field = null;
+  let paused = false;
+  let time = 0;
+  let pointer = { x: 0, y: 0, down: false, px: 0, py: 0, active: false };
+  const N_PARTICLES = 2600;
+  const FIELD_SCALE = 0.0022;
+
+  // Simple seeded RNG so "R" gives a reproducible new field
+  let seed = (Math.random() * 1e9) | 0;
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  // ---------- noise (value noise w/ smooth interpolation) ----------
+  const PERM_SIZE = 256;
+  let perm = new Uint8Array(PERM_SIZE * 2);
+  let vals = new Float32Array(PERM_SIZE);
+  function reseedNoise() {
+    for (let i = 0; i < PERM_SIZE; i++) vals[i] = rand() * 2 - 1;
+    const p = [...Array(PERM_SIZE).keys()];
+    for (let i = PERM_SIZE - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < PERM_SIZE * 2; i++) perm[i] = p[i & (PERM_SIZE - 1)];
+  }
+  function lat(ix, iy) {
+    return vals[perm[(perm[ix & 255] + iy) & 255]];
+  }
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function noise2(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = smooth(xf), v = smooth(yf);
+    const a = lat(xi, yi), b = lat(xi + 1, yi);
+    const c = lat(xi, yi + 1), d = lat(xi + 1, yi + 1);
+    return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
+  }
+  // fractal noise: sum of octaves
+  function fbm(x, y, t) {
+    let s = 0, amp = 0.5, f = 1;
+    for (let o = 0; o < 3; o++) {
+      s += amp * noise2(x * f + t, y * f - t * 0.7);
+      f *= 2.03; amp *= 0.5;
+    }
+    return s;
+  }
+  function angleAt(x, y) {
+    // curl-ish: angle from fbm gradient-ish, scaled to full turn
+    return fbm(x * FIELD_SCALE * 3.2, y * FIELD_SCALE * 3.2, time * 0.002) * Math.PI * 3;
+  }
+
+  // ---------- setup ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clearCanvas(true);
+  }
+
+  function spawn(p) {
+    p.x = rand() * W;
+    p.y = rand() * H;
+    p.px = p.x; p.py = p.y;
+    p.life = 0;
+    p.max = 180 + rand() * 260;
+    p.hue = rand();           // position along palette
+    p.w = 0.6 + rand() * 1.4;
+  }
+
+  function init() {
+    reseedNoise();
+    particles = new Array(N_PARTICLES);
+    for (let i = 0; i < N_PARTICLES; i++) {
+      particles[i] = {};
+      spawn(particles[i]);
+      particles[i].life = rand() * particles[i].max;
+    }
+  }
+
+  function clearCanvas(full) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // palette lookup: t in [0,1] -> color string
+  function hexToRgb(h) {
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function colorAt(t, pal) {
+    const s = pal.stops;
+    const f = Math.max(0, Math.min(0.9999, t)) * (s.length - 1);
+    const i = Math.floor(f), k = f - i;
+    const a = hexToRgb(s[i]), b = hexToRgb(s[i + 1]);
+    const r = a[0] + (b[0] - a[0]) * k;
+    const g = a[1] + (b[1] - a[1]) * k;
+    const bl = a[2] + (b[2] - a[2]) * k;
+    return [r | 0, g | 0, bl | 0];
+  }
+
+  // ---------- interaction ----------
+  function stir(x, y, dx, dy, radius, strength) {
+    for (let i = 0; i < particles.length; i += 3) {
+      const p = particles[i];
+      const ddx = p.x - x, ddy = p.y - y;
+      const d2 = ddx * ddx + ddy * ddy;
+      if (d2 < radius * radius) {
+        const f = (1 - Math.sqrt(d2) / radius) * strength;
+        p.vx = (p.vx || 0) + dx * f * 0.05;
+        p.vy = (p.vy || 0) + dy * f * 0.05;
+      }
+    }
+  }
+  function burst(x, y) {
+    for (let i = 0; i < particles.length; i += 4) {
+      const p = particles[i];
+      const d2 = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (d2 < 140 * 140) {
+        const a = Math.atan2(p.y - y, p.x - x);
+        const sp = 3 + rand() * 6;
+        p.vx = Math.cos(a) * sp;
+        p.vy = Math.sin(a) * sp;
+      }
+    }
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    pointer.down = true;
+    pointer.x = pointer.px = e.clientX;
+    pointer.y = pointer.py = e.clientY;
+    burst(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointermove', e => {
+    pointer.px = pointer.x; pointer.py = pointer.y;
+    pointer.x = e.clientX; pointer.y = e.clientY;
+    if (pointer.down) {
+      const dx = pointer.x - pointer.px, dy = pointer.y - pointer.py;
+      stir(pointer.x, pointer.y, dx, dy, 90, 1.0);
+    }
+  });
+  window.addEventListener('pointerup', () => pointer.down = false);
+
+  window.addEventListener('keydown', e => {
+    switch (e.key.toLowerCase()) {
+      case ' ': paused = !paused; e.preventDefault(); break;
+      case 'c': clearCanvas(); break;
+      case 's': {
+        const a = document.createElement('a');
+        a.download = `flow-${Date.now()}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        break;
+      }
+      case 'p': palIndex = (palIndex + 1) % palettes.length; break;
+      case 'r': init(); clearCanvas(); for (let i = 0; i < 400; i++) frame(); break;
+      case 'h': hud.classList.toggle('faded'); break;
+    }
+  });
+
+  window.addEventListener('resize', resize);
+
+  // ---------- main loop ----------
+  function step() {
+    if (!paused) frame();
+    requestAnimationFrame(step);
+  }
+
+  function frame() {
+    {
+      const pal = palettes[palIndex];
+      // fade trails a little each frame to get persistence
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(11,13,18,0.035)';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.lineCap = 'round';
+      time += 1;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const a = angleAt(p.x, p.y);
+        const speed = 2.6;
+        p.vx = (p.vx || 0) * 0.94 + Math.cos(a) * speed * 0.06;
+        p.vy = (p.vy || 0) * 0.94 + Math.sin(a) * speed * 0.06;
+
+        p.px = p.x; p.py = p.y;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life++;
+
+        const out = p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10;
+        if (out || p.life > p.max) { spawn(p); continue; }
+
+        const speedMag = Math.min(1, Math.hypot(p.vx, p.vy) / 3);
+        const t = 0.25 + 0.75 * speedMag * 0.8 + p.hue * 0.15;
+        const [r, g, b] = colorAt(t, pal);
+        const fade = Math.min(1, p.life / 20) * Math.min(1, (p.max - p.life) / 40);
+        ctx.strokeStyle = `rgba(${r},${g},${b},${(0.35 + 0.6 * speedMag) * fade})`;
+        ctx.lineWidth = p.w;
+        ctx.beginPath();
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // hide HUD automatically after a while
+  setTimeout(() => hud.classList.add('faded'), 9000);
+
+  resize();
+  init();
+  clearCanvas();
+  // warm up so the composition is already established on load
+  for (let i = 0; i < 400; i++) frame();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Former Courses</title>
+<style>
+body{margin:0;background:#2b2a26;color:#e9dfc6;font:15px Georgia,"Times New Roman",serif;display:flex;flex-direction:column;align-items:center;padding:18px}
+main{width:100%;max-width:1200px}
+canvas{width:100%;display:block;box-shadow:0 8px 30px #0008}
+.bar{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap;align-items:center}
+button{font:inherit;background:none;color:inherit;border:1px solid #8d846c;padding:5px 14px;cursor:pointer}
+button:hover{background:#e9dfc622}
+#year{margin-left:auto;font-style:italic}
+#log{height:6.5em;overflow:hidden;line-height:1.6;margin:0;padding:0;list-style:none}
+#log li:not(:first-child){opacity:.55}
+p.note{max-width:62ch;opacity:.7;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+<canvas id="map" width="1200" height="720" aria-label="A meandering river and its former courses"></canvas>
+<div class="bar">
+  <button id="pause">Hold the river</button>
+  <button id="fast">Hurry it</button>
+  <button id="new">Find another river</button>
+  <button id="save">Keep this plate</button>
+  <span id="year"></span>
+</div>
+<ul id="log"></ul>
+<p class="note">Water runs fastest on the outside of a bend, so bends grow. When two of them touch, the river takes the short way and leaves a lake behind. Nothing here is drawn by hand: each coloured ribbon is a place the river used to be. After Harold Fisk's maps of the Mississippi, 1944.</p>
+</main>
+<script>
+const cv=document.getElementById('map'),g=cv.getContext('2d');
+const hist=document.createElement('canvas');hist.width=1200;hist.height=720;
+const h=hist.getContext('2d');
+const LIFE=110,W=13,DS=6,MID=375,X0=-400,X1=1450;
+const PAL=['#c98f7a','#d9b56c','#a9b58a','#86a9a4','#b59ab5','#e0c9a0','#c4735b','#94a06c','#d8a7a0','#8f9fbd'];
+let seed,rnd,river,step,lakes,paused=false,speed=1,riverName;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[rnd()*a.length|0];
+
+function resample(p){
+  const out=[p[0]];let need=DS;
+  for(let i=1;i<p.length;i++){
+    let [ax,ay]=p[i-1];const [bx,by]=p[i];let d=Math.hypot(bx-ax,by-ay);
+    while(d>=need){const t=need/d;ax+=(bx-ax)*t;ay+=(by-ay)*t;out.push([ax,ay]);d-=need;need=DS}
+    need-=d;
+  }
+  out.push(p[p.length-1]);return out;
+}
+
+function migrate(){
+  const p=river,n=p.length,R0=new Float64Array(n),N=[];
+  for(let i=0;i<n;i++){
+    const a=p[Math.max(0,i-2)],b=p[i],c=p[Math.min(n-1,i+2)];
+    const tx=c[0]-a[0],ty=c[1]-a[1],l=Math.hypot(tx,ty)||1;
+    N.push([-ty/l,tx/l]);
+    if(i>1&&i<n-2){
+      const u=Math.atan2(b[1]-a[1],b[0]-a[0]),v=Math.atan2(c[1]-b[1],c[0]-b[0]);
+      let d=v-u;d=Math.atan2(Math.sin(d),Math.cos(d));
+      R0[i]=d/(2*DS)*W;
+    }
+  }
+  // Howard–Knutson: a bend remembers the curvature upstream of it
+  const decay=Math.exp(-DS/(W*1.5));let s=0,w=0;
+  const q=p.map((pt,i)=>{
+    s=s*decay+R0[i];w=w*decay+1;
+    let r=-R0[i]+2.5*s/w;
+    r=Math.max(-.7,Math.min(.7,r));
+    // patches of soft sand and stubborn clay
+    const soil=1+.45*Math.sin(pt[0]*.021+seed+2*Math.sin(pt[1]*.013))*Math.sin(pt[1]*.027+seed*.7+Math.sin(pt[0]*.009));
+    let dx=-N[i][0]*r*3*soil,dy=-N[i][1]*r*3*soil;
+    // the valley walls resist
+    const off=(pt[1]-MID)/290;
+    if(dy*off>0)dy*=Math.max(0,1-off**4);
+    // small accidents: a fallen tree, a slumped bank, a cow
+    const nudge=(rnd()-.5)*.7;dx+=N[i][0]*nudge;dy+=N[i][1]*nudge;
+    const ends=Math.min(1,i/12,(n-1-i)/30);
+    return[pt[0]+dx*ends,pt[1]+dy*ends];
+  });
+  for(let i=1;i<n-1;i++){ // a little bank slumping
+    q[i][0]+=((q[i-1][0]+q[i+1][0])/2-q[i][0])*.08;
+    q[i][1]+=((q[i-1][1]+q[i+1][1])/2-q[i][1])*.08;
+  }
+  river=resample(q);
+}
+
+function cutoffs(record){
+  const gap=Math.ceil(W*3/DS),lim=(W*1.25)**2;
+  for(let i=0;i<river.length;i++){
+    for(let j=i+gap;j<river.length;j++){
+      const dx=river[i][0]-river[j][0],dy=river[i][1]-river[j][1];
+      if(dx*dx+dy*dy<lim){
+        const loop=river.slice(i,j+1);
+        river.splice(i+1,j-i-1);
+        if(record&&loop.length>14)abandon(loop);
+        break;
+      }
+    }
+  }
+}
+
+function lakeName(){
+  const who=['Widow','Ferryman','Heron','Deacon','Mule','Catfish','Surveyor','Orphan','Fiddler','Bishop','Otter','Tinker','Judge','Sorrow','Plum','Lantern'];
+  const what=['Elbow','Bend','Lake','Crook','Slough','Horseshoe','Pocket','Loop'];
+  return `${pick(who)}’s ${pick(what)}`;
+}
+function say(t){
+  const li=document.createElement('li');li.textContent=t;
+  const log=document.getElementById('log');log.prepend(li);
+  while(log.children.length>4)log.lastChild.remove();
+}
+function abandon(loop){
+  const xs=loop.map(p=>p[0]),ys=loop.map(p=>p[1]);
+  const x=xs.reduce((a,b)=>a+b)/xs.length,y=ys.reduce((a,b)=>a+b)/ys.length;
+  if(x<0||x>1200)return;
+  const name=lakeName();
+  lakes.push({pts:loop.slice(2,-2),born:step,name,x,y});
+  if(loop.length>30)say(`Year ${step*2}. The river takes the short way and leaves ${name} behind.`);
+}
+
+function path(c,p){
+  c.beginPath();c.moveTo(...p[0]);
+  for(let i=1;i<p.length;i++)c.lineTo(...p[i]);
+}
+function stroke(c,p,col,wid){c.strokeStyle=col;c.lineWidth=wid;path(c,p);c.stroke()}
+
+function deposit(){
+  const col=PAL[Math.floor(step/45)%PAL.length];
+  h.lineJoin=h.lineCap='round';
+  h.globalAlpha=.8;
+  stroke(h,river,'#5b503e',W+1.6);
+  stroke(h,river,col,W);
+  h.globalAlpha=1;
+}
+function fade(){h.fillStyle='rgba(231,219,188,.035)';h.fillRect(0,0,1200,720)}
+
+function advance(record){
+  step++;migrate();cutoffs(record);
+  if(step%9===0)deposit();
+  if(step%45===0)fade();
+}
+
+function draw(){
+  g.drawImage(hist,0,0);
+  g.lineJoin=g.lineCap='round';
+  const shown=lakes.filter(l=>step-l.born<LIFE);
+  for(const l of shown){ // oxbows silt up and vanish
+    const a=1-(step-l.born)/LIFE;
+    g.globalAlpha=Math.min(.9,a*1.3);
+    stroke(g,l.pts,'#5f6f66',W*a+1.5);
+    stroke(g,l.pts,'#a9c2bb',W*a);
+  }
+  g.globalAlpha=1;
+  stroke(g,river,'#243b46',W+4);
+  stroke(g,river,'#6f9dac',W);
+  g.setLineDash([2,14]);g.lineDashOffset=-performance.now()/60;
+  stroke(g,river,'#e8f1ea',2);g.setLineDash([]);
+
+  g.font='italic 15px Georgia';g.textAlign='center';
+  const used=[[0,0,370,125]];
+  let named=0;
+  for(const l of shown.slice().reverse()){
+    if(l.pts.length<30||named>=7)continue;
+    const w=g.measureText(l.name).width,box=[l.x-w/2,l.y-12,w,17];
+    if(box[0]<30||box[0]+w>1170||l.y<35||l.y>690)continue;
+    if(used.some(u=>box[0]<u[0]+u[2]&&box[0]+w>u[0]&&box[1]<u[1]+u[3]&&box[1]+17>u[1]))continue;
+    used.push(box);named++;
+    g.strokeStyle='#eee3c6';g.lineWidth=3.5;g.strokeText(l.name,l.x,l.y);
+    g.fillStyle='#2d2a22';g.fillText(l.name,l.x,l.y);
+  }
+  // frame and cartouche
+  g.strokeStyle='#4a4132';g.lineWidth=2;g.strokeRect(14,14,1172,692);
+  g.lineWidth=.8;g.strokeRect(20,20,1160,680);
+  g.fillStyle='#eee3c6';g.fillRect(32,32,330,84);g.strokeRect(32,32,330,84);g.strokeRect(36,36,322,76);
+  g.fillStyle='#2d2a22';
+  g.font='12px Georgia';g.fillText('F O R M E R   C O U R S E S   O F',197,58);
+  g.font='italic 26px Georgia';g.fillText('the '+riverName,197,87);
+  g.font='11px Georgia';g.fillText(`surveyed in an imaginary valley · sheet ${seed}`,197,104);
+  document.getElementById('year').textContent=`Year ${step*2} · ${lakes.length} lakes left behind`;
+}
+
+function begin(s){
+  seed=s;rnd=mulberry(s);step=0;lakes=[];
+  riverName=pick(['Amberly','Sallow','Tamsin','Ochre','Wendle','Marrow','Quill','Isolde','Bellwether','Little Perpetua'])+' River';
+  river=[];let y=MID;
+  for(let x=X0;x<=X1;x+=DS){y+=(rnd()-.5)*5+(MID-y)*.05;river.push([x,y])}
+  h.fillStyle='#e7dbbc';h.fillRect(0,0,1200,720);
+  for(let i=0;i<9000;i++){h.fillStyle=`rgba(90,75,45,${rnd()*.12})`;h.fillRect(rnd()*1200,rnd()*720,1.5,1.5)}
+  document.getElementById('log').innerHTML='';
+  say(`Year 0. The ${riverName} begins, very nearly straight.`);
+  // let the valley gather some history before we arrive
+  for(let i=0;i<1100;i++)advance(true);
+}
+
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Let it run':'Hold the river'};
+document.getElementById('fast').onclick=e=>{speed=speed===1?6:1;e.target.textContent=speed===1?'Hurry it':'Slow it down'};
+document.getElementById('new').onclick=()=>begin(1+Math.random()*9999|0);
+document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.download=`former-courses-${seed}.png`;a.href=cv.toDataURL();a.click()};
+
+begin(+location.hash.slice(1)||1944);
+let frame=0;
+(function loop(){
+  if(!paused&&++frame%2===0)for(let i=0;i<speed;i++)advance(true);
+  draw();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

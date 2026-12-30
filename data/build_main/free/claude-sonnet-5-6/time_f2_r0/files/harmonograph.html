@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harmonograph: drawings of musical intervals</title>
+<style>
+  :root { --paper:#f3ecdc; --ink:#22283a; --faint:#8a826f; --red:#9c3b2b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#2b2824; color:var(--ink); font:16px/1.5 Georgia,'Times New Roman',serif; min-height:100vh; display:flex; justify-content:center; align-items:center; padding:20px; }
+  main { background:var(--paper); display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:28px; padding:28px; max-width:1120px; width:100%; box-shadow:0 20px 60px #0008; }
+  figure { margin:0; }
+  canvas { width:100%; aspect-ratio:1; display:block; max-width:max(320px, calc(100vh - 170px)); margin:0 auto; border:1px solid #cfc4aa; touch-action:manipulation; cursor:pointer; }
+  figcaption { text-align:center; font-style:italic; margin-top:10px; min-height:3em; }
+  h1 { font-weight:normal; font-size:30px; margin:0; letter-spacing:.02em; }
+  p.sub { margin:4px 0 18px; color:var(--faint); font-style:italic; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.14em; font-weight:normal; color:var(--faint); margin:18px 0 6px; border-bottom:1px solid #cfc4aa; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; }
+  button { font:14px Georgia,serif; background:transparent; color:var(--ink); border:1px solid #b5a98d; padding:5px 10px; cursor:pointer; }
+  button:hover { border-color:var(--ink); }
+  button[aria-pressed=true] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--red); outline-offset:2px; }
+  label { display:block; font-size:14px; margin-top:8px; }
+  label output { float:right; color:var(--red); }
+  input[type=range] { width:100%; accent-color:var(--ink); }
+  @media (max-width:760px) { main { grid-template-columns:1fr; padding:16px; } body { padding:0; } }
+</style>
+</head>
+<body>
+<main>
+  <figure>
+    <canvas id="c" aria-label="Harmonograph drawing"></canvas>
+    <figcaption id="cap" aria-live="polite"></figcaption>
+  </figure>
+  <section>
+    <h1>Harmonograph</h1>
+    <p class="sub">Every interval has a shape. Pull it slightly out of tune and watch it turn.</p>
+
+    <h2>Interval</h2>
+    <div class="row" id="intervals"></div>
+
+    <h2>Pendulums</h2>
+    <div class="row" id="modes"></div>
+    <label>Mistuning <output id="oc"></output><input id="cents" type="range" min="-30" max="30" step="0.5" value="4"></label>
+    <label>Phase <output id="op"></output><input id="phase" type="range" min="0" max="180" step="1" value="90"></label>
+    <label>Friction <output id="od"></output><input id="damp" type="range" min="2" max="40" step="1" value="12"></label>
+    <label>Duration <output id="ol"></output><input id="len" type="range" min="20" max="300" step="5" value="150"></label>
+
+    <h2>Desk</h2>
+    <div class="row">
+      <button id="sound" aria-pressed="false">Listen</button>
+      <button id="redraw">Draw again</button>
+      <button id="luck">Surprise me</button>
+      <button id="save">Save PNG</button>
+    </div>
+  </section>
+</main>
+<script>
+const INTERVALS = [
+  ['Unison',1,1],['Octave',1,2],['Fifth',2,3],['Fourth',3,4],['Major third',4,5],
+  ['Minor third',5,6],['Major sixth',3,5],['Twelfth',1,3],['Tritone',32,45]
+];
+const MODES = [['lateral','Crossed'],['counter','Counter-swinging'],['with','Swinging together']];
+const BASE = 220, S = 1600;
+const $ = id => document.getElementById(id);
+const canvas = $('c'), g = canvas.getContext('2d');
+canvas.width = canvas.height = S;
+
+let interval = 2, mode = 'counter', raf = 0;
+
+function makeButtons(host, items, label, isOn, pick) {
+  items.forEach((it, i) => {
+    const b = document.createElement('button');
+    b.textContent = label(it);
+    b.onclick = () => { pick(it, i); update(true); };
+    b.isOn = () => isOn(it, i);
+    $(host).append(b);
+  });
+}
+makeButtons('intervals', INTERVALS, a => a[0], (_, i) => i === interval, (_, i) => interval = i);
+makeButtons('modes', MODES, a => a[1], a => a[0] === mode, a => mode = a[0]);
+
+function params() {
+  const [name,p,q] = INTERVALS[interval];
+  return { name, p, q, cents:+$('cents').value, phase:+$('phase').value*Math.PI/180,
+           damp:+$('damp').value/1000, len:+$('len').value };
+}
+
+function point(o, t) {
+  // one time unit = one swing of the lower pendulum
+  const a = 2*Math.PI*t + o.phase;
+  const b = 2*Math.PI*t * (o.q/o.p) * Math.pow(2, o.cents/1200);
+  const e = Math.exp(-o.damp*t);
+  if (mode === 'lateral') return [e*Math.sin(a), e*Math.sin(b)];
+  const s = mode === 'with' ? 1 : -1;
+  return [e*(Math.sin(a)+Math.sin(b))/2, e*(Math.cos(a)+s*Math.cos(b))/2];
+}
+
+function paper() {
+  g.globalAlpha = 1;
+  g.fillStyle = '#f7f1e3'; g.fillRect(0,0,S,S);
+  // deterministic speckle, so saved prints have some grain
+  let seed = 7;
+  const rnd = () => (seed = seed*16807 % 2147483647) / 2147483647;
+  g.fillStyle = '#8d7d5a';
+  for (let i=0;i<5000;i++) { g.globalAlpha = rnd()*.18; g.fillRect(rnd()*S, rnd()*S, 2, 2); }
+  g.globalAlpha = 1;
+}
+
+function draw(animate) {
+  cancelAnimationFrame(raf);
+  const o = params();
+  paper();
+  const perSwing = Math.ceil(90 * Math.min(o.q/o.p, 3));
+  const total = o.len * perSwing;
+  const R = S*.44;
+  g.lineWidth = 1.5; g.lineCap = 'round';
+  let i = 0, prev = point(o, 0);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const chunk = animate && !still ? Math.ceil(total/360) : total;
+  (function step() {
+    const end = Math.min(total, i+chunk);
+    while (i < end) {
+      // stroke in short runs so overlapping ink builds up
+      g.beginPath();
+      g.moveTo(S/2+prev[0]*R, S/2+prev[1]*R);
+      const stop = Math.min(end, i+24);
+      while (i < stop) { prev = point(o, ++i/perSwing); g.lineTo(S/2+prev[0]*R, S/2+prev[1]*R); }
+      const f = i/total; // ink drifts from blue-black to oxblood
+      g.strokeStyle = `rgba(${34+122*f|0},${40+19*f|0},${70-27*f|0},.75)`;
+      g.stroke();
+    }
+    if (i < total) raf = requestAnimationFrame(step);
+  })();
+}
+
+/* ---------- sound ---------- */
+let audio, oscs, master;
+function toggleSound() {
+  if (!audio) {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    master = audio.createGain(); master.gain.value = 0; master.connect(audio.destination);
+    // a few harmonics, so that beating between partials is audible
+    const wave = audio.createPeriodicWave(new Float32Array(7), new Float32Array([0,1,.5,.33,.2,.14,.1]));
+    oscs = [0,1].map(() => { const x = audio.createOscillator(); x.setPeriodicWave(wave); x.connect(master); x.start(); return x; });
+  }
+  const on = $('sound').getAttribute('aria-pressed') !== 'true';
+  $('sound').setAttribute('aria-pressed', on);
+  $('sound').textContent = on ? 'Silence' : 'Listen';
+  audio.resume();
+  tune();
+  master.gain.setTargetAtTime(on ? .09 : 0, audio.currentTime, .08);
+}
+function tune() {
+  if (!audio) return;
+  const o = params();
+  oscs[0].frequency.setTargetAtTime(BASE, audio.currentTime, .03);
+  oscs[1].frequency.setTargetAtTime(BASE*o.q/o.p*Math.pow(2,o.cents/1200), audio.currentTime, .03);
+}
+
+/* ---------- interface ---------- */
+function caption(o) {
+  const beat = Math.abs(BASE*o.q*(Math.pow(2,o.cents/1200)-1));
+  let s = `${o.name}, ${o.p}\u2009:\u2009${o.q}. `;
+  if (o.name === 'Tritone') s += 'No small ratio here, so the figure hardly repeats.';
+  else if (!o.cents) s += 'Perfectly in tune: the pen retraces one shape as it dies away.';
+  else if (beat > 15) s += 'So far out of tune that the beats blur into roughness.';
+  else s += `Out of tune by ${Math.abs(o.cents)} cents: the figure slowly ${mode === 'lateral' ? 'changes shape' : 'turns'}, and you hear ${beat.toFixed(1)} beats a second.`;
+  return s;
+}
+
+function update(animate) {
+  const o = params();
+  document.querySelectorAll('#intervals button,#modes button').forEach(b => b.setAttribute('aria-pressed', b.isOn()));
+  $('oc').textContent = (o.cents > 0 ? '+' : '') + o.cents + ' cents';
+  $('op').textContent = $('phase').value + '°';
+  $('od').textContent = $('damp').value;
+  $('ol').textContent = o.len + ' swings';
+  $('cap').textContent = caption(o);
+  tune();
+  draw(animate);
+}
+
+['cents','phase','damp','len'].forEach(id => $(id).oninput = () => update(false));
+$('redraw').onclick = canvas.onclick = () => draw(true);
+$('sound').onclick = toggleSound;
+$('luck').onclick = () => {
+  const r = (a,b) => a + Math.random()*(b-a);
+  interval = Math.random()*8 | 0;
+  mode = MODES[Math.random()*3 | 0][0];
+  $('cents').value = Math.round(r(-8,8)*2)/2;
+  $('phase').value = r(0,180)|0;
+  $('damp').value = r(5,20)|0;
+  $('len').value = r(80,240)|0;
+  update(true);
+};
+$('save').onclick = () => {
+  const o = params();
+  draw(false); // finish any drawing in progress
+  const a = document.createElement('a');
+  a.download = `harmonograph-${o.p}-${o.q}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+};
+// start with the drawing under way
+update(true);
+</script>
+</body>
+</html>

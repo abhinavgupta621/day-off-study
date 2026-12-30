@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pocket Garden</title>
+<style>
+body{margin:0;background:#11131f;color:#e8e4d8;font:14px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
+h1{margin:0;font-weight:500}p{margin:0;opacity:.7}
+canvas{width:min(96vw,800px);image-rendering:pixelated;border-radius:8px;touch-action:none;cursor:crosshair}
+button{background:#252a40;color:inherit;border:2px solid transparent;border-radius:6px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{border-color:#f2c66d}
+</style>
+<h1>Pocket Garden</h1>
+<p>Draw with the mouse. Seeds sprout on wet sand. Water makes them possible.</p>
+<div id="bar"></div>
+<canvas width="200" height="120" aria-label="Sand garden"></canvas>
+<script>
+const W=200,H=120,c=document.querySelector('canvas'),x=c.getContext('2d'),img=x.createImageData(W,H);
+const EMPTY=0,SAND=1,WATER=2,SEED=3,STONE=4,STEM=5,PETAL=6,WET=7,TIP=8;
+let g=new Uint8Array(W*H),age=new Uint8Array(W*H),hue=new Uint8Array(W*H),tool=SAND,down=null,t=0;
+const R=n=>Math.random()*n|0;
+const set=(i,v,a=0,h=R(256))=>{g[i]=v;age[i]=a;hue[i]=h};
+const swap=(a,b)=>{for(const q of [g,age,hue]){const v=q[a];q[a]=q[b];q[b]=v}};
+const at=(X,Y)=>X<0||X>=W||Y<0||Y>=H?STONE:g[Y*W+X];
+
+function paint(X,Y,v,r){
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+    const a=X+dx,b=Y+dy,i=b*W+a;
+    if(a<0||a>=W||b<0||b>=H||dx*dx+dy*dy>r*r)continue;
+    if(v===EMPTY)set(i,v);
+    else if(g[i]===EMPTY&&(v===STONE||Math.random()<(v===SEED?.04:.4)))set(i,v);
+  }
+}
+function step(){
+  t++;
+  const moved=new Uint8Array(W*H);
+  for(let y=H-1;y>=0;y--)for(let k=0;k<W;k++){
+    const X=t&1?k:W-1-k,i=y*W+X,v=g[i];
+    if(!v||moved[i])continue;
+    const d=R(2)?1:-1;
+    const go=(dx,dy,ok)=>{
+      if(!ok.includes(at(X+dx,y+dy)))return false;
+      const j=i+dy*W+dx;swap(i,j);moved[j]=1;return true;
+    };
+    if(v===SAND||v===WET){
+      // dry sand soaks up touching water; moisture slowly seeps downward
+      if(v===SAND){
+        for(const [dx,dy] of [[0,-1],[d,0],[0,1]])if(at(X+dx,y+dy)===WATER){g[i+dy*W+dx]=EMPTY;g[i]=WET;break}
+      }else if(at(X,y+1)===SAND&&Math.random()<.02){g[i+W]=WET;g[i]=SAND}
+      go(0,1,[EMPTY,WATER])||go(d,1,[EMPTY,WATER]);
+    }else if(v===WATER){
+      go(0,1,[EMPTY])||go(d,1,[EMPTY])||go(d,0,[EMPTY])||go(-d,0,[EMPTY]);
+    }else if(v===SEED){
+      if(go(0,1,[EMPTY])||go(0,1,[WATER]))continue;
+      if(at(X,y+1)===WET&&Math.random()<.03)set(i,TIP,14+R(24),hue[i]);
+      else if(at(X,y+1)===SAND)go(d,1,[EMPTY]);
+    }else if(v===TIP&&Math.random()<.12){
+      const h=hue[i],nx=X+(Math.random()<.25?d:0);
+      if(age[i]>0&&at(nx,y-1)===EMPTY){
+        const j=(y-1)*W+nx;set(j,TIP,age[i]-1,h);moved[j]=1;g[i]=STEM;
+        if(Math.random()<.12&&at(X+d,y)===EMPTY)set(i+d,STEM);
+      }else{
+        const r=2+R(2);
+        for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)
+          if(Math.abs(dx)+Math.abs(dy)<=r&&at(X+dx,y+dy)===EMPTY)set(i+dy*W+dx,PETAL,0,h);
+        set(i,PETAL,1,h);
+      }
+    }
+  }
+}
+const petals=[[240,112,134],[250,196,90],[190,140,245],[245,240,230],[255,140,80]];
+const base={1:[214,180,112],2:[70,140,220],3:[150,100,55],4:[115,118,135],5:[70,155,80],7:[140,108,72],8:[150,220,100]};
+function draw(){
+  for(let i=0;i<W*H;i++){
+    const v=g[i],y=i/W|0;
+    let col=v===PETAL?(age[i]?[255,225,80]:petals[hue[i]%5]):base[v];
+    const n=v?(hue[i]%24)-12:0;
+    if(!col)col=[22+y*.3,26+y*.3,52+y*.4];
+    img.data.set([col[0]+n,col[1]+n,col[2]+n,255],i*4);
+  }
+  x.putImageData(img,0,0);
+}
+
+// starting scene: rolling soil, a rock, a few seeds
+for(let X=0;X<W;X++){
+  const top=92+Math.sin(X/19)*5+Math.sin(X/7)*2|0;
+  for(let y=top;y<H;y++)set(y*W+X,y<top+9?WET:SAND);
+}
+paint(158,94,STONE,7);
+for(let X=14;X<140;X+=17)set(60*W+X+R(6),SEED);
+for(let n=0;n<420;n++)step();
+
+[['Sand',SAND],['Water',WATER],['Seeds',SEED],['Stone',STONE],['Erase',EMPTY],['Clear',-1]].forEach(([name,v])=>{
+  const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',v===tool);
+  b.onclick=()=>{
+    if(v<0){g.fill(0);return}
+    tool=v;for(const o of bar.children)o.setAttribute('aria-pressed',o===b);
+  };
+  bar.append(b);
+});
+const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W|0,(e.clientY-r.top)/r.height*H|0]};
+c.onpointerdown=e=>{down=pos(e);c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(down)down=pos(e)};
+c.onpointerup=c.onpointercancel=()=>down=null;
+(function loop(){
+  if(down)paint(...down,tool,tool===SEED?3:tool===STONE?2:4);
+  step();draw();requestAnimationFrame(loop);
+})();
+</script>
+</html>

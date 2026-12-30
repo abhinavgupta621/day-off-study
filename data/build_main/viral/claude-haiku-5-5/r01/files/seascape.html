@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seascape — a day off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0a1a;
+    overflow: hidden;
+    font-family: "Georgia", serif;
+    color: #f4e6d0;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed;
+    left: 20px;
+    bottom: 18px;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    opacity: 0.55;
+    user-select: none;
+    transition: opacity 0.6s;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.6);
+  }
+  #hud:hover { opacity: 0.95; }
+  #hud kbd {
+    font-family: inherit;
+    border: 1px solid rgba(244,230,208,0.4);
+    border-radius: 4px;
+    padding: 0 5px;
+    margin: 0 3px;
+  }
+  #title {
+    position: fixed;
+    right: 24px;
+    top: 18px;
+    font-style: italic;
+    font-size: 22px;
+    opacity: 0.4;
+    user-select: none;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title">seascape</div>
+<div id="hud">
+  click / drag: ripples &middot;
+  <kbd>space</kbd> new sky &middot;
+  <kbd>t</kbd> time of day &middot;
+  <kbd>s</kbd> stars &middot;
+  <kbd>r</kbd> rain
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W, H, DPR;
+
+  // ---------- state ----------
+  let seed = Math.random() * 1e6;
+  let timeOfDay = 0.72;        // 0 = midnight-ish, 0.5 = noon, 0.75 = sunset
+  let autoTime = true;
+  let showStars = true;
+  let raining = false;
+  let ripples = [];
+  let drops = [];
+  let birds = [];
+  let sparkles = [];
+  let stars = [];
+  let t0 = performance.now();
+
+  // ---------- helpers ----------
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  // cheap seeded-ish noise
+  function noise1(x) {
+    const i = Math.floor(x), f = x - i;
+    const h = (n) => {
+      const s = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    const u = f * f * (3 - 2 * f);
+    return h(i) * (1 - u) + h(i + 1) * u;
+  }
+  function fbm(x) {
+    let v = 0, a = 0.5;
+    for (let k = 0; k < 4; k++) { v += a * noise1(x); x *= 2.03; a *= 0.5; }
+    return v;
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function mixColor(c1, c2, t) {
+    return [
+      lerp(c1[0], c2[0], t),
+      lerp(c1[1], c2[1], t),
+      lerp(c1[2], c2[2], t)
+    ];
+  }
+  const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+
+  // ---------- sky palette keyed by time of day ----------
+  // keyframes: [time, zenith, horizon, sun-glow, sea-top, sea-bottom]
+  const palette = [
+    { t: 0.00, zen: [6, 8, 28],     hor: [20, 22, 55],   glow: [60, 60, 110],  sea1: [8, 12, 30],    sea2: [3, 5, 14] },
+    { t: 0.20, zen: [30, 40, 90],   hor: [120, 90, 140], glow: [255, 170, 140], sea1: [40, 50, 90],  sea2: [12, 16, 40] },
+    { t: 0.28, zen: [70, 90, 160],  hor: [255, 170, 120], glow: [255, 200, 130], sea1: [120, 90, 130], sea2: [30, 30, 70] },
+    { t: 0.36, zen: [120, 160, 220], hor: [255, 220, 180], glow: [255, 240, 200], sea1: [180, 150, 160], sea2: [70, 90, 120] },
+    { t: 0.50, zen: [110, 170, 235], hor: [200, 235, 250], glow: [255, 255, 240], sea1: [80, 150, 190], sea2: [25, 70, 110] },
+    { t: 0.64, zen: [120, 160, 220], hor: [255, 220, 180], glow: [255, 240, 200], sea1: [180, 150, 160], sea2: [70, 90, 120] },
+    { t: 0.72, zen: [70, 80, 150],  hor: [255, 150, 110], glow: [255, 190, 110], sea1: [150, 90, 110], sea2: [30, 30, 70] },
+    { t: 0.80, zen: [40, 40, 100],  hor: [200, 100, 130], glow: [230, 120, 120], sea1: [60, 50, 100], sea2: [14, 14, 40] },
+    { t: 0.90, zen: [15, 16, 50],   hor: [50, 40, 90],    glow: [90, 70, 120],  sea1: [20, 22, 50],  sea2: [6, 8, 22] },
+    { t: 1.00, zen: [6, 8, 28],     hor: [20, 22, 55],    glow: [60, 60, 110],  sea1: [8, 12, 30],   sea2: [3, 5, 14] },
+  ];
+  function paletteAt(t) {
+    for (let i = 0; i < palette.length - 1; i++) {
+      const a = palette[i], b = palette[i + 1];
+      if (t >= a.t && t <= b.t) {
+        const u = (t - a.t) / (b.t - a.t);
+        const s = u * u * (3 - 2 * u);
+        return {
+          zen: mixColor(a.zen, b.zen, s),
+          hor: mixColor(a.hor, b.hor, s),
+          glow: mixColor(a.glow, b.glow, s),
+          sea1: mixColor(a.sea1, b.sea1, s),
+          sea2: mixColor(a.sea2, b.sea2, s),
+        };
+      }
+    }
+    return palette[0];
+  }
+
+  // ---------- layout ----------
+  let horizonY, sunX, sunY, sunR;
+  function layout() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    horizonY = H * 0.62;
+    sunR = Math.min(W, H) * 0.09;
+    stars = [];
+    const n = Math.floor((W * H) / 2500);
+    for (let i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * horizonY * 0.95,
+        r: Math.random() < 0.05 ? rand(1.2, 2) : rand(0.3, 1),
+        p: Math.random() * Math.PI * 2,
+        s: rand(0.5, 2),
+      });
+    }
+  }
+  function sunPos() {
+    // sun travels an arc from left to right through the day
+    const p = timeOfDay;
+    const ang = Math.PI * (1 - Math.min(Math.max((p - 0.25) / 0.5, -0.2), 1.2));
+    const x = W * (0.5 + 0.38 * Math.cos(ang));
+    const y = horizonY - Math.sin(Math.max(0, ang)) * H * 0.5 - 0 + (p > 0.5 ? 0 : 0);
+    return { x, y };
+  }
+
+  // ---------- drawing ----------
+  function drawSky(pal, t) {
+    const g = ctx.createLinearGradient(0, 0, 0, horizonY);
+    g.addColorStop(0, rgb(pal.zen));
+    g.addColorStop(0.7, rgb(mixColor(pal.zen, pal.hor, 0.6)));
+    g.addColorStop(1, rgb(pal.hor));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, horizonY + 1);
+
+    // glow around sun
+    const sp = sunPos();
+    const glowR = Math.max(W, H) * 0.7;
+    const rg = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, glowR);
+    const gl = pal.glow;
+    rg.addColorStop(0, rgb(gl, 0.55));
+    rg.addColorStop(0.25, rgb(gl, 0.18));
+    rg.addColorStop(1, rgb(gl, 0));
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, horizonY + 1);
+  }
+
+  function drawStars(pal, t) {
+    if (!showStars) return;
+    const night = Math.max(0, 1 - pal.zen[0] / 60);
+    if (night < 0.05) return;
+    for (const s of stars) {
+      const tw = 0.6 + 0.4 * Math.sin(t * 0.002 * s.s + s.p);
+      ctx.fillStyle = `rgba(255,250,235,${night * tw * 0.9})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawSun(pal) {
+    const sp = sunPos();
+    if (sp.y > horizonY + sunR) return;
+    // sun disc
+    const g = ctx.createRadialGradient(sp.x, sp.y, sunR * 0.2, sp.x, sp.y, sunR * 1.6);
+    g.addColorStop(0, 'rgba(255,255,245,1)');
+    g.addColorStop(0.45, rgb(pal.glow, 0.95));
+    g.addColorStop(1, rgb(pal.glow, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, sunR * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawMountains(pal) {
+    // two layers of distant hills, silhouetted
+    const layers = [
+      { base: horizonY - H * 0.02, amp: H * 0.06, freq: 0.0045, off: 11, k: 0.55 },
+      { base: horizonY + H * 0.005, amp: H * 0.035, freq: 0.008, off: 53, k: 0.32 },
+    ];
+    for (const L of layers) {
+      const col = mixColor(pal.hor, [10, 8, 24], L.k);
+      ctx.fillStyle = rgb(col, 0.92);
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + 2);
+      for (let x = 0; x <= W; x += 6) {
+        const y = L.base - fbm((x + L.off * 100) * L.freq) * L.amp;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, horizonY + 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawSea(pal, t) {
+    const g = ctx.createLinearGradient(0, horizonY, 0, H);
+    g.addColorStop(0, rgb(pal.sea1));
+    g.addColorStop(1, rgb(pal.sea2));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+
+    // sun reflection: shimmering vertical column of streaks
+    const sp = sunPos();
+    if (sp.y < horizonY + sunR * 2) {
+      for (let i = 0; i < 60; i++) {
+        const yy = horizonY + 4 + Math.pow(i / 60, 1.6) * (H - horizonY);
+        const w = (sunR * 0.4 + (yy - horizonY) * 0.5) * (0.6 + 0.4 * Math.sin(i * 1.7 + t * 0.001));
+        const xx = sp.x + Math.sin(i * 2.3 + t * 0.0012) * (4 + i * 0.6);
+        ctx.fillStyle = rgb(pal.glow, 0.10 + 0.25 * (1 - i / 60));
+        ctx.fillRect(xx - w, yy, w * 2, 1 + i * 0.05);
+      }
+    }
+
+    // wave bands
+    const bands = 46;
+    for (let i = 0; i < bands; i++) {
+      const u = i / bands;
+      const y = horizonY + Math.pow(u, 1.8) * (H - horizonY);
+      const amp = 0.5 + u * 3;
+      ctx.strokeStyle = rgb(mixColor(pal.sea1, [255, 255, 255], 0.12 + 0.12 * Math.sin(i)), 0.10 + u * 0.12);
+      ctx.lineWidth = 0.6 + u * 1.2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 10) {
+        const yy = y + Math.sin(x * 0.02 * (1 + u) + t * 0.002 * (1 + u * 0.5) + i) * amp
+                     + Math.sin(x * 0.007 + t * 0.0013 + i * 0.7) * amp * 1.5;
+        if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function drawRipples(dt) {
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.age += dt;
+      const life = 2.6;
+      if (r.age > life) { ripples.splice(i, 1); continue; }
+      const k = r.age / life;
+      const rad = 6 + k * r.maxR;
+      ctx.strokeStyle = `rgba(255,248,230,${(1 - k) * 0.55})`;
+      ctx.lineWidth = 1.2 * (1 - k) + 0.3;
+      ctx.beginPath();
+      ctx.ellipse(r.x, r.y, rad, rad * 0.28, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (r.age > 0.25) {
+        const k2 = Math.max(0, (r.age - 0.25) / life);
+        ctx.strokeStyle = `rgba(255,248,230,${(1 - k2) * 0.3})`;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, 4 + k2 * r.maxR * 0.7, (4 + k2 * r.maxR * 0.7) * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function spawnRipple(x, y, big = false) {
+    ripples.push({ x, y, age: 0, maxR: big ? 160 : 90 });
+    for (let i = 0; i < (big ? 14 : 6); i++) {
+      sparkles.push({
+        x, y, vx: rand(-40, 40), vy: rand(-60, -10),
+        life: rand(0.6, 1.2), age: 0,
+      });
+    }
+  }
+
+  function drawSparkles(dt, pal) {
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+      const s = sparkles[i];
+      s.age += dt;
+      if (s.age > s.life) { sparkles.splice(i, 1); continue; }
+      s.vy += 60 * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      const k = 1 - s.age / s.life;
+      ctx.fillStyle = rgb(pal.glow, k * 0.9);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 1.5 * k + 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawBirds(dt, t) {
+    if (birds.length < 5 && Math.random() < 0.002) {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      birds.push({
+        x: dir > 0 ? -20 : W + 20,
+        y: rand(H * 0.1, horizonY * 0.6),
+        v: dir * rand(20, 40),
+        ph: Math.random() * 10,
+        s: rand(0.8, 1.4),
+      });
+    }
+    ctx.strokeStyle = 'rgba(20,16,30,0.75)';
+    ctx.lineWidth = 1.4;
+    for (let i = birds.length - 1; i >= 0; i--) {
+      const b = birds[i];
+      b.x += b.v * dt;
+      b.y += Math.sin(t * 0.001 + b.ph) * 0.12;
+      if (b.x < -40 || b.x > W + 40) { birds.splice(i, 1); continue; }
+      const flap = Math.sin(t * 0.008 * b.s + b.ph) * 5 * b.s;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 7 * b.s, b.y - flap);
+      ctx.quadraticCurveTo(b.x - 3 * b.s, b.y - 2 * b.s, b.x, b.y);
+      ctx.quadraticCurveTo(b.x + 3 * b.s, b.y - 2 * b.s, b.x + 7 * b.s, b.y - flap);
+      ctx.stroke();
+    }
+  }
+
+  function drawRain(dt, pal) {
+    if (!raining) { drops.length = 0; return; }
+    for (let i = 0; i < 4; i++) {
+      drops.push({ x: Math.random() * W, y: -10, v: rand(500, 800) });
+    }
+    ctx.strokeStyle = 'rgba(200,215,240,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      d.y += d.v * dt;
+      d.x -= 90 * dt;
+      if (d.y > H) {
+        if (d.y < H + 30) { /* splash-free: keep simple */ }
+        drops.splice(i, 1);
+        continue;
+      }
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x + 6, d.y - 14);
+    }
+    ctx.stroke();
+  }
+
+  // a small rolling vignette so the frame feels framed
+  let vignette = null;
+  function drawVignette() {
+    if (!vignette || vignette.w !== W || vignette.h !== H) {
+      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,0.5)');
+      vignette = { g, w: W, h: H };
+    }
+    ctx.fillStyle = vignette.g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    const t = now - t0;
+
+    if (autoTime) timeOfDay = (timeOfDay + dt / 240) % 1; // full cycle ~4 min
+
+    const pal = paletteAt(timeOfDay);
+    ctx.clearRect(0, 0, W, H);
+    drawSky(pal, t);
+    drawStars(pal, t);
+    drawSun(pal);
+    drawMountains(pal);
+    drawSea(pal, t);
+    drawBirds(dt, t);
+    drawRipples(dt);
+    drawSparkles(dt, pal);
+    drawRain(dt, pal);
+    drawVignette();
+
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- input ----------
+  let dragging = false;
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    spawnRipple(e.clientX, e.clientY, e.shiftKey);
+  });
+  window.addEventListener('pointerup', () => dragging = false);
+  canvas.addEventListener('pointermove', (e) => {
+    if (dragging && Math.random() < 0.35) spawnRipple(e.clientX, e.clientY, false);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      seed = Math.random() * 1e6;
+      layout();
+    } else if (e.key === 't' || e.key === 'T') {
+      autoTime = !autoTime;
+    } else if (e.key === 's' || e.key === 'S') {
+      showStars = !showStars;
+    } else if (e.key === 'r' || e.key === 'R') {
+      raining = !raining;
+    }
+  });
+
+  // slider-like scrubbing of time with arrow keys
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      autoTime = false;
+      timeOfDay = (timeOfDay + (e.key === 'ArrowRight' ? 0.01 : -0.01) + 1) % 1;
+    }
+  });
+
+  window.addEventListener('resize', layout);
+  layout();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

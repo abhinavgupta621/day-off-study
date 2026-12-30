@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wind Garden</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; font-family: system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px; color: #e4e9ff; opacity: 0.75;
+    font-size: 13px; line-height: 1.5; user-select: none; pointer-events: none;
+    text-shadow: 0 1px 3px #000;
+  }
+  #hud b { color: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>click / drag</b> plant seeds &nbsp;·&nbsp; <b>space</b> day / night &nbsp;·&nbsp; <b>w</b> gust &nbsp;·&nbsp; <b>c</b> clear
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0;
+
+  // ---------- world state ----------
+  const plants = [];   // { x, y, angle, len, width, maxDepth, hue, seed, age, sway }
+  const petals = [];   // falling blossoms and rising spores
+  const stars = [];
+  let ground = [];     // sampled ground profile
+  let wind = 0, windTarget = 0, gustTimer = 0;
+  let night = false, nightT = 0;   // nightT eases 0..1
+  let time = 0;
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function buildWorld() {
+    ground = [];
+    const pa = Math.random() * 100, pb = Math.random() * 100;
+    for (let x = 0; x <= W + 4; x += 4) {
+      ground.push({ x, y: H * 0.82 + Math.sin(x * 0.004 + pa) * 18 + Math.sin(x * 0.011 + pb) * 7 });
+    }
+    stars.length = 0;
+    for (let i = 0; i < 180; i++) {
+      stars.push({ x: Math.random() * W, y: Math.random() * H * 0.7, r: rand(0.2, 1.4), p: Math.random() * 6 });
+    }
+  }
+
+  function groundY(x) {
+    const i = Math.max(0, Math.min(ground.length - 1, Math.round(x / 4)));
+    return ground[i] ? ground[i].y : H * 0.82;
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    buildWorld();
+  }
+
+  // ---------- plants ----------
+  function plant(x) {
+    const y = groundY(x);
+    const hue = Math.random() < 0.5 ? rand(150, 190) : rand(280, 330);
+    plants.push({
+      x, y,
+      angle: -Math.PI / 2 + rand(-0.15, 0.15),
+      len: rand(70, 110),
+      width: rand(6, 9),
+      maxDepth: Math.floor(rand(6, 9)),
+      hue,
+      seed: Math.random() * 1000,
+      sway: rand(0.7, 1.3),
+      age: 0
+    });
+    // little burst of spores
+    for (let i = 0; i < 6; i++) {
+      petals.push({ x, y: y - 20, vx: rand(-1, 1), vy: rand(-1.6, -0.4), rot: rand(0, 6), vr: rand(-0.1, 0.1), hue: rand(150, 330), life: 0.8, spore: true });
+    }
+  }
+
+  // Draw a plant. Growth is a reveal front that travels down the branches:
+  // depth d is fully grown once `reveal` exceeds d + 1.
+  function drawPlant(p) {
+    const reveal = Math.min(1, p.age / 2.4) * (p.maxDepth + 1);
+    const bloom = Math.min(1, Math.max(0, (p.age - 2.2) / 1.5));
+    const light = night ? 0.8 : 1;
+
+    const rec = (x, y, angle, len, width, depth) => {
+      const local = Math.max(0, Math.min(1, reveal - depth));
+      if (local <= 0) return;
+
+      // wind and idle sway; deeper branches bend more
+      const sway = Math.sin(time * 0.9 * p.sway + depth * 1.3) * 0.02 * (1 + depth * 0.5);
+      const gust = wind * 0.012 * (depth + 1) * (depth + 1);
+      const a = angle + sway + gust;
+      const l = len * local;
+      const x2 = x + Math.cos(a) * l;
+      const y2 = y + Math.sin(a) * l;
+
+      // day: deep greens and jewel tones so stems read against the sky; night: pale glow
+      ctx.strokeStyle = night
+        ? `hsla(${p.hue + depth * 4}, 45%, ${62 - depth * 2}%, ${0.7 + depth * 0.04})`
+        : `hsla(${p.hue + depth * 4}, 70%, ${30 + depth * 2}%, ${0.85 + depth * 0.02})`;
+      ctx.lineWidth = Math.max(0.6, width * (0.4 + 0.6 * local));
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      if (local < 1) return;
+
+      if (depth < p.maxDepth) {
+        const n = depth < 2 ? 2 : (Math.sin(p.seed + depth * 13.7) > 0 ? 3 : 2);
+        const spread = n === 2 ? 0.5 : 0.42;
+        for (let i = 0; i < n; i++) {
+          const na = a + (i - (n - 1) / 2) * spread + Math.sin(p.seed + depth * 13.7 + i * 2.1) * 0.12;
+          rec(x2, y2, na, len * 0.72, width * 0.68, depth + 1);
+        }
+      } else if (bloom > 0.02) {
+        ctx.fillStyle = night
+          ? `hsla(${p.hue + 30}, 90%, 72%, ${0.5 + 0.4 * bloom})`
+          : `hsla(${p.hue + 30}, 95%, 58%, ${0.7 + 0.3 * bloom})`;
+        ctx.beginPath();
+        ctx.arc(x2, y2, (2.5 + (depth % 3)) * bloom * light, 0, Math.PI * 2);
+        ctx.fill();
+        // blossoms occasionally shed when the wind is up
+        if (wind > 0.15 && Math.random() < 0.02 * bloom) {
+          petals.push({ x: x2, y: y2, vx: wind * 2 + rand(-0.5, 0.5), vy: rand(0.2, 0.7), rot: rand(0, 6), vr: rand(-0.05, 0.05), hue: p.hue + 30, life: 1, spore: false });
+        }
+      }
+    };
+
+    rec(p.x, p.y, p.angle, p.len, p.width, 0);
+  }
+
+  // ---------- input ----------
+  let painting = false;
+  canvas.addEventListener('pointerdown', e => { painting = true; plant(e.clientX); });
+  canvas.addEventListener('pointermove', e => { if (painting && Math.random() < 0.3) plant(e.clientX); });
+  window.addEventListener('pointerup', () => { painting = false; });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { night = !night; e.preventDefault(); }
+    else if (e.key === 'c' || e.key === 'C') { plants.length = 0; petals.length = 0; }
+    else if (e.key === 'w' || e.key === 'W') { gustTimer = 2.5; windTarget = (Math.random() < 0.5 ? -1 : 1) * rand(0.8, 1.1); }
+  });
+  window.addEventListener('resize', resize);
+
+  // ---------- frame ----------
+  const mix = (a, b, t) => a.map((v, i) => Math.round(lerp(v, b[i], t)));
+  const SKY_DAY = [[120, 170, 230], [235, 215, 235]];
+  const SKY_NIGHT = [[8, 10, 32], [40, 22, 60]];
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - frameLast) / 1000);
+    frameLast = now;
+    time += dt;
+
+    // wind: slow drifting noise, with timed gusts from 'w'
+    if (gustTimer > 0) {
+      gustTimer -= dt;
+    } else {
+      windTarget = Math.sin(time * 0.23) * 0.45 + Math.sin(time * 0.07 + 1) * 0.2;
+    }
+    wind += (windTarget - wind) * Math.min(1, dt * 1.2);
+
+    nightT += ((night ? 1 : 0) - nightT) * Math.min(1, dt * 2);
+
+    // sky
+    const top = mix(SKY_DAY[0], SKY_NIGHT[0], nightT);
+    const bot = mix(SKY_DAY[1], SKY_NIGHT[1], nightT);
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, `rgb(${top})`);
+    sky.addColorStop(1, `rgb(${bot})`);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    if (nightT > 0.05) {
+      ctx.globalAlpha = nightT;
+      for (const s of stars) {
+        const tw = 0.5 + 0.5 * Math.sin(time * 1.5 + s.p);
+        ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.6 * tw})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      // moon with a crescent cut-out in the sky colour
+      ctx.fillStyle = 'rgba(255,250,220,0.95)';
+      ctx.beginPath(); ctx.arc(W * 0.82, H * 0.16, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgb(${top})`;
+      ctx.beginPath(); ctx.arc(W * 0.82 + 12, H * 0.16 - 6, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else {
+      const sg = ctx.createRadialGradient(W * 0.18, H * 0.16, 4, W * 0.18, H * 0.16, 140);
+      sg.addColorStop(0, 'rgba(255,250,200,1)');
+      sg.addColorStop(1, 'rgba(255,250,200,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, 0, W, H * 0.5);
+    }
+
+    // distant hills
+    ctx.fillStyle = night ? 'rgba(30,25,60,0.85)' : 'rgba(150,140,200,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, H * 0.7 + Math.sin(x * 0.003 + 1) * 40 + Math.sin(x * 0.009) * 10);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+    // ground
+    ctx.fillStyle = night ? '#0f1f1a' : '#3f7a5a';
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (const g of ground) ctx.lineTo(g.x, g.y);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+    // plants
+    for (const p of plants) {
+      p.age += dt;
+      drawPlant(p);
+    }
+
+    // petals and spores
+    for (let i = petals.length - 1; i >= 0; i--) {
+      const q = petals[i];
+      q.x += q.vx + wind * 0.8;
+      q.y += q.vy;
+      q.vy += q.spore ? -0.01 : 0.02;
+      q.rot += q.vr;
+      q.life -= dt * (q.spore ? 0.35 : 0.12);
+      if (q.life <= 0 || q.y > H + 20 || q.x > W + 20 || q.x < -20) { petals.splice(i, 1); continue; }
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      ctx.rotate(q.rot);
+      if (q.spore) {
+        ctx.fillStyle = `hsla(${q.hue}, 90%, 80%, ${q.life * 0.8})`;
+        ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = `hsla(${q.hue}, 80%, 85%, ${q.life * 0.85})`;
+        ctx.beginPath(); ctx.ellipse(0, 0, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (petals.length > 900) petals.splice(0, petals.length - 900);
+
+    requestAnimationFrame(frame);
+  }
+
+  let frameLast = performance.now();
+  resize();
+  // start with a few seeds so the first view isn't bare
+  [0.18, 0.36, 0.55, 0.7].forEach(f => plant(W * f + rand(-30, 30)));
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

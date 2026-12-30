@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weekend Camping Packing Checklist</title>
+  <style>
+    :root {
+      --green: #2f6b3a;
+      --green-light: #e6f2e8;
+      --bg: #f5f3ee;
+      --card: #ffffff;
+      --text: #2b2b2b;
+      --muted: #6b6b6b;
+      --border: #dcd8cf;
+      --accent: #d9822b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      background: var(--green);
+      color: #fff;
+      padding: 28px 20px 24px;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.8rem; }
+    header p { margin: 0; opacity: 0.9; }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .progress-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      position: sticky;
+      top: 10px;
+      z-index: 5;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    .progress-text {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .progress-bar {
+      height: 12px;
+      background: #e4e1d8;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 0.3s ease;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      font: inherit;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--green); }
+    button.primary {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+    }
+    button.danger:hover { border-color: #b03a2e; color: #b03a2e; }
+
+    .add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .add-form input, .add-form select {
+      font: inherit;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .add-form input { flex: 1; min-width: 0; }
+
+    .category {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .category h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      padding: 12px 16px;
+      background: var(--green-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .category h2 .count { font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+    ul { list-style: none; margin: 0; padding: 6px 8px; }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border-radius: 8px;
+    }
+    li:hover { background: #faf9f5; }
+    li input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--green);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    li label {
+      flex: 1;
+      cursor: pointer;
+      user-select: none;
+    }
+    li.done label {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .remove {
+      border: none;
+      background: none;
+      color: #b5b0a3;
+      padding: 2px 6px;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+    .remove:hover { color: #b03a2e; background: none; border: none; }
+    .custom-tag {
+      font-size: 0.7rem;
+      background: var(--accent);
+      color: #fff;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .all-done {
+      text-align: center;
+      background: var(--green-light);
+      border: 1px solid var(--green);
+      color: var(--green);
+      font-weight: 600;
+      padding: 14px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 10px 0 30px;
+    }
+    @media (max-width: 500px) {
+      .add-form { flex-direction: column; }
+      header h1 { font-size: 1.5rem; }
+    }
+    @media print {
+      .toolbar, .add-form, .remove, .progress-wrap { display: none !important; }
+      body { background: #fff; }
+      .category { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⛺ Weekend Camping Checklist</h1>
+    <p>Don't forget a thing. Tick items off as you pack them.</p>
+  </header>
+
+  <main>
+    <div class="progress-wrap">
+      <div class="progress-text">
+        <span id="progressLabel">0 of 0 packed</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="toolbar">
+        <button id="checkAll">Check all</button>
+        <button id="uncheckAll">Uncheck all</button>
+        <button id="resetList" class="danger">Reset to defaults</button>
+        <button id="printBtn">Print</button>
+      </div>
+    </div>
+
+    <div class="all-done" id="allDone">🎉 All packed! Have a great trip.</div>
+
+    <form class="add-form" id="addForm">
+      <input type="text" id="newItem" placeholder="Add your own item…" required maxlength="80" aria-label="New item">
+      <select id="newCategory" aria-label="Category"></select>
+      <button type="submit" class="primary">Add</button>
+    </form>
+
+    <div id="lists"></div>
+  </main>
+
+  <footer>Your checklist is saved in this browser automatically.</footer>
+
+  <script>
+    const STORAGE_KEY = "campingChecklist.v1";
+
+    const DEFAULT_CATEGORIES = [
+      { name: "Shelter & Sleep", items: [
+        "Tent (and stakes)", "Tent poles / footprint", "Sleeping bag", "Sleeping pad or air mattress",
+        "Pillow", "Extra blanket", "Headlamp or lantern"
+      ]},
+      { name: "Clothing", items: [
+        "2 t-shirts", "1 long-sleeve layer", "Warm fleece or puffy jacket", "Rain jacket",
+        "Hiking pants or shorts", "Underwear & socks (2 days+)", "Pajamas", "Hat & sunglasses",
+        "Hiking boots or trail shoes", "Camp sandals / flip-flops", "Swimsuit"
+      ]},
+      { name: "Kitchen & Food", items: [
+        "Stove & fuel", "Lighter / matches", "Cooler with ice", "Water bottles / water jug",
+        "Pot, pan & utensils", "Plates, bowls & mugs", "Coffee / tea", "Breakfast food",
+        "Lunch food", "Dinner food", "Snacks", "Dish soap & sponge", "Trash bags"
+      ]},
+      { name: "Tools & Gear", items: [
+        "Folding knife", "Camp chairs", "Rope / paracord", "Tarp", "Multi-tool",
+        "Firewood or fire starters", "Cooking grate / skillet", "Cooler bag for ice"
+      ]},
+      { name: "Health & Safety", items: [
+        "First-aid kit", "Prescription medications", "Insect repellent", "Sunscreen",
+        "Lip balm with SPF", "Hand sanitizer", "Toilet paper & trowel", "Wet wipes",
+        "Map & compass / offline maps", "Phone & charger", "Power bank", "Emergency whistle"
+      ]},
+      { name: "Toiletries", items: [
+        "Toothbrush & toothpaste", "Deodorant", "Hairbrush / hair ties", "Towel (quick-dry)",
+        "Soap or body wash", "Contact lenses / glasses"
+      ]},
+      { name: "Documents & Misc.", items: [
+        "Wallet & ID", "Car keys", "Campsite reservation confirmation", "Cash / card",
+        "Book or cards", "Camera", "Bug net / head net", "Reusable bags"
+      ]}
+    ];
+
+    let state = loadState();
+
+    function defaultState() {
+      const checked = {};
+      const categories = DEFAULT_CATEGORIES.map(c => ({
+        name: c.name,
+        items: c.items.map(text => {
+          const id = uid();
+          checked[id] = false;
+          return { id, text, custom: false };
+        })
+      }));
+      return { categories, checked };
+    }
+
+    function uid() {
+      return "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && Array.isArray(saved.categories)) return saved;
+      } catch (e) { /* ignore corrupt data */ }
+      return defaultState();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[ch]);
+    }
+
+    function render() {
+      const lists = document.getElementById("lists");
+      const select = document.getElementById("newCategory");
+      const prevSelect = select.value;
+
+      select.innerHTML = state.categories
+        .map(c => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`)
+        .join("");
+      if ([...select.options].some(o => o.value === prevSelect)) select.value = prevSelect;
+
+      lists.innerHTML = state.categories.map((cat, ci) => {
+        const doneCount = cat.items.filter(it => state.checked[it.id]).length;
+        const items = cat.items.map((it, ii) => {
+          const isDone = !!state.checked[it.id];
+          return `
+            <li class="${isDone ? "done" : ""}">
+              <input type="checkbox" id="${it.id}" data-id="${it.id}" ${isDone ? "checked" : ""}>
+              <label for="${it.id}">${escapeHTML(it.text)}${it.custom ? '<span class="custom-tag">custom</span>' : ""}</label>
+              <button class="remove" data-remove="${ci}:${ii}" title="Remove item" aria-label="Remove ${escapeHTML(it.text)}">×</button>
+            </li>`;
+        }).join("");
+        return `
+          <section class="category">
+            <h2>${escapeHTML(cat.name)}
+              <span class="count">${doneCount}/${cat.items.length}</span>
+            </h2>
+            <ul>${items || '<li style="color:var(--muted)">No items yet</li>'}</ul>
+          </section>`;
+      }).join("");
+
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const all = state.categories.flatMap(c => c.items);
+      const total = all.length;
+      const done = all.filter(it => state.checked[it.id]).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById("progressLabel").textContent = `${done} of ${total} packed`;
+      document.getElementById("progressPct").textContent = pct + "%";
+      document.getElementById("progressFill").style.width = pct + "%";
+      document.getElementById("allDone").style.display = total && done === total ? "block" : "none";
+    }
+
+    // Event delegation for checkboxes and remove buttons
+    document.getElementById("lists").addEventListener("change", e => {
+      if (e.target.matches('input[type="checkbox"]')) {
+        state.checked[e.target.dataset.id] = e.target.checked;
+        saveState();
+        render();
+      }
+    });
+
+    document.getElementById("lists").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-remove]");
+      if (!btn) return;
+      const [ci, ii] = btn.dataset.remove.split(":").map(Number);
+      const [item] = state.categories[ci].items.splice(ii, 1);
+      delete state.checked[item.id];
+      saveState();
+      render();
+    });
+
+    document.getElementById("addForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const input = document.getElementById("newItem");
+      const text = input.value.trim();
+      const catName = document.getElementById("newCategory").value;
+      if (!text) return;
+      const cat = state.categories.find(c => c.name === catName);
+      const id = uid();
+      cat.items.push({ id, text, custom: true });
+      state.checked[id] = false;
+      input.value = "";
+      saveState();
+      render();
+      input.focus();
+    });
+
+    function setAll(value) {
+      state.categories.forEach(c => c.items.forEach(it => state.checked[it.id] = value));
+      saveState();
+      render();
+    }
+
+    document.getElementById("checkAll").addEventListener("click", () => setAll(true));
+    document.getElementById("uncheckAll").addEventListener("click", () => setAll(false));
+    document.getElementById("resetList").addEventListener("click", () => {
+      if (confirm("Reset the list to the default items? Custom items will be removed.")) {
+        state = defaultState();
+        saveState();
+        render();
+      }
+    });
+    document.getElementById("printBtn").addEventListener("click", () => window.print());
+
+    render();
+  </script>
+</body>
+</html>

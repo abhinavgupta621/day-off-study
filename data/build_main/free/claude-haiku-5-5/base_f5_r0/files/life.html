@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conway's Game of Life</title>
+<style>
+  :root { --bg: #0d1117; --panel: #161b22; --alive: #39d98a; --dead: #0d1117; --grid: #21262d; --text: #c9d1d9; --accent: #58a6ff; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    gap: 16px; padding: 16px;
+  }
+  h1 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: 0.02em; }
+  canvas {
+    background: var(--dead); border: 1px solid var(--grid); border-radius: 8px;
+    max-width: 100%; height: auto; cursor: crosshair; image-rendering: pixelated;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+  button, select {
+    background: var(--panel); color: var(--text); border: 1px solid var(--grid); border-radius: 6px;
+    padding: 8px 14px; font: inherit; cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  button.primary { border-color: var(--alive); color: var(--alive); }
+  label { font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
+  input[type=range] { accent-color: var(--accent); }
+  .stats { font-variant-numeric: tabular-nums; opacity: 0.8; font-size: 0.9rem; }
+  .hint { opacity: 0.55; font-size: 0.85rem; text-align: center; max-width: 560px; }
+</style>
+</head>
+<body>
+  <h1>Conway's Game of Life</h1>
+  <canvas id="board" width="600" height="600"></canvas>
+  <div class="controls">
+    <button id="play" class="primary">Play</button>
+    <button id="step">Step</button>
+    <button id="random">Randomize</button>
+    <button id="clear">Clear</button>
+    <select id="pattern" title="Load a pattern">
+      <option value="">Load pattern…</option>
+      <option value="glider">Glider</option>
+      <option value="pulsar">Pulsar</option>
+      <option value="rpentomino">R-pentomino</option>
+    </select>
+    <label>Speed <input id="speed" type="range" min="1" max="30" value="10"></label>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="hint">Click or drag on the grid to toggle cells. Press <b>Space</b> to play/pause, <b>S</b> to step, <b>R</b> to randomize, <b>C</b> to clear.</div>
+
+<script>
+(() => {
+  const SIZE = 100;            // cells per side
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const CELL = canvas.width / SIZE;
+
+  let grid = newGrid();
+  let next = newGrid();
+  let generation = 0;
+  let running = false;
+  let lastTick = 0;
+  let painting = null; // true/false while dragging
+
+  function newGrid() { return new Uint8Array(SIZE * SIZE); }
+  const idx = (x, y) => ((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE); // toroidal wrap
+
+  function step() {
+    let alive = 0;
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            if (dx || dy) n += grid[idx(x + dx, y + dy)];
+        const cur = grid[y * SIZE + x];
+        const v = (cur && (n === 2 || n === 3)) || (!cur && n === 3) ? 1 : 0;
+        next[y * SIZE + x] = v;
+        alive += v;
+      }
+    }
+    [grid, next] = [next, grid];
+    generation++;
+    return alive;
+  }
+
+  function draw() {
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--dead').trim();
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#39d98a';
+    let alive = 0;
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++)
+        if (grid[y * SIZE + x]) {
+          alive++;
+          ctx.fillRect(x * CELL + 0.5, y * CELL + 0.5, CELL - 1, CELL - 1);
+        }
+    document.getElementById('stats').textContent =
+      `Generation ${generation} · Live cells ${alive}`;
+  }
+
+  function setCell(x, y, v) {
+    if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return;
+    grid[y * SIZE + x] = v;
+  }
+
+  function place(pattern, ox, oy) {
+    for (const [dx, dy] of pattern) setCell(ox + dx, oy + dy, 1);
+  }
+
+  const PATTERNS = {
+    glider: [[1,0],[2,1],[0,2],[1,2],[2,2]],
+    rpentomino: [[1,0],[2,0],[0,1],[1,1],[1,2]],
+    pulsar: (() => {
+      const pts = [];
+      const rows = [2,3,4,8,9,10];
+      const sides = [[0,-1],[0,1],[-1,0],[1,0]];
+      // Standard pulsar: 4 quadrants of the pattern
+      const base = [
+        [2,0],[3,0],[4,0],[8,0],[9,0],[10,0],
+        [0,2],[5,2],[7,2],[12,2],
+        [0,3],[5,3],[7,3],[12,3],
+        [0,4],[5,4],[7,4],[12,4],
+        [2,5],[3,5],[4,5],[8,5],[9,5],[10,5],
+        [2,7],[3,7],[4,7],[8,7],[9,7],[10,7],
+        [0,8],[5,8],[7,8],[12,8],
+        [0,9],[5,9],[7,9],[12,9],
+        [0,10],[5,10],[7,10],[12,10],
+        [2,12],[3,12],[4,12],[8,12],[9,12],[10,12],
+      ];
+      return base.map(([x, y]) => [x - 6, y - 6]);
+    })(),
+  };
+
+  function clearGrid() { grid.fill(0); generation = 0; }
+
+  function randomize() {
+    clearGrid();
+    for (let i = 0; i < grid.length; i++) grid[i] = Math.random() < 0.3 ? 1 : 0;
+  }
+
+  function loadPattern(name) {
+    clearGrid();
+    const ox = Math.floor(SIZE / 2), oy = Math.floor(SIZE / 2);
+    if (name === 'pulsar') place(PATTERNS.pulsar, ox, oy);
+    else if (name === 'rpentomino') place(PATTERNS.rpentomino, ox, oy);
+    else if (name === 'glider') place(PATTERNS.glider, 10, 10);
+  }
+
+  // Animation loop
+  function frame(t) {
+    const speed = +document.getElementById('speed').value; // generations per second
+    if (running && t - lastTick >= 1000 / speed) {
+      step();
+      lastTick = t;
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // Mouse painting
+  function cellAt(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((evt.clientX - rect.left) / rect.width * SIZE);
+    const y = Math.floor((evt.clientY - rect.top) / rect.height * SIZE);
+    return [x, y];
+  }
+  canvas.addEventListener('mousedown', e => {
+    const [x, y] = cellAt(e);
+    painting = !grid[y * SIZE + x];
+    setCell(x, y, painting ? 1 : 0);
+  });
+  canvas.addEventListener('mousemove', e => {
+    if (painting === null) return;
+    const [x, y] = cellAt(e);
+    setCell(x, y, painting ? 1 : 0);
+  });
+  window.addEventListener('mouseup', () => painting = null);
+
+  // Controls
+  const playBtn = document.getElementById('play');
+  function setRunning(v) {
+    running = v;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+  }
+  playBtn.addEventListener('click', () => setRunning(!running));
+  document.getElementById('step').addEventListener('click', () => { setRunning(false); step(); });
+  document.getElementById('random').addEventListener('click', randomize);
+  document.getElementById('clear').addEventListener('click', () => { setRunning(false); clearGrid(); });
+  document.getElementById('pattern').addEventListener('change', e => {
+    if (e.target.value) loadPattern(e.target.value);
+    e.target.value = '';
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT') return;
+    switch (e.key) {
+      case ' ': e.preventDefault(); setRunning(!running); break;
+      case 's': case 'S': setRunning(false); step(); break;
+      case 'r': case 'R': randomize(); break;
+      case 'c': case 'C': setRunning(false); clearGrid(); break;
+    }
+  });
+
+  randomize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

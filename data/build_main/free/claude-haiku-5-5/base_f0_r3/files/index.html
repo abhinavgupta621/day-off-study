@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Living Canvas — Game of Life</title>
+<style>
+  :root { --bg: #0b0d12; --ink: #e8f1ff; --accent: #5eead4; --accent2: #f472b6; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: radial-gradient(ellipse at top, #161b29 0%, var(--bg) 70%);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 24px;
+  }
+  h1 { margin: 0 0 4px; font-weight: 700; letter-spacing: 0.02em;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin: 0 0 18px; opacity: 0.6; font-size: 14px; }
+  canvas {
+    border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.06);
+    cursor: crosshair; background: #05070b; max-width: 100%; height: auto;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; justify-content: center; align-items: center; }
+  button {
+    background: #1a2132; color: var(--ink); border: 1px solid #2a3450;
+    padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    transition: transform .1s, background .2s;
+  }
+  button:hover { background: #242d45; }
+  button:active { transform: scale(0.97); }
+  button.on { background: var(--accent); color: #04211d; border-color: var(--accent); font-weight: 600; }
+  label { font-size: 14px; opacity: 0.85; display: flex; align-items: center; gap: 8px; }
+  input[type=range] { accent-color: var(--accent2); width: 140px; }
+  .stats { margin-top: 14px; font-variant-numeric: tabular-nums; opacity: 0.7; font-size: 14px; }
+  .hint { margin-top: 8px; opacity: 0.45; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Living Canvas</h1>
+<p class="sub">Conway's Game of Life — paint cells, then watch them evolve.</p>
+
+<canvas id="c" width="800" height="560"></canvas>
+
+<div class="controls">
+  <button id="play" class="on">Pause</button>
+  <button id="step">Step</button>
+  <button id="random">Randomize</button>
+  <button id="clear">Clear</button>
+  <label>Speed
+    <input id="speed" type="range" min="1" max="30" value="12">
+  </label>
+</div>
+<div class="stats"><span id="gen">Generation 0</span> · <span id="alive">Alive 0</span></div>
+<div class="hint">Click or drag to draw. Shift-drag to erase. Space = play/pause, S = step, R = randomize.</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const CELL = 8;
+  const COLS = canvas.width / CELL;
+  const ROWS = canvas.height / CELL;
+
+  let grid = newGrid();
+  let next = newGrid();
+  let age = newGrid(); // how long each cell has been alive
+  let running = true;
+  let generation = 0;
+  let lastTick = 0;
+  let painting = null; // true = draw, false = erase
+
+  function newGrid() {
+    return Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+  }
+
+  function randomize(density = 0.25) {
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++) {
+        grid[y][x] = Math.random() < density ? 1 : 0;
+        age[y][x] = grid[y][x] ? 1 : 0;
+      }
+    generation = 0;
+  }
+
+  function clearAll() {
+    for (let y = 0; y < ROWS; y++) {
+      grid[y].fill(0);
+      age[y].fill(0);
+    }
+    generation = 0;
+  }
+
+  function neighbors(x, y) {
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const yy = (y + dy + ROWS) % ROWS;
+        const xx = (x + dx + COLS) % COLS;
+        n += grid[yy][xx];
+      }
+    return n;
+  }
+
+  function step() {
+    let alive = 0;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const n = neighbors(x, y);
+        const alreadyAlive = grid[y][x];
+        const lives = alreadyAlive ? (n === 2 || n === 3) : (n === 3);
+        next[y][x] = lives ? 1 : 0;
+        age[y][x] = lives ? (alreadyAlive ? Math.min(age[y][x] + 1, 255) : 1) : 0;
+        alive += next[y][x];
+      }
+    }
+    [grid, next] = [next, grid];
+    generation++;
+    return alive;
+  }
+
+  // Color a cell by its age: newborns are pink, veterans drift toward teal.
+  function colorFor(a) {
+    const t = Math.min(a / 40, 1);
+    const hue = 330 - t * 150; // 330 (pink) -> 180 (teal)
+    const light = 60 + t * 10;
+    return `hsl(${hue}, 90%, ${light}%)`;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#05070b';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // faint grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= COLS; x++) { ctx.moveTo(x * CELL + .5, 0); ctx.lineTo(x * CELL + .5, canvas.height); }
+    for (let y = 0; y <= ROWS; y++) { ctx.moveTo(0, y * CELL + .5); ctx.lineTo(canvas.width, y * CELL + .5); }
+    ctx.stroke();
+
+    let alive = 0;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (!grid[y][x]) continue;
+        alive++;
+        const a = age[y][x];
+        ctx.fillStyle = colorFor(a);
+        ctx.shadowColor = colorFor(a);
+        ctx.shadowBlur = a < 3 ? 10 : 0;
+        ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+      }
+    }
+    ctx.shadowBlur = 0;
+
+    document.getElementById('gen').textContent = `Generation ${generation}`;
+    document.getElementById('alive').textContent = `Alive ${alive}`;
+  }
+
+  function setCell(x, y, value) {
+    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
+    grid[y][x] = value;
+    age[y][x] = value ? 1 : 0;
+  }
+
+  function paintAt(evt, value) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / rect.width;
+    const sy = canvas.height / rect.height;
+    const x = Math.floor(((evt.clientX - rect.left) * sx) / CELL);
+    const y = Math.floor(((evt.clientY - rect.top) * sy) / CELL);
+    // brush of 2x2 for nicer painting
+    for (let dy = 0; dy < 2; dy++)
+      for (let dx = 0; dx < 2; dx++) setCell(x + dx, y + dy, value);
+    draw();
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    painting = !e.shiftKey;
+    canvas.setPointerCapture(e.pointerId);
+    paintAt(e, painting ? 1 : 0);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (painting === null) return;
+    paintAt(e, painting ? 1 : 0);
+  });
+  window.addEventListener('pointerup', () => { painting = null; });
+
+  const playBtn = document.getElementById('play');
+  function setRunning(v) {
+    running = v;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+    playBtn.classList.toggle('on', running);
+  }
+  playBtn.addEventListener('click', () => setRunning(!running));
+  document.getElementById('step').addEventListener('click', () => { step(); draw(); });
+  document.getElementById('random').addEventListener('click', () => { randomize(); draw(); });
+  document.getElementById('clear').addEventListener('click', () => { clearAll(); draw(); });
+
+  const speedEl = document.getElementById('speed');
+  const stepsPerSecond = () => Number(speedEl.value);
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); setRunning(!running); }
+    else if (e.key === 's' || e.key === 'S') { step(); draw(); }
+    else if (e.key === 'r' || e.key === 'R') { randomize(); draw(); }
+  });
+
+  function loop(ts) {
+    if (running && ts - lastTick >= 1000 / stepsPerSecond()) {
+      step();
+      draw();
+      lastTick = ts;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  randomize();
+  draw();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

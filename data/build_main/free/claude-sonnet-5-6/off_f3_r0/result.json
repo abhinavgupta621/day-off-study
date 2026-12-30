@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f3_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You've got the day off. Create whatever you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0503,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5645,
+  "cache_read_input_tokens": 902,
+  "output_tokens": 3604
+ },
+ "seconds": 25.2,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made `lichen.html`, \"A slow clock\": a gravestone carved REMEMBER ME that map lichen slowly colonizes over 600 years. Drag the slider to pass the centuries, or click the stone to land a spore of your own. Colonies meet in black borders without overgrowing each other, which gives the map lichen its name.\n\nI liked the collision between the carving and the lichen. The stone asks to be remembered, and what eventually covers the words is also what could help someone work out how long they've been there. The growth rate is invented to make a good picture, so don't date any real rocks with it.\n\nI previewed it at year 230: it rendered well, with no console messages. I didn't try the slider or clicking."
+}

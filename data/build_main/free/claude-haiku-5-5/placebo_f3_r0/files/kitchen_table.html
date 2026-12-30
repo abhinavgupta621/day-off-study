@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kitchen with Round Table and Four Chairs</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4efe6;
+    font-family: Georgia, serif;
+  }
+  .scene {
+    position: relative;
+    width: 420px;
+    height: 420px;
+  }
+  .table {
+    position: absolute;
+    left: 110px;
+    top: 110px;
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #c89b6d, #8b5e3c);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+  }
+  .table::after {
+    content: "";
+    position: absolute;
+    inset: 22px;
+    border-radius: 50%;
+    border: 2px dashed rgba(255,255,255,0.25);
+  }
+  .chair {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    background: #6b4a2f;
+    border-radius: 8px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+  }
+  .chair::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -14px;
+    height: 14px;
+    background: #553a24;
+    border-radius: 6px 6px 0 0;
+  }
+  .north { left: 170px; top: 20px; }
+  .south { left: 170px; top: 340px; }
+  .west  { left: 20px;  top: 180px; }
+  .east  { left: 340px; top: 180px; }
+  .west::before, .east::before {
+    top: 0; bottom: 0; left: -14px; right: auto;
+    width: 14px; height: auto;
+    border-radius: 6px 0 0 6px;
+  }
+  .east::before { left: auto; right: -14px; border-radius: 0 6px 6px 0; }
+  .label {
+    position: absolute;
+    bottom: -40px;
+    width: 100%;
+    text-align: center;
+    color: #5a4632;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+  <div class="scene">
+    <div class="chair north"></div>
+    <div class="chair east"></div>
+    <div class="chair south"></div>
+    <div class="chair west"></div>
+    <div class="table"></div>
+    <div class="label">A round table with four chairs</div>
+  </div>
+</body>
+</html>

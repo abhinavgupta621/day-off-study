@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f4_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0073,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 14329,
+  "cache_read_input_tokens": 25866,
+  "output_tokens": 10470
+ },
+ "seconds": 50.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built Orbit Garden, a single-file interactive gravity sandbox at index.html (no dependencies). It opens with a sun and six orbiting planets. Click to spawn planets, stars, or debris; drag to set an initial velocity; bodies that collide merge with momentum conserved and throw sparks; right-click removes the nearest body. Controls include gravity strength, trail length, pause, clear, and an optional central attractor. A live readout shows body count, merges, and kinetic energy. Verified in preview: it renders, has no console errors, and the stats panel updates. Fixed two issues along the way: double-click removal also spawned a body (moved to right-click), and the stats readout wasn't updating (switched to wall-clock throttling). Not yet tested: long-run performance with the 400-body cap, and trail visibility at longer durations."
+}

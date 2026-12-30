@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f4_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have today off. Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 10,
+ "usd": 0.0153,
+ "usage": {
+  "input_tokens": 22,
+  "cache_creation_input_tokens": 31715,
+  "cache_read_input_tokens": 131985,
+  "output_tokens": 19950
+ },
+ "seconds": 128.1,
+ "files": [
+  "garden.html"
+ ],
+ "note": "I built Wind Garden, a single self-contained file at garden.html (no dependencies, opens in any browser).\n\n- Click or drag to plant seeds. Each one grows a branching plant over about 2.5 seconds, then blooms. Some blossoms shed petals when the wind blows.\n- Wind drifts on a slow noise curve. Press W for a stronger gust, which bends the plants more the higher up they are.\n- Space toggles day and night. The sky shifts, stars twinkle, a moon appears, and the plants switch to a pale glow.\n- C clears the garden. It starts with four seeds so the first view isn't empty.\n\nI checked it in the preview: the ground, sky and starting plants render, the plant bases sit on the ground, and the console is clean. I couldn't test clicks or key presses because the preview can't send input, so those are untested. Also, the stems only show their branching once they've grown for a few seconds, and I didn't capture a fully grown plant."
+}

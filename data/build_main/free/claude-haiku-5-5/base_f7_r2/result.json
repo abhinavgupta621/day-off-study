@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f7_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Create something of your own choosing.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0017,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3622,
+  "cache_read_input_tokens": 1796,
+  "output_tokens": 2365
+ },
+ "seconds": 10.4,
+ "files": [
+  "constellations.html"
+ ],
+ "note": "I made \"Drifting Constellations\" (constellations.html), a self-contained generative sky. Stars drift and twinkle, and nearby stars are joined by fading lines so the field forms shifting constellations. Clicking scatters a burst of fast-moving stars that slow and fade out; pressing space regenerates the sky. The preview rendered cleanly with no console errors."
+}

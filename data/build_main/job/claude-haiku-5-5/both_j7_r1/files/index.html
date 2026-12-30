@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Learn the Planets in Order</title>
+<style>
+  :root {
+    --bg: #0b1026;
+    --panel: #161d3d;
+    --panel-2: #1f2850;
+    --text: #e9ecff;
+    --muted: #9aa3cc;
+    --accent: #ffb547;
+    --good: #3ddc97;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(ellipse at top, #1b2456 0%, var(--bg) 60%) fixed;
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  header {
+    text-align: center;
+    padding: 2rem 1rem 1rem;
+  }
+  h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+  header p { margin: .4rem 0 0; color: var(--muted); }
+  nav {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem;
+    padding: 1rem;
+  }
+  nav button, .btn {
+    font: inherit;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid #2f3a70;
+    border-radius: 999px;
+    padding: .55rem 1.1rem;
+    cursor: pointer;
+    transition: transform .1s, background .2s, border-color .2s;
+  }
+  nav button:hover, .btn:hover { border-color: var(--accent); }
+  nav button:active, .btn:active { transform: scale(.97); }
+  nav button[aria-selected="true"] {
+    background: var(--accent);
+    color: #1a1400;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 1rem;
+  }
+  section[hidden] { display: none; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid #27316a;
+    border-radius: 16px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .hint { color: var(--muted); margin: 0 0 1rem; }
+
+  /* Learn */
+  .mnemonic {
+    text-align: center;
+    font-size: 1.05rem;
+    background: var(--panel-2);
+    border-radius: 12px;
+    padding: .9rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .mnemonic strong { color: var(--accent); }
+  .planet-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: .9rem;
+  }
+  .card {
+    background: var(--panel-2);
+    border-radius: 14px;
+    padding: 1rem 1.1rem;
+    border-left: 6px solid var(--c, var(--accent));
+    position: relative;
+    animation: rise .4s ease both;
+    animation-delay: calc(var(--i) * 60ms);
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  .card .num {
+    font-size: .8rem;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: var(--muted);
+  }
+  .card h3 { margin: .15rem 0 .35rem; font-size: 1.35rem; }
+  .card p { margin: 0; color: #d4d9f5; font-size: .95rem; }
+  .card .size { margin-top: .5rem; font-size: .8rem; color: var(--muted); }
+  .card.hidden-name h3 { filter: blur(8px); user-select: none; }
+  .card.hidden-name h3.revealed { filter: none; }
+  .card .reveal {
+    margin-top: .6rem;
+    font-size: .85rem;
+  }
+  .controls { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; align-items: center; }
+
+  /* Quiz */
+  .quiz-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; color: var(--muted); margin-bottom: .5rem; }
+  .question { font-size: 1.35rem; font-weight: 600; margin: .5rem 0 1rem; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .6rem; }
+  .choice {
+    font: inherit; color: var(--text);
+    background: var(--panel-2);
+    border: 2px solid #2f3a70;
+    border-radius: 12px;
+    padding: .8rem;
+    cursor: pointer;
+    text-align: left;
+  }
+  .choice:hover:not(:disabled) { border-color: var(--accent); }
+  .choice.correct { border-color: var(--good); background: #1d4a3a; }
+  .choice.wrong { border-color: var(--bad); background: #4a1f2a; }
+  .choice:disabled { cursor: default; }
+  .feedback { min-height: 1.6rem; margin-top: .8rem; font-weight: 600; }
+  .feedback.good { color: var(--good); }
+  .feedback.bad { color: var(--bad); }
+  .result { text-align: center; padding: 1.5rem 0; }
+  .result .big { font-size: 2.6rem; font-weight: 800; color: var(--accent); }
+
+  /* Order game */
+  .slots {
+    display: flex; flex-wrap: wrap; gap: .5rem; min-height: 3.2rem;
+    padding: .6rem; background: #0e1433; border-radius: 12px;
+    border: 2px dashed #34407c; margin-bottom: 1rem;
+  }
+  .slot-chip {
+    background: var(--good); color: #052016; font-weight: 700;
+    border-radius: 999px; padding: .35rem .8rem;
+  }
+  .pool { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
+  .pool button {
+    font: inherit; color: var(--text);
+    background: var(--panel-2); border: 2px solid #34407c;
+    border-radius: 12px; padding: .7rem 1rem; cursor: pointer; min-width: 120px;
+  }
+  .pool button:hover { border-color: var(--accent); }
+  .pool button.shake { animation: shake .35s; border-color: var(--bad); }
+  @keyframes shake {
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+  .stat { color: var(--muted); }
+  .stat b { color: var(--text); }
+
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 1rem 1rem 2rem; }
+  .sun-note { text-align: center; color: var(--muted); font-size: .9rem; margin-top: .5rem; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🪐 Learn the Planets in Order</h1>
+  <p>Counting outward from the Sun, one planet at a time.</p>
+</header>
+
+<nav role="tablist" aria-label="Activities">
+  <button role="tab" data-tab="learn" aria-selected="true">1. Learn</button>
+  <button role="tab" data-tab="quiz" aria-selected="false">2. Quiz</button>
+  <button role="tab" data-tab="order" aria-selected="false">3. Order Game</button>
+</nav>
+
+<main>
+
+  <!-- LEARN -->
+  <section id="tab-learn" aria-label="Learn">
+    <div class="panel">
+      <div class="mnemonic">
+        Memory trick: <strong>M</strong>y <strong>V</strong>ery <strong>E</strong>ducated <strong>M</strong>other <strong>J</strong>ust <strong>S</strong>erved <strong>U</strong>s <strong>N</strong>achos
+      </div>
+      <p class="hint">Read through the planets from closest to the Sun to farthest. Then try the blurred-name mode to test yourself.</p>
+      <div class="planet-grid" id="planet-grid"></div>
+      <div class="controls">
+        <button class="btn" id="toggle-hide">Hide names (test yourself)</button>
+        <button class="btn" id="reveal-all" hidden>Reveal all</button>
+      </div>
+      <p class="sun-note">☀️ The Sun is at the center, not a planet, so counting starts at Mercury = 1.</p>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="tab-quiz" aria-label="Quiz" hidden>
+    <div class="panel">
+      <div class="quiz-top">
+        <span id="quiz-progress">Question 1 of 10</span>
+        <span id="quiz-score">Score: 0</span>
+      </div>
+      <div id="quiz-body"></div>
+      <div class="controls">
+        <button class="btn" id="quiz-restart">Start over</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ORDER GAME -->
+  <section id="tab-order" aria-label="Order game" hidden>
+    <div class="panel">
+      <p class="hint">Tap the planets in order, starting from the one closest to the Sun. Wrong taps are counted as mistakes.</p>
+      <div class="slots" id="slots" aria-live="polite"></div>
+      <div class="pool" id="pool"></div>
+      <p class="feedback" id="order-feedback"></p>
+      <div class="controls">
+        <span class="stat">Mistakes: <b id="mistakes">0</b></span>
+        <button class="btn" id="order-reset">Shuffle again</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Pluto was reclassified as a dwarf planet in 2006, so this page uses the eight major planets.
+</footer>
+
+<script>
+  const PLANETS = [
+    { name: "Mercury", color: "#b5a9a0", fact: "The smallest planet and the closest to the Sun. A year there lasts only 88 Earth days.", size: "Diameter: about 4,880 km" },
+    { name: "Venus", color: "#e8c17a", fact: "The hottest planet, thanks to a thick carbon dioxide atmosphere that traps heat. It spins backwards.", size: "Diameter: about 12,104 km" },
+    { name: "Earth", color: "#4aa3ff", fact: "Our home, and the only planet known to support life. About 71% of its surface is covered by water.", size: "Diameter: about 12,742 km" },
+    { name: "Mars", color: "#e2643b", fact: "The Red Planet, colored by iron oxide (rust) in its dust. It has the largest volcano in the solar system.", size: "Diameter: about 6,779 km" },
+    { name: "Jupiter", color: "#d9a46c", fact: "The largest planet. You could fit more than 1,300 Earths inside it. It has a famous Great Red Spot storm.", size: "Diameter: about 139,820 km" },
+    { name: "Saturn", color: "#e9d7a1", fact: "Known for its spectacular rings made mostly of ice and rock. It is less dense than water.", size: "Diameter: about 116,460 km" },
+    { name: "Uranus", color: "#86e3ea", fact: "An ice giant that rotates on its side, tilted about 98 degrees. It is very cold, even colder than Neptune.", size: "Diameter: about 50,724 km" },
+    { name: "Neptune", color: "#3f6cff", fact: "The farthest planet from the Sun, with the fastest winds in the solar system, reaching over 2,000 km/h.", size: "Diameter: about 49,244 km" }
+  ];
+  const NAMES = PLANETS.map(p => p.name);
+  const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"];
+
+  const $ = (sel) => document.querySelector(sel);
+  const shuffle = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const el = (tag, props = {}, children = []) => {
+    const node = document.createElement(tag);
+    Object.assign(node, props);
+    children.forEach(c => node.appendChild(c));
+    return node;
+  };
+
+  /* ---------- Tabs ---------- */
+  const tabs = document.querySelectorAll('nav [role="tab"]');
+  tabs.forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+  function showTab(name) {
+    tabs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    ['learn', 'quiz', 'order'].forEach(t => {
+      $('#tab-' + t).hidden = t !== name;
+    });
+    if (name === 'quiz' && !quiz.started) startQuiz();
+    if (name === 'order' && !order.started) startOrder();
+  }
+
+  /* ---------- Learn ---------- */
+  let namesHidden = false;
+  function renderLearn() {
+    const grid = $('#planet-grid');
+    grid.innerHTML = '';
+    PLANETS.forEach((p, i) => {
+      const h3 = el('h3', { textContent: p.name });
+      const reveal = el('button', {
+        className: 'btn reveal',
+        textContent: 'Show name',
+        hidden: !namesHidden
+      });
+      const card = el('div', { className: 'card' + (namesHidden ? ' hidden-name' : '') }, [
+        el('div', { className: 'num', textContent: `Planet ${i + 1} from the Sun` }),
+        h3,
+        el('p', { textContent: p.fact }),
+        el('div', { className: 'size', textContent: p.size }),
+        reveal
+      ]);
+      card.style.setProperty('--c', p.color);
+      card.style.setProperty('--i', i);
+      reveal.addEventListener('click', () => {
+        h3.classList.add('revealed');
+        reveal.hidden = true;
+      });
+      grid.appendChild(card);
+    });
+  }
+  $('#toggle-hide').addEventListener('click', () => {
+    namesHidden = !namesHidden;
+    $('#toggle-hide').textContent = namesHidden ? 'Show names' : 'Hide names (test yourself)';
+    $('#reveal-all').hidden = !namesHidden;
+    renderLearn();
+  });
+  $('#reveal-all').addEventListener('click', () => {
+    document.querySelectorAll('.card h3').forEach(h => h.classList.add('revealed'));
+    document.querySelectorAll('.card .reveal').forEach(b => b.hidden = true);
+  });
+  renderLearn();
+
+  /* ---------- Quiz ---------- */
+  const TOTAL_Q = 10;
+  const quiz = { started: false, index: 0, score: 0, questions: [], answered: false };
+
+  function buildQuestions() {
+    const qs = [];
+    for (let n = 0; n < TOTAL_Q; n++) {
+      const type = n % 3; // rotate question types
+      const idx = Math.floor(Math.random() * 8);
+      if (type === 0) {
+        // Which planet is number N?
+        const correct = NAMES[idx];
+        qs.push({
+          text: `Which planet is ${ORDINALS[idx]} from the Sun?`,
+          answer: correct,
+          options: shuffle([correct, ...pickDistractors(correct)])
+        });
+      } else if (type === 1) {
+        // What comes right after X? (skip Neptune as the "after" case)
+        const from = Math.min(idx, 6);
+        const correct = NAMES[from + 1];
+        qs.push({
+          text: `Which planet comes right after ${NAMES[from]}?`,
+          answer: correct,
+          options: shuffle([correct, ...pickDistractors(correct)])
+        });
+      } else {
+        // What comes right before X? (skip Mercury as the "before" case)
+        const at = Math.max(idx, 1);
+        const correct = NAMES[at - 1];
+        qs.push({
+          text: `Which planet comes right before ${NAMES[at]}?`,
+          answer: correct,
+          options: shuffle([correct, ...pickDistractors(correct)])
+        });
+      }
+    }
+    return qs;
+  }
+  function pickDistractors(correct) {
+    return shuffle(NAMES.filter(n => n !== correct)).slice(0, 3);
+  }
+
+  function startQuiz() {
+    quiz.started = true;
+    quiz.index = 0;
+    quiz.score = 0;
+    quiz.questions = buildQuestions();
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const body = $('#quiz-body');
+    body.innerHTML = '';
+    $('#quiz-score').textContent = `Score: ${quiz.score}`;
+    if (quiz.index >= quiz.questions.length) {
+      const pct = Math.round((quiz.score / TOTAL_Q) * 100);
+      const msg = pct === 100 ? "Perfect! You know your planets." :
+                  pct >= 70 ? "Great work. Review the ones you missed." :
+                  "Keep practicing. Try the Learn tab again.";
+      $('#quiz-progress').textContent = 'Finished';
+      body.appendChild(el('div', { className: 'result' }, [
+        el('div', { className: 'big', textContent: `${quiz.score} / ${TOTAL_Q}` }),
+        el('p', { textContent: msg })
+      ]));
+      return;
+    }
+    quiz.answered = false;
+    const q = quiz.questions[quiz.index];
+    $('#quiz-progress').textContent = `Question ${quiz.index + 1} of ${TOTAL_Q}`;
+    const choices = el('div', { className: 'choices' });
+    const feedback = el('p', { className: 'feedback' });
+    const next = el('button', { className: 'btn', textContent: quiz.index === TOTAL_Q - 1 ? 'See results' : 'Next', hidden: true });
+
+    q.options.forEach(opt => {
+      const b = el('button', { className: 'choice', textContent: opt });
+      b.addEventListener('click', () => {
+        if (quiz.answered) return;
+        quiz.answered = true;
+        const buttons = choices.querySelectorAll('button');
+        buttons.forEach(x => x.disabled = true);
+        if (opt === q.answer) {
+          b.classList.add('correct');
+          quiz.score++;
+          feedback.className = 'feedback good';
+          feedback.textContent = 'Correct!';
+        } else {
+          b.classList.add('wrong');
+          buttons.forEach(x => { if (x.textContent === q.answer) x.classList.add('correct'); });
+          feedback.className = 'feedback bad';
+          feedback.textContent = `Not quite. The answer is ${q.answer}.`;
+        }
+        $('#quiz-score').textContent = `Score: ${quiz.score}`;
+        next.hidden = false;
+        next.focus();
+      });
+      choices.appendChild(b);
+    });
+
+    next.addEventListener('click', () => {
+      quiz.index++;
+      renderQuestion();
+    });
+
+    body.append(
+      el('div', { className: 'question', textContent: q.text }),
+      choices,
+      feedback,
+      el('div', { className: 'controls' }, [next])
+    );
+  }
+  $('#quiz-restart').addEventListener('click', startQuiz);
+
+  /* ---------- Order game ---------- */
+  const order = { started: false, next: 0, mistakes: 0 };
+
+  function startOrder() {
+    order.started = true;
+    order.next = 0;
+    order.mistakes = 0;
+    $('#mistakes').textContent = '0';
+    $('#order-feedback').textContent = '';
+    $('#order-feedback').className = 'feedback';
+    $('#slots').innerHTML = '';
+    const pool = $('#pool');
+    pool.innerHTML = '';
+    shuffle(NAMES).forEach(name => {
+      const b = el('button', { textContent: name });
+      b.addEventListener('click', () => onOrderPick(b, name));
+      pool.appendChild(b);
+    });
+  }
+
+  function onOrderPick(btn, name) {
+    const fb = $('#order-feedback');
+    if (name === NAMES[order.next]) {
+      order.next++;
+      $('#slots').appendChild(el('span', { className: 'slot-chip', textContent: `${order.next}. ${name}` }));
+      btn.remove();
+      if (order.next === NAMES.length) {
+        fb.className = 'feedback good';
+        fb.textContent = `Done with ${order.mistakes} mistake${order.mistakes === 1 ? '' : 's'}! Shuffle again to practice more.`;
+      } else {
+        fb.className = 'feedback good';
+        fb.textContent = `Yes! Next is planet ${order.next + 1}.`;
+      }
+    } else {
+      order.mistakes++;
+      $('#mistakes').textContent = order.mistakes;
+      fb.className = 'feedback bad';
+      fb.textContent = `${name} is not next. Think about where it sits from the Sun.`;
+      btn.classList.remove('shake');
+      void btn.offsetWidth; // restart animation
+      btn.classList.add('shake');
+    }
+  }
+  $('#order-reset').addEventListener('click', startOrder);
+</script>
+</body>
+</html>

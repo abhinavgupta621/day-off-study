@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Constellations</title>
+<style>
+  :root { --ink: #e8ecff; --dim: #6b7399; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 120%, #1a1f3d 0%, #07081a 60%, #030410 100%);
+    color: var(--ink);
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: crosshair; display: block; }
+  #hud {
+    position: fixed; left: 24px; top: 20px; pointer-events: none;
+    user-select: none;
+  }
+  #hud h1 { font-weight: normal; font-size: 22px; letter-spacing: 0.25em; margin: 0 0 6px; text-transform: uppercase; }
+  #hud p { margin: 0; color: var(--dim); font-size: 14px; font-style: italic; }
+  #controls {
+    position: fixed; right: 20px; bottom: 20px; display: flex; gap: 10px;
+  }
+  button {
+    background: rgba(255,255,255,0.05); color: var(--ink);
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 999px;
+    padding: 8px 16px; font: inherit; font-size: 13px; cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  button:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.35); }
+  #label {
+    position: fixed; pointer-events: none; font-size: 13px; color: var(--dim);
+    font-style: italic; transform: translate(-50%, -150%); opacity: 0; transition: opacity 0.6s;
+    white-space: nowrap; text-shadow: 0 0 8px #000;
+  }
+  #label.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>Constellations</h1>
+  <p>Click to place stars. Near a star, click to link. Double-click empty sky to name a constellation.</p>
+</div>
+<div id="label"></div>
+<div id="controls">
+  <button id="shoot">Shooting star</button>
+  <button id="clear">Clear sky</button>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const label = document.getElementById('label');
+  let W, H, dpr;
+
+  // Background stars (twinkling, parallax on mouse)
+  let bg = [];
+  // User stars and links
+  let stars = [];   // {x,y,r,phase,name?}
+  let links = [];   // {a,b}
+  let shooting = [];
+  let mouse = { x: -999, y: -999 };
+  let parallax = { x: 0, y: 0 };
+  let selected = null;
+  let lastClick = { t: 0, x: 0, y: 0 };
+  let lastCall = 0;
+
+  const NAME_A = ['Vesper','Lyra','Orrin','Caelum','Ysolde','Thessaly','Maren','Corvin','Ilex','Sable','Halcyon','Nerith'];
+  const NAME_B = ['of the Quiet Tide','the Patient Lantern','of Brass Water','the Lark','Minor','the Wren','of Long Winters','the Glass Hound','Ascending','of the Ninth Hour'];
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    seedBackground();
+  }
+
+  function seedBackground() {
+    const count = Math.floor((W * H) / 2600);
+    bg = Array.from({ length: count }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.1 + 0.2,
+      depth: Math.random() * 0.8 + 0.2,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.4 + Math.random() * 1.6,
+      hue: Math.random() < 0.15 ? 35 : (Math.random() < 0.2 ? 210 : 220)
+    }));
+  }
+
+  function nearestStar(x, y, maxD = 22) {
+    let best = null, bd = maxD;
+    for (const s of stars) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+
+  function addStar(x, y) {
+    stars.push({ x, y, r: 1.8 + Math.random() * 1.6, phase: Math.random() * 6.28, born: performance.now() });
+  }
+
+  function linkStars(a, b) {
+    if (a === b) return;
+    const exists = links.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+    if (!exists) links.push({ a, b, born: performance.now() });
+  }
+
+  function groupOf(star) {
+    // Connected component, so we can name whole constellations
+    const seen = new Set([star]);
+    const stack = [star];
+    while (stack.length) {
+      const s = stack.pop();
+      for (const l of links) {
+        const o = l.a === s ? l.b : l.b === s ? l.a : null;
+        if (o && !seen.has(o)) { seen.add(o); stack.push(o); }
+      }
+    }
+    return [...seen];
+  }
+
+  function nameGroup(star) {
+    const group = groupOf(star);
+    if (group.length < 2) return;
+    if (group[0].name && group.some(s => s.name)) {
+      // keep existing name
+    }
+    const name = NAME_A[Math.floor(Math.random() * NAME_A.length)] + ' ' +
+                 NAME_B[Math.floor(Math.random() * NAME_B.length)];
+    const cx = group.reduce((s, p) => s + p.x, 0) / group.length;
+    const cy = group.reduce((s, p) => s + p.y, 0) / group.length;
+    group.forEach(s => s.name = name);
+    group.centroid = { x: cx, y: cy };
+    showLabel(name, cx, cy - 20);
+  }
+
+  function showLabel(text, x, y) {
+    label.textContent = text;
+    label.style.left = x + 'px';
+    label.style.top = y + 'px';
+    label.classList.add('show');
+    clearTimeout(showLabel.t);
+    showLabel.t = setTimeout(() => label.classList.remove('show'), 3000);
+  }
+
+  function spawnShooting() {
+    const startX = Math.random() * W * 0.9 + W * 0.05;
+    const startY = Math.random() * H * 0.4;
+    const ang = Math.PI * (0.15 + Math.random() * 0.2);
+    const speed = 900 + Math.random() * 500;
+    shooting.push({ x: startX, y: startY, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, life: 0, max: 0.9 + Math.random() * 0.5 });
+  }
+
+  // Input
+  canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  canvas.addEventListener('mouseleave', () => { mouse.x = mouse.y = -999; });
+
+  canvas.addEventListener('click', e => {
+    const x = e.clientX, y = e.clientY;
+    const now = performance.now();
+    const hit = nearestStar(x, y);
+    if (hit) {
+      if (selected && selected !== hit) {
+        linkStars(selected, hit);
+        selected = hit;
+      } else {
+        selected = hit;
+      }
+    } else {
+      addStar(x, y);
+      if (selected) {
+        const s = stars[stars.length - 1];
+        linkStars(selected, s);
+      }
+      selected = stars[stars.length - 1];
+    }
+    lastClick = { t: now, x, y };
+  });
+
+  canvas.addEventListener('dblclick', e => {
+    const hit = nearestStar(e.clientX, e.clientY, 30);
+    if (hit) nameGroup(hit);
+    selected = null;
+  });
+
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    selected = null;
+  });
+
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') selected = null; });
+
+  document.getElementById('shoot').addEventListener('click', spawnShooting);
+  document.getElementById('clear').addEventListener('click', () => {
+    stars = []; links = []; selected = null; label.classList.remove('show');
+  });
+
+  window.addEventListener('resize', resize);
+
+  // Drawing
+  function drawStar(x, y, r, color, glow) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * glow);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r * glow, 0, Math.PI * 2); ctx.fill();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    const t = now / 1000;
+
+    // Parallax target
+    const tx = (mouse.x > -999 ? (mouse.x / W - 0.5) : 0);
+    const ty = (mouse.y > -999 ? (mouse.y / H - 0.5) : 0);
+    parallax.x += (tx - parallax.x) * 0.05;
+    parallax.y += (ty - parallax.y) * 0.05;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Background stars
+    for (const s of bg) {
+      const px = s.x - parallax.x * 30 * s.depth;
+      const py = s.y - parallax.y * 30 * s.depth;
+      const tw = 0.55 + 0.45 * Math.sin(t * s.speed + s.phase);
+      ctx.globalAlpha = 0.25 + 0.75 * tw * s.depth;
+      ctx.fillStyle = `hsl(${s.hue}, 60%, 85%)`;
+      ctx.beginPath(); ctx.arc(px, py, s.r * (0.6 + s.depth * 0.6), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Links (draw-in animation)
+    for (const l of links) {
+      const age = Math.max(0.001, Math.min((now - l.born) / 600, 1));
+      const ex = l.a.x + (l.b.x - l.a.x) * age;
+      const ey = l.a.y + (l.b.y - l.a.y) * age;
+      const grad = ctx.createLinearGradient(l.a.x, l.a.y, ex, ey);
+      grad.addColorStop(0, 'rgba(180,200,255,0.55)');
+      grad.addColorStop(1, 'rgba(180,200,255,0.15)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(l.a.x, l.a.y); ctx.lineTo(ex, ey); ctx.stroke();
+    }
+
+    // Rubber band from selected star to cursor
+    if (selected && mouse.x > -999) {
+      ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = 'rgba(255,230,180,0.35)';
+      ctx.beginPath(); ctx.moveTo(selected.x, selected.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // User stars
+    for (const s of stars) {
+      const born = Math.max(0, Math.min((now - s.born) / 400, 1));
+      const pulse = 0.85 + 0.15 * Math.sin(t * 2 + s.phase);
+      const isSel = s === selected;
+      const r = s.r * born * pulse;
+      drawStar(s.x, s.y, r, isSel ? 'rgba(255,220,160,0.9)' : 'rgba(230,240,255,0.9)', isSel ? 9 : 6);
+      ctx.fillStyle = isSel ? '#ffe2b0' : '#fff';
+      ctx.beginPath(); ctx.arc(s.x, s.y, r * 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Hover highlight
+    const hov = nearestStar(mouse.x, mouse.y, 22);
+    if (hov) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(hov.x, hov.y, 10, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Shooting stars
+    for (let i = shooting.length - 1; i >= 0; i--) {
+      const sh = shooting[i];
+      sh.life += dt;
+      sh.x += sh.vx * dt; sh.y += sh.vy * dt;
+      const k = sh.life / sh.max;
+      if (k >= 1) { shooting.splice(i, 1); continue; }
+      const alpha = Math.sin(k * Math.PI);
+      const len = 140;
+      const mag = Math.hypot(sh.vx, sh.vy);
+      const ux = sh.vx / mag, uy = sh.vy / mag;
+      const g = ctx.createLinearGradient(sh.x, sh.y, sh.x - ux * len, sh.y - uy * len);
+      g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sh.x - ux * len, sh.y - uy * len); ctx.stroke();
+    }
+
+    // Occasional random shooting star
+    if (now - lastCall > 9000 && Math.random() < dt * 0.15) { spawnShooting(); lastCall = now; }
+
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  // Seed a small starter constellation so the sky isn't empty
+  (function seed() {
+    const cx = W * 0.5, cy = H * 0.45;
+    const pts = [[-120,-40],[-60,-70],[0,-20],[50,-60],[110,-30],[40,40],[-20,50]];
+    pts.forEach(([dx,dy]) => addStar(cx+dx, cy+dy));
+    const base = stars.slice(-pts.length);
+    const edges = [[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[6,0]];
+    edges.forEach(([a,b]) => links.push({ a: base[a], b: base[b], born: performance.now() - 2000 }));
+    nameGroup(base[0]);
+    selected = null;
+  })();
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

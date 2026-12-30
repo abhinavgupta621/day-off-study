@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Letter from the Sky</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#172640,#070b14 75%);color:#cfdcef;
+    font-family:"Iowan Old Style",Palatino,Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:28px 16px;box-sizing:border-box}
+  h1{font-weight:400;font-style:italic;margin:0;font-size:30px;letter-spacing:.02em}
+  p{margin:6px 0;color:#8395b3;text-align:center;max-width:36em;font-size:15px}
+  form{display:flex;gap:8px;margin:14px 0 4px;width:min(520px,100%)}
+  input{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid #4a5d82;color:#eef5ff;font-family:inherit;font-style:italic;font-size:20px;text-align:center;padding:6px;outline:none}
+  input:focus{border-color:#a9c8ff}
+  button{background:none;border:1px solid #3c4d6e;color:#cfdcef;border-radius:20px;padding:6px 16px;font-family:inherit;font-size:14px;cursor:pointer}
+  button:hover{border-color:#a9c8ff}
+  #flake{width:min(640px,94vw,max(340px,100vh - 290px));flex:none;aspect-ratio:1;display:block}
+  #letter{font-size:22px;min-height:32px;text-align:center;max-width:640px;line-height:1.5}
+  #letter span{color:#46577a;transition:color .3s;cursor:default;white-space:pre-wrap;padding:0 .5px}
+  #letter span.done{color:#cfdcef}
+  #letter span.now,#letter span.hot{color:#ffd59a}
+  #weather{font-size:13px;color:#7488a8;min-height:18px;margin:4px 0 10px;font-style:italic}
+  #cabinet{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:20px;max-width:760px}
+  figure{margin:0;width:104px;text-align:center;cursor:pointer}
+  figure canvas{width:104px;height:104px;border:1px solid #22304b;border-radius:50%}
+  figure:hover canvas{border-color:#a9c8ff}
+  figcaption{font-size:12px;font-style:italic;color:#8395b3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<h1>A Letter from the Sky</h1>
+<p>Each character you write is a layer of cloud. The crystal falls through them in order, so the first letter is at its heart and the last is at its tips.</p>
+<form id="form">
+  <input id="msg" maxlength="48" value="I hope you are well" autocomplete="off" aria-label="Your letter">
+  <button>let it snow</button>
+</form>
+<canvas id="flake" width="720" height="720" aria-label="Growing snow crystal"></canvas>
+<div id="letter"></div>
+<div id="weather"></div>
+<button id="save">keep as image</button>
+<div id="cabinet"></div>
+
+<script>
+"use strict";
+// Reiter's (2005) hexagonal cellular automaton, run on one twelfth of the crystal.
+const N = 170, R = 148, W = 720, SCALE = W / (2 * (R + 6));
+const key = (b, c) => b * (b + 1) / 2 + c;           // 0 <= c <= b
+function canon(x, y, z) {
+  let a = Math.abs(x), b = Math.abs(y), c = Math.abs(z), t;
+  if (a < b) { t = a; a = b; b = t; }
+  if (a < c) { t = a; a = c; c = t; }
+  if (b < c) { t = b; b = c; c = t; }
+  return a > N ? -1 : key(b, c);
+}
+const cells = [];
+for (let b = 0; b <= N; b++)
+  for (let c = 0; c <= b; c++) if (b + c <= N) cells[key(b, c)] = [b, c];
+const SIZE = cells.length;
+const nb = new Int32Array(SIZE * 6).fill(-1);
+const dist = new Int16Array(SIZE), edge = new Uint8Array(SIZE), live = [];
+const DIRS = [[1,-1,0],[1,0,-1],[0,1,-1],[-1,1,0],[-1,0,1],[0,-1,1]];
+cells.forEach((p, i) => {
+  if (!p) return;
+  const [b, c] = p, a = b + c;
+  live.push(i); dist[i] = a; edge[i] = a === N ? 1 : 0;
+  DIRS.forEach((d, k) => nb[i * 6 + k] = canon(a + d[0], -b + d[1], -c + d[2]));
+});
+
+// pixel -> cell (pointy vertex of the flake faces up)
+const pix = new Int32Array(W * W).fill(-1);
+for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) {
+  const X = (px - W / 2) / SCALE, Y = (py - W / 2) / SCALE;
+  const q = X * 2 / Math.sqrt(3), r = Y - q / 2;     // flat-topped hexes
+  let x = Math.round(q), z = Math.round(r), y = Math.round(-q - r);
+  const dx = Math.abs(x - q), dy = Math.abs(y + q + r), dz = Math.abs(z - r);
+  if (dx > dy && dx > dz) x = -y - z; else if (dy > dz) y = -x - z; else z = -x - y;
+  pix[py * W + px] = canon(x, y, z);
+}
+
+// Kinds of air: [vapour beta, deposition gamma, description]
+const AIR = [
+  [.35, .0010, "cold, thin air: slender branches"],
+  [.40, .0001, "still and patient: fern-like dendrites"],
+  [.95, .0500, "a sudden squall: broad solid plate"],
+  [.50, .0035, "a soft updraft: feathered arms"],
+  [.65, .0100, "heavy cloud: thick sectors"],
+  [.45, .0001, "quiet frost: fine side-branches"],
+  [.80, .0030, "damp and mild: wide blades"],
+  [.36, .0090, "dry wind: a faceted rim"],
+  [.55, .0005, "slow drift: lacework"],
+];
+function airFor(ch, i, text) {
+  if (ch === " ") return [.62, .012, "a pause: the arms fill out"];
+  let h = ch.toLowerCase().codePointAt(0) * 2654435761 >>> 0;
+  h = (h ^ (h >>> 15)) >>> 0;
+  const base = AIR[h % AIR.length];
+  const jitter = ((text.length * 31 + i * 17) % 11 - 5) / 250;
+  return [base[0] + (ch !== ch.toLowerCase() ? .04 : 0) + jitter, base[1], base[2]];
+}
+
+function makeCrystal(text) {
+  const chars = Array.from(text), air = chars.map((c, i) => airFor(c, i, text));
+  const s = new Float32Array(SIZE), v = new Float32Array(SIZE), rec = new Uint8Array(SIZE);
+  const age = new Int16Array(SIZE).fill(-1);
+  let beta = air[0][0], band = 0, reach = 0, steps = 0;
+  s.fill(beta); s[0] = 1; age[0] = 0;
+  return {
+    chars, air, s, age,
+    get band() { return band; },
+    get done() { return reach >= R || steps > 60000; },
+    step() {
+      const next = Math.min(chars.length - 1, Math.floor(reach / R * chars.length));
+      if (next !== band) {              // entering a new layer of cloud
+        band = next;
+        const k = air[band][0] / beta; beta = air[band][0];
+        for (const i of live) if (!rec[i]) s[i] *= k;
+      }
+      const gamma = air[band][1];
+      for (const i of live) {
+        let r = s[i] >= 1;
+        for (let k = i * 6, e = k + 6; !r && k < e; k++) r = nb[k] >= 0 && s[nb[k]] >= 1;
+        rec[i] = r && !edge[i];
+        v[i] = rec[i] ? 0 : s[i];
+      }
+      for (const i of live) {
+        if (edge[i]) { s[i] = beta; continue; }
+        let sum = 0;
+        for (let k = i * 6, e = k + 6; k < e; k++) sum += v[nb[k]];
+        const d = v[i] + .5 * (sum / 6 - v[i]);
+        s[i] = rec[i] ? s[i] + gamma + d : d;
+        if (age[i] < 0 && s[i] >= 1) { age[i] = band; if (dist[i] > reach) reach = dist[i]; }
+      }
+      steps++;
+    }
+  };
+}
+
+const canvas = document.getElementById("flake"), ctx = canvas.getContext("2d");
+const img = ctx.createImageData(W, W), height = new Float32Array(SIZE), crest = new Float32Array(SIZE);
+let hot = -1;
+function draw(cr) {
+  // thickness on a log scale, so the old heart doesn't saturate
+  for (const i of live) height[i] = cr.age[i] < 0 ? 0 : .5 + .55 * Math.log1p((cr.s[i] - 1) * 3);
+  for (const i of live) {                           // how far each cell stands above its neighbours
+    let sum = 0;
+    for (let k = i * 6, e = k + 6; k < e; k++) sum += nb[k] >= 0 ? height[nb[k]] : 0;
+    crest[i] = height[i] - sum / 6;
+  }
+  const d = img.data, off = 2 * W + 2;
+  for (let p = 0; p < W * W; p++) {
+    const i = pix[p], o = p * 4;
+    if (i < 0 || cr.age[i] < 0) { d[o + 3] = 0; continue; }
+    const h = height[i];
+    const a = p >= off && pix[p - off] >= 0 ? height[pix[p - off]] : 0;
+    const b = p + off < W * W && pix[p + off] >= 0 ? height[pix[p + off]] : 0;
+    const light = (b - a) * -.7;                    // lit from upper left
+    let r = 66 + h * 56, g = 101 + h * 58, bl = 150 + h * 47;
+    const l = (light > 0 ? light * 120 : light * 80) + Math.max(-45, Math.min(70, crest[i] * 520));
+    r += l; g += l; bl += l * .75;
+    if (cr.age[i] === hot) { r = 255; g = 205 + l * .3; bl = 140 + l * .3; }
+    d[o] = r; d[o + 1] = g; d[o + 2] = bl;
+    d[o + 3] = Math.max(120, Math.min(255, 150 + h * 60 + Math.abs(light) * 120));
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+const letterEl = document.getElementById("letter"), weatherEl = document.getElementById("weather");
+let crystal, frame = 0;
+function caption() {
+  const spans = letterEl.children;
+  for (let i = 0; i < spans.length; i++)
+    spans[i].className = i === hot ? "hot" : crystal.done ? "done" : i < crystal.band ? "done" : i === crystal.band ? "now" : "";
+  const i = hot >= 0 ? hot : crystal.done ? -1 : crystal.band;
+  weatherEl.textContent = i < 0 ? "landed. Point at a letter to find it in the ice." :
+    `“${crystal.chars[i]}” · ${crystal.air[i][2]}`;
+}
+function grow(text, instant) {
+  cancelAnimationFrame(frame);
+  hot = -1;
+  const cr = crystal = makeCrystal(text);
+  letterEl.replaceChildren(...cr.chars.map((ch, i) => {
+    const s = document.createElement("span");
+    s.textContent = ch;
+    s.onpointerenter = () => { hot = i; caption(); if (cr.done) draw(cr); };
+    s.onpointerleave = () => { hot = -1; caption(); if (cr.done) draw(cr); };
+    return s;
+  }));
+  if (instant) while (!cr.done) cr.step();
+  const tick = () => {
+    const t = performance.now();
+    // cap steps per frame so the growth can be watched
+    for (let n = 0; n < 14 && !cr.done && performance.now() - t < 12; n++) cr.step();
+    draw(cr); caption();
+    if (!cr.done) frame = requestAnimationFrame(tick); else keep(text);
+  };
+  tick();
+}
+
+const kept = new Set();
+function keep(text) {
+  if (kept.has(text)) return;
+  kept.add(text);
+  const fig = document.createElement("figure"), c = document.createElement("canvas"), cap = document.createElement("figcaption");
+  c.width = c.height = 208;
+  c.getContext("2d").drawImage(canvas, 0, 0, 208, 208);
+  cap.textContent = fig.title = text;
+  fig.append(c, cap);
+  fig.onclick = () => { document.getElementById("msg").value = text; grow(text, true); scrollTo({top: 0, behavior: "smooth"}); };
+  document.getElementById("cabinet").prepend(fig);
+}
+
+document.getElementById("form").onsubmit = e => {
+  e.preventDefault();
+  const t = document.getElementById("msg").value.trim();
+  if (t) { history.replaceState(null, "", "#" + encodeURIComponent(t)); grow(t); }
+};
+document.getElementById("save").onclick = () => {
+  const out = document.createElement("canvas"); out.width = out.height = W;
+  const o = out.getContext("2d");
+  o.fillStyle = "#0b1222"; o.fillRect(0, 0, W, W); o.drawImage(canvas, 0, 0);
+  o.fillStyle = "#8395b3"; o.font = "italic 18px Georgia"; o.textAlign = "center";
+  o.fillText(crystal.chars.join(""), W / 2, W - 10);
+  const a = document.createElement("a");
+  a.download = "snow-letter.png"; a.href = out.toDataURL(); a.click();
+};
+// a link can carry a letter: snow.html#your%20words
+let first = "I hope you are well";
+try { first = decodeURIComponent(location.hash.slice(1)).trim().slice(0, 48) || first; } catch {}
+document.getElementById("msg").value = first;
+grow(first, location.search === "?instant");
+</script>
+</body>
+</html>

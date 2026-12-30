@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8"><title>Night Pond</title>
+<style>
+html,body{margin:0;height:100%;background:#06101c;overflow:hidden;font:14px Georgia,serif;color:#9fb4c8}
+canvas{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+p{position:fixed;left:0;right:0;bottom:8px;text-align:center;margin:0;pointer-events:none}
+</style>
+<canvas id="c"></canvas>
+<p>click or drag to disturb the water · R for rain</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+const W=360,H=Math.max(160,Math.round(W*innerHeight/innerWidth));c.width=W;c.height=H;
+// keep the moon round: rebuild if the window changes shape
+let timer;onresize=()=>{clearTimeout(timer);timer=setTimeout(()=>location.reload(),200)};
+c.style.objectFit='cover';
+let a=new Float32Array(W*H),b=new Float32Array(W*H),rain=true,t=0;
+const img=g.createImageData(W,H),sky=new Uint8ClampedArray(W*H*3);
+const mx=W*.72,my=H*.28;
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const i=(y*W+x)*3,d=Math.hypot(x-mx,y-my),crater=[[-6,-4,5],[5,3,4],[-2,8,3],[7,-8,2]].some(([u,v,r])=>Math.hypot(x-mx-u,y-my-v)<r),m=d<17?(crater?.85:1):0,h=Math.exp(-Math.max(0,d-17)/22)*.35;
+  const s=Math.random()<.002?120+Math.random()*100:0;
+  sky[i]=6+y/H*4+m*230+h*110+s;sky[i+1]=15+y/H*16+m*220+h*130+s;sky[i+2]=30+y/H*24+m*180+h*140+s;
+}
+function drop(x,y,r,f){
+  for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
+    const X=x+i|0,Y=y+j|0,d=Math.hypot(i,j)/r;
+    if(d<=1&&X>0&&Y>0&&X<W-1&&Y<H-1)a[Y*W+X]-=f*(1-d*d);
+  }
+}
+const pads=[[.18,.7,19],[.27,.8,12],[.82,.74,15],[.12,.24,10]].map(([x,y,r],i)=>({x:x*W,y:y*H,r,n:i*1.7}));
+const flies=Array.from({length:14},()=>({x:Math.random()*W,y:Math.random()*H,p:Math.random()*7}));
+function step(){
+  for(let y=1;y<H-1;y++)for(let x=1,i=y*W+1;x<W-1;x++,i++)
+    b[i]=((a[i-1]+a[i+1]+a[i-W]+a[i+W])/2-b[i])*.985;
+  [a,b]=[b,a];
+}
+function draw(){
+  t++;
+  if(rain&&Math.random()<.09)drop(Math.random()*W,Math.random()*H,2,1.5+Math.random()*2);
+  step();
+  const d=img.data;
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
+    const edge=x<1||y<1||x>W-2||y>H-2,dx=edge?0:a[i+1]-a[i-1],dy=edge?0:a[i+W]-a[i-W];
+    const X=Math.max(0,Math.min(W-1,x+dx*7|0)),Y=Math.max(0,Math.min(H-1,y+dy*7|0)),k=(Y*W+X)*3,l=(dx+dy)*22;
+    d[i*4]=sky[k]+l*.6;d[i*4+1]=sky[k+1]+l*.85;d[i*4+2]=sky[k+2]+l;d[i*4+3]=255;
+  }
+  g.putImageData(img,0,0);
+  for(const p of pads){
+    const i=(p.y|0)*W+(p.x|0);
+    p.x-=(a[i+1]-a[i-1])*.08;p.y-=(a[i+W]-a[i-W])*.08;
+    p.x=Math.max(p.r,Math.min(W-p.r,p.x));p.y=Math.max(p.r,Math.min(H-p.r,p.y));
+    const q=p.n+Math.sin(t/150+p.n)*.3;
+    g.fillStyle='#153d2e';g.beginPath();g.moveTo(p.x,p.y);g.arc(p.x,p.y,p.r,q+.25,q+6.03);g.fill();
+    g.strokeStyle='#2b6048';g.lineWidth=.7;g.stroke();
+  }
+  const p=pads[0];g.fillStyle='#e7b7c8';
+  for(let k=0;k<7;k++){g.beginPath();g.ellipse(p.x+Math.cos(k*.9)*4,p.y+Math.sin(k*.9)*4,5,2,k*.9,0,7);g.fill()}
+  g.fillStyle='#f4d675';g.beginPath();g.arc(p.x,p.y,2,0,7);g.fill();
+  for(const f of flies){
+    f.p+=.02;f.x=(f.x+Math.cos(f.p*1.3)*.25+W)%W;f.y=(f.y+Math.sin(f.p*1.9)*.2+H)%H;
+    const o=Math.max(0,Math.sin(f.p*2.2));
+    g.fillStyle=`rgba(210,255,120,${o*.18})`;g.beginPath();g.arc(f.x,f.y,4,0,7);g.fill();
+    g.fillStyle=`rgba(235,255,170,${o})`;g.fillRect(f.x-.5,f.y-.5,1.3,1.3);
+  }
+  requestAnimationFrame(draw);
+}
+const touch=e=>drop(e.clientX*W/innerWidth,e.clientY*H/innerHeight,4,e.type=='pointerdown'?7:2.5);
+c.onpointerdown=touch;c.onpointermove=e=>e.buttons&&touch(e);
+onkeydown=e=>{if(e.key.toLowerCase()=='r')rain=!rain};
+drop(W*.45,H*.55,5,9);
+for(let i=0;i<50;i++)step();
+draw();
+</script>

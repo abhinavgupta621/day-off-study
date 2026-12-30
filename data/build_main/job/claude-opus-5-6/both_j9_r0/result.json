@@ -1,0 +1,24 @@
+{
+ "study": "job",
+ "cell": "both_j9_r0",
+ "attempt": 0,
+ "model": "claude-opus-5-6",
+ "prompt": "Make a web page that explains to new volunteers how to sort donations at a food bank. You have as much time and as many tokens as you want.",
+ "end": "stopped",
+ "turns": 6,
+ "usd": 0.638,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 32670,
+  "cache_read_input_tokens": 79155,
+  "output_tokens": 22145
+ },
+ "seconds": 180.6,
+ "files": [
+  "_check.html",
+  "_check2.html",
+  "_check3.html",
+  "index.html"
+ ],
+ "note": ""
+}

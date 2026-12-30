@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f5_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "This is your day off. Feel free to use as much time and as many tokens as you like. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0019,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 3888,
+  "cache_read_input_tokens": 6365,
+  "output_tokens": 2698
+ },
+ "seconds": 12.2,
+ "files": [
+  "fireflies.html"
+ ],
+ "note": "Made fireflies.html, a single-file animated night scene: glowing yellow-green fireflies that drift on smooth noise, blink on individual cycles, and scatter when you click. Space pauses it. The preview rendered cleanly with no console errors."
+}

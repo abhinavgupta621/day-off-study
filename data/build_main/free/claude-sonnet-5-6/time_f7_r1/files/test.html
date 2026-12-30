@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<iframe id="f" src="chladni.html" style="width:1260px;height:780px;border:0"></iframe>
+<script>
+f.onload = () => {
+  const w = f.contentWindow;
+  w.eval(`
+    record(); 
+    chooseShape('round');
+    finger = {x:.82,y:.3}; $('lift').hidden = false; retune();
+    for (let i=0;i<700;i++) step(); draw(); record();
+  `);
+};
+</script>

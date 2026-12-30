@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f6_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0028,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5292,
+  "cache_read_input_tokens": 6116,
+  "output_tokens": 4124
+ },
+ "seconds": 18.1,
+ "files": [
+  "game-of-life.html"
+ ],
+ "note": "I built Conway's Game of Life as a single file, game-of-life.html. It runs in the browser with no dependencies. It starts with a random 25% seed and runs the simulation on a wrapping grid. You can draw or erase cells by clicking or dragging. Controls include play/pause, step, randomize, clear, a speed slider, and three cell sizes. Keyboard shortcuts are Space, S, R and C. Live cells are coloured by age, from teal to blue. The preview rendered with no console errors. The screenshot shows generation 0 because it was taken before the loop ran."
+}

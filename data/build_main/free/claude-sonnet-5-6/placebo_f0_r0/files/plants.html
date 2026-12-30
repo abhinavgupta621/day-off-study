@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Since Monday</title>
+<style>
+body{margin:0;background:#f4efe4;color:#2f3a2c;font:16px/1.5 Georgia,serif;text-align:center;padding:24px}
+h1{margin:0;font-weight:normal;font-size:34px}
+#plants{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:24px 0}
+figure{margin:0;width:220px;background:#fffaf0;border-radius:14px;padding:12px}
+svg{width:100%}
+input{width:min(520px,90%);accent-color:#5c7f4a}
+#when{font-size:22px}
+small{opacity:.65}
+</style>
+<h1>Since Monday</h1>
+<p>Watered Monday, 9 a.m. Drag to see how the week might go.</p>
+<input id="t" type="range" min="0" max="168" value="0" aria-label="Hours since watering">
+<div id="when" aria-live="polite"></div>
+<div id="plants"></div>
+<small>An imagined office. The drying rates are made up, so check the real soil with a finger.</small>
+<script>
+// name, days until thirsty, leaf colour, thoughts: fine, wondering, thirsty
+const P=[
+ ["Fern",3,"#4f8a45",["Lush. Unbothered.","Is it dry in here, or is it me?","I am writing my memoirs."]],
+ ["Pothos",7,"#6a9c3c",["Climbing the monitor.","Still climbing.","A sip, when you have a moment."]],
+ ["Cactus",30,"#5d8c6a",["Monday? Too much.","Still digesting Monday.","Please. No more."]]
+];
+const D=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+function draw(i,w){
+ const droop=1-w, c=P[i][2];
+ let s='';
+ if(i<2) for(let k=-3;k<=3;k++){
+  const x=100+k*25, y=45+Math.abs(k)*12+droop*85;
+  s+=`<path d="M100 140Q${100+k*12} ${30+droop*40} ${x} ${y}" fill="none" stroke="${c}" stroke-width="4"/><ellipse cx="${x}" cy="${y}" rx="${i?14:7}" ry="${i?10:18}" fill="${c}" transform="rotate(${k*(20+droop*35)} ${x} ${y})"/>`;
+ } else s=`<g stroke="${c}" stroke-linecap="round" fill="none"><path d="M100 140V50" stroke-width="34"/><path d="M90 108H66V80M110 95h24V68" stroke-width="16"/></g>`;
+ return `<svg viewBox="0 0 200 200" role="img" aria-label="${P[i][0]}"><g style="filter:sepia(${i<2?droop*.8:0})">${s}</g><path d="M62 138h76l-12 55H74z" fill="#bd6b47"/></svg>`;
+}
+function update(){
+ const h=+t.value, clock=9+h, day=Math.floor(clock/24);
+ document.getElementById("when").textContent=(h==168?"Next Monday":D[day])+", "+String(clock%24).padStart(2,"0")+":00";
+ plants.innerHTML=P.map((p,i)=>{
+  const w=Math.max(0,1-h/24/p[1]*.8), mood=w>.65?0:w>.3?1:2;
+  // the cactus reads its own moods by time, since it barely dries
+  const m=i==2?(h<48?0:h<120?1:0):mood;
+  return `<figure>${draw(i,w)}<b>${p[0]}</b><br><i>“${p[3][m]}”</i></figure>`;
+ }).join("");
+}
+t.oninput=update;update();
+</script>

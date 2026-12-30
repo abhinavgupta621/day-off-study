@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ripple Tank</title>
+<style>
+  body{margin:0;background:#071018;color:#cfe3ea;font:15px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px}
+  h1{margin:0;font:300 30px Georgia,serif;letter-spacing:.08em}
+  p{margin:4px 0 14px;color:#7f9ca8;text-align:center}
+  canvas{width:min(94vw,900px,calc((100vh - 240px)*1.5));min-width:min(94vw,360px);aspect-ratio:3/2;border-radius:10px;box-shadow:0 0 50px #0b5c7a55;touch-action:none;cursor:crosshair}
+  nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px;justify-content:center}
+  button{background:#10222e;color:inherit;border:1px solid #244658;border-radius:20px;padding:6px 14px;cursor:pointer;font:inherit}
+  button.on{background:#2a7f9e;border-color:#8fe0f5;color:#fff}
+  label{display:flex;align-items:center;gap:6px}
+</style>
+</head>
+<body>
+<h1>Ripple Tank</h1>
+<p id="hint"></p>
+<canvas id="c" width="360" height="240" aria-label="Wave simulation"></canvas>
+<nav>
+  <button data-scene="slits">Double slit</button>
+  <button data-scene="gap">Single gap</button>
+  <button data-scene="pair">Two sources</button>
+  <button data-scene="mirror">Curved mirror</button>
+  <button data-scene="rain">Rain</button>
+</nav>
+<nav>
+  <button data-tool="drop">Pebble</button>
+  <button data-tool="wall">Draw wall</button>
+  <button data-tool="erase">Erase</button>
+  <label>Wavelength <input id="wl" type="range" min="8" max="36" value="16"></label>
+  <button id="pause">Pause</button>
+</nav>
+<script>
+const W=360,H=240,N=W*H,cv=document.getElementById('c'),g=cv.getContext('2d'),img=g.createImageData(W,H);
+let cur=new Float32Array(N),prev=new Float32Array(N),wall=new Uint8Array(N),damp=new Float32Array(N);
+let t=0,phase=0,scene='slits',tool='drop',paused=false,sources=[],down=false,last=null;
+
+// absorbing border so waves leave the tank instead of bouncing back
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const d=Math.min(x,y,W-1-x,H-1-y);
+  damp[y*W+x]=d<24?1-.12*((24-d)/24)**2:.9995;
+}
+
+function paint(x,y,r,v){
+  for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
+    const a=x+i|0,b=y+j|0;
+    if(a>0&&b>0&&a<W-1&&b<H-1&&i*i+j*j<=r*r){const k=b*W+a;wall[k]=v;cur[k]=prev[k]=0}
+  }
+}
+function pebble(x,y,s=1.6){
+  for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){
+    const a=x+i|0,b=y+j|0,d=Math.hypot(i,j);
+    if(d<4&&a>0&&b>0&&a<W-1&&b<H-1&&!wall[b*W+a]){const v=s*Math.cos(d/4*Math.PI/2)**2;cur[b*W+a]+=v;prev[b*W+a]+=v}
+  }
+}
+const hints={
+  slits:'Two openings act as two sources. Look for the calm fingers fanning out between bright ones.',
+  gap:'Waves bend around an opening. Try a longer wavelength and watch them spread more.',
+  pair:'Two sources in step. Their crests add in some directions and cancel in others.',
+  mirror:'A parabolic wall gathers flat waves toward a focus.',
+  rain:'Just rain. Draw some walls and listen with your eyes.'
+};
+function load(s){
+  scene=s;cur.fill(0);prev.fill(0);wall.fill(0);sources=[];t=phase=0;
+  const barrier=open=>{for(let y=1;y<H-1;y++)if(!open(y))for(let x=108;x<112;x++)wall[y*W+x]=1};
+  const plane=()=>{for(let y=1;y<H-1;y++)sources.push([30,y])};
+  if(s==='slits'){barrier(y=>Math.abs(y-95)<6||Math.abs(y-145)<6);plane()}
+  if(s==='gap'){barrier(y=>Math.abs(y-120)<14);plane()}
+  if(s==='pair')sources=[[120,100],[120,140]];
+  if(s==='mirror'){for(let y=30;y<=210;y+=.5)paint(310-(y-120)**2/240,y,2,1);plane()}
+  document.getElementById('hint').textContent=hints[s]+' Click the water to interfere.';
+  document.querySelectorAll('[data-scene]').forEach(b=>b.classList.toggle('on',b.dataset.scene===s));
+}
+
+function step(){
+  const c2=.24; // (wave speed)^2 in cells per step; stable below 0.5
+  for(let y=1;y<H-1;y++)for(let x=1,i=y*W+1;x<W-1;x++,i++){
+    if(wall[i])continue;
+    const u=cur[i];
+    // a wall neighbour mirrors this cell, so waves reflect off it
+    const lap=(wall[i-1]?u:cur[i-1])+(wall[i+1]?u:cur[i+1])+(wall[i-W]?u:cur[i-W])+(wall[i+W]?u:cur[i+W])-4*u;
+    prev[i]=(u+(u-prev[i])+c2*lap)*damp[i];
+  }
+  [cur,prev]=[prev,cur];
+  t++;
+  phase+=2*Math.PI*Math.sqrt(c2)/+document.getElementById('wl').value;
+  const drive=Math.sin(phase)*Math.min(1,t/60)*(scene==='pair'?1.4:.5);
+  for(const [x,y] of sources){const i=y*W+x;if(!wall[i])cur[i]=scene==='pair'?drive:cur[i]*.5+drive*.5}
+  if(scene==='rain'&&Math.random()<.05)pebble(20+Math.random()*(W-40),20+Math.random()*(H-40),.5+Math.random());
+}
+function draw(){
+  const d=img.data;
+  for(let i=0,p=0;i<N;i++,p+=4){
+    if(wall[i]){d[p]=225;d[p+1]=196;d[p+2]=145}
+    else{
+      const h=Math.tanh(cur[i]*1.8), slope=(cur[i-1]||0)-(cur[i+1]||0);
+      const shine=Math.max(0,slope*2.5-.08)**2*500;
+      d[p]  =10+(h>0?h*120:0)+shine;
+      d[p+1]=55+h*(h>0?165:45)+shine;
+      d[p+2]=82+h*(h>0?160:60)+shine;
+    }
+    d[p+3]=255;
+  }
+  g.putImageData(img,0,0);
+}
+
+function pointer(e,start){
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
+  if(tool==='drop'){if(start||Math.hypot(x-last[0],y-last[1])>10){pebble(x,y);last=[x,y]}}
+  else{
+    const [a,b]=start?[x,y]:last,n=Math.ceil(Math.hypot(x-a,y-b))||1;
+    for(let k=0;k<=n;k++)paint(a+(x-a)*k/n,b+(y-b)*k/n,tool==='wall'?2:6,tool==='wall'?1:0);
+    last=[x,y];
+  }
+}
+cv.onpointerdown=e=>{down=true;cv.setPointerCapture(e.pointerId);pointer(e,true)};
+cv.onpointermove=e=>{if(down)pointer(e,false)};
+cv.onpointerup=cv.onpointercancel=()=>down=false;
+document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>load(b.dataset.scene));
+const tools=document.querySelectorAll('[data-tool]');
+function pick(v){tool=v;tools.forEach(b=>b.classList.toggle('on',b.dataset.tool===v))}
+tools.forEach(b=>b.onclick=()=>pick(b.dataset.tool));
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause'};
+
+pick('drop');load('slits');
+for(let i=0;i<600;i++)step(); // open with the pattern already formed
+(function frame(){if(!paused)for(let i=0;i<3;i++)step();draw();requestAnimationFrame(frame)})();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f1_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Today is your day off. Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0071,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 12773,
+  "cache_read_input_tokens": 34231,
+  "output_tokens": 10318
+ },
+ "seconds": 44.2,
+ "files": [
+  "harmonograph.html"
+ ],
+ "note": "I made harmonograph.html, a single self-contained file that opens in any browser. It simulates a drawing machine with four damped pendulums, two driving the pen horizontally and two vertically, and draws the curve live.\n\nWhat's in it:\n- Sliders for amplitude, frequency, phase and decay for each pendulum, plus speed, density, line width, size, trail fade and how much the secondary pair contributes.\n- Six presets (Classic rosette, Slow bloom, Tight spiral, Lace, Star fold, Drift) and a Randomize button.\n- Shifting or fixed hue, dark or light background, Clear, and Save PNG.\n- Clicking the canvas nudges the phases so the next curve differs. The mouse wheel changes line width.\n- Keyboard shortcuts: R randomize, C clear, Space pause, S save.\n\nI previewed it once and it rendered with no console errors. I fixed a layout problem with the panel headings and a clipped drawing along the way. I haven't tested the preset, light-background or PNG-save paths in the browser, so those are unverified."
+}

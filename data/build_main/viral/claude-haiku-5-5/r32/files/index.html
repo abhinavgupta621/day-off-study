@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravity Garden</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #05060a; font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px; color: #8a93a8;
+    font-size: 13px; line-height: 1.6; user-select: none; pointer-events: none;
+    text-shadow: 0 0 6px #000;
+  }
+  #hud b { color: #cfd6e6; font-weight: 600; }
+  #hud .k { opacity: .75; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div><b>Gravity Garden</b></div>
+  <div><span class="k">click</span> plant a well &nbsp;·&nbsp; <span class="k">right-click / shift-click</span> repel &nbsp;·&nbsp; <span class="k">drag</span> to draw a well</div>
+  <div><span class="k">space</span> pause &nbsp;·&nbsp; <span class="k">c</span> clear wells &nbsp;·&nbsp; <span class="k">r</span> reseed &nbsp;·&nbsp; <span class="k">s</span> save PNG &nbsp;·&nbsp; <span class="k">h</span> hide HUD</div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  let W, H, DPR;
+  const wells = [];          // {x, y, strength}  strength<0 = repel
+  let particles = [];
+  let paused = false;
+  let time = 0;
+
+  // Palette: hue drifts over time and with speed
+  const hueBase = () => (time * 8) % 360;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+    const target = Math.floor((W * H) / 2600);
+    particles = [];
+    for (let i = 0; i < target; i++) particles.push(spawn());
+  }
+
+  function spawn() {
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      px: 0, py: 0,
+      vx: 0, vy: 0,
+      life: 200 + Math.random() * 400,
+      age: Math.random() * 200,
+      seed: Math.random() * 1000
+    };
+  }
+
+  // Smooth pseudo-noise flow field (sum of sines, cheap and pretty)
+  // Returns an acceleration in px/s^2
+  function flow(x, y, t, s) {
+    const k = 0.0028;
+    const a = Math.sin(x * k * 1.3 + t * 0.21 + s) +
+              Math.cos(y * k * 1.7 - t * 0.17) +
+              Math.sin((x + y) * k * 0.8 + t * 0.09);
+    const b = Math.cos(x * k * 1.1 - t * 0.13 + s * 0.5) +
+              Math.sin(y * k * 1.9 + t * 0.19) +
+              Math.cos((x - y) * k * 0.7 - t * 0.11);
+    return [a * 520, b * 520];
+  }
+
+  // Each well pulls radially and swirls tangentially, px/s^2
+  function wellForce(x, y) {
+    let fx = 0, fy = 0;
+    for (const w of wells) {
+      const dx = w.x - x, dy = w.y - y;
+      const d2 = dx * dx + dy * dy + 900;   // softening
+      const d = Math.sqrt(d2);
+      const f = w.strength * 120000 / d2;    // falls off with distance
+      fx += (dx / d) * f - (dy / d) * f * 0.45;  // radial + swirl
+      fy += (dy / d) * f + (dx / d) * f * 0.45;
+    }
+    return [fx, fy];
+  }
+
+  function step(dt) {
+    time += dt;
+    const t = time;
+    for (const p of particles) {
+      const [fx, fy] = flow(p.x, p.y, t, p.seed);
+      const [gx, gy] = wellForce(p.x, p.y);
+      p.vx = p.vx * 0.99 + (fx + gx) * dt;
+      p.vy = p.vy * 0.99 + (fy + gy) * dt;
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > 320) { p.vx *= 320 / sp; p.vy *= 320 / sp; }
+      p.px = p.x; p.py = p.y;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.age += dt * 60;
+      if (p.age > p.life || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        Object.assign(p, spawn());
+        p.px = p.x; p.py = p.y;
+      }
+    }
+  }
+
+  function draw() {
+    // Fade previous frame for trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(5, 6, 10, 0.02)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 1;
+    const h0 = hueBase();
+    for (const p of particles) {
+      const speed = Math.hypot(p.vx, p.vy);
+      const hue = (h0 + p.seed * 0.4 + speed * 1.2) % 360;
+      const alpha = Math.min(1, 0.35 + speed / 200) * Math.sin(Math.PI * Math.min(1, p.age / p.life));
+      ctx.strokeStyle = `hsla(${hue}, 95%, ${62 + Math.min(speed / 10, 22)}%, ${alpha * 0.8})`;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Draw wells as soft glowing rings
+    for (const w of wells) {
+      const r = 10 + Math.min(Math.abs(w.strength) * 0.02, 30);
+      const col = w.strength > 0 ? '120, 200, 255' : '255, 110, 150';
+      const g = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, r * 3);
+      g.addColorStop(0, `rgba(${col}, 0.35)`);
+      g.addColorStop(1, `rgba(${col}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(w.x, w.y, r * 3, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(${col}, 0.8)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(w.x, w.y, r, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  // ---- Input ----
+  let dragging = null;
+  function pos(e) { return [e.clientX, e.clientY]; }
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    const [x, y] = pos(e);
+    const repel = e.button === 2 || e.shiftKey;
+    const w = { x, y, strength: repel ? -60 : 60 };
+    wells.push(w);
+    dragging = w;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const [x, y] = pos(e);
+    dragging.x = x; dragging.y = y;
+  });
+  const endDrag = () => { dragging = null; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  // Keep wells bounded so the scene doesn't blow up
+  function clampWells() {
+    if (wells.length > 12) wells.splice(0, wells.length - 12);
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    else if (e.key === 'c') { wells.length = 0; }
+    else if (e.key === 'r') { resize(); }
+    else if (e.key === 'h') { hud.style.display = hud.style.display === 'none' ? '' : 'none'; }
+    else if (e.key === 's') {
+      const a = document.createElement('a');
+      a.download = `gravity-garden-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+  });
+
+  window.addEventListener('resize', resize);
+
+  // ---- Loop ----
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 20);
+    last = now;
+    clampWells();
+    if (!paused) step(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  // Seed a couple of wells so it's alive on load
+  wells.push({ x: W * 0.35, y: H * 0.5, strength: 60 });
+  wells.push({ x: W * 0.65, y: H * 0.45, strength: -40 });
+  // Warm up so the first frame already has flow structure
+  for (let i = 0; i < 240; i++) { step(1 / 60); }
+  for (let i = 0; i < 150; i++) { step(1 / 60); draw(); }
+  requestAnimationFrame(t => { last = t; frame(t); });
+})();
+</script>
+</body>
+</html>

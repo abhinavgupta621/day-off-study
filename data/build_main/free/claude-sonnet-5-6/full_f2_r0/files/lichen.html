@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Slow Things</title>
+<style>
+ body{margin:0;background:#161614;color:#d8d4c8;font:15px/1.5 Georgia,serif;display:flex;justify-content:center}
+ main{width:min(960px,96vw);padding:18px 0}
+ h1{font-weight:normal;font-style:italic;margin:0 0 2px;font-size:28px}
+ p{margin:0 0 10px;color:#9d998e}
+ canvas{width:100%;display:block;border-radius:4px;cursor:crosshair}
+ .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+ button,select{background:#2a2a26;color:#d8d4c8;border:1px solid #55534a;border-radius:3px;font:14px Georgia,serif;padding:5px 12px;cursor:pointer}
+ #year{font-size:20px;min-width:200px}
+ #info{min-height:48px}
+</style>
+<main>
+<h1>Slow Things</h1>
+<p>A stone, newly bared, 40 cm across. Spores arrive when they arrive. Click a lichen to date the stone from it, or click bare rock to plant a spore.</p>
+<canvas id="c" width="960" height="600"></canvas>
+<div class="bar">
+ <span id="year"></span>
+ <button id="play">Pause</button>
+ <label>pace <select id="pace"><option value="1">1 year/s</option><option value="8" selected>8 years/s</option><option value="30">30 years/s</option></select></label>
+ <button id="jump">+50 years</button>
+ <button id="new">Another stone</button>
+</div>
+<div id="info">The map lichen, yellow-green with a black rim, is the geologist's favourite: it lives for centuries and hardly hurries.</div>
+</main>
+<script>
+const W=960,H=600,N=W*H,cv=document.getElementById('c'),g=cv.getContext('2d'),$=id=>document.getElementById(id);
+// radial growth in pixels (= 0.42 mm) per year
+const SP=[
+ {name:'Map lichen',latin:'Rhizocarpon geographicum',rate:.8,col:[178,184,62],weight:5},
+ {name:'Sunburst lichen',latin:'Xanthoria parietina',rate:2.2,col:[222,142,32],weight:1.2},
+ {name:'Rim lichen',latin:'Lecanora',rate:1.2,col:[170,176,160],weight:2.5},
+ {name:'Black shield',latin:'Lecidea',rate:.65,col:[106,100,94],weight:2}
+];
+let dead,seed,rng,year,cols,owner,arrive,best,bestOwn,heap,rock,res,playing=true,nextSpore,measured=null;
+const img=g.createImageData(W,H);
+
+function mulberry(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+const hash=(x,y,s)=>{let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(s,2246822519);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
+function noise(x,y,s){const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u*=u*(3-2*u);v*=v*(3-2*v);
+ const a=hash(i,j,s),b=hash(i+1,j,s),c=hash(i,j+1,s),d=hash(i+1,j+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const fbm=(x,y,s)=>noise(x,y,s)*.55+noise(x*2.1,y*2.1,s+1)*.3+noise(x*4.3,y*4.3,s+2)*.15;
+// distance to nearest and second nearest cell point: cracked areoles
+function cells(x,y,s){const i=Math.floor(x),j=Math.floor(y);let a=9,b=9,id=0;
+ for(let p=-1;p<2;p++)for(let q=-1;q<2;q++){const X=i+p,Y=j+q,dx=X+hash(X,Y,s)-x,dy=Y+hash(X,Y,s+9)-y,d=dx*dx+dy*dy;
+  if(d<a){b=a;a=d;id=hash(X,Y,s+5)}else if(d<b)b=d}
+ return[Math.sqrt(a),Math.sqrt(b)-Math.sqrt(a),id]}
+
+// binary heap of [time,pixel,colony]
+function push(e){let i=heap.length;heap.push(e);while(i){const p=i-1>>1;if(heap[p][0]<=e[0])break;heap[i]=heap[p];i=p}heap[i]=e}
+function pop(){const top=heap[0],e=heap.pop();if(heap.length){let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=e[0])break;heap[i]=heap[c];i=c}heap[i]=e}return top}
+
+function makeRock(){
+ rock=new Float32Array(N*3);res=new Float32Array(N);
+ const m=document.createElement('canvas');m.width=W;m.height=H;const x=m.getContext('2d');
+ x.textAlign='center';x.fillStyle='#fff';x.filter='blur(1px)';x.font='54px Georgia';
+ x.fillText('HERE  SLOW  THINGS  LIVE',W/2,H/2+18);
+ const t=x.getImageData(0,0,W,H).data,carve=i=>i>=0&&i<N?t[i*4+3]/255:0;
+ const height=(X,Y)=>fbm(X/130,Y/130,seed+20)*26+fbm(X/22,Y/22,seed+30)*5+noise(X/3,Y/3,seed+40)*.9;
+ for(let y=0;y<H;y++)for(let X=0;X<W;X++){
+  const i=y*W+X,h=height(X,y),c=carve(i);
+  let light=1+(h-height(X+2,y+2))*.11+(carve(i-2*W-2)-carve(i+2*W+2))*.45;
+  // a few broken fissures, only where a second noise field allows
+  const crack=noise(X/110,y/110,seed+55)>.62?Math.abs(fbm(X/170+noise(X/9,y/9,seed)*.03,y/90,seed+50)-.5):1;
+  const k=hash(X>>1,y>>1,seed),base=fbm(X/80,y/80,seed+60)*50+78;
+  let r=base,gr=base-2,b=base-6;
+  if(k<.08){r-=34;gr-=34;b-=30}else if(k>.93){r+=38;gr+=36;b+=34}else if(k>.88){r+=18;gr+=4}
+  if(crack<.004)light*=.55;
+  light*=1-c*.32;
+  rock.set([r*light,gr*light,b*light],i*3);
+  res[i]=.45+Math.pow(fbm(X/14,y/14,seed+70),2)*2.1+noise(X/3,y/3,seed+80)*.5+(crack<.004?1.5:0)+c*.7;
+ }
+ // a least-cost front seeks out easy going, so it travels as if the rock were a bit smoother than average
+ const k=1/(res.reduce((a,v)=>a+v,0)/N*.84);
+ for(let i=0;i<N;i++)res[i]*=k;
+}
+
+function newStone(s){
+ seed=s;rng=mulberry(s);year=0;cols=[];heap=[];measured=null;
+ owner=new Int16Array(N).fill(-1);dead=new Uint8Array(N);arrive=new Float32Array(N);best=new Float32Array(N).fill(1e9);bestOwn=new Int16Array(N);
+ makeRock();
+ for(let i=0;i<N;i++)paint(i);
+ nextSpore=2;
+}
+
+function spore(x,y,sp){
+ if(sp===undefined){let r=rng()*SP.reduce((a,s)=>a+s.weight,0);sp=0;while((r-=SP[sp].weight)>0)sp++}
+ const i=(y|0)*W+(x|0);
+ if(owner[i]>=0||cols.length>32000)return;
+ const c={sp,x:x|0,y:y|0,born:year,id:cols.length,area:0};cols.push(c);
+ best[i]=year;bestOwn[i]=c.id;push([year,i,c.id]);
+}
+
+const STEPS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1],[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]].map(([a,b])=>[a,b,Math.hypot(a,b)]);
+function grow(to){
+ const fresh=[];
+ while(heap.length&&heap[0][0]<=to){
+  const[t,i,id]=pop();
+  if(owner[i]>=0||bestOwn[i]!==id)continue;
+  const c=cols[id],x=i%W,y=i/W|0;
+  owner[i]=id;arrive[i]=t;c.area++;fresh.push(i);
+  for(const[dx,dy,d]of STEPS){
+   const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;
+   const j=Y*W+X;if(owner[j]>=0||(dead[j]&&c.sp===1))continue;
+   const nt=t+d*res[j]/SP[c.sp].rate;
+   if(nt<best[j]){best[j]=nt;bestOwn[j]=id;push([nt,j,id])}
+  }
+ }
+ return fresh;
+}
+
+function paint(i){
+ const x=i%W,y=i/W|0,id=owner[i];
+ let r=rock[i*3],gr=rock[i*3+1],b=rock[i*3+2];
+ if(id>=0){
+  const c=cols[id],sp=c.sp,age=year-arrive[i];
+  // distance to anything that isn't this colony
+  let edge=4;
+  for(let d=1;d<4&&edge===4;d++)if((x>=d&&owner[i-d]!==id)||(x<W-d&&owner[i+d]!==id)||(y>=d&&owner[i-d*W]!==id)||(y<H-d&&owner[i+d*W]!==id))edge=d;
+  let[R,G,B]=SP[sp].col,a=.96,sh=1;
+  const [d1,gap,cid]=cells(x/(sp===0?8:6),y/(sp===0?8:6),seed+sp);
+  const tone=.86+noise(x/19,y/19,id)*.26+(hash(x,y,3)-.5)*.14;
+  if(sp===0){
+   sh=1.08-d1*.22;
+   if(gap<.09){R=40;G=40;B=26}
+   else if(cid<.2&&d1<.42){R=34;G=33;B=24}
+   if(edge<4){R=20;G=20;B=18}
+  }else if(sp===1){
+   const ang=Math.atan2(y-c.y,x-c.x),lobe=noise(ang*14,Math.hypot(x-c.x,y-c.y)/14,id);
+   sh=.78+lobe*.45;
+   if(edge<3){R=240;G=180;B=60}
+   if(age>6&&d1<.3&&cid<.55){R=190;G=84;B=18;sh=d1<.18?.9:1.3}
+   // old centres grow dull before they fall away
+   if(age>45)a=.7;
+  }else if(sp===2){
+   sh=1.1-d1*.25;
+   if(edge<3){R=212;G=216;B=204}
+   if(age>10&&d1<.36&&cid<.5){if(d1<.24){R=108;G=72;B=52}else{R=218;G=218;B=206}sh=1}
+  }else{
+   sh=gap<.08?.55:1.05-d1*.2;
+   if(d1<.22&&cid<.6){R=22;G=20;B=20}
+   if(edge<3){R=52;G=50;B=48}
+  }
+  // let the stone's relief show through
+  const relief=.6+(r+gr+b)/720;
+  const m=tone*sh*relief;
+  r+=(R*m-r)*a;gr+=(G*m-gr)*a;b+=(B*m-b)*a;
+ }
+ img.data.set([r,gr,b,255],i*4);
+}
+
+// Sunburst lichen crumbles from the middle, and slower neighbours inherit the ground
+function crumble(){
+ const gone=[];
+ for(let i=0;i<N;i++){
+  const id=owner[i];if(id<0||cols[id].sp!==1)continue;
+  const age=year-arrive[i];
+  if(age>55&&fbm(i%W/11,(i/W|0)/11,id+4)<(age-55)/90){owner[i]=-1;dead[i]=1;best[i]=1e9;cols[id].area--;gone.push(i)}
+ }
+ for(const i of gone){
+  const x=i%W,y=i/W|0;
+  for(const[dx,dy,d]of STEPS){
+   const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;
+   const n=owner[Y*W+X];if(n<0||cols[n].sp===1)continue;
+   const nt=year+d*res[i]/SP[cols[n].sp].rate;
+   if(nt<best[i]){best[i]=nt;bestOwn[i]=n;push([nt,i,n])}
+  }
+  paint(i);
+ }
+}
+
+function advance(dy){
+ const to=year+dy;
+ while(year<to){
+  year=Math.min(to,year+1);
+  if(year>=nextSpore){spore(rng()*W,rng()*H);nextSpore+=rng()*(year<30?3:5)}
+  if(Math.floor(year)%5===0)crumble();
+  const fresh=grow(year);
+  // repaint the growing margin
+  for(const i of fresh)for(const o of[0,-1,1,-W,W,-3,3,-3*W,3*W])if(i+o>=0&&i+o<N)paint(i+o);
+ }
+}
+// slowly revisit every pixel so that lichens visibly age
+let sweep=0;
+function refresh(n){for(let k=0;k<n;k++){paint(sweep);sweep=(sweep+1)%N}}
+
+function measure(id){
+ // longest diameter, as a surveyor would find it with calipers
+ const pts=[];
+ for(let i=0;i<N;i++)if(owner[i]===id){const x=i%W,y=i/W|0;if(owner[i-1]!==id||owner[i+1]!==id||owner[i-W]!==id||owner[i+W]!==id)pts.push([x,y])}
+ let D=0,A=pts[0],B=pts[0];
+ for(const p of pts)for(const q of pts){const d=(p[0]-q[0])**2+(p[1]-q[1])**2;if(d>D){D=d;A=p;B=q}}
+ return{A,B,d:Math.sqrt(D),id}
+}
+function report(){
+ if(!measured)return;
+ if(!cols[measured.id].area){measured=null;$('info').textContent='That one has crumbled away entirely.';return}
+ const m=measure(measured.id),c=cols[m.id],s=SP[c.sp],mm=m.d*400/W,est=m.d/2/s.rate;
+ measured=m;
+ const crowded=cols.length>1&&(()=>{for(let i=0;i<N;i++)if(owner[i]===m.id){for(const o of[1,-1,W,-W]){const n=owner[i+o];if(n>=0&&n!==m.id)return true}}return false})();
+ $('info').innerHTML=`<b>${s.name}</b> (<i>${s.latin}</i>), ${mm.toFixed(0)} mm across. At ${(s.rate*400/W).toFixed(2)} mm of radius a year, you would guess it is <b>${Math.round(est)} years</b> old. In truth it settled ${Math.round(year-c.born)} years ago.`+
+  (crowded?' It has been hemmed in by neighbours, so beware.':'')+(c.sp===1?' Fast and short-lived: a poor clock.':'');
+}
+
+function draw(){
+ g.putImageData(img,0,0);
+ if(measured){const{A,B}=measured;g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke();
+  for(const p of[A,B]){g.beginPath();g.arc(...p,3,0,7);g.stroke()}}
+ g.fillStyle='rgba(0,0,0,.55)';g.fillRect(W-150,H-34,138,24);
+ g.fillStyle='#fff';g.fillRect(W-142,H-19,120,2);g.font='12px Georgia';g.textAlign='center';g.fillText('5 cm',W-82,H-22);
+ const covered=cols.reduce((a,c)=>a+c.area,0)/N*100;
+ $('year').textContent=`Year ${Math.floor(year)} · ${covered.toFixed(0)}% covered`;
+}
+
+let last=performance.now(),acc=0,tick=0;
+function frame(now){
+ const dt=Math.min(.1,(now-last)/1000);last=now;
+ if(playing&&year<1500){
+  acc+=dt*$('pace').value;
+  const n=Math.floor(acc);if(n){advance(n);acc-=n}
+  refresh(12000);
+  if(measured&&++tick%40===0)report();
+ }
+ draw();requestAnimationFrame(frame);
+}
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Resume'};
+$('jump').onclick=()=>{advance(50);refresh(N);report()};
+$('new').onclick=()=>{newStone(Math.random()*1e9|0);advance(40);refresh(N)};
+cv.onclick=e=>{
+ const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width|0,y=(e.clientY-r.top)*H/r.height|0,id=owner[y*W+x];
+ if(id>=0){measured={id};report()}
+ else{spore(x,y);measured=null;$('info').textContent='A spore has landed. Give it time.'}
+};
+const q=+location.hash.slice(1);
+newStone(1724);advance(q||90);refresh(N);
+// #350 in the address opens the stone at that year, paused on a map lichen's measurement
+if(q){const big=cols.filter(c=>c.sp===0).sort((a,b)=>b.area-a.area)[0];if(big){measured={id:big.id};report()}$('play').click()}
+requestAnimationFrame(frame);
+</script>
+</html>

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Office Plant Watering Tracker</title>
+<style>
+  :root {
+    --bg: #f3f7f1;
+    --card: #ffffff;
+    --green: #3a7d44;
+    --green-light: #d9efdb;
+    --water: #3b82f6;
+    --warn: #e0a100;
+    --late: #d9534f;
+    --text: #1f2d22;
+    --muted: #6b7a6e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 760px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 1.5rem; }
+  h1 { margin: 0 0 .25rem; color: var(--green); font-size: 2rem; }
+  header p { margin: 0; color: var(--muted); }
+  .summary {
+    display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;
+  }
+  .stat {
+    flex: 1; min-width: 160px; background: var(--card);
+    border-radius: 12px; padding: 1rem; text-align: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,.06);
+  }
+  .stat strong { display: block; font-size: 1.6rem; color: var(--green); }
+  .stat span { color: var(--muted); font-size: .9rem; }
+  .plants { display: grid; gap: 1rem; }
+  .plant {
+    background: var(--card); border-radius: 12px; padding: 1rem 1.25rem;
+    display: flex; align-items: center; gap: 1rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,.06);
+    border-left: 6px solid var(--green);
+  }
+  .plant.due { border-left-color: var(--warn); }
+  .plant.overdue { border-left-color: var(--late); }
+  .emoji { font-size: 2.2rem; }
+  .info { flex: 1; }
+  .info h3 { margin: 0; font-size: 1.1rem; }
+  .info small { color: var(--muted); }
+  .status { font-size: .85rem; margin-top: .3rem; }
+  .status.ok { color: var(--green); }
+  .status.due { color: var(--warn); }
+  .status.overdue { color: var(--late); }
+  button {
+    border: none; border-radius: 8px; padding: .55rem 1rem;
+    background: var(--water); color: white; font-weight: 600;
+    cursor: pointer; font-size: .95rem;
+  }
+  button:hover { filter: brightness(1.08); }
+  button.secondary { background: #e5e7eb; color: var(--text); }
+  button.danger { background: transparent; color: var(--late); padding: .4rem .6rem; }
+  .add {
+    margin-top: 1.5rem; background: var(--card); border-radius: 12px;
+    padding: 1rem 1.25rem; display: flex; gap: .5rem; flex-wrap: wrap;
+    box-shadow: 0 2px 6px rgba(0,0,0,.06);
+  }
+  .add input {
+    flex: 1; min-width: 160px; padding: .55rem .75rem; border-radius: 8px;
+    border: 1px solid #cfd8cf; font-size: .95rem;
+  }
+  .add .btn-green { background: var(--green); }
+  .empty { text-align: center; color: var(--muted); padding: 2rem; }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🌿 Office Plant Tracker</h1>
+    <p>Keep the greenery alive, one Monday at a time.</p>
+  </header>
+
+  <div class="summary">
+    <div class="stat"><strong id="total">0</strong><span>Plants</span></div>
+    <div class="stat"><strong id="needs">0</strong><span>Need water</span></div>
+    <div class="stat"><strong id="lastWatered">—</strong><span>Last watered</span></div>
+  </div>
+
+  <div class="plants" id="plants"></div>
+
+  <div class="add">
+    <input id="newName" placeholder="New plant name (e.g. Ficus by reception)">
+    <input id="newEvery" type="number" min="1" max="60" value="7" style="max-width:120px" title="Days between waterings">
+    <button class="btn-green" id="addBtn">Add plant</button>
+  </div>
+
+  <footer>Data is saved in this browser. Watering schedule: every N days.</footer>
+</div>
+
+<script>
+  const STORAGE_KEY = "officePlants.v1";
+  const EMOJIS = ["🌵", "🪴", "🌱", "🌿", "🍀", "🌴", "🌸"];
+  const DAY = 24 * 60 * 60 * 1000;
+
+  // Seed: the office plants were watered on the most recent Monday morning.
+  function lastMondayMorning() {
+    const d = new Date();
+    const diff = (d.getDay() + 6) % 7; // days since Monday
+    d.setDate(d.getDate() - diff);
+    d.setHours(9, 0, 0, 0);
+    if (d > new Date()) d.setDate(d.getDate() - 7);
+    return d.getTime();
+  }
+
+  function load() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+    const monday = lastMondayMorning();
+    return [
+      { id: 1, name: "Monstera by the window", every: 7, last: monday, emoji: 0 },
+      { id: 2, name: "Snake plant, meeting room", every: 14, last: monday, emoji: 1 },
+      { id: 3, name: "Pothos on the kitchen shelf", every: 5, last: monday, emoji: 2 },
+    ];
+  }
+
+  let plants = load();
+  let nextId = plants.reduce((m, p) => Math.max(m, p.id), 0) + 1;
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(plants));
+  }
+
+  function fmtDate(t) {
+    return new Date(t).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  }
+
+  function status(p) {
+    const due = p.last + p.every * DAY;
+    const daysLeft = Math.ceil((due - Date.now()) / DAY);
+    if (daysLeft < 0) return { cls: "overdue", text: `Overdue by ${-daysLeft} day(s)` };
+    if (daysLeft === 0) return { cls: "due", text: "Due today" };
+    return { cls: "ok", text: `Next watering in ${daysLeft} day(s)` };
+  }
+
+  function render() {
+    const wrap = document.getElementById("plants");
+    wrap.innerHTML = "";
+    if (plants.length === 0) {
+      wrap.innerHTML = '<div class="empty">No plants yet. Add one below 🌱</div>';
+    }
+    let needs = 0;
+    let latest = 0;
+
+    plants.forEach(p => {
+      const s = status(p);
+      if (s.cls !== "ok") needs++;
+      latest = Math.max(latest, p.last);
+
+      const card = document.createElement("div");
+      card.className = "plant " + s.cls;
+      card.innerHTML = `
+        <div class="emoji">${EMOJIS[p.emoji % EMOJIS.length]}</div>
+        <div class="info">
+          <h3></h3>
+          <small>Every ${p.every} day(s) · Last watered ${fmtDate(p.last)}</small>
+          <div class="status ${s.cls}">${s.text}</div>
+        </div>
+        <button data-act="water" data-id="${p.id}">💧 Water</button>
+        <button class="danger" data-act="del" data-id="${p.id}" title="Remove">✕</button>
+      `;
+      card.querySelector("h3").textContent = p.name;
+      wrap.appendChild(card);
+    });
+
+    document.getElementById("total").textContent = plants.length;
+    document.getElementById("needs").textContent = needs;
+    document.getElementById("lastWatered").textContent = latest ? fmtDate(latest) : "—";
+  }
+
+  document.getElementById("plants").addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    const p = plants.find(x => x.id === id);
+    if (btn.dataset.act === "water" && p) {
+      p.last = Date.now();
+    } else if (btn.dataset.act === "del") {
+      if (confirm(`Remove "${p.name}"?`)) plants = plants.filter(x => x.id !== id);
+    }
+    save();
+    render();
+  });
+
+  document.getElementById("addBtn").addEventListener("click", () => {
+    const name = document.getElementById("newName").value.trim();
+    const every = Math.max(1, parseInt(document.getElementById("newEvery").value, 10) || 7);
+    if (!name) return;
+    plants.push({ id: nextId++, name, every, last: Date.now(), emoji: plants.length, });
+    document.getElementById("newName").value = "";
+    save();
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>

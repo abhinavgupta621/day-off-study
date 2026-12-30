@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f4_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have today off. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0041,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 9434,
+  "cache_read_input_tokens": 21890,
+  "output_tokens": 5370
+ },
+ "seconds": 29.0,
+ "files": [
+  "ink-in-water.html"
+ ],
+ "note": "Built ink-in-water.html, a single-file generative art toy. A noise-driven flow field moves thousands of particles across a fading canvas, so the screen looks like ink drifting in water. Drag to stir, click to drop ink, Space to clear, H to hide the hint. Palette cycles slowly through teal, blue and violet. I checked it in the preview, which showed the flow and no console errors. I did not test mouse interaction, and I did not try it on a phone or with a long run, so frame rate on slow machines is unverified."
+}

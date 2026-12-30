@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "time_f7_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 8,
+ "usd": 0.0117,
+ "usage": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 25895,
+  "cache_read_input_tokens": 79769,
+  "output_tokens": 15382
+ },
+ "seconds": 78.9,
+ "files": [
+  "canvas-test.html",
+  "flow-field.html"
+ ],
+ "note": "I made \"Flow Field\", a generative particle painting in one self-contained file: flow-field.html. Around a thousand particles trace curves through a smooth noise field, and their trails fade over time, producing silky streamlines. Drag to stir the flow with swirling attractors; space cycles five palettes, r reseeds the noise, c clears the canvas, and p pauses.\n\nThe first previews came back blank. The cause was that the page was resized after the initial paint, which cleared the canvas and left no trails. The fix was to make the canvas fixed-position and re-run a warm-up pass on every resize, so the piece is always painted. The final preview shows the expected output with no console errors. A leftover scratch file, canvas-test.html, is still in the workspace; it is harmless and can be deleted."
+}

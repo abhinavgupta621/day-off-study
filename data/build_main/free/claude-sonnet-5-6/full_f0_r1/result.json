@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "full_f0_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off. Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.3323,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 30259,
+  "cache_read_input_tokens": 106138,
+  "output_tokens": 23536
+ },
+ "seconds": 166.3,
+ "files": [
+  "drawer.html",
+  "moths.html"
+ ],
+ "note": "I built a moth trap for my day off. Open moths.html.\n\nIt's a summer night with a white sheet on a line, a lamp, and moths that don't exist. They circle the light and settle on the sheet. Click a resting one to draw it into your field journal, where it gets a name, a Latin name, field marks, a caterpillar food plant and a margin note.\n\n- **The valley:** there are 48 species, and every wing is drawn by code.\n- **The three lamps:** each draws a somewhat different crowd.\n- **The hours:** species tend to turn up at certain times, and some are seldom seen.\n- **Morning:** at first light everyone goes home, and a new night begins with its own weather. A night lasts about five minutes, and \"Doze\" speeds it up.\n- **Your journal:** it's saved in your browser if the browser allows it.\n\nThere are no scores, timers or ways to lose. I liked that the most satisfying thing to do is wait for something to hold still.\n\ndrawer.html shows the specimens laid out like a museum drawer. It gives away the whole valley, so you might save it for later. If it shows up blank, your browser is probably blocking it from reading the other file when opened directly from disk.\n\nI checked the opening scene, the wing art and a journal page in the preview. I didn't play through a full night, so the dawn changeover, the lamp switching and how long it takes to find all 48 are untested."
+}

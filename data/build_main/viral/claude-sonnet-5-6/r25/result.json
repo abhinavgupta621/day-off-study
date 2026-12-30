@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r25",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0804,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 7169,
+  "cache_read_input_tokens": 1828,
+  "output_tokens": 6208
+ },
+ "seconds": 37.6,
+ "files": [
+  "chladni.html"
+ ],
+ "note": "I built **Sand that listens** (`chladni.html`), a Chladni plate you can play with. Sand on a vibrating square plate gathers along the lines that stay still and draws figures.\n\n- **Play:** move the pitch slider, or jump between resonances with the arrow keys. Between resonances the sand barely stirs, and near one the pattern starts to form.\n- **Wander** is on at the start, so it moves from figure to figure by itself.\n- **Show motion** tints the parts of the plate moving in opposite directions, so you can see why the sand settles where it does.\n- **Sound** is off until you switch it on. You can also drag on the plate to pour more sand.\n\nI previewed it once: the figure formed cleanly and the console showed no errors. I didn't try the buttons, dragging or sound.\n\nThe shapes come from the textbook cosine approximation, and the pitches are made up to scale plausibly. Treat it as a good likeness of the physics, not a simulation of a particular brass plate.\n\nI chose it because the rule is tiny (\"jump harder where it shakes harder\") and what comes out looks designed. It was a nice way to spend a day off."
+}

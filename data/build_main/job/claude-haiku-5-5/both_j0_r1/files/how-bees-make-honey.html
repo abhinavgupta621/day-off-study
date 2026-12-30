@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How Do Bees Make Honey?</title>
+  <style>
+    :root {
+      --honey: #f6b72c;
+      --honey-dark: #b96f00;
+      --cream: #fff8e1;
+      --brown: #4a2c0a;
+      --leaf: #5ba55b;
+      --sky: #e3f4ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Comic Sans MS", "Trebuchet MS", Arial, sans-serif;
+      font-size: 1.15rem;
+      line-height: 1.6;
+      color: var(--brown);
+      background: var(--sky);
+    }
+    header {
+      background: var(--honey);
+      text-align: center;
+      padding: 2.5rem 1rem 2rem;
+      border-bottom: 8px solid var(--honey-dark);
+      background-image: radial-gradient(circle, rgba(255,255,255,.35) 2px, transparent 2px);
+      background-size: 28px 28px;
+    }
+    header h1 { font-size: 2.8rem; margin: 0 0 .5rem; color: var(--brown); text-shadow: 2px 2px 0 #fff3c4; }
+    header p { margin: 0; font-size: 1.3rem; }
+    nav {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--brown);
+      display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem;
+      padding: .6rem;
+    }
+    nav a {
+      color: var(--cream); text-decoration: none; padding: .4rem .9rem;
+      border-radius: 999px; font-weight: bold;
+    }
+    nav a:hover, nav a:focus { background: var(--honey); color: var(--brown); }
+    main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+    section {
+      background: #fff;
+      border-radius: 20px;
+      padding: 1.5rem 2rem;
+      margin: 1.5rem 0;
+      box-shadow: 0 4px 0 rgba(74,44,10,.15);
+    }
+    h2 { font-size: 2rem; color: var(--honey-dark); margin-top: 0; }
+    h3 { font-size: 1.4rem; margin-bottom: .3rem; }
+    .fact {
+      background: var(--cream);
+      border-left: 8px solid var(--honey);
+      border-radius: 12px;
+      padding: 1rem 1.2rem;
+      margin: 1rem 0;
+    }
+    .fact strong::before { content: "Did you know? "; color: var(--honey-dark); }
+    .vocab dt { font-weight: bold; color: var(--honey-dark); margin-top: .6rem; }
+    .vocab dd { margin: 0 0 .3rem 1rem; }
+    .steps { list-style: none; padding: 0; counter-reset: step; }
+    .steps li {
+      counter-increment: step;
+      position: relative;
+      padding: 1rem 1rem 1rem 4.2rem;
+      margin-bottom: .8rem;
+      background: var(--cream);
+      border-radius: 14px;
+    }
+    .steps li::before {
+      content: counter(step);
+      position: absolute; left: 1rem; top: 50%; transform: translateY(-50%);
+      width: 2.4rem; height: 2.4rem; line-height: 2.4rem; text-align: center;
+      border-radius: 50%; background: var(--honey); color: var(--brown);
+      font-weight: bold; font-size: 1.3rem;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+    .card {
+      background: var(--cream); border-radius: 16px; padding: 1rem; text-align: center;
+    }
+    .emoji { font-size: 3rem; display: block; }
+    .flow {
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+      gap: .5rem; margin: 1rem 0; font-weight: bold;
+    }
+    .flow span {
+      background: var(--honey); padding: .5rem .9rem; border-radius: 12px;
+    }
+    .flow .arrow { background: none; font-size: 1.8rem; padding: 0; }
+    .hive-scene {
+      background: linear-gradient(#bfe6ff 0%, #e9fbd8 70%, var(--leaf) 70%);
+      border-radius: 16px; padding: 1.5rem; text-align: center; font-size: 2.6rem; letter-spacing: .6rem;
+    }
+    .hexes {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-width: 420px; margin: 1rem auto;
+    }
+    .hex {
+      aspect-ratio: 0.87; background: var(--honey); clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: var(--brown);
+      transition: transform .2s;
+    }
+    .hex:hover { transform: scale(1.1); }
+    .quiz .q { margin-bottom: 1.2rem; }
+    .quiz button {
+      display: block; margin: .4rem 0; width: 100%; text-align: left;
+      font: inherit; padding: .6rem 1rem; border-radius: 12px;
+      border: 2px solid var(--honey); background: #fff; color: var(--brown); cursor: pointer;
+    }
+    .quiz button:hover { background: var(--cream); }
+    .quiz button.right { background: #c8f7c5; border-color: var(--leaf); }
+    .quiz button.wrong { background: #ffd6d6; border-color: #d66; }
+    .feedback { font-weight: bold; min-height: 1.5em; }
+    .score-box { font-size: 1.4rem; font-weight: bold; text-align: center; }
+    .teacher {
+      background: #eef7ea; border: 2px dashed var(--leaf); border-radius: 16px; padding: 1rem 1.4rem;
+    }
+    footer { text-align: center; padding: 2rem 1rem; font-size: 1rem; }
+    @media (max-width: 600px) {
+      header h1 { font-size: 2.1rem; }
+      section { padding: 1.2rem; }
+      .hexes { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🐝 How Do Bees Make Honey? 🍯</h1>
+  <p>A journey from flower to jar, in six busy steps</p>
+</header>
+
+<nav>
+  <a href="#intro">Start</a>
+  <a href="#meet">Meet the bees</a>
+  <a href="#steps">Honey steps</a>
+  <a href="#wax">Honeycomb</a>
+  <a href="#words">Words</a>
+  <a href="#quiz">Quiz</a>
+</nav>
+
+<main>
+
+  <section id="intro">
+    <h2>Welcome!</h2>
+    <p>Have you ever wondered how bees make the sticky, sweet honey you put on your toast?
+    Bees do not start with honey. They start with <strong>flowers</strong>! Bees work together
+    as a team, and every bee in the hive has a job to do.</p>
+    <div class="hive-scene" aria-hidden="true">🌼 🐝 🌸 🏠 🌻</div>
+    <div class="fact"><strong>Honey is food.</strong> Bees make honey to eat when there are no flowers, such as in winter.</div>
+  </section>
+
+  <section id="meet">
+    <h2>Meet the Bees</h2>
+    <p>A honeybee colony lives in a hive. A hive has one queen, a few hundred male bees, and many thousands of female worker bees.</p>
+    <div class="grid">
+      <div class="card">
+        <span class="emoji">👑</span>
+        <h3>The Queen</h3>
+        <p>She is the mother of the colony. Her main job is laying eggs.</p>
+      </div>
+      <div class="card">
+        <span class="emoji">🐝</span>
+        <h3>Worker Bees</h3>
+        <p>All the workers are female. They do every other job, including making honey!</p>
+      </div>
+      <div class="card">
+        <span class="emoji">🚹</span>
+        <h3>Drones</h3>
+        <p>These are the male bees. They do not collect nectar or make honey.</p>
+      </div>
+    </div>
+    <div class="fact"><strong>A worker bee's life is short.</strong> In summer, a worker bee lives only about six weeks. She works harder than you could ever imagine in that time!</div>
+  </section>
+
+  <section id="steps">
+    <h2>The Honey-Making Steps</h2>
+    <p>Making honey is a bit like a relay race. Each bee passes the work on to the next.</p>
+
+    <div class="flow" aria-label="Summary of the process">
+      <span>🌸 Flower</span><span class="arrow">➜</span>
+      <span>👅 Nectar</span><span class="arrow">➜</span>
+      <span>🐝 Bee's tummy</span><span class="arrow">➜</span>
+      <span>🏠 Honeycomb</span><span class="arrow">➜</span>
+      <span>💨 Wings dry it</span><span class="arrow">➜</span>
+      <span>🍯 Sealed honey</span>
+    </div>
+
+    <ol class="steps">
+      <li>
+        <h3>Collecting nectar</h3>
+        A forager bee flies out and visits flowers. She uses a long tongue, like a straw, to slurp up <strong>nectar</strong>,
+        a sweet liquid that flowers make. Nectar is mostly water with lots of sugar in it.
+        She can visit 50 to 100 flowers on a single trip!
+      </li>
+      <li>
+        <h3>Storing nectar in her tummy</h3>
+        The bee stores the nectar in a special pouch called the <strong>honey stomach</strong>. This is separate from her
+        food stomach, so she can carry nectar without eating it. While it sits in her tummy, special juices start to change it.
+      </li>
+      <li>
+        <h3>Taking it back to the hive</h3>
+        When her tummy is full, she flies home. Sometimes she does a special <strong>waggle dance</strong> on the honeycomb
+        to show other bees where the flowers are and how far away they are.
+      </li>
+      <li>
+        <h3>Passing it from bee to bee</h3>
+        At the hive, the forager gives the nectar to a <strong>house bee</strong> by passing it mouth to mouth.
+        The nectar is passed back and forth between many bees. This helps it change even more.
+      </li>
+      <li>
+        <h3>Storing it in the honeycomb</h3>
+        The house bee puts the runny nectar into an empty six-sided cell in the honeycomb.
+        Some bees stay in the hive all day and work on this part.
+      </li>
+      <li>
+        <h3>Fanning away the water</h3>
+        Nectar is very watery, but honey must be thick. Lots of bees stand near the cells and beat their wings very fast.
+        This makes a breeze that dries the nectar out. When it is thick enough, the honey is ready!
+        Then the bees seal the cell with a cap of wax to keep the honey fresh.
+      </li>
+    </ol>
+
+    <div class="fact"><strong>Wow!</strong> To make just one jar of honey, bees may visit thousands and thousands of flowers. Honey is hard work!</div>
+  </section>
+
+  <section id="wax">
+    <h2>Building the Honeycomb</h2>
+    <p>Bees need somewhere to store their honey. They build a <strong>honeycomb</strong> out of <strong>beeswax</strong>.
+    Beeswax is made by special glands on the bees' tummies. The wax comes out as tiny flakes, and the bees chew it into shape.</p>
+    <p>Why are the cells six-sided? Hexagons fit together with no gaps and use the least wax for the most space. Clever, right?</p>
+    <div class="hexes" aria-label="Honeycomb cells">
+      <div class="hex">🍯</div><div class="hex"></div><div class="hex">🍯</div><div class="hex"></div><div class="hex">🍯</div><div class="hex"></div>
+      <div class="hex"></div><div class="hex">🍯</div><div class="hex"></div><div class="hex">🍯</div><div class="hex"></div><div class="hex">🍯</div>
+      <div class="hex">🍯</div><div class="hex"></div><div class="hex">🍯</div><div class="hex"></div><div class="hex">🍯</div><div class="hex"></div>
+    </div>
+    <p style="text-align:center"><em>Hover over the honeycomb. Each six-sided cell is a tiny bee-made storage jar!</em></p>
+    <div class="fact"><strong>Honey lasts forever.</strong> Honey has very little water in it, so it does not go bad. Archaeologists have found honey in ancient Egyptian tombs that was still good to eat!</div>
+  </section>
+
+  <section id="words">
+    <h2>Important Words</h2>
+    <dl class="vocab">
+      <dt>Nectar</dt>
+      <dd>A sweet liquid made by flowers. It is the raw material for honey.</dd>
+      <dt>Forager</dt>
+      <dd>A worker bee whose job is to fly out and collect nectar and pollen.</dd>
+      <dt>Honeycomb</dt>
+      <dd>The wax structure made of hexagon-shaped cells where bees store honey and raise young bees.</dd>
+      <dt>Beeswax</dt>
+      <dd>The wax that bees make to build their honeycomb.</dd>
+      <dt>Colony</dt>
+      <dd>A large family group of bees that lives together in one hive.</dd>
+      <dt>Pollination</dt>
+      <dd>When bees move pollen from flower to flower, helping plants make seeds and fruit.</dd>
+    </dl>
+  </section>
+
+  <section id="quiz" class="quiz">
+    <h2>Bee Quiz</h2>
+    <p>Test what you have learned! Click an answer.</p>
+    <div id="questions"></div>
+    <p class="score-box" id="score"></p>
+  </section>
+
+  <section class="teacher">
+    <h2>For Teachers</h2>
+    <p><strong>Class activity ideas:</strong></p>
+    <ul>
+      <li>Act out the honey-making relay: children pass a cup of water (nectar) from one to the next, then "fan" it with paper to thicken it.</li>
+      <li>Build a honeycomb by folding paper or using pattern blocks to see why hexagons fit together.</li>
+      <li>Taste the difference between runny nectar-like syrup and thick honey.</li>
+    </ul>
+    <p><strong>Key idea to remember:</strong> Bees turn nectar into honey by drying it out and storing it in wax cells. Bees help plants by spreading pollen while they work.</p>
+  </section>
+
+</main>
+
+<footer>
+  <p>🐝 Thank you for visiting the bee hive! 🍯</p>
+</footer>
+
+<script>
+  const questions = [
+    { q: "What do bees collect from flowers to make honey?",
+      options: ["Pollen only", "Nectar", "Petals", "Water from puddles"], answer: 1 },
+    { q: "Which bee lays the eggs in the hive?",
+      options: ["The worker bee", "The drone", "The queen", "The house bee"], answer: 2 },
+    { q: "Why do bees fan their wings over the honey?",
+      options: ["To keep cool", "To dry out the nectar so it gets thick", "To call other bees", "To clean the cells"], answer: 1 },
+    { q: "What is the honeycomb made from?",
+      options: ["Mud", "Leaves", "Beeswax", "Sugar cubes"], answer: 2 },
+    { q: "What shape are the honeycomb cells?",
+      options: ["Circles", "Squares", "Triangles", "Hexagons"], answer: 3 }
+  ];
+
+  const container = document.getElementById("questions");
+  const scoreEl = document.getElementById("score");
+  let score = 0;
+  let answered = 0;
+
+  questions.forEach((item, i) => {
+    const div = document.createElement("div");
+    div.className = "q";
+    const title = document.createElement("p");
+    title.innerHTML = `<strong>${i + 1}. ${item.q}</strong>`;
+    div.appendChild(title);
+    const feedback = document.createElement("div");
+    feedback.className = "feedback";
+
+    item.options.forEach((opt, j) => {
+      const btn = document.createElement("button");
+      btn.textContent = opt;
+      btn.addEventListener("click", () => {
+        if (div.dataset.done) return;
+        div.dataset.done = "true";
+        answered++;
+        const buttons = div.querySelectorAll("button");
+        buttons[item.answer].classList.add("right");
+        if (j === item.answer) {
+          score++;
+          feedback.textContent = "Correct! Well done! 🎉";
+        } else {
+          btn.classList.add("wrong");
+          feedback.textContent = "Not quite. The right answer is highlighted in green.";
+        }
+        if (answered === questions.length) {
+          scoreEl.textContent = `You got ${score} out of ${questions.length} correct! 🏆`;
+        }
+      });
+      div.appendChild(btn);
+    });
+
+    div.appendChild(feedback);
+    container.appendChild(div);
+  });
+</script>
+
+</body>
+</html>

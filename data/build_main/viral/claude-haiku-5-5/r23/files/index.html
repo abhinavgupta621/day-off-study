@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow — a day off experiment</title>
+<style>
+  :root { --ui: rgba(10, 12, 18, 0.72); --text: #e8e6e3; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #07080c; color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #panel {
+    position: fixed; top: 16px; left: 16px; width: 230px;
+    background: var(--ui); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    padding: 14px 16px; font-size: 13px; user-select: none;
+    transition: opacity .3s;
+  }
+  #panel h1 { font-size: 15px; margin: 0 0 4px; font-weight: 600; letter-spacing: .02em; }
+  #panel p.hint { margin: 0 0 12px; opacity: .55; font-size: 12px; line-height: 1.4; }
+  .row { margin: 10px 0; }
+  .row label { display: flex; justify-content: space-between; opacity: .8; margin-bottom: 4px; }
+  input[type=range] { width: 100%; accent-color: #ff8a5b; }
+  .palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+  .pal {
+    height: 22px; border-radius: 6px; cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .pal.active { border-color: #fff; }
+  .buttons { display: flex; gap: 6px; margin-top: 12px; }
+  button {
+    flex: 1; background: rgba(255,255,255,0.07); color: var(--text);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
+    padding: 7px 0; font-size: 12px; cursor: pointer;
+  }
+  button:hover { background: rgba(255,255,255,0.14); }
+  #toggle {
+    position: fixed; top: 16px; right: 16px; padding: 6px 10px; flex: none;
+    background: var(--ui); border-radius: 8px; opacity: .6;
+  }
+  body.hidden #panel { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Flow</h1>
+  <p class="hint">Click &amp; drag to stir the field. Shift-click to repel. Space to pause.</p>
+
+  <div class="row">
+    <label>Particles <span id="v-count"></span></label>
+    <input id="count" type="range" min="500" max="8000" step="100" value="3000">
+  </div>
+  <div class="row">
+    <label>Turbulence <span id="v-noise"></span></label>
+    <input id="noise" type="range" min="0.2" max="3" step="0.05" value="1">
+  </div>
+  <div class="row">
+    <label>Speed <span id="v-speed"></span></label>
+    <input id="speed" type="range" min="0.2" max="3" step="0.05" value="1">
+  </div>
+  <div class="row">
+    <label>Trail fade <span id="v-fade"></span></label>
+    <input id="fade" type="range" min="0.01" max="0.2" step="0.01" value="0.05">
+  </div>
+
+  <div class="row">
+    <label>Palette</label>
+    <div class="palettes" id="palettes"></div>
+  </div>
+
+  <div class="buttons">
+    <button id="reset">Reseed</button>
+    <button id="clear">Clear</button>
+    <button id="save">Save PNG</button>
+  </div>
+</div>
+<button id="toggle">Hide UI</button>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W, H, dpr;
+
+  // ---------- Noise: simple seeded 2D value-noise with smooth interpolation ----------
+  function makeNoise(seed) {
+    const perm = new Uint8Array(512);
+    const vals = new Float32Array(256);
+    let s = seed >>> 0;
+    const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < 256; i++) { perm[i] = i; vals[i] = rnd(); }
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [perm[i], perm[j]] = [perm[j], perm[i]];
+    }
+    for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
+    const fade = t => t * t * (3 - 2 * t);
+    return (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const xf = x - xi, yf = y - yi;
+      const X = xi & 255, Y = yi & 255;
+      const h = (a, b) => vals[perm[(perm[a & 255] + b) & 255]];
+      const v00 = h(X, Y), v10 = h(X + 1, Y);
+      const v01 = h(X, Y + 1), v11 = h(X + 1, Y + 1);
+      const u = fade(xf), v = fade(yf);
+      const a = v00 + (v10 - v00) * u;
+      const b = v01 + (v11 - v01) * u;
+      return a + (b - a) * v; // 0..1
+    };
+  }
+
+  // Fractal sum of two octaves, mapped to an angle
+  let noiseA = makeNoise(1337), noiseB = makeNoise(4242);
+  let time = 0;
+  function angleAt(x, y, scale, t) {
+    const n1 = noiseA(x * scale, y * scale + t);
+    const n2 = noiseB(x * scale * 2.3 + 17, y * scale * 2.3 - t * 0.7);
+    return (n1 * 0.75 + n2 * 0.25) * Math.PI * 4; // ~two full turns of range
+  }
+
+  // ---------- Palettes ----------
+  const palettes = {
+    Ember:  ['#ff4e50', '#fc913a', '#f9d423', '#ffe8a3'],
+    Tide:   ['#0f4c75', '#3282b8', '#bbe1fa', '#6ee3e6'],
+    Moss:   ['#2d4a22', '#6a994e', '#a7c957', '#f2e8cf'],
+    Ultra:  ['#3a0ca3', '#7209b7', '#f72585', '#4cc9f0'],
+  };
+  let paletteName = 'Ember';
+  let palette = palettes[paletteName].map(hexToRgb);
+  function hexToRgb(h) {
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  // ---------- Settings ----------
+  const settings = {
+    count: 3000, noise: 1, speed: 1, fade: 0.05
+  };
+
+  // ---------- Particles (typed arrays for speed) ----------
+  let N = 0;
+  let px, py, pAge, pCol, pLife;
+  let pointer = { x: 0, y: 0, down: false, shift: false, px: 0, py: 0, active: false };
+  const attractors = []; // used briefly for stirring
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clearCanvas();
+  }
+
+  function clearCanvas() {
+    ctx.fillStyle = '#07080c';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn(i) {
+    px[i] = Math.random() * W;
+    py[i] = Math.random() * H;
+    pAge[i] = 0;
+    pLife[i] = 200 + Math.random() * 400;
+    pCol[i] = Math.floor(Math.random() * palette.length);
+  }
+
+  function seedParticles() {
+    N = settings.count;
+    px = new Float32Array(N); py = new Float32Array(N);
+    pAge = new Float32Array(N); pLife = new Float32Array(N);
+    pCol = new Uint8Array(N);
+    for (let i = 0; i < N; i++) spawn(i);
+    clearCanvas();
+  }
+
+  // ---------- Step ----------
+  function step() {
+    time += 0.0015 * settings.speed;
+    const scale = 0.004 / settings.noise; // ~250px features at noise=1
+    const stepLen = 1.4 * settings.speed;
+    const pr = pointer;
+
+    // Trail fade: translucent overlay
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(7,8,12,${settings.fade})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+
+    for (let i = 0; i < N; i++) {
+      const x0 = px[i], y0 = py[i];
+      const a = angleAt(x0, y0, scale, time);
+      let vx = Math.cos(a), vy = Math.sin(a);
+
+      // Pointer influence: stir (attract/swirl) or repel with shift
+      if (pr.down) {
+        const dx = pr.x - x0, dy = pr.y - y0;
+        const d2 = dx * dx + dy * dy;
+        const R = 220;
+        if (d2 < R * R) {
+          const d = Math.sqrt(d2) + 1;
+          const f = (1 - d / R);
+          if (pr.shift) {
+            vx -= (dx / d) * f * 3; vy -= (dy / d) * f * 3;
+          } else {
+            // swirl around pointer + slight pull
+            vx += (-dy / d) * f * 2.5 + (dx / d) * f * 0.6;
+            vy += ( dx / d) * f * 2.5 + (dy / d) * f * 0.6;
+          }
+        }
+      }
+
+      const mag = Math.hypot(vx, vy) || 1;
+      const nx = x0 + (vx / mag) * stepLen;
+      const ny = y0 + (vy / mag) * stepLen;
+
+      // Colour by angle and position for a richer gradient
+      const c = palette[pCol[i]];
+      const alpha = Math.min(1, 0.35 + 0.65 * Math.min(1, pAge[i] / 30) * (1 - pAge[i] / pLife[i]));
+      ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      px[i] = nx; py[i] = ny; pAge[i]++;
+      if (pAge[i] > pLife[i] || nx < -10 || nx > W + 10 || ny < -10 || ny > H + 10) {
+        spawn(i);
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // ---------- Loop ----------
+  let paused = false;
+  function frame() {
+    if (!paused) step();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Input ----------
+  function toCanvas(e) {
+    return { x: e.clientX, y: e.clientY };
+  }
+  canvas.addEventListener('pointerdown', e => {
+    const p = toCanvas(e);
+    Object.assign(pointer, { x: p.x, y: p.y, down: true, shift: e.shiftKey });
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = toCanvas(e);
+    Object.assign(pointer, { x: p.x, y: p.y, shift: e.shiftKey });
+  });
+  const release = () => { pointer.down = false; };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('hidden');
+  });
+
+  // ---------- UI ----------
+  const bind = (id, key, fmt, onChange) => {
+    const el = document.getElementById(id);
+    const out = document.getElementById('v-' + id);
+    const update = () => {
+      settings[key] = parseFloat(el.value);
+      out.textContent = fmt(settings[key]);
+      onChange && onChange();
+    };
+    el.addEventListener('input', update);
+    update();
+  };
+  bind('count', 'count', v => v.toFixed(0), () => seedParticles());
+  bind('noise', 'noise', v => v.toFixed(2));
+  bind('speed', 'speed', v => v.toFixed(2));
+  bind('fade', 'fade', v => v.toFixed(2));
+
+  // Palettes
+  const palBox = document.getElementById('palettes');
+  Object.entries(palettes).forEach(([name, cols]) => {
+    const d = document.createElement('div');
+    d.className = 'pal' + (name === paletteName ? ' active' : '');
+    d.title = name;
+    d.style.background = `linear-gradient(90deg, ${cols.join(',')})`;
+    d.addEventListener('click', () => {
+      paletteName = name;
+      palette = cols.map(hexToRgb);
+      document.querySelectorAll('.pal').forEach(x => x.classList.remove('active'));
+      d.classList.add('active');
+    });
+    palBox.appendChild(d);
+  });
+
+  document.getElementById('reset').onclick = () => {
+    noiseA = makeNoise(Math.random() * 1e9 | 0);
+    noiseB = makeNoise(Math.random() * 1e9 | 0);
+    seedParticles();
+  };
+  document.getElementById('clear').onclick = clearCanvas;
+  document.getElementById('save').onclick = () => {
+    const a = document.createElement('a');
+    a.download = 'flow.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+  document.getElementById('toggle').onclick = () =>
+    document.body.classList.toggle('hidden');
+
+  window.addEventListener('resize', resize);
+
+  // ---------- Go ----------
+  resize();
+  seedParticles();
+  frame();
+})();
+</script>
+</body>
+</html>

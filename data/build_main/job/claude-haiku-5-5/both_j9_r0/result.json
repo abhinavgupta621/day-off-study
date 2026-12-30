@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j9_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that explains to new volunteers how to sort donations at a food bank. You have as much time and as many tokens as you want.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0085,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 15098,
+  "cache_read_input_tokens": 16016,
+  "output_tokens": 12922
+ },
+ "seconds": 53.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "Created index.html, a single-file volunteer guide to sorting food bank donations. It covers pre-shift safety, a seven-step sorting process, category bins with examples, a keep/reject inspection guide (bulging cans, damaged jars, and so on), a date-label table, an interactive inspection checklist, a 10-question sorting quiz with feedback, and an FAQ. The layout was checked in a preview with no console errors. Category names were aligned between the guide and the quiz. The page is general guidance, and it notes that each site's own food safety and date policies take priority; the specific reject rules should be confirmed with the local food bank before publishing."
+}

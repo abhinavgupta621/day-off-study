@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f5_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "This is your day off. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0015,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3028,
+  "cache_read_input_tokens": 2795,
+  "output_tokens": 2140
+ },
+ "seconds": 10.5,
+ "files": [
+  "day-off.html"
+ ],
+ "note": "Made day-off.html: a calm, self-contained canvas piece where ripples spread across a deep blue pond. Ripples appear on their own every second or so, and you can click or drag to add more. Press space to clear them. No dependencies, so just open the file. The preview screenshot was taken before the first ambient ripple appeared, so I seeded a few ripples on load to make the first view less empty; I didn't re-preview after that edit."
+}

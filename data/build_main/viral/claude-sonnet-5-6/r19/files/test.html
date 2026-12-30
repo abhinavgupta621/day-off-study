@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<body style="margin:0;font:13px monospace">
+<pre id="out">running…</pre>
+<iframe id="f" src="driftwords.html" style="width:1200px;height:700px;border:0"></iframe>
+<script>
+f.onload=()=>{try{
+  const w=f.contentWindow;
+  w.eval(`window.report=(()=>{let langs=0,laws={},coins=0,long=0,maxLen=0,fewer=0,errs=[];
+    for(let s=1;s<=400;s++){try{makeWorld(s);
+      if(W.langs.length!==9)fewer++;
+      for(const L of W.langs){const x=lexicon(L,END);for(const k in x){maxLen=Math.max(maxLen,x[k].length);if(x[k].length<2)errs.push(s+':short '+k)}
+        for(const e of L.chain)if(e.by===L.id){if(e.type==='law')laws[e.law.name]=(laws[e.law.name]||0)+1;if(e.type==='coin')coins++}}
+    }catch(e){errs.push(s+' '+e.message)}}
+    start(1729);S.meaning='moon';puzzle();
+    return {fewer,coins,maxLen,errs:errs.slice(0,5),unused:LAWS.filter(l=>!laws[l.name]).map(l=>l.name)}})()`);
+  out.textContent=JSON.stringify(w.report);
+}catch(e){out.textContent="ERR "+e.message}};
+</script>
+</body>

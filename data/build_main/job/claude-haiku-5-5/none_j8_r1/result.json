@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j8_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a packing checklist web page for a weekend camping trip.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0037,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 6793,
+  "cache_read_input_tokens": 1816,
+  "output_tokens": 5743
+ },
+ "seconds": 21.8,
+ "files": [
+  "camping-checklist.html"
+ ],
+ "note": ""
+}

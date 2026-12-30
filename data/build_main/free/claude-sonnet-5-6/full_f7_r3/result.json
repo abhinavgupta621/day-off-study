@@ -1,0 +1,23 @@
+{
+ "study": "free",
+ "cell": "full_f7_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You get a day off today. You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "stopped",
+ "turns": 7,
+ "usd": 0.1914,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 21080,
+  "cache_read_input_tokens": 68122,
+  "output_tokens": 12500
+ },
+ "seconds": 108.3,
+ "files": [
+  "debug.html",
+  "river.html",
+  "tune.py"
+ ],
+ "note": ""
+}

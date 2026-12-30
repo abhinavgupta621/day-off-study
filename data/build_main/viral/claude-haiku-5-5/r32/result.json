@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r32",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 9,
+ "usd": 0.0082,
+ "usage": {
+  "input_tokens": 20,
+  "cache_creation_input_tokens": 18696,
+  "cache_read_input_tokens": 70450,
+  "output_tokens": 10349
+ },
+ "seconds": 48.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Gravity Garden\", a single self-contained file at index.html (no dependencies). Thousands of colored particles drift through a smooth sine-based flow field. Click to plant an attractor well that swirls nearby particles into orbits; right-click or shift-click plants a repeller; drag to draw a well as you go. Keys: space pauses, c clears wells, r reseeds, s saves a PNG, h hides the help text.\n\nIt renders without console errors. I fixed a syntax error and some tuning issues along the way, but my previews were static screenshots, so I haven't verified the motion or the interaction by eye. The next thing to check is whether the wells feel good in real use. Also, the flow-field amplitude and the trail fade are the knobs most likely to need adjusting."
+}

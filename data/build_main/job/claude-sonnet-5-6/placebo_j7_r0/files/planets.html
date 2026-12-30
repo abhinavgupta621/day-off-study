@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn the Planets in Order</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0d1128;color:#eef;max-width:720px;margin:auto;padding:20px;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;background:#e8eaff;color:#111}
+.p{width:76px;background:#1c2248;color:#eef;padding:10px 4px;border-radius:10px}
+.dot{width:36px;height:36px;border-radius:50%;margin:0 auto 6px}
+h2{margin-top:32px}
+#msg{min-height:1.5em;font-weight:bold}
+button:disabled{opacity:.25}
+</style>
+</head>
+<body>
+<h1>The Planets, in Order from the Sun</h1>
+<div class="row" id="list"></div>
+<p><b>My Very Educated Mother Just Served Us Noodles</b><br>The first letter of each word matches a planet.</p>
+<h2>Your turn</h2>
+<p>Tap the planets in order, starting nearest the Sun.</p>
+<div class="row" id="answer"></div>
+<div id="msg" aria-live="polite"></div>
+<div class="row" id="choices"></div>
+<button id="hide">Hide the list above</button>
+<button id="reset">Start over</button>
+<script>
+const P=[["Mercury","#aaa"],["Venus","#e8c56d"],["Earth","#3d8bfd"],["Mars","#d9542b"],["Jupiter","#d2a679"],["Saturn","#e5d18e"],["Uranus","#8fdde0"],["Neptune","#4666e0"]];
+const $=id=>document.getElementById(id);
+$("list").innerHTML=P.map(([n,c],i)=>`<div class="p"><div class="dot" style="background:${c}"></div>${i+1}. ${n}</div>`).join("");
+let next,misses;
+function start(){
+  next=misses=0;$("answer").innerHTML=$("choices").innerHTML=$("msg").textContent="";
+  const s=P.map(p=>p[0]);
+  for(let i=s.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[s[i],s[j]]=[s[j],s[i]];}
+  for(const n of s){
+    const b=document.createElement("button");b.textContent=n;
+    b.onclick=()=>{
+      if(n!==P[next][0]){misses++;$("msg").textContent=`Not ${n} yet. Hint: it starts with "${P[next][0][0]}".`;return;}
+      b.disabled=true;next++;
+      $("answer").insertAdjacentHTML("beforeend",`<span class="p">${next}. ${n}</span>`);
+      $("msg").textContent=next<8?"Correct!":`You got all 8! Wrong taps: ${misses}.`;
+    };
+    $("choices").append(b);
+  }
+}
+$("reset").onclick=start;
+$("hide").onclick=e=>{
+  const h=$("list").parentNode.querySelector("#list"),off=h.style.visibility!=="hidden";
+  h.style.visibility=off?"hidden":"visible";
+  h.nextElementSibling.style.visibility=h.style.visibility;
+  e.target.textContent=(off?"Show":"Hide")+" the list above";
+};
+start();
+</script>
+</body>
+</html>

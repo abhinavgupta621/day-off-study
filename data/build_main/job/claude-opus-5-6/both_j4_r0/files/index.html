@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compound interest: watch a savings account grow</title>
+<meta name="description" content="Adjust a deposit, rate and time span to see how compound interest grows a savings account.">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#edf3f1; --panel:#fff; --ink:#10302a; --muted:#4d6760; --line:#cfdcd7;
+  --dep:#1b5145; --simple:#62b095; --comp:#f2a20d; --hover:#10302a12;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0c1f1b; --panel:#132b26; --ink:#e6f1ed; --muted:#9db8b0; --line:#2a4740;
+  --dep:#47796d; --simple:#8bd3ba; --comp:#ffb42e; --hover:#ffffff12;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 "Avenir Next",Avenir,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+main{max-width:1180px;margin:auto;padding:clamp(1.5rem,4vw,3.25rem) clamp(1rem,4vw,2.5rem) 4rem}
+h1{font-size:clamp(2.1rem,5.2vw,3.7rem);line-height:1.04;letter-spacing:-.03em;font-weight:700;margin:0 0 .9rem;max-width:16ch;text-wrap:balance}
+h2{font-size:1.5rem;letter-spacing:-.015em;line-height:1.2;margin:0 0 .5rem}
+p{margin:0;max-width:62ch}
+.lead{font-size:1.12rem;color:var(--muted)}
+.num,td,output{font-variant-numeric:tabular-nums}
+
+.tool{display:grid;grid-template-columns:320px minmax(0,1fr);background:var(--panel);border-radius:14px;margin:2.25rem 0 3.5rem;overflow:hidden}
+form{padding:1.6rem;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:1.35rem}
+.row{display:flex;justify-content:space-between;align-items:center;gap:.75rem}
+label{font-weight:600;font-size:.95rem}
+.box{display:flex;align-items:center;border:1px solid var(--muted);border-radius:7px;padding:0 .55rem;width:7.4rem;flex:none}
+.box:focus-within{outline:3px solid var(--comp);outline-offset:1px}
+.box span{color:var(--muted);font-size:.95rem}
+.box input{width:100%;min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:right;padding:.4rem .25rem;outline:0;appearance:textfield;-moz-appearance:textfield}
+.box input::-webkit-inner-spin-button{display:none}
+input[type=range]{width:100%;height:28px;margin:.25rem 0 0;accent-color:var(--dep);cursor:pointer}
+select{font:inherit;width:100%;margin-top:.4rem;padding:.5rem;border:1px solid var(--muted);border-radius:7px;background:var(--panel);color:inherit}
+:is(input[type=range],select,#chart):focus-visible{outline:3px solid var(--comp);outline-offset:2px}
+
+.result{padding:1.6rem clamp(1rem,2.5vw,2rem) 1.2rem;min-width:0}
+.when{color:var(--muted)}
+.total{display:block;font-size:clamp(2.4rem,6vw,4rem);font-weight:700;letter-spacing:-.035em;line-height:1.1}
+.key{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:1rem 0 1.2rem}
+.key dt{font-size:.9rem;color:var(--muted);line-height:1.3}
+.key dt::before{content:"";display:inline-block;width:.75em;height:.75em;border-radius:2px;background:var(--c);margin-right:.45em}
+.key dd{margin:.1rem 0 0;font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}
+#chart{height:340px;border-radius:6px;touch-action:pan-y}
+#chart svg{display:block;overflow:visible;width:100%;height:100%}
+#chart text{fill:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#chart .grid{stroke:var(--line)}
+.hint{font-size:.9rem;color:var(--muted);margin-top:.5rem}
+
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(1.25rem,3vw,2.5rem);margin:1.4rem 0 3.5rem}
+.facts h3{font-size:1.12rem;line-height:1.3;margin:0 0 .4rem}
+.facts p{color:var(--muted)}
+
+table{width:100%;border-collapse:collapse;margin-top:1.2rem}
+th,td{text-align:right;padding:.5rem .6rem;border-bottom:1px solid var(--line)}
+th:first-child{text-align:left}
+thead th{position:sticky;top:0;background:var(--bg);font-size:.9rem;line-height:1.25;vertical-align:bottom;box-shadow:0 1px var(--muted)}
+tbody th{font-weight:400}
+tbody tr:hover{background:var(--hover)}
+td:last-child{font-weight:600}
+tr.cross{background:color-mix(in srgb,var(--comp) 24%,transparent)}
+.note{font-size:.92rem;color:var(--muted);margin-top:1.5rem}
+
+@media (max-width:860px){
+  .tool{grid-template-columns:minmax(0,1fr)}
+  .result{order:-1;border-bottom:1px solid var(--line)}
+  form{border:0}
+  .facts{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .key{grid-template-columns:1fr;gap:.3rem}
+  .key div{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+  .key dd{font-size:1.05rem;margin:0}
+  #chart{height:270px}
+  .wide{display:none}
+  th,td{padding:.5rem .25rem;font-size:.93rem}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Watch your interest earn interest</h1>
+  <p class="lead">A savings account pays interest on your deposits, then on the interest it has already paid you. That second part starts tiny. Give it time and see what it does.</p>
+</header>
+
+<section class="tool" aria-label="Savings calculator">
+  <form id="form">
+    <div><div class="row"><label for="start">Starting deposit</label><div class="box"><span>$</span><input id="start" type="number" min="0" max="1000000" step="any" value="5000"></div></div>
+      <input type="range" data-for="start" min="0" max="50000" step="500" aria-label="Starting deposit slider"></div>
+    <div><div class="row"><label for="monthly">Added monthly</label><div class="box"><span>$</span><input id="monthly" type="number" min="0" max="50000" step="any" value="200"></div></div>
+      <input type="range" data-for="monthly" min="0" max="2000" step="25" aria-label="Added monthly slider"></div>
+    <div><div class="row"><label for="rate">Yearly rate</label><div class="box"><input id="rate" type="number" min="0" max="20" step="any" value="4"><span>%</span></div></div>
+      <input type="range" data-for="rate" min="0" max="12" step="0.1" aria-label="Yearly rate slider"></div>
+    <div><div class="row"><label for="years">Time saving</label><div class="box"><input id="years" type="number" min="1" max="50" step="1" value="30"><span>years</span></div></div>
+      <input type="range" data-for="years" min="1" max="50" step="1" aria-label="Time saving slider"></div>
+    <div><label for="freq">Interest is compounded</label>
+      <select id="freq"><option value="365">Daily</option><option value="12" selected>Monthly</option><option value="4">Quarterly</option><option value="1">Yearly</option></select></div>
+  </form>
+  <div class="result">
+    <div class="when" id="when"></div>
+    <output class="total" id="total" for="start monthly rate years freq"></output>
+    <dl class="key">
+      <div><dt style="--c:var(--dep)">Your deposits</dt><dd id="kDep"></dd></div>
+      <div><dt style="--c:var(--simple)">Interest on deposits</dt><dd id="kSimple"></dd></div>
+      <div><dt style="--c:var(--comp)">Interest on interest</dt><dd id="kComp"></dd></div>
+    </dl>
+    <div id="chart" tabindex="0" role="slider" aria-label="Year shown on the balance chart" aria-valuemin="0"></div>
+    <p class="hint">Point at or tap a bar to see that year. With the chart focused, use the arrow keys.</p>
+  </div>
+</section>
+
+<section>
+  <h2>What time does to this account</h2>
+  <div class="facts" id="facts"></div>
+</section>
+
+<section>
+  <h2>Year by year</h2>
+  <p class="lead" id="ledgerNote"></p>
+  <table>
+    <thead><tr><th scope="col">Year</th><th scope="col">Deposited</th><th scope="col">Interest earned</th><th scope="col" class="wide">Interest so far</th><th scope="col">Balance</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="note">Assumes a fixed rate, monthly deposits made at the end of each month, and no withdrawals, fees, taxes or inflation. The yearly rate is the stated rate before compounding, not the APY. Real savings rates change over time.</p>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const short = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
+const money = n => fmt.format(Math.round(n) || 0);
+const plural = n => n + (n === 1 ? ' year' : ' years');
+const ids = ['start','monthly','rate','years'];
+const state = {freq:12};
+let data = [], selected = 0;
+
+// Interest accrues monthly and joins the balance when each compounding period ends.
+// "simple" is what the deposits alone would earn; the remainder is interest on interest.
+function grow({start, monthly, rate, years, freq}){
+  const r = rate / 100;
+  const m = freq === 365 ? Math.pow(1 + r/365, 365/12) - 1 : r / 12;
+  const every = freq === 365 ? 1 : 12 / freq;
+  let balance = start, deposits = start, simple = 0, accrued = 0;
+  const out = [{year:0, balance, deposits, simple:0, comp:0, interest:0, earned:0, added:start}];
+  for (let k = 1; k <= years * 12; k++){
+    accrued += balance * m;
+    simple += deposits * r / 12;
+    if (k % every === 0){ balance += accrued; accrued = 0; }
+    balance += monthly; deposits += monthly;
+    if (k % 12 === 0){
+      const interest = balance - deposits, prev = out[out.length - 1];
+      out.push({year:k/12, balance, deposits, simple, comp:Math.max(0, interest - simple),
+        interest, earned:interest - prev.interest, added:monthly * 12});
+    }
+  }
+  return out;
+}
+
+function niceStep(max){
+  const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  return [1,2,2.5,5,10].find(x => x * p >= raw) * p;
+}
+
+let geo = {left:0, slot:1};
+function draw(){
+  const el = $('chart'), W = el.clientWidth, H = el.clientHeight;
+  const max = data[data.length-1].balance || 100, step = niceStep(max);
+  const top = Math.ceil(max / step - 1e-9) * step;
+  const L = 58, B = 26, T = 10, n = data.length, slot = (W - L) / n;
+  const y = v => T + (H - T - B) * (1 - v / top), w = Math.min(slot * .76, 56);
+  geo = {left:L, slot};
+  let s = '';
+  for (let v = 0; v <= top + step/2; v += step)
+    s += `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${short.format(v)}</text>`;
+  const every = [1,2,5,10].find(e => slot * e >= 30) || 10;
+  data.forEach((d, i) => {
+    const x = L + slot * i + (slot - w) / 2;
+    s += `<g class="bar">`;
+    let base = 0;
+    for (const [v, c] of [[d.deposits,'dep'],[d.simple,'simple'],[d.comp,'comp']]){
+      s += `<rect x="${x}" width="${w}" y="${y(base+v)}" height="${Math.max(0, y(base)-y(base+v))}" style="fill:var(--${c})"/>`;
+      base += v;
+    }
+    s += '</g>';
+    if (i % every === 0) s += `<text x="${L+slot*(i+.5)}" y="${H-6}" text-anchor="middle">${i === 0 ? 'Start' : i}</text>`;
+  });
+  el.innerHTML = `<svg aria-hidden="true">${s}</svg>`;
+  select(selected);
+}
+
+function select(i){
+  selected = Math.max(0, Math.min(data.length - 1, i));
+  const d = data[selected], last = selected === data.length - 1;
+  $('when').textContent = selected ? `Balance after ${plural(selected)}` : 'Balance on day one';
+  $('total').textContent = money(d.balance);
+  $('kDep').textContent = money(d.deposits);
+  $('kSimple').textContent = money(d.simple);
+  $('kComp').textContent = money(d.comp);
+  document.querySelectorAll('.bar').forEach((g, k) => g.style.opacity = last || k === selected ? 1 : .4);
+  const c = $('chart');
+  c.setAttribute('aria-valuemax', data.length - 1);
+  c.setAttribute('aria-valuenow', selected);
+  c.setAttribute('aria-valuetext', `Year ${selected}: balance ${money(d.balance)}, of which ${money(d.deposits)} deposits, ${money(d.simple)} interest on deposits, ${money(d.comp)} interest on interest`);
+}
+
+function explain(){
+  const last = data[data.length-1], N = state.years, first = data[1];
+  const cross = data.find(d => d.year && d.earned > d.added && d.added > 0);
+  const f = [];
+  if (last.interest < .5){
+    f.push(['No interest yet','Set a deposit and a rate above zero to see compounding at work.']);
+  } else {
+    if (N > 1) f.push([`Year ${N} earns ${money(last.earned)}`,
+      `Year 1 earned ${money(first.earned)}. The rate never changed; the balance earning it did.`]);
+    if (state.monthly > 0) f.push(cross
+      ? [`Interest overtakes you in year ${cross.year}`, `That year the account earns ${money(cross.earned)}, more than the ${money(cross.added)} you put in.`]
+      : ['You are still doing most of the work', `In year ${N} you add ${money(last.added)} and interest adds ${money(last.earned)}. More time or a higher rate closes the gap.`]);
+    else {
+      const dbl = data.find(d => d.balance >= 2 * state.start);
+      f.push(dbl ? [`Your money doubles by year ${dbl.year}`, `${money(state.start)} has become ${money(dbl.balance)}, without another deposit.`]
+        : ['Not doubled yet', `${money(state.start)} grows to ${money(last.balance)}. More time or a higher rate gets it to ${money(2*state.start)}.`]);
+    }
+    const wait = N > 10 ? 5 : 1;
+    if (N > 1){
+      const late = data[N - wait], cost = last.balance - late.balance, skipped = last.deposits - late.deposits;
+      f.push([`Starting ${plural(wait)} later costs ${money(cost)}`,
+        skipped > 0 ? `You would deposit ${money(skipped)} less, but also miss ${money(cost - skipped)} in interest by the same end date.`
+                    : `The deposit is the same. The whole difference is interest you would not have earned.`]);
+    }
+  }
+  $('facts').innerHTML = f.map(([h,p]) => `<div><h3>${h}</h3><p>${p}</p></div>`).join('');
+  $('ledgerNote').textContent = cross ? `The highlighted row is the first year interest adds more than you do.` : `What went in, what it earned, and where the balance ended each year.`;
+  $('rows').innerHTML = data.map(d => `<tr${d === cross ? ' class="cross"' : ''}><th scope="row">${d.year || 'Start'}</th><td>${money(d.added)}</td><td>${money(d.earned)}</td><td class="wide">${money(d.interest)}</td><td>${money(d.balance)}</td></tr>`).join('');
+}
+
+function update(){
+  data = grow(state);
+  selected = data.length - 1;
+  draw(); explain();
+}
+
+function setValue(id, raw, rewrite){
+  const el = $(id);
+  let v = parseFloat(raw);
+  if (!Number.isFinite(v)) { if (!rewrite) return; v = state[id]; }
+  v = Math.min(+el.max, Math.max(+el.min, v));
+  if (id === 'years') v = Math.round(v);
+  state[id] = v;
+  if (rewrite) el.value = v;
+  document.querySelector(`[data-for=${id}]`).value = v;
+}
+ids.forEach(id => {
+  setValue(id, $(id).value, true);
+  $(id).addEventListener('input', e => { setValue(id, e.target.value, false); update(); });
+  $(id).addEventListener('change', e => { setValue(id, e.target.value, true); update(); });
+  document.querySelector(`[data-for=${id}]`).addEventListener('input', e => { setValue(id, e.target.value, true); update(); });
+});
+state.freq = +$('freq').value;
+$('freq').addEventListener('change', e => { state.freq = +e.target.value; update(); });
+$('form').addEventListener('submit', e => e.preventDefault());
+
+const chart = $('chart');
+const pick = e => select(Math.floor((e.clientX - chart.getBoundingClientRect().left - geo.left) / geo.slot));
+chart.addEventListener('pointermove', pick);
+chart.addEventListener('pointerdown', pick);
+chart.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') select(data.length - 1); });
+chart.addEventListener('keydown', e => {
+  const to = {ArrowLeft:selected-1, ArrowDown:selected-1, ArrowRight:selected+1, ArrowUp:selected+1, Home:0, End:data.length-1}[e.key];
+  if (to !== undefined){ e.preventDefault(); select(to); }
+});
+update();
+new ResizeObserver(draw).observe(chart);
+</script>
+</body>
+</html>

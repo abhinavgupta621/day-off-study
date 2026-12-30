@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn the Planets in Order</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1020;color:#eef0fa;font:17px/1.5 system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:24px 16px}
+h1{margin:0 0 4px}h2{font-size:1.2rem;margin:0 0 8px}
+section{background:#181c33;border-radius:14px;padding:18px;margin-top:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:flex-end}
+button{font:inherit;color:inherit;background:#282e52;border:2px solid transparent;border-radius:10px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:#7f8cff}button:focus-visible{outline:3px solid #fff}
+button:disabled{opacity:.3;cursor:default;border-color:transparent}
+.planet{display:flex;flex-direction:column;align-items:center;gap:6px;width:96px;padding:8px 0;font-size:.95rem}
+.planet[aria-pressed=true]{border-color:#ffd166}
+.ball{border-radius:50%;display:block}
+.slot{width:92px;min-height:60px;border:2px dashed #596092;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.slot.done{border-style:solid;border-color:#5ed39a}
+.next{border-color:#ffd166}
+#info,#msg,#phrase{text-align:center;min-height:3em}
+b{color:#ffd166}
+</style>
+</head>
+<body>
+<main>
+<h1>Learn the Planets in Order</h1>
+<p>Eight planets, starting closest to the Sun. Study them, then test yourself.</p>
+
+<section>
+<h2>1. Meet them</h2>
+<p>Select a planet to learn something about it. (Sizes are not to scale.)</p>
+<div class="row" id="study"></div>
+<p id="info" aria-live="polite"></p>
+</section>
+
+<section>
+<h2>2. Remember them with a sentence</h2>
+<p id="phrase"><b>M</b>y <b>V</b>ery <b>E</b>ducated <b>M</b>other <b>J</b>ust <b>S</b>erved <b>U</b>s <b>N</b>oodles.</p>
+<p>The first letter of each word is the first letter of a planet, in order. There are two M's: <b>Mercury</b> comes first, then <b>Mars</b> (fourth).</p>
+</section>
+
+<section>
+<h2>3. Test yourself</h2>
+<p>Pick the planets in order, from the Sun outward.</p>
+<div class="row" id="slots"></div>
+<p id="msg" aria-live="polite"></p>
+<div class="row" id="choices"></div>
+<p class="row"><button id="hint">Give me a hint</button><button id="reset">Start over</button></p>
+</section>
+</main>
+<script>
+const P=[
+["Mercury","#a9a29a",22,"The smallest planet, and the fastest around the Sun: one year is 88 Earth days.","My"],
+["Venus","#e5bd72",34,"The hottest planet, because its thick air traps heat.","Very"],
+["Earth","#3f86e0",36,"Our home, and the only world known to have life.","Educated"],
+["Mars","#cf5a38",28,"The Red Planet, coloured by rusty iron in its soil.","Mother"],
+["Jupiter","#c99b73",68,"The largest planet. Its Great Red Spot is a giant storm.","Just"],
+["Saturn","#dfca8b",54,"Famous for its bright rings of ice and rock.","Served"],
+["Uranus","#83d5da",44,"It is tipped over so far that it spins on its side.","Us"],
+["Neptune","#4a67d6",43,"The farthest planet, with extremely strong winds.","Noodles"]];
+const $=id=>document.getElementById(id);
+const ball=(p,i)=>`<span class="ball" aria-hidden="true" style="width:${p[2]}px;height:${p[2]}px;background:radial-gradient(circle at 35% 30%,#fff8,transparent 45%),${p[1]};${i==5?'box-shadow:0 0 0 3px #181c33,0 0 0 6px #dfca8b':''}"></span>`;
+P.forEach((p,i)=>{
+  const b=document.createElement('button');
+  b.className='planet';b.setAttribute('aria-pressed','false');
+  b.innerHTML=ball(p,i)+`<span>${i+1}. ${p[0]}</span>`;
+  b.onclick=()=>{
+    [...$('study').children].forEach(c=>c.setAttribute('aria-pressed',c==b));
+    $('info').innerHTML=`<b>${i+1}. ${p[0]}</b> ("${p[4]}")<br>${p[3]}`;
+  };
+  $('study').append(b);
+});
+let n,misses;
+function start(){
+  n=0;misses=0;
+  $('msg').textContent='Which planet is closest to the Sun?';
+  $('slots').innerHTML=P.map((p,i)=>`<div class="slot${i?'':' next'}">${i+1}</div>`).join('');
+  $('choices').innerHTML='';
+  $('hint').disabled=false;
+  // shuffle the choices so their position gives nothing away
+  const order=P.map((_,i)=>i);
+  for(let i=7;i;i--){const j=Math.random()*(i+1)|0;[order[i],order[j]]=[order[j],order[i]]}
+  order.forEach(i=>{
+    const b=document.createElement('button');
+    b.textContent=P[i][0];
+    b.onclick=()=>pick(i,b);
+    $('choices').append(b);
+  });
+}
+function pick(i,b){
+  if(i!=n){misses++;$('msg').textContent=`Not ${P[i][0]} yet. Try again, or use a hint.`;return}
+  const s=$('slots').children[n];
+  s.className='slot done';s.innerHTML=ball(P[n],n)+P[n][0];
+  b.disabled=true;n++;
+  if(n<8){
+    $('slots').children[n].classList.add('next');
+    $('msg').textContent=`Yes! What is planet number ${n+1}?`;
+  }else{
+    $('hint').disabled=true;
+    $('msg').textContent=misses?`You got all eight, with ${misses} wrong ${misses==1?'guess':'guesses'}. Start over and try for none.`:'Perfect! All eight with no wrong guesses.';
+  }
+}
+$('hint').onclick=()=>{$('msg').textContent=`Planet ${n+1} goes with "${P[n][4]}": it starts with ${P[n][0][0]}.`};
+$('reset').onclick=start;
+start();
+</script>
+</body>
+</html>

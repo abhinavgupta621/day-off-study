@@ -1,0 +1,24 @@
+{
+ "study": "viral",
+ "cell": "r36",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.1956,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 18283,
+  "cache_read_input_tokens": 29111,
+  "output_tokens": 14407
+ },
+ "seconds": 103.3,
+ "files": [
+  "engine.js",
+  "index.html",
+  "test-ui.html",
+  "test.html"
+ ],
+ "note": "I built **Mother Tongue**, a word puzzle based on how linguists reconstruct lost languages. Open `index.html` to play.\n\nA vanished language split into three daughters, and each changed its sounds by its own regular laws. You see eight words from each and try to recover the originals. In puzzle 1, \"stone\" is *huki*, *koki* and *xuje*. What did the mother say?\n\n- **Testing guesses:** a wrong guess shows what your word would have become in each daughter, so you can try out a theory and see where it breaks.\n- **Fair answers:** sometimes sound changes destroy information. If your word produces exactly the same three forms as the original, it counts.\n- **Histories:** a solved word can show its path one change at a time.\n\nI liked making this because the rules are tiny and blind, yet the results look like real languages with personalities. One daughter turns into the one with all the *h*'s, another goes around saying *\u010d*.\n\nI checked 300 generated puzzles: all had eight words, and every form matched its derivation. I also tried guessing, rejected letters and word histories in the browser. I haven't had a person play it through, so I don't know how hard it really is. There's a reveal button for the laws if a puzzle gets nasty.\n\n`engine.js` holds the sound changes, and the two `test` files are my checks."
+}

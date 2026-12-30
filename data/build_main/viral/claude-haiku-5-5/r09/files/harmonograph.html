@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmonograph</title>
+<style>
+  :root { --ink: #e8e3d5; --bg: #0d0f14; --panel: rgba(20,23,31,0.88); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: "Georgia", serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #panel {
+    position: fixed; top: 16px; left: 16px; width: 270px; max-height: calc(100vh - 32px);
+    overflow-y: auto; background: var(--panel); border: 1px solid #2a2f3c; border-radius: 10px;
+    padding: 16px 16px 12px; backdrop-filter: blur(6px); transition: opacity .3s;
+    font-family: "Helvetica Neue", Arial, sans-serif; font-size: 12px;
+  }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+  h1 { font-family: Georgia, serif; font-weight: normal; font-size: 20px; margin: 0 0 2px; letter-spacing: .5px; }
+  .sub { color: #8a90a0; margin-bottom: 14px; font-size: 11px; }
+  .group { margin-bottom: 12px; }
+  .group-title { text-transform: uppercase; letter-spacing: 1.2px; color: #6f7687; font-size: 10px; margin: 10px 0 6px; }
+  label { display: flex; justify-content: space-between; margin-bottom: 2px; color: #c4c9d6; }
+  label span.v { color: #7d8aa8; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #d7b26a; margin: 0 0 8px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  button {
+    flex: 1; background: #1d2230; color: var(--ink); border: 1px solid #323a4e; border-radius: 6px;
+    padding: 7px 8px; cursor: pointer; font: inherit; transition: background .2s;
+  }
+  button:hover { background: #283047; }
+  button.primary { background: #6d5322; border-color: #8c6d33; }
+  button.primary:hover { background: #7f6229; }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .sw.sel { border-color: #fff; }
+  .hint { color: #5d6474; font-size: 10.5px; margin-top: 10px; line-height: 1.5; }
+  select { width: 100%; background: #1d2230; color: var(--ink); border: 1px solid #323a4e; border-radius: 6px; padding: 5px; font: inherit; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Harmonograph</h1>
+  <div class="sub">Four pendulums, two axes, one slowly dying pen.</div>
+
+  <div class="group-title">Frequencies</div>
+  <div id="sliders"></div>
+
+  <div class="group-title">Decay &amp; detail</div>
+  <div id="sliders2"></div>
+
+  <div class="group-title">Ink</div>
+  <div class="swatches" id="swatches"></div>
+  <div class="group" style="margin-top:8px">
+    <label>Line width <span class="v" id="lwv"></span></label>
+    <input type="range" id="lw" min="0.3" max="3" step="0.05" value="0.9">
+  </div>
+  <div class="group">
+    <label>Background</label>
+    <select id="bgsel">
+      <option value="#0d0f14">Midnight</option>
+      <option value="#f4efe3">Paper</option>
+      <option value="#000000">Void</option>
+      <option value="#1b2a2a">Moss</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <button id="random">Random</button>
+    <button id="restart">Restart</button>
+  </div>
+  <div class="row">
+    <button id="pause">Pause</button>
+    <button id="save" class="primary">Save PNG</button>
+  </div>
+  <div class="hint">Press <b>H</b> to hide this panel. <b>Space</b> pauses, <b>R</b> randomizes. Click the canvas to re-seed the pen's starting point.</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const panel = document.getElementById('panel');
+
+  // ---- parameters ----
+  const P = {
+    f1: 2.0, f2: 3.0, f3: 2.5, f4: 3.5,   // pendulum frequencies
+    p1: 0, p2: 0, p3: 0, p4: 0,           // phases
+    a1: 1, a2: 1, a3: 1, a4: 1,           // amplitudes (scale)
+    d1: 0.0015, d2: 0.0015, d3: 0.0015, d4: 0.0015, // damping
+    speed: 1.0,
+    detail: 1800,      // points per frame drawn
+    color: '#e8c77a',
+    lw: 0.9,
+    bg: '#0d0f14',
+    ph: 0
+  };
+
+  const sliderDefs = [
+    ['f1','Pendulum X freq',0.5,8,0.01],
+    ['f2','Pendulum Y freq',0.5,8,0.01],
+    ['f3','Pendulum X₂ freq',0.5,8,0.01],
+    ['f4','Pendulum Y₂ freq',0.5,8,0.01],
+    ['p1','Phase X',0,6.283,0.01],
+    ['p2','Phase Y',0,6.283,0.01],
+    ['p3','Phase X₂',0,6.283,0.01],
+    ['p4','Phase Y₂',0,6.283,0.01],
+  ];
+  const sliderDefs2 = [
+    ['d1','Decay X',0,0.01,0.0001],
+    ['d2','Decay Y',0,0.01,0.0001],
+    ['d3','Decay X₂',0,0.01,0.0001],
+    ['d4','Decay Y₂',0,0.01,0.0001],
+    ['speed','Simulation speed',0.1,4,0.01],
+  ];
+
+  const inputs = {};
+  function buildSliders(defs, container) {
+    defs.forEach(([key, name, min, max, step]) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'group';
+      wrap.style.marginBottom = '6px';
+      wrap.innerHTML = `<label>${name} <span class="v" id="v-${key}"></span></label>
+        <input type="range" id="s-${key}" min="${min}" max="${max}" step="${step}">`;
+      container.appendChild(wrap);
+      const el = wrap.querySelector('input');
+      inputs[key] = el;
+      el.value = P[key];
+      el.addEventListener('input', () => { P[key] = parseFloat(el.value); show(key); restart(); });
+      show(key);
+    });
+  }
+  function show(key) {
+    const v = document.getElementById('v-' + key);
+    if (v) v.textContent = Number(P[key]).toFixed(key.startsWith('d') ? 4 : 2);
+  }
+  buildSliders(sliderDefs, document.getElementById('sliders'));
+  buildSliders(sliderDefs2, document.getElementById('sliders2'));
+
+  // ---- swatches ----
+  const palette = ['#e8c77a','#f2f2f2','#7fd4c1','#f08a6c','#9ab7ff','#d98cff','#b8e986','#ff5e7e'];
+  const swWrap = document.getElementById('swatches');
+  palette.forEach((c, i) => {
+    const s = document.createElement('div');
+    s.className = 'sw' + (c === P.color ? ' sel' : '');
+    s.style.background = c;
+    s.onclick = () => {
+      P.color = c;
+      swWrap.querySelectorAll('.sw').forEach(x => x.classList.remove('sel'));
+      s.classList.add('sel');
+      restart();
+    };
+    swWrap.appendChild(s);
+  });
+
+  const lw = document.getElementById('lw');
+  const lwv = document.getElementById('lwv');
+  lwv.textContent = P.lw.toFixed(2);
+  lw.addEventListener('input', () => { P.lw = parseFloat(lw.value); lwv.textContent = P.lw.toFixed(2); });
+
+  document.getElementById('bgsel').addEventListener('change', e => {
+    P.bg = e.target.value; restart();
+  });
+
+  // ---- rendering state ----
+  let W, H, t, paused = false, ox, oy;
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    restart();
+  }
+
+  // Harmonograph position at time t
+  function pos(time) {
+    const T = time * P.speed;
+    const x = P.a1 * Math.sin(P.f1 * T + P.p1) * Math.exp(-P.d1 * T * 60)
+            + P.a3 * Math.sin(P.f3 * T + P.p3) * Math.exp(-P.d3 * T * 60);
+    const y = P.a2 * Math.sin(P.f2 * T + P.p2) * Math.exp(-P.d2 * T * 60)
+            + P.a4 * Math.sin(P.f4 * T + P.p4) * Math.exp(-P.d4 * T * 60);
+    return [x, y];
+  }
+
+  function restart() {
+    ctx.fillStyle = P.bg;
+    ctx.fillRect(0, 0, W, H);
+    t = 0;
+    doneAt = null;
+    const [x, y] = pos(0);
+    scale = Math.min(W, H) * 0.23;
+    ox = W / 2; oy = H / 2;
+    lastX = ox + x * scale; lastY = oy + y * scale;
+    ctx.lineCap = 'round';
+  }
+  let scale = 1, lastX = 0, lastY = 0;
+
+  // Infinite-ish animation: draw segments each frame, cap time to avoid
+  // decay making everything invisible forever — when the pen has nearly
+  // stopped, we pause drawing and restart after a moment.
+  // Run until the slowest-decaying envelope has dropped below ~0.3%,
+  // then hold the finished drawing for a few seconds and loop.
+  let doneAt = null;
+  function endTime() {
+    const minD = Math.max(Math.min(P.d1, P.d2, P.d3, P.d4), 0.00005);
+    return Math.min(Math.log(1 / 0.003) / (minD * 60 * P.speed), 900);
+  }
+  function frame(now) {
+    if (!paused) {
+      if (doneAt === null) {
+        const end = endTime();
+        ctx.strokeStyle = P.color;
+        ctx.lineWidth = P.lw;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        for (let i = 0; i < P.detail && t < end; i++) {
+          t += 0.002;
+          const [x, y] = pos(t);
+          const px = ox + x * scale, py = oy + y * scale;
+          ctx.lineTo(px, py);
+          lastX = px; lastY = py;
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (t >= end) doneAt = now;
+      } else if (now - doneAt > 6000) {
+        randomize();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---- actions ----
+  function randomize() {
+    const r = (a, b) => a + Math.random() * (b - a);
+    // Small-integer ratios keep the figures closed and pleasing;
+    // a tiny detune on one pair makes it precess instead of repeating.
+    const ratios = [[2,3],[3,4],[3,5],[4,5],[5,6],[2,5],[5,7],[1,2],[3,7],[4,7]];
+    const pick = () => ratios[Math.floor(Math.random() * ratios.length)];
+    const base = r(0.5, 1.1);
+    const [a, b] = pick(), [c, d] = pick();
+    P.f1 = base * a;
+    P.f2 = base * b;
+    P.f3 = base * c * (Math.random() < 0.5 ? 1 : r(1.0, 1.01));
+    P.f4 = base * d;
+    P.p1 = r(0, 6.28); P.p2 = r(0, 6.28); P.p3 = r(0, 6.28); P.p4 = r(0, 6.28);
+    P.d1 = P.d2 = r(0.0003, 0.0015);
+    P.d3 = P.d4 = r(0.0003, 0.0015);
+    P.color = palette[Math.floor(Math.random() * palette.length)];
+    P.speed = 1;
+    Object.keys(inputs).forEach(k => {
+      if (inputs[k]) { inputs[k].value = clamp(P[k], inputs[k]); show(k); }
+    });
+    swWrap.querySelectorAll('.sw').forEach((x, i) => x.classList.toggle('sel', palette[i] === P.color));
+    restart();
+  }
+  function clamp(v, el) {
+    return Math.min(Math.max(v, parseFloat(el.min)), parseFloat(el.max));
+  }
+
+  document.getElementById('random').onclick = randomize;
+  document.getElementById('restart').onclick = restart;
+  const pauseBtn = document.getElementById('pause');
+  pauseBtn.onclick = togglePause;
+  function togglePause() {
+    paused = !paused;
+    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+  }
+  document.getElementById('save').onclick = () => {
+    const a = document.createElement('a');
+    a.download = 'harmonograph.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+  canvas.addEventListener('click', () => {
+    P.p1 = Math.random() * 6.28; restart();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'h' || e.key === 'H') panel.classList.toggle('hidden');
+    if (e.key === ' ') { e.preventDefault(); togglePause(); }
+    if (e.key === 'r' || e.key === 'R') randomize();
+  });
+  window.addEventListener('resize', resize);
+
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

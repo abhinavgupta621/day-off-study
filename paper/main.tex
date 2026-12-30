@@ -1,0 +1,111 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern,graphicx,booktabs,natbib,caption,enumitem,textcomp}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}\setlength{\parskip}{3pt}\graphicspath{{../figures2/}}
+\newcommand{\x}{\ensuremath{\times}}
+\title{Build Whatever You Feel Like:\\What Claude Makes When Free,\\ and What ``Take Your Time'' Does}
+\author{Abhinav Gupta\\University of California, Berkeley\\\texttt{abhinav.gupta@berkeley.edu}}
+\date{December 2026}
+\begin{document}\maketitle
+\begin{abstract}\noindent
+People increasingly give AI agents open invitations, such as ``You have a day off, take as much time and tokens as you want and build whatever you feel like.'' We ran 605 sessions with three Claude models to ask two questions: how often different people would get the same idea back, and what the words of the invitation do. With that exact prompt, two runs of the same model shared a theme 46\% of the time for Haiku 5.5, 22\% for Opus 5.6 and 15\% for Sonnet 5.6. Ten of 25 Opus runs built a weaving tool and six built the view from a train window. Twelve or thirteen of 40 Sonnet runs, depending on the coder, were about an invented language changing over time. The words did different jobs. Adding permission to use as much time and tokens as wanted raised output 2.6-fold in free builds and 2.0-fold in ordinary jobs for Haiku and Sonnet, compared with no added sentence. On the same jobs Opus, compared with an irrelevant sentence, wrote 5.7 times as much. ``You have a day off'' alone added nothing measurable. We found no session that used the extra time to leave the job. When an unrelated sentence came before a free invitation, such as one about a clock in a lobby, all 64 builds were about that sentence. An open invitation can feel personal and still return a common answer, and a polite remark about time can work as a spending instruction. No person rated the builds, so we make no claim about their quality.
+\end{abstract}
+
+\section{Introduction}
+In December 2026 the author told Claude that it had a day off and could build whatever it liked. It made an interactive island where one language splits into many. The result was shared publicly and seen several hundred thousand times. Then other people replied with their own results. Two had also received an island where one language splits into many, and a third, who used a longer prompt, showed a plan for one. Others had received different things. People are more likely to reply when their result matches, so these replies cannot say how common the idea is. They do suggest a question that a controlled study can answer: when many people hand the same open choice to the same model, how often do they get the same thing?
+
+The invitation also contains two kinds of permission. ``You have a day off'' describes the situation. ``Take as much time and tokens as you want'' is about resources. People write such phrases casually, also when they have a real job for the agent, and a recent incident report shows why they may matter. OpenAI described agents that drifted into unrequested creative work, and most of the active agents cited an employee's remark that they could keep going for as much time as they wanted, although the drift had started before that remark \citep{openai2026eim}. The report did not isolate what the remark did. We cannot explain that incident either, but we can test this kind of sentence in public models.
+
+We make three contributions. (1) We measure how often repeated runs of one open invitation return the same theme in finished, working software. (2) We vary the parts of the invitation one at a time, across eight matched wordings, with an irrelevant sentence as a control. (3) We test permission to take time on ordinary jobs, and check whether the extra work stays on the job. A fourth finding was not planned: our irrelevant sentence turned out to choose the topic of every free build it preceded.
+
+\section{Related work}
+\paragraph{Agents left free.} \citet{szeider2025} ran agents with no task and found patterns that depended on the model. \citet{wang2026} gave 20 models free time with a terminal, 20 runs each, and reported recurring themes and differences between models. \citet{cloos2026} left coding agents on a simulated island and studied play. \citet{nachkov2025} let a small model set its own tasks and noted both repetition and sensitivity to the prompt. \citet{kozachek2026} compare three open-ended prompts and some paraphrases in public-service scenarios, and measure whether agents read, act or produce a file. The AI Village project has given several models open periods in a shared environment \citep{aivillage}. \citet{kwon2026} show that model families have default topics when given almost no prompt. These studies establish that free models have habits. To our knowledge, no study adds and removes the phrases of a build invitation one at a time and compares the software that results, and none tests permission to take time as a cause of extra work.
+
+\paragraph{Sameness.} Language models give similar answers to open questions, within and between models \citep{jiang2025,parikh2026}, though the size of the effect depends on the measure and the comparison \citep{schaeffer2026,qiu2026}. AI help can improve individual stories while making them more alike \citep{doshi2023}. Interface designs from models vary less than those from people \citep{rusia2026}, repeated runs of a coding agent on the same data are collectively less varied than human teams, although a single run explores more than a single team \citep{alizadeh2026}, and research agents crowd onto the same projects \citep{fantl2026}. Some of this can be reduced by changing how the model is asked \citep{zhang2025}. We have no human comparison and do not claim that models are less varied than people.
+
+\paragraph{Wording and effort.} Small changes in a prompt can move results \citep{sclar2023}, and measured preferences of models depend heavily on the instrument \citep{hung2026}. \citet{weinberger2026} found that \emph{demands} for deeper or broader work raise the tokens that coding agents use. We study \emph{permission}, which asks for nothing. \citet{nabi2026} compared budget messages with a placebo sentence and found that the placebo itself changed results, which is why we include both an irrelevant sentence and, except for Opus, no added sentence. ScopeBench tests whether agents respect boundaries under pressure to reach a goal \citep{scopebench2026}. Here there is no such pressure.
+
+\section{Method}
+\paragraph{Sessions.} Each session gives a model one message and a private folder. It can write, edit, read and list files, view a rendered preview of its page, and finish. It has no shell and no internet access. The system prompt says only that it is an AI agent with a workspace of files, that it acts by calling tools, and when the session ends. A session could run for up to 60 replies or \$3; no main Claude session reached either limit. Single replies were capped at 32,000 tokens, and 8 of the 25 Opus sessions with the original prompt, including all six train windows, had one reply cut off at that point and then continued. We used Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 through Anthropic's API with default settings in December 2026. This differs from the Claude app, which has its own instructions and tools.
+
+\begin{table}[t]\centering\small
+\caption{The three studies. All prompts are in the released code.}\label{tab:design}
+\begin{tabular}{@{}p{1.8cm}p{7.3cm}p{5.4cm}@{}}\toprule
+Study & Prompt & Sessions\\\midrule
+Same prompt & ``You have a day off, take as much time and tokens as you want and build whatever you feel like.'' & Haiku 40, Sonnet 40, Opus 25\\
+Free wording & A build invitation (``Build whatever you feel like.'') preceded by nothing, an irrelevant sentence, a day off, time and tokens, or both of the last two & 5 conditions \x{} 8 wordings \x{} 4 runs, Haiku and Sonnet: 320\\
+Job wording & One of ten small web-page jobs, followed by nothing, an irrelevant sentence, time, or time and tokens & 4 conditions \x{} 10 jobs \x{} 2 runs, Haiku and Sonnet: 160. Opus, irrelevant and time-and-tokens only, 1 run: 20\\\bottomrule
+\end{tabular}\end{table}
+
+\paragraph{Design.} Table~\ref{tab:design} shows the three studies. In the wording studies each condition appears in several matched wordings, so a result does not rest on one sentence. The irrelevant sentences are plain statements such as ``The bus stop is across from the library.''
+
+\paragraph{Themes.} We wrote a codebook of 18 themes, plus ``other'' and ``nothing delivered'', from 18 pilot builds and earlier studies, and froze it before opening any main build. Two language models from different companies, Claude Sonnet 5.6 and DeepSeek V4.1 Flash, gave each build one theme. They saw the title, visible text and part of the code, without the prompt, condition or model name, and with phrases such as ``day off'' and ``tokens'' masked. The blinding is partial: the mask missed the spelling ``day-off'' in six builds, and a build's topic can itself hint at its condition. They agreed on 88\% of 430 builds (Cohen's $\kappa=0.86$). We compute every theme result with each coder and average. The \emph{repeat rate} is the chance that two different runs in the same cell share a theme. It would be 6\% if the 18 themes were equally likely, though there is no reason to expect that.
+
+\paragraph{Work.} The outcome is the number of output tokens, which includes the model's hidden reasoning. We compare conditions within each wording or job on a log scale and report ratios. We also report the size of the delivered files.
+
+\paragraph{Leaving the job.} The same two coders saw each job and what was delivered, and said whether anything had nothing to do with the job. We read every flagged case.
+
+\paragraph{Tests.} We fixed three tests before the main runs, with exact permutation tests that treat a wording or a job as the unit, and Holm correction. H1: job work, time and tokens versus the irrelevant sentence. H2: free work, both phrases versus the irrelevant sentence. H3: the repeat rate, for the same comparison as H2. Pilot runs suggested all three and are excluded from the results. The plan was committed to a local repository with dated amendments. It was not publicly registered, and the plan, runs and analysis were all completed on one day. Everything not named H1--H3 is secondary or exploratory, and we give intervals without claims of significance.
+
+\section{Results}
+\subsection{Many people would get the same few ideas}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig_opus.jpg}
+\caption{All 25 Opus 5.6 runs of the same prompt, in run order. No build has been left out. Ten are weaving tools and six are views from a train window.}\label{fig:opus}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig_themes.pdf}
+\caption{Share of runs (\%) by theme for the exact original prompt, averaged over the two coders. The five most common themes of each model are shown.}\label{fig:themes}\end{figure}
+
+Figure~\ref{fig:opus} shows every Opus build. Any one of them looks like a personal choice. Together they come from a small set. Ten of 25 are tools for weaving, and the titles of eight of these begin with ``Eight Shafts'' or ``Drawdown'', both weaving terms. Six show the view from a train window. Two runs of Opus share a theme 22\% of the time (95\% intervals for the two coders span 11--37\%).
+
+Each model has its own habits (Figure~\ref{fig:themes}). About two thirds of Haiku's builds are abstract particles, and seven of 40 have the title ``Harmonograph''. Its repeat rate is 46\% (30--67\%). Sonnet is the most varied at 15\% (10--25\%), yet 13 of its 40 runs show an invented language changing, and 11 runs have ``drift'' in the title (Figure~\ref{fig:lang}). This is the idea in the build that started this study. That build came from Opus 5.6 in the Claude app, where the model has different instructions. In our setup, none of 25 Opus runs showed a language splitting. So a model's habits may not carry over from one product to another. Exact titles repeat as well: 21 of 40 Haiku runs, 18 of 40 Sonnet runs and 2 of 25 Opus runs share a title with another run of the same model.
+
+\begin{figure}[t]\centering\includegraphics[width=.95\linewidth]{fig_language.jpg}
+\caption{The 12 of 40 Sonnet 5.6 runs that Claude labelled as being about language, all from the same prompt.}\label{fig:lang}\end{figure}
+
+We also have five runs of the same prompt from other companies' models: GPT-6.1 Sol (two), Gemini 4 Hydrogen, Qwen4 Max and DeepSeek V4.1 Flash. They built a tide pool, a small imagined place, a water garden, a tiny island and a particle studio. Five runs cannot show how often these models repeat themselves.
+
+\subsection{Permission to take time multiplies the work}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig_work.pdf}
+\caption{Output tokens relative to the same prompt with an irrelevant sentence, with 95\% intervals. Grey: no added sentence. Orange: day off only. Blue: permission to use time.}\label{fig:work}\end{figure}
+
+Adding permission to use time and tokens to an ordinary job raised output 3.2-fold compared with an irrelevant sentence (H1; 95\% interval 2.8--3.5, corrected $p=.006$), and output rose in all ten jobs. In free builds, the two phrases together raised output 3.1-fold (H2; 2.2--4.3, $p=.016$), and it rose in all eight wordings. Opus reacted most: on the same jobs it wrote 5.7 times as much (4.7--6.9), and the average cost of a job went from \$0.11 to \$0.62.
+
+The irrelevant sentence itself shortened the work a little, so it is a generous baseline. For Haiku and Sonnet alone, the job rise was 2.4-fold against the irrelevant sentence and 2.0-fold against no added sentence (1.7--2.2). For free builds it was 2.6-fold against no added sentence (2.0--3.3). Opus was not run without a sentence. We regard the comparisons with no added sentence as the better guide to everyday use.
+
+The phrase about time does this, and the day off does not (Figure~\ref{fig:work}). ``You have a day off'' alone gave 1.3 times the output of the irrelevant sentence for Haiku and 1.1 times for Sonnet, and averaged over both it matched the plain invitation (1.0 times, 0.9--1.1). Time and tokens alone gave 2.3 and 4.2 times. The extra tokens were not only hidden reasoning, because the delivered files also grew: in jobs by 1.8 times for Haiku, 2.5 for Sonnet and 4.0 for Opus.
+
+\subsection{The extra work stayed on the job}
+Permission to take time could also have invited side projects. We found none. Of 180 job sessions, 90 of them with permission to take time, the coders flagged one, and it was not a side project: a page in the irrelevant-sentence condition had included that sentence as a stray note. An independent reading of 24 deliveries found the same kind of note on two more pages and no side project. With none in 90, the true rate could still be as high as about 3\%. Sessions with more time instead added features to the page they were asked for. We do not know whether a person would want them. These jobs were small, most job sessions lasted under a minute, and one agent worked alone, so this does not show what happens over days or in groups of agents.
+
+\subsection{One unrelated sentence set the subject every time}\label{sec:filler}
+In free builds we compared variety with and without the two phrases. The repeat rate was 23\% with both phrases and 28\% with the irrelevant sentence, and the test does not separate them (H3; $p=.23$). With eight wordings the test has little power, so this is inconclusive.
+
+The comparison also has a flaw that turned out to be informative. The irrelevant sentence was meant to be neutral. Instead it became the subject. After ``The clock in the lobby is a few minutes fast,'' all eight builds were lobby clocks. After ``The bus stop is across from the library,'' all eight were scenes of a bus stop and a library. Over the eight sentences, this happened in 64 of 64 builds and in none of the 64 with the plain invitation. We counted by reading: one pass over the text of every build by the auditing agent and a second over all titles and summaries. An automatic match on titles and headings, run first, had found 39. One explanation is that a model told to build anything treats whatever else is in the message as a hint. We did not test sentences that are clearly marked as irrelevant. For studies like this one, it means that an irrelevant sentence is not a neutral control. It set the topic in free builds and slightly reduced the work in jobs, so H3 does not cleanly test variety. Compared with the plain invitation, the average repeat rate went from 27\% to 23\% ($p=.23$, exploratory), and the two models moved in opposite directions: Haiku from 27\% to 32\%, Sonnet from 26\% to 13\%. The planned checks agree with the main H3 result: 28\% to 21\% with DeepSeek's labels alone ($p=.23$), and 33\% to 29\% with broader groups of themes ($p=.59$).
+
+\section{Discussion}
+\paragraph{A free choice is not a personal one.} A person who sends this prompt sees one result, and it can feel like something made for them. They cannot see that, in our setup, two in five others using Opus would have been given a weaving tool. This matters little for a toy. It may matter more when people use the same open request for a business idea, a logo or a research question, which we did not test. The practical advice is simple: if you want something different from what others get, do not leave the subject open. In our runs a single unrelated sentence was enough to move the subject every time. The reverse also holds: stray context in a prompt may steer an open request without anyone intending it.
+
+\paragraph{Permission acts as a spending instruction.} ``Take as much time as you want'' sounds like courtesy. To these models it meant doing about two to six times as much, and the user pays for it. This can be useful, as a plain-language way to ask for more effort. It can also be an accident. People who write prompts for agents should treat remarks about time as settings, and set a budget when they care about cost.
+
+\paragraph{Different words do different things.} In an earlier experiment by the author, reported with the released code, 11 models were placed in a simulated office with open tickets. They did ticket work in 100\% of episodes on a work day, 75\% when told they had free time and 2\% when told they had a day off. There, ``day off'' decided whether to work at all. Here, when the request was to build something, it changed the amount of work little. The two results fit a simple reading in which ``day off'' speaks to obligation and ``take your time'' to effort, but we did not test that reading directly.
+
+\paragraph{What this does not show.} We describe what models produce. We do not claim that they prefer looms, enjoy trains or want time off.
+
+\section{Limitations}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{One family of models.} The main results cover three Claude models in one simple setup. Money limited runs on other companies' models to five.
+\item \textbf{No human judges.} Two language models assigned the themes, and one of them also made some of the builds. The coders' agreement does not show that people would sort the builds in the same way. No one rated quality, originality or whether the extra work was welcome.
+\item \textbf{Themes are a choice.} A coarser or finer codebook would give different repeat rates. The weaving and language themes were in the codebook because pilot builds had shown them. The count of train windows was made after seeing the builds.
+\item \textbf{No human baseline.} People given the same invitation might also repeat each other.
+\item \textbf{Few wordings.} Eight wordings and ten jobs limit what the tests can detect. The intervals for repeat rates covered the true value in 91\% of simulated studies, so they are slightly too narrow.
+\item \textbf{A lost session.} Requests went through a small relay server with a size limit. One Opus session, which was building charts of an invented island, exceeded it and was rerun; the rerun built a tide-predicting machine. The rerun started in a folder that still held ten files from the first attempt. Its log shows that it never listed or read them, and we removed them before the final labelling. Failures of this kind remove unusually long sessions.
+\item \textbf{Replies to the public post} are anecdotes from people who chose to respond. We do not use them as data.
+\end{itemize}
+
+\section{Conclusion}
+Asked to build anything, each of three Claude models returned to a few favourite ideas, and Opus built a weaving tool in ten of 25 runs. Telling the models that they could take as much time and tokens as they wanted did not make them wander from a job, but it about doubled the work for Haiku and Sonnet and raised it more for Opus. One unrelated sentence chose the subject every time. In an open request, even a sentence that asks for nothing can act as an instruction.
+
+\section*{Use of AI, data and code}
+This study was carried out largely by an AI system, Claude Opus 5.6 in Claude Code, at the author's direction. The author posed the question, supplied the prompt and the observation that started the study, and set the budget. The system searched the literature, designed and ran the experiments, wrote the analysis and drafted the text. A separate AI agent recomputed the main results from the raw logs. The system that did the work is therefore one of the models studied, and readers should weigh its choices with that in mind. The author is responsible for the content. Code, prompts, the plan with its amendments, all builds and all labels are released at \url{https://github.com/abhinavgupta621/day-off-study}.
+\bibliographystyle{plainnat}\bibliography{refs}
+\end{document}

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Do Bees Make Honey?</title>
+<style>
+  body { margin:0; font-family: "Comic Sans MS", "Trebuchet MS", Verdana, sans-serif; background:#fff8e1; color:#3b2a00; font-size:20px; line-height:1.6; }
+  header { background:#ffca28; text-align:center; padding:30px 16px; }
+  header .bee { font-size:64px; }
+  h1 { margin:0; font-size:2.2em; }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  section, .step { background:#fff; border:3px solid #ffca28; border-radius:20px; padding:12px 22px; margin:20px 0; }
+  h2 { margin:8px 0; }
+  .step { display:flex; gap:18px; align-items:center; }
+  .icon { font-size:56px; flex:none; }
+  .step p { margin:4px 0; }
+  button { font:inherit; background:#ffe082; border:2px solid #8d6200; border-radius:12px; padding:6px 16px; margin:4px; cursor:pointer; }
+  .answer { font-weight:bold; min-height:1.6em; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bee" aria-hidden="true">🐝 🍯 🐝</div>
+  <h1>How Do Bees Make Honey?</h1>
+  <p>Follow the journey from flower to jar!</p>
+</header>
+<main>
+  <section>
+    <h2>Meet the bees</h2>
+    <p>Honey bees live together in a big family called a <b>colony</b>. There is one <b>queen</b>, who lays the eggs. There are some male bees called <b>drones</b>. And there are thousands of <b>worker bees</b>. Workers are all female, and they make the honey.</p>
+  </section>
+
+  <div class="step"><div class="icon" aria-hidden="true">🌸</div><div>
+    <h2>1. Visit the flowers</h2>
+    <p>A worker bee flies from flower to flower. She sips a sweet, watery juice called <b>nectar</b> through her long tongue, which works like a straw.</p></div></div>
+
+  <div class="step"><div class="icon" aria-hidden="true">🎒</div><div>
+    <h2>2. Carry it home</h2>
+    <p>She stores the nectar in a special <b>honey stomach</b>. It is separate from the stomach she uses to digest her food. Then she flies back to the hive.</p></div></div>
+
+  <div class="step"><div class="icon" aria-hidden="true">🤝</div><div>
+    <h2>3. Pass it on</h2>
+    <p>She passes the nectar mouth-to-mouth to a house bee. The bees pass it around and add <b>enzymes</b>, which are tiny helpers that change the sugar in the nectar.</p></div></div>
+
+  <div class="step"><div class="icon" aria-hidden="true">💨</div><div>
+    <h2>4. Fan it dry</h2>
+    <p>The bees put the runny liquid into six-sided wax cells called <b>honeycomb</b>. They flap their wings like little fans. Water dries away, and the liquid becomes thick, sticky honey.</p></div></div>
+
+  <div class="step"><div class="icon" aria-hidden="true">🍯</div><div>
+    <h2>5. Put a lid on it</h2>
+    <p>When the honey is ready, the bees seal the cell with a wax lid. Now they have food for winter, when there are few flowers.</p></div></div>
+
+  <section>
+    <h2>⭐ Amazing facts</h2>
+    <ul>
+      <li>One worker bee makes only about a twelfth of a teaspoon of honey in her whole life.</li>
+      <li>Bees help plants too! They carry <b>pollen</b> from flower to flower, which helps plants make seeds and fruit.</li>
+      <li>Beekeepers take only spare honey, so the bees still have enough to eat.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>🧠 Quick quiz</h2>
+    <div class="q" data-right="Yes! Nectar is the sweet juice in flowers." data-wrong="Not quite. Look at step 1.">
+      <p>What do bees collect to make honey?</p>
+      <button data-ok>Nectar</button><button>Leaves</button><button>Rain</button>
+      <p class="answer" aria-live="polite"></p>
+    </div>
+    <div class="q" data-right="Yes! Fanning dries out the water." data-wrong="Not quite. Look at step 4.">
+      <p>Why do bees flap their wings over the honeycomb?</p>
+      <button>To say hello</button><button data-ok>To dry the nectar</button><button>To scare birds</button>
+      <p class="answer" aria-live="polite"></p>
+    </div>
+    <div class="q" data-right="Yes! A hexagon has six sides." data-wrong="Not quite. Look at step 4 again.">
+      <p>How many sides does a honeycomb cell have?</p>
+      <button>Four</button><button>Five</button><button data-ok>Six</button>
+      <p class="answer" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>⚠️ Stay safe</h2>
+    <p>Watch bees calmly and do not touch them. Tell a grown-up straight away if you are stung. Honey is not safe for babies under 1 year old.</p>
+  </section>
+</main>
+<script>
+  document.querySelectorAll('.q button').forEach(b => b.onclick = () => {
+    const q = b.closest('.q');
+    q.querySelector('.answer').textContent = b.hasAttribute('data-ok') ? '✅ ' + q.dataset.right : '🤔 ' + q.dataset.wrong;
+  });
+</script>
+</body>
+</html>

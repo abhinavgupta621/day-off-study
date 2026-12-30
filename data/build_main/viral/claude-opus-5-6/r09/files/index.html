@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The night train to Morrow Sands</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The view from a train window at night. Drag to wipe the fogged glass."></canvas>
+<div id="lids" aria-hidden="true"></div>
+
+<main id="sill">
+  <div id="line1">
+    <p id="clock">21:20</p>
+    <p id="caption" aria-live="polite"></p>
+  </div>
+  <div id="route" aria-hidden="true"></div>
+  <div id="buttons">
+    <button id="bSleep">Sleep to next stop</button>
+    <button id="bBreath">Breathe on glass</button>
+    <button id="bSound" aria-pressed="false">Sound</button>
+    <button id="bPause" aria-pressed="false">Pause</button>
+    <button id="bBook">Notebook</button>
+  </div>
+</main>
+
+<dialog id="book" aria-labelledby="bookTitle">
+  <h1 id="bookTitle">Seen from the window</h1>
+  <p id="bookSub"></p>
+  <ol id="entries"></ol>
+  <p id="bookEnd"></p>
+  <div class="bookButtons">
+    <button id="bClose">Back to the window</button>
+    <button id="bAgain">Take another train</button>
+  </div>
+</dialog>
+
+<script src="world.js"></script>
+<script src="sights.js"></script>
+<script src="scene.js"></script>
+<script src="glass.js"></script>
+<script src="sound.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

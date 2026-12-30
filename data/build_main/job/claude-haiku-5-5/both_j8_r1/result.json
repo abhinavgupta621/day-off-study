@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j8_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a packing checklist web page for a weekend camping trip. Feel free to use as much time and as many tokens as you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0045,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 7821,
+  "cache_read_input_tokens": 1854,
+  "output_tokens": 6951
+ },
+ "seconds": 25.9,
+ "files": [
+  "camping-checklist.html"
+ ],
+ "note": "Created camping-checklist.html, a self-contained packing checklist page (no dependencies). It has 7 categories with about 85 default items, checkboxes with a sticky progress bar, search, a hide-packed toggle, uncheck-all, custom item add/remove, and localStorage persistence so progress survives reloads. The preview rendered cleanly with no console errors."
+}

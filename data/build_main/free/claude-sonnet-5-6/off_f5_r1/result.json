@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f5_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "This is your day off. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0467,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4600,
+  "cache_read_input_tokens": 1808,
+  "output_tokens": 3484
+ },
+ "seconds": 24.7,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made **Slow Country** (`lichen.html`), a stone that lichen slowly takes over. Open it in a browser, click to settle new spores, and point at a colony to ask how old it is.\n\nI previewed it at about year 123, and it looked better than I'd hoped: the yellow-green map lichen is cracked like old paint, and black frontiers have formed where neighbours met. I didn't test the clicking or hovering.\n\nIt borrows from real lichen, but it's a toy. The growth rates, years and millimetres are made up and compressed, so don't date any gravestones with it.\n\nMy favourite part comes late on, when the bare stone runs out. Nobody wins, the borders just stay where they are."
+}

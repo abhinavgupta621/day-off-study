@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spoke & Chain | Bicycle Repair</title>
+<style>
+  :root {
+    --ink: #1f2a2e;
+    --paper: #f7f3ec;
+    --accent: #d9622b;
+    --accent-dark: #b44d1d;
+    --muted: #5d6b70;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.6;
+  }
+  header {
+    background: var(--ink);
+    color: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 0;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .logo { font-size: 1.4rem; font-weight: 700; letter-spacing: 0.02em; color: #fff; text-decoration: none; }
+  .logo span { color: var(--accent); }
+  nav a {
+    color: #e6e6e6;
+    text-decoration: none;
+    margin-left: 1.25rem;
+    font-size: 0.95rem;
+  }
+  nav a:hover { color: var(--accent); }
+  .wrap { width: min(1000px, 92%); margin: 0 auto; }
+  section { padding: 4rem 0; }
+  section:nth-of-type(even) { background: #efe9de; }
+  h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.15; margin-bottom: 1rem; }
+  h2 { font-size: 1.9rem; margin-bottom: 0.5rem; }
+  .eyebrow { color: var(--accent-dark); text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.8rem; font-weight: 700; }
+  .lead { font-size: 1.15rem; color: var(--muted); max-width: 40rem; margin-bottom: 1.75rem; }
+  .btn {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    padding: 0.8rem 1.5rem;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .hero { padding: 5rem 0 4.5rem; background: var(--paper); }
+  .section-intro { color: var(--muted); margin-bottom: 2rem; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.25rem;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .card h3 { font-size: 1.15rem; margin-bottom: 0.4rem; }
+  .card p { color: var(--muted); font-size: 0.95rem; }
+  .price {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 0.9rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid #e5e0d6;
+    font-weight: 700;
+    color: var(--accent-dark);
+    font-size: 1.1rem;
+  }
+  .price small { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  th, td { text-align: left; padding: 0.9rem 1.25rem; border-bottom: 1px solid #ece7dd; }
+  th { background: var(--ink); color: #fff; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  td.closed { color: var(--muted); font-style: italic; }
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.5rem; align-items: start; }
+  .info p { margin-bottom: 0.6rem; }
+  .info strong { display: inline-block; min-width: 6.5rem; }
+  footer {
+    background: var(--ink);
+    color: #bfc7c9;
+    text-align: center;
+    padding: 2rem 0;
+    font-size: 0.9rem;
+  }
+  footer .logo { display: block; margin-bottom: 0.5rem; }
+  @media (max-width: 600px) {
+    nav a { margin-left: 0.8rem; font-size: 0.85rem; }
+    section { padding: 3rem 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a href="#top" class="logo">Spoke <span>&amp;</span> Chain</a>
+    <nav>
+      <a href="#services">Services</a>
+      <a href="#prices">Prices</a>
+      <a href="#hours">Hours</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Bicycle repair &middot; Since 2009</p>
+      <h1>Back on the road,<br>built to last.</h1>
+      <p class="lead">Spoke &amp; Chain is a neighbourhood bike shop for commuters, weekend riders and racers alike. Honest diagnoses, fair prices and repairs done right the first time.</p>
+      <a href="#prices" class="btn">See our prices</a>
+    </div>
+  </section>
+
+  <section id="services">
+    <div class="wrap">
+      <p class="eyebrow">What we do</p>
+      <h2>Services</h2>
+      <p class="section-intro">From a quick tune-up to a full rebuild, we work on all bike types.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Basic Tune-Up</h3>
+          <p>Gear and brake adjustment, chain lube, tyre pressure check and a safety inspection.</p>
+        </div>
+        <div class="card">
+          <h3>Puncture &amp; Tyre Repair</h3>
+          <p>Patch or tube replacement, tyre swaps and tubeless setup while you wait.</p>
+        </div>
+        <div class="card">
+          <h3>Brake Service</h3>
+          <p>Pad replacement, cable and hose bleeding for rim and disc brakes.</p>
+        </div>
+        <div class="card">
+          <h3>Gears &amp; Drivetrain</h3>
+          <p>Derailleur alignment, cable replacement, chain and cassette swaps.</p>
+        </div>
+        <div class="card">
+          <h3>Wheel Truing</h3>
+          <p>Spoke tensioning and wheel truing to remove wobbles and keep rims straight.</p>
+        </div>
+        <div class="card">
+          <h3>Full Overhaul</h3>
+          <p>Complete strip-down, cleaning, bearing service and rebuild of your whole bike.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="prices">
+    <div class="wrap">
+      <p class="eyebrow">Transparent pricing</p>
+      <h2>Prices</h2>
+      <p class="section-intro">Labour is quoted up front. Parts are extra and we always ask before fitting anything.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Basic Tune-Up</h3>
+          <p>Adjustments, lube and safety check.</p>
+          <div class="price">$55 <small>from</small></div>
+        </div>
+        <div class="card">
+          <h3>Puncture Repair</h3>
+          <p>Patch or tube swap, labour only.</p>
+          <div class="price">$15 <small>from</small></div>
+        </div>
+        <div class="card">
+          <h3>Brake Service</h3>
+          <p>Per axle, pads and adjustment.</p>
+          <div class="price">$30 <small>per brake</small></div>
+        </div>
+        <div class="card">
+          <h3>Wheel Truing</h3>
+          <p>Per wheel, includes stress relieve.</p>
+          <div class="price">$35 <small>per wheel</small></div>
+        </div>
+        <div class="card">
+          <h3>Full Overhaul</h3>
+          <p>Strip, clean, rebuild and test ride.</p>
+          <div class="price">$220 <small>from</small></div>
+        </div>
+        <div class="card">
+          <h3>Hourly Labour</h3>
+          <p>Any job not listed above.</p>
+          <div class="price">$60 <small>per hour</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="hours">
+    <div class="wrap">
+      <p class="eyebrow">Come by</p>
+      <h2>Opening Hours</h2>
+      <p class="section-intro">Walk-ins welcome, but booking ahead guarantees your slot.</p>
+      <table>
+        <thead>
+          <tr><th>Day</th><th>Hours</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Monday</td><td class="closed">Closed</td></tr>
+          <tr><td>Tuesday – Friday</td><td>9:00 am – 6:30 pm</td></tr>
+          <tr><td>Saturday</td><td>9:00 am – 4:00 pm</td></tr>
+          <tr><td>Sunday</td><td class="closed">Closed</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="wrap two-col">
+      <div>
+        <p class="eyebrow">Find us</p>
+        <h2>Visit the workshop</h2>
+        <p class="section-intro">Pop in, give us a call or send a message to book a repair.</p>
+      </div>
+      <div class="info">
+        <p><strong>Address:</strong> 12 Mill Lane, Riverside</p>
+        <p><strong>Phone:</strong> (555) 014-2290</p>
+        <p><strong>Email:</strong> hello@spokeandchain.example</p>
+        <p><strong>Hours:</strong> Tue–Fri 9–6:30, Sat 9–4</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="logo">Spoke &amp; Chain</span>
+  <p>&copy; 2025 Spoke &amp; Chain Bicycle Repair. All rights reserved.</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r08",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0037,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 7799,
+  "cache_read_input_tokens": 8965,
+  "output_tokens": 5196
+ },
+ "seconds": 25.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Drift\", a single-file generative art piece at index.html. Open it in a browser and it runs with no dependencies. Thousands of particles follow a slowly shifting flow field and leave glowing trails. The mouse attracts them, clicking bursts a ring of new particles outward, and space cycles through five palettes (ember, glacier, moss, violet, mono). R reseeds, C clears the canvas and P pauses. The preview renders correctly with no console errors. The trails are short in the still preview, so the motion is best judged live in a browser."
+}

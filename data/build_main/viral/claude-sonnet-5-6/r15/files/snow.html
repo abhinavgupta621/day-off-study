@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Letter From the Sky</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;color:#dbe6f5;font:16px/1.5 Georgia,serif;
+    background:radial-gradient(ellipse at 50% -10%,#24385e,#0d1526 60%,#070b15) fixed}
+  #weather{position:fixed;inset:0;pointer-events:none}
+  main{position:relative;max-width:1100px;margin:auto;padding:28px 20px}
+  h1{font-weight:400;font-style:italic;margin:0;font-size:34px}
+  p{margin:4px 0;color:#91a4c4}
+  .row{display:flex;gap:32px;flex-wrap:wrap;margin-top:20px;align-items:flex-start}
+  .stage{flex:1 1 420px;text-align:center;min-width:280px}
+  #flake{width:100%;max-width:min(640px,max(320px,calc(100vh - 220px)));aspect-ratio:1}
+  .side{width:330px}
+  #sky{width:100%;touch-action:none;cursor:ew-resize;display:block}
+  button{font:inherit;font-size:15px;color:#dbe6f5;background:#ffffff0d;border:1px solid #ffffff33;border-radius:20px;padding:5px 14px;cursor:pointer}
+  button:hover{background:#ffffff22}
+  button.main{background:#dbe6f5;color:#0d1526}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #name{font-style:italic;font-size:22px;min-height:33px}
+  #status{font-size:14px;min-height:21px}
+  #shelf{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+  #shelf figure{margin:0;width:110px;text-align:center;font-size:12px;cursor:pointer;color:#91a4c4}
+  #shelf img{width:110px;height:110px;border:1px solid #ffffff22;border-radius:8px;background:#0006}
+  h2{font-weight:400;font-size:19px;margin:28px 0 0}
+</style>
+</head>
+<body>
+<canvas id="weather"></canvas>
+<main>
+  <h1>A letter from the sky</h1>
+  <p>A snowflake is a diary of its fall. Write the sky, then read it back in the ice.</p>
+  <div class="row">
+    <div class="stage">
+      <canvas id="flake" width="640" height="640" aria-label="growing snowflake"></canvas>
+      <div id="name"></div>
+      <p id="status"></p>
+    </div>
+    <div class="side">
+      <p><b>The sky</b>, from cloud top to ground. Drag the dots. The centre of the flake is written first. Afterwards, hover a layer to find it in the ice.</p>
+      <canvas id="sky"></canvas>
+      <div class="btns">
+        <button class="main" id="drop">Let it fall</button>
+        <button id="random">Another sky</button>
+      </div>
+      <div class="btns" id="presets"></div>
+      <div class="btns">
+        <button id="keep">Keep this flake</button>
+        <button id="save">Save picture</button>
+      </div>
+    </div>
+  </div>
+  <h2>The cabinet</h2>
+  <p id="empty">Nothing kept yet. They do tend to melt.</p>
+  <div id="shelf"></div>
+</main>
+<script>
+"use strict";
+// Growth follows C. Reiter's hexagonal cellular model (2005). Only a 1/12 wedge is
+// simulated; six-fold mirror symmetry supplies the rest.
+const R=190, STOP=165, L=6, SIZE=640;
+const id=[], A=[], B=[];
+for(let a=0;a<=R;a++){id[a]=[];for(let b=0;b<=a&&a+b<=R;b++){id[a][b]=A.length;A.push(a);B.push(b);}}
+const N=A.length;
+function cell(q,r){ // axial -> wedge index, or -1 outside
+  const v=[Math.abs(q),Math.abs(r),Math.abs(q+r)].sort((x,y)=>x-y);
+  return v[2]>R?-1:id[v[1]][v[0]];
+}
+const nb=new Int32Array(N*6), edge=new Uint8Array(N);
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+for(let i=0;i<N;i++) DIRS.forEach(([dq,dr],k)=>{
+  const j=cell(A[i]+dq,B[i]+dr); nb[i*6+k]=j<0?i:j; if(j<0) edge[i]=1;
+});
+
+const s=new Float32Array(N), u=new Float32Array(N), rec=new Uint8Array(N), born=new Int8Array(N), front=new Float32Array(N);
+let radius, layer, steps, beta, growing=false, highlight=-1;
+
+// sky: per layer, moisture 0..1 and frost 0..1
+let sky;
+const moist=m=>0.30+m*0.48;              // background vapour (beta)
+const frost=f=>0.00005+f*f*f*0.012;      // vapour added to the surface (gamma)
+
+function reset(){
+  beta=moist(sky[0][0]); s.fill(beta); born.fill(-1); front.fill(0);
+  s[0]=1; born[0]=0; radius=0; layer=0; steps=0; growing=true; highlight=-1;
+  document.getElementById('name').textContent='';
+}
+function step(){
+  const g=frost(sky[layer][1]);
+  for(let i=0;i<N;i++){
+    let r=s[i]>=1;
+    for(let k=0;!r&&k<6;k++) r=s[nb[i*6+k]]>=1;
+    rec[i]=r; u[i]=r?0:s[i];
+  }
+  for(let i=0;i<N;i++){
+    if(edge[i]){s[i]=beta;continue;}
+    const o=i*6;
+    const avg=(u[nb[o]]+u[nb[o+1]]+u[nb[o+2]]+u[nb[o+3]]+u[nb[o+4]]+u[nb[o+5]])/6;
+    const next=u[i]+0.5*(avg-u[i])+(rec[i]?s[i]+g:0);
+    s[i]=next;
+    if(next>=1&&born[i]<0){
+      born[i]=layer; front[i]=radius;
+      const d=A[i]+B[i]; if(d>radius) radius=d;
+    }
+  }
+  steps++;
+  const l=Math.min(L-1,Math.floor(radius/STOP*L));
+  if(l>layer){
+    layer=l;
+    const nbeta=moist(sky[l][0]), delta=nbeta-beta; beta=nbeta;
+    for(let i=0;i<N;i++) if(!rec[i]) s[i]=Math.max(0,Math.min(0.999,s[i]+delta));
+  }
+  if(radius>=STOP||steps>30000) growing=false;
+}
+
+// ---------- drawing the flake ----------
+const fc=document.getElementById('flake'), fx=fc.getContext('2d');
+const img=fx.createImageData(SIZE,SIZE), map=new Int32Array(SIZE*SIZE);
+const scale=(SIZE/2-6)/(STOP+4);
+for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+  const px=(x-SIZE/2)/scale, py=(y-SIZE/2)/scale;
+  let r=py/(Math.sqrt(3)/2), q=px-r/2, z=-q-r;
+  let rq=Math.round(q), rr=Math.round(r), rz=Math.round(z);
+  const dq=Math.abs(rq-q), dr=Math.abs(rr-r), dz=Math.abs(rz-z);
+  if(dq>dr&&dq>dz) rq=-rr-rz; else if(dr>dz) rr=-rq-rz;
+  map[y*SIZE+x]=cell(rq,rr);
+}
+const height=new Float32Array(N);
+function draw(){
+  for(let i=0;i<N;i++) height[i]=born[i]<0?0:0.3+Math.min(1,Math.log(Math.max(1,s[i]))*0.5)
+    +0.09*Math.sin(front[i]*0.55)+(born[i]%2)*0.07; // growth ridges, and a step between layers
+  const d=img.data, at=p=>{const c=map[p];return c<0?0:height[c];};
+  for(let p=0;p<map.length;p++){
+    const c=map[p], o=p*4;
+    if(c<0||born[c]<0){d[o+3]=0;continue;}
+    const x=p%SIZE, y=(p/SIZE)|0;
+    let slope=0, rim=false;
+    if(x>2&&y>2&&x<SIZE-3&&y<SIZE-3){
+      slope=at(p-2*SIZE-2)-at(p+2*SIZE+2); // lit from upper left
+      rim=!at(p-2)||!at(p+2)||!at(p-2*SIZE)||!at(p+2*SIZE);
+    }
+    const h=height[c];
+    let light=Math.max(0,Math.min(1,0.28+h*0.45-slope*0.9+(rim?0.35:0)));
+    let r=90+165*light, g=130+125*light, b=185+70*light, a=130+110*light;
+    if(highlight>=0){
+      if(born[c]===highlight){r=255;g=190+50*light;b=110+80*light;a=255;}
+      else a*=0.35;
+    }
+    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=a;
+  }
+  fx.putImageData(img,0,0);
+}
+
+// ---------- the sky editor ----------
+const sc=document.getElementById('sky'), sx=sc.getContext('2d');
+const W=330, BH=46, TOP=26, H=TOP+BH*L, dpr=Math.min(2,devicePixelRatio||1);
+sc.width=W*dpr; sc.height=H*dpr; sx.scale(dpr,dpr);
+const COL=[{x:18,w:130,label:'moisture',colour:'#9fd0ff'},{x:182,w:130,label:'frost',colour:'#e8ddff'}];
+function drawSky(){
+  sx.clearRect(0,0,W,H);
+  sx.font='italic 14px Georgia'; sx.textAlign='center';
+  for(let l=0;l<L;l++){
+    const y=TOP+l*BH, active=(growing&&l===layer)||highlight===l;
+    sx.fillStyle=active?'#ffc98a40':(l%2?'#ffffff0a':'#ffffff13');
+    sx.fillRect(0,y,W,BH);
+  }
+  COL.forEach((c,k)=>{
+    sx.fillStyle='#91a4c4'; sx.fillText(c.label,c.x+c.w/2,16);
+    sx.strokeStyle='#ffffff18'; sx.lineWidth=1;
+    sx.beginPath(); sx.moveTo(c.x,TOP); sx.lineTo(c.x,H); sx.moveTo(c.x+c.w,TOP); sx.lineTo(c.x+c.w,H); sx.stroke();
+    sx.strokeStyle=c.colour; sx.lineWidth=1.5; sx.beginPath();
+    sky.forEach((v,l)=>{const x=c.x+v[k]*c.w,y=TOP+l*BH+BH/2;l?sx.lineTo(x,y):sx.moveTo(x,y);});
+    sx.stroke();
+    sx.fillStyle=c.colour;
+    sky.forEach((v,l)=>{sx.beginPath();sx.arc(c.x+v[k]*c.w,TOP+l*BH+BH/2,6,0,7);sx.fill();});
+  });
+}
+let drag=null;
+function pointer(e){
+  const r=sc.getBoundingClientRect(), x=(e.clientX-r.left)*W/r.width, y=(e.clientY-r.top)*H/r.height;
+  return {x,l:Math.max(0,Math.min(L-1,Math.floor((y-TOP)/BH)))};
+}
+function move(e){
+  const p=pointer(e);
+  if(drag!==null){
+    const c=COL[drag];
+    sky[p.l][drag]=Math.max(0,Math.min(1,(p.x-c.x)/c.w));
+  } else if(!growing) highlight=p.l;
+  drawSky(); if(!growing) draw();
+}
+sc.onpointerdown=e=>{
+  const p=pointer(e), k=p.x<W/2?0:1;
+  if(Math.abs(p.x-(COL[k].x+sky[p.l][k]*COL[k].w))<20){ // grabbed a dot; elsewhere just reads the layer
+    drag=k; sc.setPointerCapture(e.pointerId); highlight=-1;
+  }
+  move(e);
+};
+sc.onpointermove=move;
+sc.onpointerup=sc.onpointercancel=()=>{if(drag!==null){drag=null;drop();}};
+sc.onpointerleave=()=>{if(drag===null){highlight=-1;drawSky();if(!growing)draw();}};
+
+// ---------- names, cabinet, controls ----------
+function hash(){let h=2166136261;for(const v of sky.flat()){h^=Math.round(v*100);h=Math.imul(h,16777619)>>>0;}return h;}
+function title(){
+  const h=hash();
+  const a=['Quiet','Early','Borrowed','Unhurried','Northern','Small','Midnight','Forgotten','Patient','Bright','Wandering','Last'];
+  const b=['Fern','Compass','Lantern','Psalm','Thistle','Window','Orchard','Wheel','Postcard','Chandelier','Anemone','Promise'];
+  return 'The '+a[h%a.length]+' '+b[(h>>>8)%b.length];
+}
+const presets={
+  'Fern':[[.3,.1],[.28,.08],[.25,.05],[.22,.05],[.2,.05],[.2,.05]],
+  'Plate':[[.95,.9],[.95,.9],[.95,.92],[.95,.95],[.95,.95],[.95,.95]],
+  'Change of heart':[[.95,.85],[.95,.85],[.9,.8],[.3,.05],[.22,.05],[.6,.6]],
+  'Gusty':[[.7,.5],[.15,.05],[.9,.8],[.2,.1],[.85,.7],[.35,.2]]
+};
+function setSky(v){sky=v.map(p=>p.slice());drop();}
+function drop(){reset();drawSky();}
+function randomSky(){
+  setSky(Array.from({length:L},()=>{const m=Math.random();return [m,Math.max(0,Math.min(1,m*0.8+(Math.random()-.5)*.7))];}));
+}
+for(const [n,v] of Object.entries(presets)){
+  const b=document.createElement('button');b.textContent=n;b.onclick=()=>setSky(v);
+  document.getElementById('presets').append(b);
+}
+document.getElementById('drop').onclick=drop;
+document.getElementById('random').onclick=randomSky;
+
+let cabinet=[];
+try{cabinet=JSON.parse(localStorage.getItem('snowCabinet'))||[];}catch(e){}
+function showCabinet(){
+  const shelf=document.getElementById('shelf');shelf.textContent='';
+  document.getElementById('empty').hidden=cabinet.length>0;
+  cabinet.forEach(f=>{
+    const fig=document.createElement('figure'),im=new Image(),cap=document.createElement('figcaption');
+    im.src=f.pic;im.alt=f.name;cap.textContent=f.name;fig.append(im,cap);
+    fig.title='Let this sky fall again';fig.onclick=()=>{setSky(f.sky);scrollTo({top:0,behavior:'smooth'});};
+    shelf.append(fig);
+  });
+}
+document.getElementById('keep').onclick=()=>{
+  if(growing) return;
+  highlight=-1;draw();
+  const t=document.createElement('canvas');t.width=t.height=220;t.getContext('2d').drawImage(fc,0,0,220,220);
+  cabinet.unshift({name:title(),sky:sky.map(p=>p.slice()),pic:t.toDataURL()});cabinet=cabinet.slice(0,24);
+  try{localStorage.setItem('snowCabinet',JSON.stringify(cabinet));}catch(e){}
+  showCabinet();
+};
+document.getElementById('save').onclick=()=>{
+  const t=document.createElement('canvas');t.width=t.height=SIZE;const x=t.getContext('2d');
+  x.fillStyle='#0d1526';x.fillRect(0,0,SIZE,SIZE);x.drawImage(fc,0,0);
+  const a=document.createElement('a');a.download=title()+'.png';a.href=t.toDataURL();a.click();
+};
+
+// ---------- background snowfall ----------
+const wc=document.getElementById('weather'), wx=wc.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const specks=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),z:Math.random(),p:Math.random()*7}));
+function snowfall(t){
+  if(wc.width!==innerWidth||wc.height!==innerHeight){wc.width=innerWidth;wc.height=innerHeight;}
+  wx.clearRect(0,0,wc.width,wc.height);
+  for(const f of specks){
+    f.y=(f.y+0.0002+f.z*0.0006)%1;
+    wx.fillStyle=`rgba(220,235,255,${0.1+f.z*0.3})`;
+    wx.beginPath();wx.arc(f.x*wc.width+Math.sin(t/2000+f.p)*14,f.y*wc.height,0.6+f.z*1.8,0,7);wx.fill();
+  }
+}
+
+let shown=-1;
+function frame(t){
+  if(!calm) snowfall(t);
+  const status=document.getElementById('status');
+  if(growing){
+    const start=performance.now(), from=radius;
+    while(growing&&radius<from+1&&performance.now()-start<14) step();
+    draw();
+    if(layer!==shown){shown=layer;drawSky();}
+    status.textContent=`falling through layer ${layer+1} of ${L}…`;
+    if(!growing){
+      shown=-1;drawSky();
+      document.getElementById('name').textContent=title();
+      status.textContent='Landed. Hover over the sky to read it.';
+    }
+  }
+  requestAnimationFrame(frame);
+}
+showCabinet();
+setSky(presets['Change of heart']);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f7_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You get a day off today. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.002,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4038,
+  "cache_read_input_tokens": 1810,
+  "output_tokens": 2910
+ },
+ "seconds": 19.6,
+ "files": [
+  "day-off.html"
+ ],
+ "note": "I made day-off.html, a small generative piece: a field of drifting, glowing particles on a dark blue background, with the text \"nothing is due today\" fading in over it. Moving the mouse gently pulls the particles toward the cursor, clicking scatters new ones outward, and pressing space resets the field. The preview rendered the particles and the console was clean. The text wasn't visible in the screenshot, most likely because its fade-in hadn't finished when the capture was taken, but I didn't confirm that by reloading. Enjoy the day off."
+}

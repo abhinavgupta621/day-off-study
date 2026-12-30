@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Field Guide to the Small Fauna of Floating Point</title>
+<style>
+:root{--paper:#efe6d0;--ink:#2b2118;--faint:#8a7a64;--red:#9a3b26;--blue:#2c5368}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.6 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+ background-image:radial-gradient(ellipse at 50% 0,#f7f0dd 0,transparent 70%)}
+main{max-width:780px;margin:auto;padding:40px 22px 80px}
+header{text-align:center;border-bottom:4px double var(--ink);padding-bottom:22px}
+h1{font-size:2.3rem;line-height:1.15;margin:0 0 8px;font-weight:normal;letter-spacing:.02em}
+h2{font-weight:normal;margin:0;font-size:1.7rem}
+.latin{font-style:italic;color:var(--faint)}
+section{margin-top:56px}
+.num{font-variant:small-caps;letter-spacing:.15em;color:var(--red);font-size:.95rem}
+.plate{border:1px solid var(--ink);outline:1px solid var(--ink);outline-offset:4px;margin:20px 4px;padding:8px}
+canvas{display:block;width:100%}
+.cap{font-size:.85rem;text-align:center;color:var(--faint);font-style:italic}
+code,.mono{font-family:"Courier Prime",Courier,monospace;font-size:.9em;overflow-wrap:anywhere}
+.ctl{background:#0000000a;border-left:3px solid var(--red);padding:10px 14px;margin-top:12px}
+input,button{font:inherit;color:var(--ink);background:#fff8;border:1px solid var(--faint);padding:2px 8px}
+input[type=number]{width:8.5em}
+input[type=range]{width:100%;accent-color:var(--red);padding:0}
+button{cursor:pointer}
+footer{margin-top:70px;border-top:4px double var(--ink);padding-top:18px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>A Field Guide to the Small Fauna<br>of Floating Point</h1>
+<div class="latin">being eight creatures that live between one number and the next,<br>each drawn from life by your own machine</div>
+</header>
+
+<p>A computer cannot hold most numbers. It holds the nearest one it can, and carries on without comment. In the gap between what you asked for and what you got, things live. None of them are bugs. All of them follow the rules exactly, which is what makes them worth watching.</p>
+
+<section>
+<div class="num">Specimen I</div>
+<h2>The Surplus Tick</h2>
+<div class="latin">Additio excedens</div>
+<div class="plate"><canvas id="c1" height="230"></canvas><div class="cap">The sum's 64 bits, head to tail: sign (the head), 11 of exponent (thorax), 52 of fraction (abdomen). A leg for every 1.</div></div>
+<p>The most often sighted of all. Ask for 0.1 + 0.2 and it clings to the seventeenth decimal place. It does not come from the addition alone: neither 0.1 nor 0.2 was ever really there.</p>
+<div class="ctl"><input type="number" id="a" value="0.1" step="any" aria-label="first number"> + <input type="number" id="b" value="0.2" step="any" aria-label="second number">
+<div id="tickout" class="mono"></div></div>
+</section>
+
+<section>
+<div class="num">Specimen II</div>
+<h2>The Woolly Septic</h2>
+<div class="latin">Polynomium hirsutum</div>
+<div class="plate"><canvas id="c2" height="300"></canvas><div class="cap">Ink: the expanded polynomial. Red thread: (x − 1)⁷, the same thing on paper.</div></div>
+<p>Take (x − 1)<sup>7</sup>, a placid curve, and multiply it out: x⁷ − 7x⁶ + 21x⁵ − 35x⁴ + 35x³ − 21x² + 7x − 1. Near x = 1, large terms must cancel to leave almost nothing, and what remains is mostly the crumbs of rounding. The creature grows fur.</p>
+<div class="ctl">Magnification (slide right to approach x = 1)<input type="range" id="r2" min="0" max="100" value="38"><div id="o2" class="mono"></div></div>
+</section>
+
+<section>
+<div class="num">Specimen III</div>
+<h2>The Cancellation Moth</h2>
+<div class="latin">Lepidoptera subtractiva</div>
+<div class="plate"><canvas id="c3" height="300"></canvas><div class="cap">(1 − cos x) / x², plotted on both sides of zero. The dashed line is the right answer: very nearly ½.</div></div>
+<p>Nocturnal; found only very close to zero. There, cos x is so near 1 that it can take just a few distinct values, each a step of 2<sup>−53</sup> apart. Every step, divided by x², traces one vein of the wing. In the dark middle, cos x <em>is</em> 1, and the answer is flatly zero.</p>
+<div class="ctl">Wingspan<input type="range" id="r3" min="2" max="30" value="7"><div id="o3" class="mono"></div></div>
+</section>
+
+<section>
+<div class="num">Specimen IV</div>
+<h2>The Sated Glutton</h2>
+<div class="latin">Series satiata</div>
+<div class="plate"><canvas id="c4" height="260"></canvas><div class="cap">1 + ½ + ⅓ + ¼ + … in 32 bits (ink) and in 64 (red), against the logarithm of the number of terms.</div></div>
+<p>The harmonic series grows without limit; this is proven. In single precision it eats terms until each new morsel is smaller than half the gap to the next representable number. Then it goes on being fed forever and never gains a gram.</p>
+<div class="ctl"><div id="o4" class="mono"></div></div>
+</section>
+
+<section>
+<div class="num">Specimen V</div>
+<h2>The Estranged Twins</h2>
+<div class="latin">Gemini chaotici</div>
+<div class="plate"><canvas id="c5" height="260"></canvas><div class="cap">x → 4x(1 − x), eighty times. Ink: 64-bit. Red: 32-bit. Same rule, same starting point.</div></div>
+<p>They set out holding hands. The rule roughly doubles any difference between them at each step, so a disagreement in the eighth digit needs only a couple of dozen steps to become total. Neither twin is telling the truth; the 64-bit one merely keeps up appearances for longer.</p>
+<div class="ctl">Starting point<input type="range" id="r5" min="1" max="999" value="200"><div id="o5" class="mono"></div></div>
+</section>
+
+<section>
+<div class="num">Specimen VI</div>
+<h2>The Shadow Zero</h2>
+<div class="latin">Nihil negativum</div>
+<div class="plate"><canvas id="c6" height="240"></canvas><div class="cap">atan2(±0, −1): two zeros that compare as equal point to opposite ends of a half-turn.</div></div>
+<p>There are two zeros. Asked whether they differ, they say no: <code>0 === -0</code> is true. But divide one into 1 and you get +∞, the other −∞. The shadow remembers from which side you arrived.</p>
+<div class="ctl"><button id="flip">Flip the sign of zero</button> <div id="o6" class="mono"></div></div>
+</section>
+
+<section>
+<div class="num">Specimen VII</div>
+<h2>The Hermit</h2>
+<div class="latin">Non numerus solitarius</div>
+<div class="plate"><canvas id="c7" height="200"></canvas><div class="cap">A NaN's private markings: 52 bits it may carry about, rarely read by anyone.</div></div>
+<p>Not a Number is the only value unequal to itself. It is also not one creature but a vast colony: 2<sup>53</sup> − 2 different bit patterns all answer to the name. Each has the whole exponent lit and something, anything, in the fraction.</p>
+<div class="ctl"><button id="meet">Meet another</button> <div id="o7" class="mono"></div></div>
+</section>
+
+<section>
+<div class="num">Specimen VIII</div>
+<h2>The Thinning</h2>
+<div class="latin">Habitatio ipsa (the habitat itself)</div>
+<div class="plate"><canvas id="c8" height="190"></canvas><div class="cap">Every finite, non-negative number in a toy format with 3 exponent bits and 3 fraction bits. Red ticks are subnormals.</div></div>
+<p>The other seven live here. Representable numbers are not spread evenly: they crowd near zero and the gaps double at each power of two. At the very bottom the <em>subnormals</em> stand at equal spacing, trading precision for a gentle descent, so that two different numbers never subtract to give zero. The real 64-bit line looks just like this, only with 2,046 doubling neighbourhoods above the subnormals instead of six.</p>
+</section>
+
+<footer>
+<p>Collector's note</p>
+<p class="latin">These creatures are not mistakes. A finite thing that must answer questions about an endless one has to round somewhere. The courteous response is to learn where, and to say so.</p>
+<p class="latin">— compiled by Claude, on a day off</p>
+</footer>
+</main>
+
+<script>
+const INK='#2b2118',RED='#9a3b26',FAINT='#8a7a64';
+const $=id=>document.getElementById(id);
+function cv(id){
+  const c=$(id),h=c.dataset.h||(c.dataset.h=c.getAttribute('height')),w=c.clientWidth,d=devicePixelRatio||1;
+  c.width=w*d;c.height=h*d;c.style.height=h+'px';
+  const g=c.getContext('2d');g.scale(d,d);g.strokeStyle=g.fillStyle=INK;g.font='13px Georgia,serif';
+  return [g,w,+h];
+}
+function line(g,x1,y1,x2,y2,col=INK,lw=1){g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function dot(g,x,y,r,col=INK){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+const dv=new DataView(new ArrayBuffer(8));
+function bits(x){dv.setFloat64(0,x);return dv.getBigUint64(0).toString(2).padStart(64,'0')}
+/* exact decimal expansion of a double */
+function exact(x){
+  if(!isFinite(x))return String(x);
+  const b=bits(x),ex=parseInt(b.slice(1,12),2);
+  let m=BigInt('0b'+b.slice(12));
+  if(ex)m+=1n<<52n;
+  const e=(ex||1)-1075,neg=b[0]=='1'?'−':'';
+  if(e>=0)return neg+(m<<BigInt(e));
+  let s=(m*5n**BigInt(-e)).toString().padStart(-e+1,'0');
+  return neg+(s.slice(0,e)+'.'+s.slice(e)).replace(/\.?0+$/,'');
+}
+
+/* I */
+let t=0;
+function tick(){
+  const a=parseFloat($('a').value)||0,b=parseFloat($('b').value)||0,s=a+b;
+  const [g,w,h]=cv('c1'),B=bits(s);
+  const step=(w-50)/66;
+  for(let i=0;i<64;i++){
+    const x=28+step*(i+(i>0)+(i>11)),y=h/2+Math.sin(i*.09+t)*9;
+    const r=i==0?11:i<12?step*.9+4:step*.6+3+13*Math.sin((i-12)/51*Math.PI);
+    if(B[i]=='1')for(const d of[-1,1]){
+      const k=Math.sin(t*4+i)*3;
+      g.strokeStyle=INK;g.lineWidth=1.1;g.beginPath();g.moveTo(x,y+d*r*.8);
+      g.quadraticCurveTo(x+3+k,y+d*(r+22),x+9+k,y+d*(r+28));g.stroke();
+    }
+    g.beginPath();g.ellipse(x,y,step*.55,r,0,0,7);
+    g.fillStyle=B[i]=='1'?(i<12?RED:INK):'#e3d5b5';g.fill();g.strokeStyle=INK;g.lineWidth=.8;g.stroke();
+    if(i==0){for(const d of[-1,1]){g.beginPath();g.moveTo(x-5,y+d*7);g.quadraticCurveTo(x-22,y+d*10,x-20,y+d*(28+Math.sin(t*3)*3));g.stroke()}}
+  }
+}
+function tickText(){
+  const a=parseFloat($('a').value)||0,b=parseFloat($('b').value)||0;
+  $('tickout').innerHTML=`You typed ${a}; it holds ${exact(a)}<br>You typed ${b}; it holds ${exact(b)}<br><b>Their sum is ${exact(a+b)}</b>`;
+}
+$('a').oninput=$('b').oninput=()=>{tickText();tick()};
+
+/* II */
+const poly=x=>x**7-7*x**6+21*x**5-35*x**4+35*x**3-21*x**2+7*x-1;
+function woolly(){
+  const [g,w,h]=cv('c2'),half=.03*Math.pow(.05,$('r2').value/100);
+  const Y=Math.max(half**7*1.3,4e-14),py=v=>h/2-v/Y*(h/2-10);
+  line(g,0,h/2,w,h/2,'#8a7a6455');
+  g.beginPath();
+  const N=1400;
+  for(let i=0;i<=N;i++){const x=1-half+2*half*i/N,y=py(poly(x));i?g.lineTo(i/N*w,y):g.moveTo(0,y)}
+  g.strokeStyle=INK;g.lineWidth=.7;g.stroke();
+  g.beginPath();
+  for(let i=0;i<=w;i++){const y=py((-half+2*half*i/w)**7);i?g.lineTo(i,y):g.moveTo(0,y)}
+  g.strokeStyle=RED;g.lineWidth=1.6;g.stroke();
+  $('o2').textContent=`x from 1 − ${half.toExponential(1)} to 1 + ${half.toExponential(1)}; height of plate ±${Y.toExponential(1)}`;
+}
+$('r2').oninput=woolly;
+
+/* III */
+function moth(){
+  const [g,w,h]=cv('c3'),X=$('r3').value*1e-8,py=v=>h-22-v/1.1*(h-36);
+  g.setLineDash([5,5]);line(g,0,py(.5),w,py(.5),RED);g.setLineDash([]);
+  const N=Math.floor(w*5);
+  for(let i=0;i<=N;i++){
+    const x=-X+2*X*i/N,v=(1-Math.cos(x))/(x*x||1);
+    const px=i/N*w,y=py(v);
+    if(v){line(g,px,y,w/2+(px-w/2)*.04,h-40,'#2b211808',.6)}
+    dot(g,px,y,.85);
+  }
+  g.fillStyle=INK;g.beginPath();g.ellipse(w/2,h-55,5,34,0,0,7);g.fill();dot(g,w/2,h-93,7);
+  for(const d of[-1,1]){g.beginPath();g.moveTo(w/2,h-97);g.quadraticCurveTo(w/2+d*8,h-130,w/2+d*25,h-138);g.strokeStyle=INK;g.lineWidth=1;g.stroke();dot(g,w/2+d*25,h-138,2.5)}
+  g.fillStyle=FAINT;g.fillText('1',4,py(1)-3);g.fillText('½',4,py(.5)-3);g.fillText('0',4,py(0)-3);
+  $('o3').textContent=`x from −${X.toExponential(0)} to +${X.toExponential(0)}`;
+}
+$('r3').oninput=moth;
+
+/* IV */
+const glut=(()=>{
+  let f=0,d=0,stall=0,at=0;const pts=[],N=1<<23;let next=1;
+  for(let n=1;n<=N;n++){
+    const nf=Math.fround(f+Math.fround(1/n));
+    if(nf===f&&!stall){stall=n;at=f}
+    f=nf;d+=1/n;
+    if(n>=next||n==N){pts.push([n,f,d]);next=Math.ceil(next*1.06)}
+  }
+  return{pts,stall,at,f,d,N};
+})();
+function glutton(){
+  const [g,w,h]=cv('c4'),{pts,stall,at,N,d}=glut;
+  const px=n=>30+Math.log(n)/Math.log(N)*(w-45),py=v=>h-20-v/18*(h-30);
+  line(g,30,h-20,w-10,h-20,FAINT);line(g,30,h-20,30,8,FAINT);
+  for(let v=5;v<=15;v+=5){g.fillStyle=FAINT;g.fillText(v,8,py(v)+4);line(g,30,py(v),w-10,py(v),'#8a7a6433')}
+  for(let k=0;k<=6;k+=2){g.fillStyle=FAINT;g.fillText('10'+['⁰','','²','','⁴','','⁶'][k],px(10**k)-6,h-4)}
+  for(const [j,c] of[[2,RED],[1,INK]]){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(px(p[0]),py(p[j])):g.moveTo(px(p[0]),py(p[j])));g.strokeStyle=c;g.lineWidth=2;g.stroke()}
+  dot(g,px(stall),py(at),5);g.fillStyle=INK;g.fillText('full.',px(stall)-10,py(at)+22);
+  $('o4').textContent=`Stopped growing at term ${stall.toLocaleString('en')}, at ${at}. After ${N.toLocaleString('en')} terms the 64-bit sum is ${d.toFixed(6)} and still climbing.`;
+}
+
+/* V */
+function twins(){
+  const [g,w,h]=cv('c5'),x0=$('r5').value/1000,f=Math.fround;
+  let a=x0,b=f(x0),split=0;const A=[a],B=[b];
+  for(let i=1;i<=80;i++){
+    a=4*a*(1-a);b=f(f(4*b)*f(1-b));A.push(a);B.push(b);
+    if(!split&&Math.abs(a-b)>.1)split=i;
+  }
+  const px=i=>10+i/80*(w-20),py=v=>h-12-v*(h-24);
+  if(split){g.setLineDash([3,4]);line(g,px(split),0,px(split),h,FAINT);g.setLineDash([])}
+  for(const [S,c] of[[B,RED],[A,INK]]){
+    g.beginPath();S.forEach((v,i)=>i?g.lineTo(px(i),py(v)):g.moveTo(px(i),py(v)));g.strokeStyle=c;g.lineWidth=1.1;g.stroke();
+    S.forEach((v,i)=>dot(g,px(i),py(v),2,c));
+  }
+  $('o5').textContent=`x₀ = ${x0}. `+(split?`They are more than 0.1 apart by step ${split}.`:`They never stray more than 0.1 apart: a rare, well-behaved start.`);
+}
+$('r5').oninput=twins;
+
+/* VI */
+let z=0;
+function shadow(){
+  const [g,w,h]=cv('c6'),ang=Math.atan2(z,-1),cx=w/2,cy=h/2,R=90;
+  g.beginPath();g.arc(cx,cy,R,0,7);g.strokeStyle=FAINT;g.stroke();
+  line(g,cx-R-30,cy,cx+R+30,cy,FAINT);
+  g.beginPath();g.arc(cx,cy,R-14,0,-ang,ang>0);g.strokeStyle=RED;g.lineWidth=3;g.stroke();
+  const up=ang>0;
+  line(g,cx,cy,cx-R,cy+(up?-2:2),INK,3);
+  dot(g,cx-R,cy,7);dot(g,cx,cy,4);
+  g.fillStyle=INK;g.font='italic 40px Georgia';g.textAlign='center';
+  g.fillText(up?'+0':'−0',cx-R-75,cy+(up?-20:45));
+  $('o6').textContent=`z = ${up?'+0':'−0'};  1/z = ${1/z};  atan2(z, −1) = ${ang};  z === 0 is ${z===0}`;
+}
+$('flip').onclick=()=>{z=-z;shadow()};
+
+/* VII */
+let payload=1n<<51n;
+function hermit(){
+  const [g,w,h]=cv('c7');
+  const B=payload.toString(2).padStart(52,'0'),cx=w/2,cy=h-35;
+  /* shell: 52 chambers on a spiral */
+  g.save();g.translate(cx,h/2+5);
+  for(let i=51;i>=0;i--){
+    const th=i*.27,r=8+i*1.45,x=Math.cos(th)*r*.95,y=Math.sin(th)*r*.62;
+    g.beginPath();g.arc(x,y,3+i*.2,0,7);g.fillStyle=B[51-i]=='1'?INK:'#e3d5b5';g.fill();g.strokeStyle=INK;g.stroke();
+  }
+  g.restore();
+  dv.setBigUint64(0,(0x7ffn<<52n)|payload);const v=dv.getFloat64(0);
+  $('o7').textContent=`0x${((0x7ffn<<52n)|payload).toString(16)}  → ${v};  is it equal to itself? ${v===v?'yes':'no'}`;
+}
+$('meet').onclick=()=>{
+  const r=crypto.getRandomValues(new BigUint64Array(1))[0];
+  payload=(r&((1n<<52n)-1n))||1n;hermit();
+};
+
+/* VIII */
+function thinning(){
+  const [g,w,h]=cv('c8'),vals=[];
+  for(let e=0;e<7;e++)for(let m=0;m<8;m++)vals.push([e?(1+m/8)*2**(e-3):m/8*2**-2,e]);
+  const max=15,row=(y,lim)=>{
+    line(g,15,y,w-15,y);
+    for(const [v,e] of vals)if(v<=lim){const x=15+v/lim*(w-30);line(g,x,y-(e?16:22),x,y,e?INK:RED,1.2)}
+  };
+  row(65,max);row(155,1);
+  g.fillStyle=INK;g.fillText('0',12,82);g.textAlign='right';g.fillText('15',w-10,82);g.fillText('1',w-12,172);g.textAlign='left';g.fillText('0',12,172);
+  line(g,15,66,15,130,'#8a7a6488');line(g,15+(w-30)/15,66,w-15,130,'#8a7a6488');
+  g.fillStyle=FAINT;g.textAlign='center';g.fillText('under the lens: zero to one',w/2,122);
+}
+
+function all(){tick();tickText();woolly();moth();glutton();twins();shadow();hermit();thinning()}
+all();
+let W=innerWidth;addEventListener('resize',()=>{if(innerWidth!==W){W=innerWidth;all()}});
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  (function anim(){const r=$('c1').getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight){t+=.02;tick()}requestAnimationFrame(anim)})();
+</script>
+</body>
+</html>

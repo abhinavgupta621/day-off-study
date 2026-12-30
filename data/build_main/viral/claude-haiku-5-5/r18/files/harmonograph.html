@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmonograph</title>
+<style>
+  :root { --ui: rgba(20, 22, 30, 0.86); --text: #d9dce6; --accent: #7aa2ff; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #07080c; color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #panel {
+    position: fixed; top: 16px; left: 16px; width: 260px;
+    background: var(--ui); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 14px;
+    padding: 16px 16px 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    transition: opacity .25s ease;
+  }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+  h1 { font-size: 15px; margin: 0 0 12px; font-weight: 600; letter-spacing: .3px; }
+  .row { margin-bottom: 10px; }
+  .row label {
+    display: flex; justify-content: space-between; font-size: 12px;
+    color: #9aa1b5; margin-bottom: 4px;
+  }
+  .row label span { color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button {
+    flex: 1 1 auto; background: #1c2030; color: var(--text);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+    padding: 7px 10px; font-size: 12px; cursor: pointer;
+  }
+  button:hover { background: #262c42; }
+  button.primary { background: var(--accent); color: #0b1020; border-color: transparent; font-weight: 600; }
+  button.primary:hover { background: #95b5ff; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .presets button { padding: 6px 4px; font-size: 11px; }
+  .hint { font-size: 11px; color: #6b7187; margin-top: 10px; line-height: 1.4; }
+  #toggle {
+    position: fixed; bottom: 14px; right: 14px; background: var(--ui);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; color: #9aa1b5; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Harmonograph</h1>
+  <div class="presets">
+    <button data-preset="classic">Classic</button>
+    <button data-preset="rosette">Rosette</button>
+    <button data-preset="bloom">Bloom</button>
+    <button data-preset="spiral">Spiral</button>
+    <button data-preset="knot">Knot</button>
+    <button data-preset="random">Random</button>
+  </div>
+
+  <div class="row"><label>Frequency A <span id="v-fa"></span></label>
+    <input type="range" id="fa" min="0.5" max="12" step="0.01"></div>
+  <div class="row"><label>Frequency B <span id="v-fb"></span></label>
+    <input type="range" id="fb" min="0.5" max="12" step="0.01"></div>
+  <div class="row"><label>Decay <span id="v-d"></span></label>
+    <input type="range" id="d" min="0" max="0.02" step="0.0001"></div>
+  <div class="row"><label>Phase offset <span id="v-p"></span></label>
+    <input type="range" id="p" min="0" max="6.2832" step="0.01"></div>
+  <div class="row"><label>Speed <span id="v-s"></span></label>
+    <input type="range" id="s" min="0" max="4" step="0.01"></div>
+  <div class="row"><label>Line width <span id="v-w"></span></label>
+    <input type="range" id="w" min="0.2" max="3" step="0.05"></div>
+  <div class="row"><label>Hue shift <span id="v-h"></span></label>
+    <input type="range" id="h" min="0" max="360" step="1"></div>
+
+  <div class="buttons">
+    <button class="primary" id="restart">Restart</button>
+    <button id="pause">Pause</button>
+    <button id="save">Save PNG</button>
+  </div>
+  <div class="hint">Press <b>H</b> to hide panel, <b>Space</b> to pause, <b>R</b> to randomize. Sliders restart the drawing with the new values.</div>
+</div>
+<button id="toggle">Show panel</button>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const panel = document.getElementById('panel');
+  const toggleBtn = document.getElementById('toggle');
+
+  // Two pendulums in x and two in y, each damped:
+  // x(t) = A1 sin(f1 t + p1) e^{-d1 t} + A2 sin(f2 t + p2) e^{-d2 t}
+  // y(t) = B1 sin(f3 t + p3) e^{-d3 t} + B2 sin(f4 t + p4) e^{-d4 t}
+  const PRESETS = {
+    classic: { fa: 3.01, fb: 3.00, d: 0.0045, p: 0.0, s: 1.0, w: 1.0, h: 200 },
+    rosette: { fa: 2.00, fb: 3.00, d: 0.0030, p: 1.57, s: 1.2, w: 0.9, h: 30 },
+    bloom:   { fa: 5.00, fb: 4.01, d: 0.0015, p: 0.8, s: 1.4, w: 0.8, h: 300 },
+    spiral:  { fa: 2.02, fb: 2.00, d: 0.0008, p: 0.3, s: 1.6, w: 1.1, h: 120 },
+    knot:    { fa: 7.00, fb: 5.00, d: 0.0040, p: 2.2, s: 1.1, w: 0.8, h: 340 },
+  };
+
+  const controls = {
+    fa: document.getElementById('fa'), fb: document.getElementById('fb'),
+    d: document.getElementById('d'), p: document.getElementById('p'),
+    s: document.getElementById('s'), w: document.getElementById('w'),
+    h: document.getElementById('h'),
+  };
+  const fmt = {
+    fa: v => v.toFixed(2), fb: v => v.toFixed(2), d: v => v.toFixed(4),
+    p: v => v.toFixed(2), s: v => v.toFixed(2), w: v => v.toFixed(2), h: v => Math.round(v) + '°',
+  };
+
+  let params = {};
+  let t = 0, paused = false, running = true;
+  let ax1, ax2, ay1, ay2, px1, px2, py1, py2; // phases
+  let lastX, lastY;
+  let scale = 1;
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(innerWidth * dpr);
+    canvas.height = Math.floor(innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scale = Math.min(innerWidth, innerHeight) * 0.42;
+    clearCanvas();
+  }
+
+  function clearCanvas() {
+    ctx.fillStyle = '#07080c';
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+    t = 0;
+    lastX = null;
+  }
+
+  function syncControls() {
+    for (const k in controls) {
+      controls[k].value = params[k];
+      document.getElementById('v-' + k).textContent = fmt[k](params[k]);
+    }
+  }
+
+  function readControls() {
+    for (const k in controls) {
+      params[k] = parseFloat(controls[k].value);
+      document.getElementById('v-' + k).textContent = fmt[k](params[k]);
+    }
+  }
+
+  function applyPreset(name) {
+    const src = name === 'random' ? randomPreset() : PRESETS[name];
+    params = { ...src };
+    syncControls();
+    restart();
+  }
+
+  function randomPreset() {
+    const r = (a, b) => a + Math.random() * (b - a);
+    return {
+      fa: r(1, 9), fb: r(1, 9), d: r(0.001, 0.007),
+      p: r(0, 6.28), s: r(0.8, 1.8), w: r(0.6, 1.4), h: r(0, 360),
+    };
+  }
+
+  function restart() {
+    // Random-ish but reproducible-per-restart initial phases
+    ax1 = Math.random() * 6.28; ax2 = Math.random() * 6.28;
+    ay1 = Math.random() * 6.28; ay2 = Math.random() * 6.28;
+    clearCanvas();
+  }
+
+  function pos(time) {
+    const { fa, fb, d, p, s } = params;
+    const T = time * s;
+    const x = Math.sin(fa * T + ax1) * Math.exp(-d * T)
+            + Math.sin((fb * 1.01) * T + ax2 + p) * Math.exp(-d * 0.8 * T);
+    const y = Math.sin(fb * T + ay1) * Math.exp(-d * T)
+            + Math.sin((fa * 0.99) * T + ay2 - p) * Math.exp(-d * 1.1 * T);
+    return [x, y];
+  }
+
+  // Lower-level step: draws a chunk of the curve each frame
+  function step(steps) {
+    const stepSize = 0.02;
+    const cx = innerWidth / 2;
+    const cy = innerHeight / 2;
+    ctx.lineWidth = params.w;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < steps; i++) {
+      const [x, y] = pos(t);
+      const sx = cx + x * scale;
+      const sy = cy + y * scale;
+      const hue = (params.h + t * 6) % 360;
+      if (lastX !== null) {
+        ctx.strokeStyle = `hsla(${hue}, 85%, 65%, 0.55)`;
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+      }
+      lastX = sx; lastY = sy;
+      t += stepSize;
+    }
+  }
+
+  // Once the pendulum's energy is essentially gone, stop drawing.
+  function isSettled() {
+    const env = Math.exp(-params.d * t * params.s);
+    return env < 0.01;
+  }
+
+  let lastFrame = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (paused) { lastFrame = now; return; }
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (!isSettled()) step(Math.max(20, Math.round(dt * 2400)));
+  }
+
+  // Drawing the curve incrementally is cheap; re-rendering full path on resize etc. is handled by clearCanvas.
+
+  // ---- Interactions ----
+  for (const k in controls) {
+    controls[k].addEventListener('input', () => {
+      readControls();
+      // Changing the look restarts the curve so it's visible immediately
+      restart();
+    });
+  }
+
+  document.querySelectorAll('[data-preset]').forEach(b =>
+    b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+
+  document.getElementById('restart').addEventListener('click', restart);
+
+  const pauseBtn = document.getElementById('pause');
+  function togglePause() {
+    paused = !paused;
+    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+  }
+  pauseBtn.addEventListener('click', togglePause);
+
+  document.getElementById('save').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.download = 'harmonograph.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  function togglePanel() {
+    const hidden = panel.classList.toggle('hidden');
+    toggleBtn.textContent = hidden ? 'Show panel' : 'Hide panel';
+  }
+  toggleBtn.addEventListener('click', togglePanel);
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'h' || e.key === 'H') togglePanel();
+    else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+    else if (e.key === 'r' || e.key === 'R') applyPreset('random');
+  });
+
+  window.addEventListener('resize', resize);
+
+  // ---- Init ----
+  params = { ...PRESETS.classic };
+  syncControls();
+  resize();
+  restart();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

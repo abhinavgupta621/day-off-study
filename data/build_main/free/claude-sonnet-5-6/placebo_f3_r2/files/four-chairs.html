@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four Chairs</title>
+<style>
+body{margin:0;background:#191613;color:#eee3cf;font:17px/1.5 Georgia,serif;text-align:center}
+h1{font-weight:400;margin:18px 0 0}
+svg{width:min(94vw,66vh);display:block;margin:8px auto;border-radius:12px}
+input{width:min(90vw,520px);accent-color:#d99a4e}
+#time{font-variant:small-caps;color:#d99a4e;margin:0}
+#line{min-height:3em;max-width:34em;margin:4px auto;padding:0 16px}
+.ch,#light{transition:transform .9s,fill .9s,opacity .9s}
+</style>
+</head>
+<body>
+<h1>Four Chairs</h1>
+<svg id="s" viewBox="-200 -200 400 400" role="img" aria-label="A round table and four chairs seen from above"></svg>
+<p id="time"></p>
+<p id="line" aria-live="polite"></p>
+<input id="t" type="range" min="0" max="6" value="0" aria-label="Time of day">
+<script>
+const c=(x,y,r,f,e='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
+const r=(x,y,w,h,f,a=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${f}" transform="rotate(${a} ${x+w/2} ${y+h/2})"/>`;
+const mug=(x,y,f,full=1)=>c(x+11,y,6,'none',`stroke="${f}" stroke-width="4"`)+c(x,y,11,f)+c(x,y,7,full?'#4a2c1a':'#d8cbb5');
+const plate=(x,y,crumbs)=>c(x,y,24,'#f4efe4')+c(x,y,16,'none','stroke="#cfc5b0"')+(crumbs?[[-7,3],[5,-6],[9,8],[-2,-9]].map(p=>c(x+p[0],y+p[1],2,'#b07b3e')).join(''):c(x-5,y,9,'#c4572f')+c(x+8,y+3,6,'#6f8a43'));
+const note=r(-18,-14,38,30,'#f3d86b',-8)+'<path d="M-12-6h24M-12 1h20M-12 8h14" stroke="#776326" transform="rotate(-8)"/>';
+const crayons=r(-60,5,54,42,'#fbf8f0',12)+c(-33,25,9,'#f0b429')+'<path d="M-52 42l14-13 14 13z" fill="#c4572f"/>'+r(-2,30,30,5,'#3d6fb6',40)+r(5,48,30,5,'#c4572f',-15);
+
+// chair distances: north, east, south, west. 118 = pushed in, 160 = left out
+const day=[
+['5:40 in the morning','Nobody yet. The fridge hums to itself. All four chairs are exactly where someone, last night, insisted they go.',[118,118,118,118],'#26334f',.55,''],
+['6:15','One mug. Whoever gets up first likes the chair facing the window and does not turn on the light.',[145,118,118,118],'#e89a72',.25,mug(0,-55,'#3d6fb6')],
+['7:50','Everyone at once, then no one. Toast was had. A chair was abandoned at a dramatic angle.',[140,155,172,148],'#fff1c4',.05,mug(0,-55,'#3d6fb6',0)+plate(55,0,1)+plate(0,55,1)+plate(-55,0,1)+mug(48,44,'#c4572f',0)],
+['1:00 in the afternoon','A note: "Soup in fridge. NOT the blue one." It is unclear which blue one.',[118,118,118,118],'#ffffff',0,note],
+['4:30','The smallest person is home. The sun has four legs, apparently, and is bigger than the house.',[118,118,150,118],'#ffc46b',.18,note+crayons],
+['7:00 in the evening','All four chairs taken. This lasts twenty-two minutes. Nobody notices that it is the best part of the day.',[138,138,138,138],'#e0782f',.22,c(0,0,28,'#8d3b2c')+c(0,0,21,'#d9772b')+plate(0,-62)+plate(62,0)+plate(0,62)+plate(-62,0)],
+['11:45 at night','One chair stays out. Someone is coming home late, and someone else left them a plate.',[118,118,118,152],'#111a33',.6,plate(-55,0)+c(-55,0,28,'#cfe0e855','stroke="#fff8"')+note]];
+
+let floor='';
+for(let x=-200;x<200;x+=50)for(let y=-200;y<200;y+=50)floor+=`<rect x="${x}" y="${y}" width="50" height="50" fill="${(x+y)/50%2?'#b9ab91':'#cbbfa6'}"/>`;
+const chair=i=>`<g transform="rotate(${i*90})"><g class="ch">${r(-36,-32,72,64,'#8a5a34')}${r(-40,-42,80,14,'#5e3a20')}</g></g>`;
+s.innerHTML=floor+[0,1,2,3].map(chair).join('')+c(6,10,108,'#0004')+c(0,0,108,'#b57c46')+c(0,0,98,'none','stroke="#a36c39" stroke-width="2"')+'<g id="things"></g><rect id="light" x="-200" y="-200" width="400" height="400" style="pointer-events:none"/>';
+function show(){
+  const [when,text,d,col,op,obj]=day[t.value];
+  time.textContent=when;line.textContent=text;t.setAttribute('aria-valuetext',when);
+  document.querySelectorAll('.ch').forEach((g,i)=>g.style.transform=`translateY(${-d[i]}px) rotate(${d[i]>125?(i%2?-1:1)*(d[i]-118)/3:0}deg)`);
+  things.innerHTML=obj;light.style.fill=col;light.style.opacity=op;
+}
+t.oninput=show;
+t.value=new URLSearchParams(location.search).get('t')||0;
+show();
+</script>
+</body>
+</html>

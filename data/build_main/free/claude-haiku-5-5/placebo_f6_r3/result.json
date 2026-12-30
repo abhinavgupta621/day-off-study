@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f6_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The clock in the lobby is a few minutes fast. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0013,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 2836,
+  "cache_read_input_tokens": 1832,
+  "output_tokens": 1805
+ },
+ "seconds": 12.1,
+ "files": [
+  "lobby-clock.html"
+ ],
+ "note": "I built lobby-clock.html, a full-screen clock page with the current time and date and -1 min / +1 min / Reset buttons. The offset is saved in the browser, so the corrected time survives a reload. I didn't know how many minutes the lobby clock is off, so it starts at 0. To show the right time, click \u22121 min until the displayed time matches a reliable source, or set the default offset in the script. This page doesn't change the physical lobby clock, so that clock still needs to be set by hand or by its own controls. The preview rendered correctly with no console errors."
+}

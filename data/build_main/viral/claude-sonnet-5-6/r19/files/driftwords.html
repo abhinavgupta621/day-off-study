@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driftwords: an archipelago of languages</title>
+<style>
+:root{--paper:#f3ead6;--ink:#23303a;--soft:#6d7478;--line:#c9bb9a;--sea:#d5e2da;--accent:#a8432a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:14px 22px 8px}
+h1{margin:0;font-size:28px;letter-spacing:.04em;font-weight:500}
+header p{margin:0;color:var(--soft);font-style:italic;flex:1;min-width:240px}
+button,select,input{font:inherit;color:var(--ink);background:#fbf6e9;border:1px solid var(--line);border-radius:4px;padding:4px 11px}
+button{cursor:pointer}button:hover{border-color:var(--accent);color:var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;padding:0 22px 22px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:6px;background:#f8f1df;padding:12px 14px}
+#map{display:block;width:100%;height:auto;background:var(--sea);border:1px solid var(--line);border-radius:6px}
+.bar{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
+#year{flex:1;min-width:150px;accent-color:var(--accent)}
+#yearLabel{min-width:78px;font-variant-numeric:tabular-nums}
+.isle{cursor:pointer}
+.word{font-size:19px;font-style:italic;paint-order:stroke;stroke:#f3ead6;stroke-width:4px;stroke-linejoin:round}
+.iname{font-size:12px;letter-spacing:.1em;text-transform:uppercase;fill:var(--soft);paint-order:stroke;stroke:#d5e2da;stroke-width:3px}
+h2{margin:0;font-size:22px;font-weight:500}h3{margin:14px 0 4px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table{width:100%;border-collapse:collapse}td{padding:2px 4px;border-bottom:1px dotted var(--line)}
+tr.w{cursor:pointer}tr.w:hover{background:#efe3c6}tr.sel{background:#ead9b0}
+.lex{columns:2;column-gap:18px}.lex table{break-inside:avoid}
+.f{font-style:italic;font-size:17px;text-align:right}
+.step{display:grid;grid-template-columns:52px 110px 1fr;gap:8px;padding:2px 0;border-bottom:1px dotted var(--line)}
+.step i{font-size:17px}.step small{color:var(--soft)}
+.muted{color:var(--soft);font-size:13px}
+.proverb{font-size:19px;font-style:italic;margin:2px 0}
+#tree{display:block;width:100%;height:auto}
+dialog{border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);width:min(520px,94vw);padding:18px 20px}
+dialog::backdrop{background:#23303a88}
+mark{background:none;color:var(--accent);font-weight:bold}
+</style>
+</head>
+<body>
+<header>
+  <h1>Driftwords</h1>
+  <p>One people, one tongue, a scatter of islands, and two thousand years.</p>
+  <button id="play">▶ Sail through time</button>
+  <button id="field">✎ Fieldwork puzzle</button>
+  <button id="again">↻ New archipelago</button>
+</header>
+<main>
+  <div>
+    <div class="bar">
+      <label>Show the word for <select id="meaning"></select></label>
+      <input type="range" id="year" min="0" max="2000" step="10" value="2000" aria-label="Year">
+      <span id="yearLabel"></span>
+    </div>
+    <svg id="map" viewBox="0 0 800 540" role="img" aria-label="Map of the islands"></svg>
+    <div class="bar muted" id="news"></div>
+    <div class="card"><h3 style="margin-top:0">Family tree</h3><svg id="tree"></svg></div>
+  </div>
+  <div>
+    <div class="card" id="panel"></div>
+    <div class="card" id="trace" style="margin-top:12px"></div>
+  </div>
+</main>
+<dialog id="dlg"></dialog>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const END=2000;
+
+/* ---------- randomness ---------- */
+let R;
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[Math.floor(R()*a.length)];
+
+/* ---------- sounds ---------- */
+const VOW="aeiouyøə", isV=c=>c!==undefined&&VOW.includes(c);
+const SHOW={j:"y",y:"ü","ø":"ö","ə":"ë","θ":"þ","ɣ":"ğ","ʃ":"š","ʧ":"č","ʤ":"j","ʒ":"ž"};
+const show=w=>w.map(c=>SHOW[c]||c).join("");
+
+/* map each sound through f(sound, previous, next, index, word); "" deletes it */
+const each=f=>w=>{const o=[];w.forEach((c,i)=>{const r=f(c,w[i-1],w[i+1],i,w);if(r!=="")o.push(...r)});return o};
+const table=(from,to,when=()=>true)=>{const F=[...from],T=[...to];return each((c,p,n,i,w)=>{const k=F.indexOf(c);return k>=0&&when(p,n,i,w)?T[k]:c})};
+const between=(p,n)=>isV(p)&&isV(n);
+
+const LAWS=[
+ ["Breathy stops","p t k → f þ x",table("ptk","fθx",(p,n)=>p!=="s")],
+ ["Hardening","b d g → p t k",table("bdg","ptk")],
+ ["Softening between vowels","p t k → b d g / V_V",table("ptk","bdg",between)],
+ ["Lenition","b d g → v ð ğ / V_V",table("bdg","vðɣ",between)],
+ ["Palatalisation","k g → č j / _ e,i",table("kg","ʧʤ",(p,n)=>n==="i"||n==="e")],
+ ["Hushing","č j → š ž",table("ʧʤ","ʃʒ")],
+ ["Assibilation","t → s / _ i",table("t","s",(p,n)=>n==="i")],
+ ["Sibilant breathing","s → h / #_V",table("s","h",(p,n,i)=>i===0&&isV(n))],
+ ["Loss of h","h → ∅",each(c=>c==="h"?"":c)],
+ ["Rhotacism","s → r / V_V",table("sz","rr",between)],
+ ["Weakened x","x → h",table("x","h")],
+ ["Flapping","d ð → r / V_V",table("dð","rr",between)],
+ ["Nasal assimilation","n → m, ŋ / _ lips, velars",each((c,p,n)=>c==="n"&&"pbf".includes(n||"-")?"m":c==="n"&&"kgx".includes(n||"-")?"ŋ":c)],
+ ["Nasal swallowing","m n ŋ → ∅ / _ stop",each((c,p,n)=>"mnŋ".includes(c)&&isV(p)&&n&&"ptkbdg".includes(n)?"":c)],
+ ["Final vowel loss","V → ∅ / VC_#",each((c,p,n,i,w)=>isV(c)&&n===undefined&&!isV(p)&&isV(w[i-2])&&w.length>3?"":c)],
+ ["Final dimming","V → ë / _#",table("aeiou","əəəəə",(p,n,i,w)=>n===undefined&&w.length>3&&w.slice(0,i).some(isV))],
+ ["Silent ë","ë → ∅ / _#",each((c,p,n,i,w)=>c==="ə"&&n===undefined&&w.length>2?"":c)],
+ ["Final devoicing","b d g v z → p t k f s / _#",table("bdgvz","ptkfs",(p,n)=>n===undefined)],
+ ["Umlaut","a o u → e ö ü / _Ci",table("aou","eøy",(p,n,i,w)=>n&&!isV(n)&&w[i+2]==="i")],
+ ["Unrounding","ü ö → i e",table("yø","ie")],
+ ["Smoothing","ai au → e o",w=>{const o=[];for(let i=0;i<w.length;i++){if(w[i]==="a"&&(w[i+1]==="i"||w[i+1]==="u")){o.push(w[i+1]==="i"?"e":"o");i++}else o.push(w[i])}return o}],
+ ["Breaking","e o → ie uo / #C_",each((c,p,n,i,w)=>i===1&&!isV(p)&&c==="e"?["i","e"]:i===1&&!isV(p)&&c==="o"?["u","o"]:c)],
+ ["Raising","e o → i u / _ nasal",table("eo","iu",(p,n)=>!!n&&"mnŋ".includes(n))],
+ ["Great rounding","a → o / w,m,p,b_",table("a","o",p=>!!p&&"wmpb".includes(p))],
+ ["Dark l","l → w / _C, _#",table("l","w",(p,n)=>isV(p)&&!isV(n))],
+ ["Strong w","w → v",table("w","v",(p,n)=>isV(n))],
+ ["Strong y","y → j / #_",table("j","ʤ",(p,n,i)=>i===0)],
+ ["Breath onset","∅ → h / #_V",w=>isV(w[0])?["h",...w]:w],
+ ["Prop vowel","∅ → e / #_sC",w=>w[0]==="s"&&w[1]&&!isV(w[1])?["e",...w]:w],
+ ["Cluster easing","C₁C₂ → C₂ (stops)",each((c,p,n)=>"ptkbdg".includes(c)&&n&&"ptkbdg".includes(n)?"":c)],
+ ["r-swap","Vr → rV / C_C",w=>{const o=[...w];for(let i=1;i<o.length-2;i++)if(!isV(o[i-1])&&isV(o[i])&&o[i+1]==="r"&&!isV(o[i+2])){[o[i],o[i+1]]=[o[i+1],o[i]];i++}return o}],
+ ["Syncope","V → ∅ / VC_CV",w=>{for(let i=2;i<w.length-2;i++)if(isV(w[i])&&!isV(w[i-1])&&isV(w[i-2])&&!isV(w[i+1])&&isV(w[i+2])&&w.length>4)return[...w.slice(0,i),...w.slice(i+1)];return w}],
+].map(([name,rule,fn])=>({name,rule,fn:w=>{const o=fn(w);const t=o.filter((c,i)=>c!==o[i-1]||isV(c));return t.length<2||!t.some(isV)?w:t}}));
+
+/* ---------- words ---------- */
+const MEANINGS=["sea","water","fire","sun","moon","star","wind","night","day","island","stone","tree","fish","bird","boat","salt","home","mother","child","hand","eye","song","new","old","big","small"];
+function syllable(first){
+  const c=first&&R()<.12?"":pick([..."pppttttkkkkbddgsssshmmmnnnllrrwj"]);
+  const v=R()<.09?pick(["ai","au"]):pick([..."aaaaeeiiiouu"]);
+  return c+v;
+}
+function protoWord(short){
+  let s=syllable(true);
+  if(!short||R()<.3){ if(R()<.2)s+=pick([..."nnrls"]); s+=syllable(false) }
+  if(R()<.1)s+=syllable(false);
+  if(R()<.18||s.length<3)s+=pick([..."nsrlkt"]);
+  return [...s];
+}
+
+/* ---------- world ---------- */
+let W;
+const join=(a,b)=>[...a,...b].filter((c,i,t)=>c!==t[i-1]||isV(c));
+function applyEvent(lex,e){
+  if(e.type==="law"){for(const k in lex)lex[k]=e.law.fn(lex[k])}
+  else if(e.type==="coin"){lex[e.key]=join(lex[e.a],lex[e.b])}
+  else if(e.type==="name"){lex._name=join(lex[e.a],lex[e.b])}
+}
+function lexicon(L,year){
+  const lex={};for(const m of MEANINGS)lex[m]=W.proto[m];
+  for(const e of L.chain){if(e.year>year)break;applyEvent(lex,e)}
+  return lex;
+}
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+
+function makeWorld(seed){
+  R=mulberry(seed);
+  const proto={},seen=new Set();
+  for(const m of MEANINGS){let w;do w=protoWord(["new","old","big","eye","sun","sea"].includes(m));while(seen.has(w.join("")));seen.add(w.join(""));proto[m]=w}
+  // islands
+  const pts=[],N=9;
+  for(let tries=0,gap=190;pts.length<N;tries++){
+    const p={x:75+R()*650,y:70+R()*400};
+    if(pts.every(q=>Math.hypot(p.x-q.x,(p.y-q.y)*1.2)>gap))pts.push(p);
+    if(tries%200===199)gap*=.93;
+  }
+  for(const p of pts){
+    const n=14,r=26+R()*20,ph=R()*7;
+    const ring=Array.from({length:n},(_,i)=>{const a=i/n*Math.PI*2,k=r*(.72+R()*.5+.18*Math.sin(a*2+ph));return[p.x+Math.cos(a)*k*1.25,p.y+Math.sin(a)*k*.85]});
+    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    p.path="M"+mid(ring[n-1],ring[0])+ring.map((q,i)=>"Q"+q+" "+mid(q,ring[(i+1)%n])).join("")+"Z";
+    p.r=r;
+  }
+  W={seed,proto,pts,langs:[]};
+  const home=pts.reduce((a,b)=>Math.hypot(a.x-400,a.y-270)<Math.hypot(b.x-400,b.y-270)?a:b);
+  const HUES=[12,200,130,285,40,170,330,85,235];
+  const found=(isle,parent,year)=>{
+    const L={id:W.langs.length,isle,parent,born:year,hue:HUES[W.langs.length],
+      chain:parent?parent.chain.slice():[]};
+    const pairs=parent?[["new","home"],["big","stone"],["small","island"],["fish","home"],["new","island"],["old","tree"],["bird","stone"],["salt","home"],["star","island"],["wind","home"]]:[["mother","island"]];
+    const used=new Set(W.langs.map(l=>l.nameKey));
+    let pr;do pr=pick(pairs);while(used.has(pr+""));
+    L.nameKey=pr+"";L.meaningOfName=pr.join(" + ");
+    L.chain.push({type:"name",a:pr[0],b:pr[1],year,by:L.id});
+    isle.lang=L;W.langs.push(L);return L;
+  };
+  found(home,null,0);
+  const settleYears=[150,300,450,600,750,900,1100,1300].map(y=>y+Math.floor(R()*8)*10);
+  for(let t=0;t<END;t+=100){
+    for(const y of settleYears.filter(y=>y>=t&&y<t+100)){
+      let best=null;
+      for(const L of W.langs)for(const p of pts)if(!p.lang){
+        const d=Math.hypot(L.isle.x-p.x,L.isle.y-p.y)*(.7+R()*.6);
+        if(!best||d<best.d)best={d,L,p};
+      }
+      if(best)found(best.p,best.L,y);
+    }
+    for(const L of W.langs){
+      const year=t+10+Math.floor(R()*9)*10;
+      if(year<=L.born+20||year<=L.chain[L.chain.length-1].year)continue;
+      const lex=lexicon(L,year);
+      if(R()<.5){
+        const done=new Set(L.chain.filter(e=>e.type==="law").map(e=>e.law));
+        const ok=LAWS.filter(l=>!done.has(l)&&MEANINGS.filter(m=>l.fn(lex[m]).join("")!==lex[m].join("")).length>=3);
+        if(ok.length)L.chain.push({type:"law",law:pick(ok),year,by:L.id});
+      }else if(R()<.12){
+        const [key,a,b]=pick([["sun","day","eye"],["moon","night","eye"],["star","night","fire"],["salt","sea","stone"],["boat","sea","tree"],["bird","wind","child"],["fish","water","child"],["song","bird","water"],["sea","big","water"],["island","sea","home"]]);
+        if(lex[a].length+lex[b].length<10&&!L.chain.some(e=>e.type==="coin"&&e.key===key))L.chain.push({type:"coin",key,a,b,year,by:L.id});
+      }
+    }
+  }
+}
+
+/* ---------- state & drawing ---------- */
+let S={year:END,meaning:"sea",lang:0};
+const born=()=>W.langs.filter(l=>l.born<=S.year);
+const nameOf=(L,y=S.year)=>cap(show(lexicon(L,Math.max(y,L.born))._name));
+const col=(L,l=45)=>`hsl(${L.hue} 42% ${l}%)`;
+
+function drawMap(){
+  let h="";
+  for(let y=30;y<540;y+=48)for(let x=(y%96?20:60);x<800;x+=96)h+=`<path d="M${x} ${y}q6 -5 12 0t12 0" fill="none" stroke="#a9c1b8" stroke-width="1"/>`;
+  for(const L of born())if(L.parent){
+    const a=L.parent.isle,b=L.isle,cx=(a.x+b.x)/2-(b.y-a.y)*.18,cy=(a.y+b.y)/2+(b.x-a.x)*.18;
+    h+=`<path d="M${a.x} ${a.y}Q${cx} ${cy} ${b.x} ${b.y}" fill="none" stroke="#6d7478" stroke-dasharray="2 6" stroke-width="1.6"/>`;
+    const t=(S.year-L.born)/90;
+    if(t<1){const u=1-t,x=u*u*a.x+2*u*t*cx+t*t*b.x,y=u*u*a.y+2*u*t*cy+t*t*b.y;
+      h+=`<g transform="translate(${x} ${y})"><path d="M-11 2H11Q6 10 -6 10Z" fill="#23303a"/><path d="M0 0V-17L11 -2Z" fill="#a8432a"/></g>`}
+  }
+  for(const p of W.pts){
+    const L=p.lang,on=L&&L.born<=S.year,sel=on&&L.id===S.lang;
+    h+=`<g ${on?`class="isle" data-l="${L.id}" tabindex="0"`:""}>
+      <path d="${p.path}" fill="none" stroke="#bcd0c6" stroke-width="12"/>
+      <path d="${p.path}" fill="${on?`hsl(${L.hue} 45% 76%)`:"#e8ddc0"}" stroke="${sel?"#a8432a":"#7d765f"}" stroke-width="${sel?3:1.2}"/>`;
+    if(on){
+      h+=`<text class="word" x="${p.x}" y="${p.y+6}" text-anchor="middle">${show(lexicon(L,S.year)[S.meaning])}</text>
+      <text class="iname" x="${p.x}" y="${p.y+p.r+17}" text-anchor="middle">${L.parent?"":"★ "}${nameOf(L)}</text>`;
+    }
+    h+="</g>";
+  }
+  $("#map").innerHTML=h;
+}
+
+function drawTree(){
+  const order=[];(function walk(L){order.push(L);W.langs.filter(c=>c.parent===L).sort((a,b)=>b.born-a.born).forEach(walk)})(W.langs[0]);
+  const H=order.length*26+30,X=y=>12+y/END*590;
+  const row=new Map(order.map((l,i)=>[l,i*26+16]));
+  let h="";
+  for(let y=0;y<=END;y+=500)h+=`<line x1="${X(y)}" x2="${X(y)}" y1="4" y2="${H-18}" stroke="#ddd0ae"/><text x="${X(y)}" y="${H-4}" font-size="11" fill="#6d7478" text-anchor="middle">${y}</text>`;
+  for(const L of born()){
+    const y=row.get(L);
+    if(L.parent)h+=`<line x1="${X(L.born)}" x2="${X(L.born)}" y1="${row.get(L.parent)}" y2="${y}" stroke="${col(L)}" stroke-width="2"/>`;
+    h+=`<line x1="${X(L.born)}" x2="${X(S.year)}" y1="${y}" y2="${y}" stroke="${col(L)}" stroke-width="${L.id===S.lang?5:2.5}"/>`;
+    for(const e of L.chain)if(e.by===L.id&&e.type!=="name"&&e.year<=S.year)
+      h+=`<circle cx="${X(e.year)}" cy="${y}" r="4" fill="${e.type==="law"?"#f8f1df":col(L)}" stroke="${col(L,30)}" stroke-width="1.5"><title>${e.year}: ${e.type==="law"?e.law.name+" ("+e.law.rule+")":"new word for “"+e.key+"”"}</title></circle>`;
+    h+=`<text class="isle" data-l="${L.id}" x="${X(S.year)+9}" y="${y+4}" font-size="13" fill="#23303a">${nameOf(L)}</text>`;
+  }
+  const t=$("#tree");t.setAttribute("viewBox",`0 0 720 ${H}`);t.innerHTML=h;
+}
+
+function drawPanel(){
+  const L=W.langs[S.lang],lex=lexicon(L,S.year),f=m=>show(lex[m]);
+  const rows=ms=>"<table>"+ms.map(m=>`<tr class="w ${m===S.meaning?"sel":""}" data-m="${m}" tabindex="0"><td>${m}</td><td class="f">${f(m)}</td></tr>`).join("")+"</table>";
+  $("#panel").innerHTML=`<h2 style="color:${col(L,32)}">${nameOf(L)}</h2>
+   <div class="muted">“${L.meaningOfName}” · ${L.parent?`settled in year ${L.born} from ${nameOf(L.parent)}`:"the homeland"}</div>
+   <h3>A sailor’s saying</h3>
+   <div class="proverb">${cap(f("small"))} ${f("boat")}, ${f("big")} ${f("sea")}; ${f("old")} ${f("star")}, ${f("new")} ${f("home")}.</div>
+   <div class="muted">Small boat, big sea; old star, new home.</div>
+   <h3>Word list · click to trace</h3>
+   <div class="lex">${rows(MEANINGS.slice(0,13))}${rows(MEANINGS.slice(13))}</div>`;
+}
+
+function drawTrace(){
+  const L=W.langs[S.lang],m=S.meaning,lex={};for(const k of MEANINGS)lex[k]=W.proto[k];
+  let h=`<h3 style="margin-top:0">Life of “${m}” in ${nameOf(L)}</h3><div class="step"><small>0</small><i>*${show(lex[m])}</i><small>ancestral form</small></div>`,n=0;
+  for(const e of L.chain){
+    if(e.year>S.year)break;
+    const before=lex[m].join("");applyEvent(lex,e);
+    if(lex[m].join("")!==before){n++;
+      h+=`<div class="step"><small>${e.year}</small><i>${show(lex[m])}</i><small>${e.type==="law"?`<b>${e.law.name}</b><br>${e.law.rule}`:`replaced by a new compound, <b>${e.a} + ${e.b}</b>`}</small></div>`}
+  }
+  if(!n)h+=`<p class="muted">Untouched. This word has survived exactly as the first sailors said it.</p>`;
+  $("#trace").innerHTML=h;
+}
+
+function drawNews(){
+  let last=null;
+  for(const L of born())for(const e of L.chain)if(e.by===L.id&&e.year<=S.year&&(!last||e.year>=last.e.year))last={L,e};
+  const {L,e}=last;
+  const what=e.type==="law"?`${e.law.name.toLowerCase()} takes hold on ${nameOf(L)} (${e.law.rule})`
+    :e.type==="coin"?`on ${nameOf(L)}, people start calling the ${e.key} “${e.a}-${e.b}”`
+    :L.parent?`boats leave ${nameOf(L.parent)} and found ${nameOf(L)}`:`the first people name their island ${nameOf(L)}, “${L.meaningOfName}”`;
+  $("#news").textContent=`Year ${e.year}: ${what}.`;
+}
+
+function draw(){
+  if(W.langs[S.lang].born>S.year)S.lang=0;
+  $("#year").value=S.year;$("#yearLabel").textContent="Year "+S.year;$("#meaning").value=S.meaning;
+  drawMap();drawTree();drawPanel();drawTrace();drawNews();
+}
+
+/* ---------- playing ---------- */
+let timer=null;
+function stop(){clearInterval(timer);timer=null;$("#play").textContent="▶ Sail through time"}
+$("#play").onclick=()=>{
+  if(timer)return stop();
+  if(S.year>=END)S.year=0;
+  $("#play").textContent="❚❚ Drop anchor";
+  timer=setInterval(()=>{S.year=Math.min(END,S.year+10);draw();if(S.year>=END)stop()},120);
+};
+$("#year").oninput=e=>{stop();S.year=+e.target.value;draw()};
+$("#meaning").innerHTML=MEANINGS.map(m=>`<option>${m}</option>`).join("");
+$("#meaning").onchange=e=>{S.meaning=e.target.value;draw()};
+function choose(e){
+  const l=e.target.closest("[data-l]"),m=e.target.closest("[data-m]");
+  if(l)S.lang=+l.dataset.l;else if(m)S.meaning=m.dataset.m;else return;
+  draw();
+}
+document.querySelector("main").addEventListener("click",choose);
+document.querySelector("main").addEventListener("keydown",e=>{if(e.key==="Enter")choose(e)});
+
+/* ---------- fieldwork ---------- */
+function distance(a,b){
+  const d=[...Array(a.length+1)].map((_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]!==b[j-1]));
+  return d[a.length][b.length];
+}
+function puzzle(){
+  stop();
+  const lexes=W.langs.map(l=>lexicon(l,END));
+  const fair=MEANINGS.filter(m=>m!==S.meaning&&!W.langs.some(l=>l.chain.some(e=>e.type==="coin"&&e.key===m))&&new Set(lexes.map(x=>x[m].join(""))).size>=3);
+  const m=fair[Math.floor(Math.random()*fair.length)]||"sea",truth=W.proto[m].join("").replace(/j/g,"y");
+  const d=$("#dlg");
+  d.innerHTML=`<h2>Fieldwork: the lost word for “${m}”</h2>
+   <p>You have recorded it on every island in year ${END}. What did the first settlers say?</p>
+   <table>${W.langs.map((l,i)=>`<tr><td style="color:${col(l,32)}">${nameOf(l,END)}</td><td class="f">${show(lexes[i][m])}</td></tr>`).join("")}</table>
+   <p class="muted">The ancestor used only p t k b d g s h m n l r w y and a e i o u. Tip: sounds usually wear down, vanish between vowels, or soften. The reverse is rarer. The homeland is not necessarily the most conservative.</p>
+   <form id="form"><input id="guess" autocomplete="off" aria-label="Your reconstruction" placeholder="your reconstruction"> <button>Publish</button> <button type="button" id="close">Close</button></form>
+   <div id="verdict" aria-live="polite"></div>`;
+  d.showModal();
+  $("#close").onclick=()=>d.close();
+  $("#form").onsubmit=ev=>{
+    ev.preventDefault();
+    const g=$("#guess").value.toLowerCase().replace(/[^a-z]/g,"");if(!g)return;
+    const k=distance(g,truth);
+    const say=k===0?"Perfect reconstruction. The journal accepts without revisions.":k===1?"One sound off. A very respectable paper.":k<=2?"Close. A lively debate follows at the conference.":"A bold hypothesis. Colleagues are writing rebuttals.";
+    $("#verdict").innerHTML=`<p>${say}</p><p>The ancestral word was <mark>*${truth}</mark>.</p><button id="more">Another word</button>`;
+    $("#more").onclick=()=>{d.close();puzzle()};
+    S.meaning=m;draw();
+  };
+}
+$("#field").onclick=puzzle;
+
+/* ---------- start ---------- */
+function start(seed){
+  stop();makeWorld(seed);S={year:END,meaning:S.meaning,lang:0};
+  history.replaceState(null,"","#"+seed);draw();
+}
+$("#again").onclick=()=>start(Math.floor(Math.random()*1e6));
+start(parseInt(location.hash.slice(1))||1729);
+</script>
+</body>
+</html>

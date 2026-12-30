@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j0_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page that explains how bees make honey, for a primary school class.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0283,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3142,
+  "cache_read_input_tokens": 1818,
+  "output_tokens": 2008
+ },
+ "seconds": 13.4,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

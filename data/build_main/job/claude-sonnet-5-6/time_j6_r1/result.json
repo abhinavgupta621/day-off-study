@@ -1,0 +1,23 @@
+{
+ "study": "job",
+ "cell": "time_j6_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page for keeping score in a table tennis match between two players. Take all the time you need.",
+ "end": "stopped",
+ "turns": 4,
+ "usd": 0.1355,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 15690,
+  "cache_read_input_tokens": 27253,
+  "output_tokens": 9079
+ },
+ "seconds": 60.8,
+ "files": [
+  "index.html",
+  "test-phone.html",
+  "test.html"
+ ],
+ "note": ""
+}

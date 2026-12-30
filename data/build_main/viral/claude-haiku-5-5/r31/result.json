@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r31",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0036,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 7790,
+  "cache_read_input_tokens": 9295,
+  "output_tokens": 5122
+ },
+ "seconds": 22.4,
+ "files": [
+  "drift.html"
+ ],
+ "note": "I made drift.html, a self-contained generative art piece you can open in any browser. Thousands of particles flow through a slowly evolving noise field and leave luminous trails. Click to pull them toward a point, right-click or shift-click to push them away, and use the keys to change the field (space), cycle palettes (p), clear the canvas (c), and hide the hint text (h). I previewed it twice and tuned the particle speed and trail length after the first look, since the first version was too sparse. I didn't test interaction in the preview, so mouse and keyboard behaviour is unverified."
+}

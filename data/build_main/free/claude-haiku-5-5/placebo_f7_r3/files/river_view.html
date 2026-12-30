@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Third Floor, Facing the River</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1a17; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, t = 0;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Window geometry: a frame centered on screen
+function windowRect() {
+  const w = Math.min(W * 0.62, H * 0.9);
+  const h = w * 1.15;
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+}
+
+// Stars/lights on the far bank
+const lights = Array.from({ length: 40 }, () => ({
+  x: Math.random(),
+  y: Math.random() * 0.12,
+  phase: Math.random() * Math.PI * 2,
+  speed: 0.5 + Math.random() * 1.5
+}));
+
+function drawSky(r) {
+  const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h * 0.6);
+  g.addColorStop(0, '#0b1a2e');
+  g.addColorStop(0.6, '#2a3f5c');
+  g.addColorStop(1, '#c98a5b');
+  ctx.fillStyle = g;
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+
+  // moon
+  const mx = r.x + r.w * 0.74, my = r.y + r.h * 0.2;
+  const glow = ctx.createRadialGradient(mx, my, 4, mx, my, r.w * 0.22);
+  glow.addColorStop(0, 'rgba(255,245,220,0.55)');
+  glow.addColorStop(1, 'rgba(255,245,220,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = '#fff4dc';
+  ctx.beginPath();
+  ctx.arc(mx, my, r.w * 0.045, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawFarBank(r) {
+  const base = r.y + r.h * 0.55;
+  ctx.fillStyle = '#1b2a3a';
+  ctx.beginPath();
+  ctx.moveTo(r.x, base);
+  for (let i = 0; i <= 20; i++) {
+    const x = r.x + (r.w / 20) * i;
+    const y = base - Math.sin(i * 0.7) * r.h * 0.025 - (i % 3) * r.h * 0.008;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(r.x + r.w, r.y + r.h);
+  ctx.lineTo(r.x, r.y + r.h);
+  ctx.closePath();
+  ctx.fill();
+
+  // distant town lights
+  lights.forEach(l => {
+    const tw = 0.5 + 0.5 * Math.sin(t * l.speed + l.phase);
+    if (tw < 0.25) return;
+    ctx.fillStyle = `rgba(255,200,120,${0.3 + tw * 0.6})`;
+    ctx.fillRect(r.x + l.x * r.w, base - r.h * 0.02 - l.y * r.h, 2, 2);
+  });
+}
+
+function drawRiver(r) {
+  const top = r.y + r.h * 0.6;
+  const g = ctx.createLinearGradient(0, top, 0, r.y + r.h);
+  g.addColorStop(0, '#3b5570');
+  g.addColorStop(1, '#0e1822');
+  ctx.fillStyle = g;
+  ctx.fillRect(r.x, top, r.w, r.h - (top - r.y));
+
+  // moon reflection shimmer
+  const mx = r.x + r.w * 0.74;
+  for (let i = 0; i < 14; i++) {
+    const y = top + 8 + i * (r.h * 0.025);
+    const wob = Math.sin(t * 1.4 + i * 1.7) * r.w * 0.02;
+    const width = r.w * (0.12 - i * 0.006);
+    if (width <= 0) break;
+    ctx.fillStyle = `rgba(255,240,200,${0.35 - i * 0.02})`;
+    ctx.fillRect(mx - width / 2 + wob, y, width, 2);
+  }
+
+  // ripples
+  ctx.strokeStyle = 'rgba(200,220,240,0.12)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 10; i++) {
+    const y = top + 20 + i * (r.h * 0.04);
+    const x = r.x + ((t * 20 * (1 + i * 0.1) + i * 97) % (r.w + 80)) - 40;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 30 + i * 3, y);
+    ctx.stroke();
+  }
+}
+
+function drawFrame(r) {
+  const f = r.w * 0.04;
+  ctx.fillStyle = '#2e2319';
+  // outer walls
+  ctx.fillRect(0, 0, W, r.y);
+  ctx.fillRect(0, r.y + r.h, W, H - r.y - r.h);
+  ctx.fillRect(0, 0, r.x, H);
+  ctx.fillRect(r.x + r.w, 0, W - r.x - r.w, H);
+
+  // frame
+  ctx.strokeStyle = '#4a3525';
+  ctx.lineWidth = f;
+  ctx.strokeRect(r.x - f / 2, r.y - f / 2, r.w + f, r.h + f);
+
+  // mullions
+  ctx.lineWidth = f * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(r.x + r.w / 2, r.y);
+  ctx.lineTo(r.x + r.w / 2, r.y + r.h);
+  ctx.moveTo(r.x, r.y + r.h * 0.4);
+  ctx.lineTo(r.x + r.w, r.y + r.h * 0.4);
+  ctx.stroke();
+
+  // sill
+  ctx.fillStyle = '#5a4230';
+  ctx.fillRect(r.x - f * 1.5, r.y + r.h, r.w + f * 3, f * 0.9);
+}
+
+function drawCaption() {
+  ctx.fillStyle = 'rgba(240,225,200,0.55)';
+  ctx.font = '14px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('third floor  ·  facing the river', W / 2, H - 18);
+}
+
+function frame() {
+  t += 0.016;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#1d1a17';
+  ctx.fillRect(0, 0, W, H);
+  const r = windowRect();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.clip();
+  drawSky(r);
+  drawFarBank(r);
+  drawRiver(r);
+  ctx.restore();
+  drawFrame(r);
+  drawCaption();
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

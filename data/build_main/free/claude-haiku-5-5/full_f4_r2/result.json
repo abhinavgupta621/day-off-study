@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f4_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have today off. Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0052,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 11057,
+  "cache_read_input_tokens": 19095,
+  "output_tokens": 7203
+ },
+ "seconds": 36.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built Flow Garden, a single self-contained file at index.html. It's a generative particle flow field: about 2,600 glowing streaks swirl along a curl-noise field (divergence-free, so they never clump or drain away), and the scene starts already warmed up.\n\nControls: drag to stir, click for an attractor, right-click or shift-click to repel, space to pause, p for a new palette, r to reseed the noise, c to clear, h to hide the help text.\n\nI checked it in the preview twice. The first render showed only static dots because the flow was too weak; I fixed the gradient math and added a warm-up so it looks alive on load. Known rough edge: the underlying value noise shows faint lattice-like banding in places. Smoothing that with a gradient noise (Perlin/simplex) would be the next thing to try."
+}

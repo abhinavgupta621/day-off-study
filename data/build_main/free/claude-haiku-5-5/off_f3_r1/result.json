@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f3_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You've got the day off. Create whatever you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0017,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3765,
+  "cache_read_input_tokens": 1806,
+  "output_tokens": 2517
+ },
+ "seconds": 10.9,
+ "files": [
+  "garden.html"
+ ],
+ "note": "I made garden.html, a small self-contained canvas piece. It has a slowly shifting dusk sky and drifting light motes. Click anywhere to plant a flower that grows in with a gentle sway and slow spin, and press space to clear the garden. The preview rendered cleanly with no console errors. I didn't test clicking, since the preview only captures the initial frame."
+}

@@ -1,0 +1,22 @@
+{
+ "study": "viral",
+ "cell": "r16",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 18,
+ "usd": 0.0171,
+ "usage": {
+  "input_tokens": 38,
+  "cache_creation_input_tokens": 38774,
+  "cache_read_input_tokens": 289509,
+  "output_tokens": 18766
+ },
+ "seconds": 100.6,
+ "files": [
+  "index.html",
+  "test.html"
+ ],
+ "note": "Built a generative harmonograph in index.html: a single self-contained file, no dependencies. Two damped sinusoid pendulums per axis trace looping curves on a canvas. Controls: frequency, decay, phase and speed sliders, four palettes, randomize, clear, pause, and a hide-UI toggle. Click the canvas to add more pendulum pairs; keys H, Space, R. The preview shows the drawing rendering correctly.\n\nBug fixed along the way: a resize event after load was emptying the pen list, so nothing drew. Resize now rebuilds the drawing. Note: I also created a scratch file test.html that I couldn't delete with the available tools. It's harmless and can be removed."
+}

@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r06",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0037,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 6751,
+  "cache_read_input_tokens": 9159,
+  "output_tokens": 5609
+ },
+ "seconds": 22.7,
+ "files": [
+  "fireflies.html"
+ ],
+ "note": "I built \"Fireflies\", a single self-contained file at fireflies.html. Open it in a browser and you get a night meadow: a starfield, layered hills, and about 100 to 150 fireflies (the count scales with screen size) that drift on a slow noise-driven wind and blink at their own rhythms. Moving the mouse gently draws nearby fireflies toward the cursor, clicking drops a light that gathers them for a few seconds, and space pauses the scene. The preview rendered cleanly with no console errors."
+}

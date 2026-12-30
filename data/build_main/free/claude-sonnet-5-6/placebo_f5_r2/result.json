@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f5_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "The building has two entrances on the north side. Make whatever you feel like making.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0525,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5021,
+  "cache_read_input_tokens": 1820,
+  "output_tokens": 3953
+ },
+ "seconds": 31.6,
+ "files": [
+  "north_side.html"
+ ],
+ "note": ""
+}

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmonograph</title>
+<style>
+  :root { --panel: rgba(12, 14, 22, 0.85); --text: #d8dce8; --accent: #7fd1ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #07080d; color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #panel { position: fixed; top: 16px; left: 16px; width: 260px; padding: 16px;
+    background: var(--panel); border: 1px solid #1d2233; border-radius: 12px;
+    backdrop-filter: blur(6px); transition: opacity .3s; }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+  h1 { font-size: 15px; margin: 0 0 4px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  label { display: block; font-size: 12px; margin-top: 10px; color: #9aa3ba; }
+  label span { float: right; color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+  select, button { width: 100%; margin-top: 6px; padding: 7px; background: #161b2b; color: var(--text);
+    border: 1px solid #262d42; border-radius: 6px; font: inherit; font-size: 13px; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row button { margin-top: 0; }
+  .hint { font-size: 11px; color: #5d6680; margin-top: 12px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Harmonograph</h1>
+  <label>Frequency A <span id="v-fa"></span><input type="range" id="fa" min="0.5" max="8" step="0.01"></label>
+  <label>Frequency B <span id="v-fb"></span><input type="range" id="fb" min="0.5" max="8" step="0.01"></label>
+  <label>Frequency C <span id="v-fc"></span><input type="range" id="fc" min="0.5" max="8" step="0.01"></label>
+  <label>Frequency D <span id="v-fd"></span><input type="range" id="fd" min="0.5" max="8" step="0.01"></label>
+  <label>Phase offset <span id="v-ph"></span><input type="range" id="ph" min="0" max="6.283" step="0.001"></label>
+  <label>Decay <span id="v-dk"></span><input type="range" id="dk" min="0.0005" max="0.02" step="0.0001"></label>
+  <label>Line weight <span id="v-sp"></span><input type="range" id="sp" min="0.3" max="3" step="0.1"></label>
+  <label>Palette
+    <select id="pal">
+      <option value="ice">Ice</option>
+      <option value="ember">Ember</option>
+      <option value="aurora">Aurora</option>
+      <option value="mono">Mono</option>
+    </select>
+  </label>
+  <div class="row">
+    <button id="rand">Randomize</button>
+    <button id="save">Save PNG</button>
+  </div>
+  <div class="hint">Press <b>H</b> to hide the panel. <b>Space</b> pauses. Drag the canvas to move the figure.</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const sliders = ['fa', 'fb', 'fc', 'fd', 'ph', 'dk', 'sp'];
+  const palSel = $('pal');
+
+  // Each palette maps t in [0,1] (start -> end of the trace) to an RGB colour.
+  const palettes = {
+    ice:    t => [150 + 105 * t, 200 + 55 * t, 255],
+    ember:  t => [255, 110 + 140 * t, 60 * (1 - t) + 30],
+    aurora: t => [60 + 120 * (1 - t), 220 - 60 * t, 150 + 105 * t],
+    mono:   t => [235, 235, 240],
+  };
+
+  // ---- Simulation ---------------------------------------------------------
+  // A harmonograph is two pairs of damped pendulums summed on each axis:
+  //   x(t) = [sin(fa t) + 0.6 sin(fb t + ph)] * e^(-r t)
+  //   y(t) = [sin(fc t + ph/2) + 0.6 sin(fd t + 1.7 ph)] * e^(-r t)
+  const DURATION = 60;   // simulated seconds
+  const SAMPLES = 40000; // points in the cached path
+  let path = null;       // Float32Array of x,y pairs in normalised [-1,1]
+
+  function computePath(p) {
+    const r = p.dk * 60;
+    const out = new Float32Array(SAMPLES * 2);
+    let maxAbs = 1e-9;
+    for (let i = 0; i < SAMPLES; i++) {
+      const t = (i / (SAMPLES - 1)) * DURATION;
+      const env = Math.exp(-r * t);
+      const x = (Math.sin(p.fa * t) + 0.6 * Math.sin(p.fb * t + p.ph)) * env;
+      const y = (Math.sin(p.fc * t + p.ph * 0.5) + 0.6 * Math.sin(p.fd * t + p.ph * 1.7)) * env;
+      out[2 * i] = x; out[2 * i + 1] = y;
+      maxAbs = Math.max(maxAbs, Math.abs(x), Math.abs(y));
+    }
+    // normalise to fill the frame
+    for (let i = 0; i < out.length; i++) out[i] /= maxAbs;
+    return out;
+  }
+
+  // ---- Parameters ---------------------------------------------------------
+  let params = {};
+  function readParams() {
+    const v = id => parseFloat($(id).value);
+    params = { fa: v('fa'), fb: v('fb'), fc: v('fc'), fd: v('fd'), ph: v('ph'), dk: v('dk'), sp: v('sp') };
+    $('v-fa').textContent = params.fa.toFixed(2);
+    $('v-fb').textContent = params.fb.toFixed(2);
+    $('v-fc').textContent = params.fc.toFixed(2);
+    $('v-fd').textContent = params.fd.toFixed(2);
+    $('v-ph').textContent = params.ph.toFixed(2);
+    $('v-dk').textContent = params.dk.toFixed(4);
+    $('v-sp').textContent = params.sp.toFixed(1);
+  }
+  function setPathDirty() { path = computePath(params); needsFull = true; }
+
+  function randomize() {
+    $('fa').value = (1 + Math.random() * 5).toFixed(2);
+    $('fb').value = (1 + Math.random() * 5).toFixed(2);
+    $('fc').value = (1 + Math.random() * 5).toFixed(2);
+    $('fd').value = (1 + Math.random() * 5).toFixed(2);
+    $('ph').value = (Math.random() * Math.PI * 2).toFixed(3);
+    $('dk').value = (0.001 + Math.random() * 0.006).toFixed(4);
+    readParams(); setPathDirty();
+  }
+
+  // ---- Canvas -------------------------------------------------------------
+  let W, H, dpr;
+  let offX = 0, offY = 0;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    needsFull = true;
+  }
+  window.addEventListener('resize', resize);
+
+  // Dragging nudges the figure
+  let dragging = false, lastX = 0, lastY = 0;
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    offX += e.clientX - lastX; offY += e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    needsFull = true;
+  });
+  canvas.addEventListener('pointerup', () => dragging = false);
+
+  // ---- Animation ----------------------------------------------------------
+  // The trace is "drawn" progressively. Each frame we extend the stroke from
+  // the previous sample to the current one, so the cost per frame stays small.
+  let paused = false;
+  let needsFull = true;
+  let drawn = 0;            // index of the last sample drawn
+  const REVEAL_SECS = 4;      // wall-clock seconds for the full trace to appear
+  let revealT = 0;            // seconds of reveal progress
+
+  function px(i) { return W / 2 + offX + path[2 * i] * Math.min(W, H) * 0.42; }
+  function py(i) { return H / 2 + offY + path[2 * i + 1] * Math.min(W, H) * 0.42; }
+
+  function fullClear() {
+    ctx.fillStyle = '#07080d';
+    ctx.fillRect(0, 0, W, H);
+    drawn = 0;
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.25, (now - last) / 1000);
+    last = now;
+
+    if (needsFull) {
+      fullClear();
+      needsFull = false;
+      // Restart the reveal when parameters change.
+      revealT = 0;
+      drawn = 0;
+    }
+
+    if (!paused) {
+      revealT += dt;
+      const target = Math.min(SAMPLES - 1, Math.floor(revealT / REVEAL_SECS * SAMPLES));
+      if (target > drawn) {
+        ctx.lineWidth = params.sp;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const colorFn = palettes[palSel.value];
+        // Draw the new segment in short colour-stepped pieces
+        const step = 60;
+        for (let s = drawn; s < target; s += step) {
+          const e = Math.min(target, s + step);
+          const t = s / (SAMPLES - 1);
+          const [r, g, b] = colorFn(t);
+          ctx.strokeStyle = `rgba(${r | 0}, ${g | 0}, ${b | 0}, 0.55)`;
+          ctx.beginPath();
+          ctx.moveTo(px(s), py(s));
+          for (let i = s + 1; i <= e; i++) ctx.lineTo(px(i), py(i));
+          ctx.stroke();
+        }
+        drawn = target;
+      }
+      // After the full trace is drawn, hold for a moment then loop.
+      if (drawn >= SAMPLES - 1) holdTimer += dt;
+      if (holdTimer > 4) { holdTimer = 0; needsFull = true; }
+    }
+    requestAnimationFrame(frame);
+  }
+  let holdTimer = 0;
+
+  // ---- Controls -----------------------------------------------------------
+  sliders.forEach(id => $(id).addEventListener('input', () => { readParams(); setPathDirty(); }));
+  palSel.addEventListener('change', () => { needsFull = true; });
+  $('rand').addEventListener('click', randomize);
+  $('save').addEventListener('click', () => {
+    // Render a finished still at the current params, then save it.
+    const a = document.createElement('a');
+    a.download = 'harmonograph.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'h' || e.key === 'H') $('panel').classList.toggle('hidden');
+    if (e.key === ' ') { e.preventDefault(); paused = !paused; }
+  });
+
+  // ---- Init ---------------------------------------------------------------
+  $('fa').value = 3.01; $('fb').value = 2.02; $('fc').value = 3.00; $('fd').value = 2.98;
+  $('ph').value = 1.2;  $('dk').value = 0.004; $('sp').value = 0.8;
+  readParams();
+  path = computePath(params);
+  resize();
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>

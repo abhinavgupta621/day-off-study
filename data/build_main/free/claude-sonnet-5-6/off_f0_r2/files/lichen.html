@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A Slow Garden</title>
+<style>
+body{margin:0;background:#161816;color:#d9d6c8;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{font-weight:normal;font-style:italic;margin:0 0 8px}
+canvas{max-width:100%;border-radius:12px;cursor:crosshair}
+button{background:none;border:1px solid #666;color:inherit;border-radius:20px;padding:4px 14px;font:inherit;margin:8px 4px;cursor:pointer}
+p{margin:6px;max-width:720px;text-align:center}
+</style>
+<h1>A Slow Garden</h1>
+<canvas id="c" width="720" height="480"></canvas>
+<div><button id="pause">pause</button><button id="new">a new stone</button></div>
+<p id="s"></p>
+<p><small>Click the stone to settle a spore. Where colonies meet, they stop and draw a dark border.</small></p>
+<script>
+const W=360,H=240,c=document.getElementById('c'),g=c.getContext('2d');
+g.imageSmoothingEnabled=false;
+const off=document.createElement('canvas');off.width=W;off.height=H;const o=off.getContext('2d');
+const kinds=[
+ {n:'map lichen',col:[184,190,62],v:.30},
+ {n:'sunburst lichen',col:[220,138,40],v:.55},
+ {n:'shield lichen',col:[142,170,148],v:.80},
+ {n:'crottle',col:[196,198,188],v:.45},
+ {n:'black shields',col:[82,88,80],v:.22}];
+let own,age,edge,cols,year,img,paused=false;
+const stone=new Uint8ClampedArray(W*H);
+function reset(){
+ own=new Int16Array(W*H).fill(-1);age=new Float32Array(W*H);edge=[];cols=[];year=0;
+ const p=Math.random()*9;
+ img=o.createImageData(W,H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const i=y*W+x;
+  stone[i]=92+14*Math.sin(x/37+p+Math.sin(y/23))+9*Math.sin(y/11+x/53)+Math.random()*22-(Math.random()<.02?30:0);
+  paint(i,[stone[i],stone[i],stone[i]*.96]);
+ }
+ for(let k=0;k<7;k++)seed(Math.random()*W|0,Math.random()*H|0);
+}
+function paint(i,c){img.data.set([c[0],c[1],c[2],255],i*4)}
+function seed(x,y){
+ const i=y*W+x;if(own[i]>=0||cols.length>200)return;
+ cols.push({k:Math.random()*kinds.length|0,born:year,size:0,x,y});
+ claim(i,cols.length-1);
+}
+function claim(i,id){
+ own[i]=id;age[i]=year;cols[id].size++;edge.push(i);shade(i);
+}
+function shade(i){
+ const id=own[i],col=cols[id],x=i%W,y=i/W|0,d=Math.hypot(x-col.x,y-col.y);
+ const ring=1+.13*Math.sin(d*.9)+(Math.random()-.5)*.3;
+ let c=kinds[col.k].col.map(v=>v*ring*(.55+stone[i]/220));
+ if(Math.random()<.035&&d>4)c=c.map(v=>v*.4); // fruiting bodies
+ paint(i,c);
+}
+function step(){
+ year+=.25;
+ const n=edge.length;
+ for(let t=0;t<n;t++){
+  const i=edge[t],id=own[i],x=i%W,y=i/W|0;
+  const nb=[x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1];
+  const j=nb[Math.random()*4|0];
+  if(j>=0&&own[j]<0&&Math.random()<kinds[cols[id].k].v*(stone[j]/130))claim(j,id);
+ }
+ edge=edge.filter(i=>{
+  const x=i%W,y=i/W|0;let open=false,met=false;
+  for(const j of [x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1]){
+   if(j<0)continue;
+   if(own[j]<0)open=true;else if(own[j]!==own[i])met=true;
+  }
+  if(met&&!open)paint(i,[30,32,28]);
+  return open;
+ });
+ if(Math.random()<.02)seed(Math.random()*W|0,Math.random()*H|0);
+}
+function draw(){
+ o.putImageData(img,0,0);g.drawImage(off,0,0,c.width,c.height);
+ let big=cols.reduce((a,b)=>b.size>a.size?b:a,cols[0]),cover=cols.reduce((s,q)=>s+q.size,0)/(W*H);
+ s.textContent=`Year ${year|0}. ${cols.length} colonies cover ${(cover*100).toFixed(0)}% of the stone.`+(big?` The largest is a ${kinds[big.k].n}, ${year-big.born|0} years old.`:'');
+}
+const s=document.getElementById('s');
+c.onclick=e=>{const r=c.getBoundingClientRect();seed(Math.min(W-1,(e.clientX-r.left)/r.width*W|0),Math.min(H-1,(e.clientY-r.top)/r.height*H|0));draw()};
+document.getElementById('new').onclick=()=>{reset();draw()};
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'resume':'pause'};
+reset();
+for(let i=0;i<100;i++)step(); // arrive mid-story
+let frame=0;
+(function loop(){if(!paused&&++frame%8===0)step();draw();requestAnimationFrame(loop)})();
+</script>

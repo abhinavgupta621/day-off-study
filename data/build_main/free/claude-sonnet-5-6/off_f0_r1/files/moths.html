@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Field Guide to Moths That Aren't</title>
+<style>
+ body{margin:0;background:#171a24;color:#e9e2d0;font:15px/1.45 Georgia,serif;text-align:center}
+ h1{font-weight:400;font-style:italic;margin:26px 0 4px}
+ p.sub{margin:0 0 16px;opacity:.65}
+ button{font:inherit;background:none;color:inherit;border:1px solid #e9e2d066;border-radius:20px;padding:6px 20px;cursor:pointer}
+ main{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px;max-width:960px;margin:22px auto;padding:0 18px}
+ figure{margin:0;background:#ece5d3;color:#2b261f;border-radius:4px;padding:10px 14px 16px;box-shadow:0 6px 18px #0006}
+ canvas{width:100%;aspect-ratio:4/3;display:block}
+ i{font-size:18px} small{display:block;text-transform:uppercase;letter-spacing:.12em;font-size:10px;opacity:.6;margin:2px 0 8px}
+ figcaption div{font-size:13px}
+</style>
+<h1>A Field Guide to Moths That Aren't</h1>
+<p class="sub">None of these have been observed. Please keep it that way.</p>
+<button id="again">Turn the page</button>
+<main></main>
+<script>
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=(r,a)=>a[r()*a.length|0], span=(r,a,b)=>a+r()*(b-a);
+
+function wing(g,r,pts,hue,sat,light){
+  const path=new Path2D();
+  path.moveTo(0,pts[0]);
+  path.bezierCurveTo(...pts.slice(1,7));
+  path.bezierCurveTo(...pts.slice(7,13));
+  path.closePath();
+  const gr=g.createRadialGradient(0,pts[0],4,0,pts[0],170);
+  gr.addColorStop(0,`hsl(${hue} ${sat}% ${light-22}%)`);
+  gr.addColorStop(.55,`hsl(${hue} ${sat}% ${light}%)`);
+  gr.addColorStop(1,`hsl(${hue+30} ${sat}% ${light-8}%)`);
+  g.fillStyle=gr; g.fill(path);
+  g.save(); g.clip(path);
+  // wavy bands
+  const bands=2+(r()*4|0);
+  for(let i=0;i<bands;i++){
+    const rad=span(r,40,150),amp=span(r,1,7),f=span(r,8,30);
+    g.beginPath();
+    for(let a=-1.7;a<1.7;a+=.02){const d=rad+Math.sin(a*f)*amp;g.lineTo(Math.cos(a)*d,pts[0]+Math.sin(a)*d)}
+    g.strokeStyle=`hsl(${hue+pick(r,[0,40,180])} ${sat}% ${pick(r,[18,30,82])}% / .65)`;
+    g.lineWidth=span(r,1,8); g.stroke();
+  }
+  // veins
+  g.strokeStyle='#1a100833'; g.lineWidth=.7;
+  for(let a=-1.4;a<1.5;a+=.27){g.beginPath();g.moveTo(0,pts[0]);g.quadraticCurveTo(Math.cos(a)*70,pts[0]+Math.sin(a)*50,Math.cos(a)*190,pts[0]+Math.sin(a)*190);g.stroke()}
+  // scales
+  for(let i=0;i<1400;i++){g.fillStyle=r()<.5?'#fff3':'#0003';g.fillRect(r()*190,r()*260-130,1.3,1.3)}
+  g.restore();
+  g.strokeStyle=`hsl(${hue} ${sat}% 20% / .7)`; g.lineWidth=1.2; g.stroke(path);
+  return path;
+}
+
+function eye(g,x,y,s,hue){
+  [[1,`hsl(${hue+40} 70% 70%)`],[.78,'#1d1712'],[.48,`hsl(${hue+180} 65% 50%)`],[.25,'#0e0b09']].forEach(([k,c])=>{
+    g.fillStyle=c;g.beginPath();g.arc(x,y,s*k,0,7);g.fill()});
+  g.fillStyle='#fff';g.beginPath();g.arc(x-s*.12,y-s*.14,s*.09,0,7);g.fill();
+}
+
+function draw(c,seed){
+  c.width=800;c.height=600;
+  const g=c.getContext('2d'); g.scale(2,2);
+  const r=rng(seed), hue=span(r,0,360), sat=span(r,20,68), light=span(r,45,70);
+  const span1=span(r,135,180), top=span(r,-125,-60), tail=r()<.3;
+  const fore=[-18, 50,top-5, span1-40,top-15, span1,top+15,  span1-5,span(r,-45,0), 90,span(r,0,25), 0,8];
+  const hind=[0, 60,-10, span(r,100,145),10, span(r,80,120),span(r,55,85), 60,tail?span(r,160,215):span(r,85,120), 15,75, 0,30];
+  const hh=hue+pick(r,[0,25,-30,150]);
+  const spots=r()<.65, ex=span(r,55,90), ey=span(r,38,62), es=span(r,10,23), tx=span1*.65, ty=top*.55, ts=span(r,5,13), both=r()<.4;
+  const seed2=r()*1e9|0;
+  for(const side of [-1,1]){
+    const w=rng(seed2); // same seed gives mirrored wings
+    g.save(); g.translate(200,145); g.scale(side,1);
+    g.shadowColor='#0003';g.shadowBlur=8;g.shadowOffsetY=4;
+    const h=wing(g,w,hind,hh,sat,light);
+    g.shadowColor='transparent';
+    if(spots){g.save();g.clip(h);eye(g,ex*.85,ey,es,hh);g.restore()}
+    wing(g,w,fore,hue,sat,light);
+    if(both)eye(g,tx,ty,ts,hue);
+    g.restore();
+  }
+  g.translate(200,145);
+  const body=`hsl(${hue} ${sat*.6}% 28%)`, feather=r()<.5;
+  g.strokeStyle=body; g.lineCap='round';
+  for(const s of [-1,1]){
+    const P=t=>[s*(3*(1-t)+2*t*(1-t)*10+t*t*48), -34*(1-t)-2*t*(1-t)*100-t*t*105];
+    g.lineWidth=1.3;g.beginPath();for(let t=0;t<=1.001;t+=.05)g.lineTo(...P(t));g.stroke();
+    if(feather)for(let t=.2;t<1;t+=.045){const[x,y]=P(t),l=11*Math.sin(t*3.14);g.lineWidth=.8;g.beginPath();g.moveTo(x-l*.8,y-l*.5);g.lineTo(x,y+2);g.lineTo(x+l*.8,y+l*.4);g.stroke()}
+  }
+  g.fillStyle=body;
+  for(const[y,rx,ry]of[[32,9,40],[-8,12,22],[-31,8,8]]){g.beginPath();g.ellipse(0,y,rx,ry,0,0,7);g.fill()}
+  for(let i=0;i<700;i++){const a=r()*7,d=Math.sqrt(r());g.strokeStyle=r()<.5?'#fff5':'#0004';g.lineWidth=.7;const x=Math.cos(a)*d*13,y=-10+Math.sin(a)*d*24;g.beginPath();g.moveTo(x,y);g.lineTo(x*1.15,y+4);g.stroke()}
+  for(const s of[-1,1]){g.fillStyle='#14100d';g.beginPath();g.arc(s*6,-33,3.5,0,7);g.fill()}
+  return{tail,spots,feather};
+}
+
+// shuffle per page so no two neighbours share a name or a habit
+const deal=(a,seed,i)=>{const r=rng(seed),b=[...a];for(let j=b.length-1;j;j--){const k=r()*(j+1)|0;[b[j],b[k]]=[b[k],b[j]]}return b[i]};
+function describe(seed,t,i){
+  const r=rng(seed+99);
+  const genus=pick(r,['Noct','Vesper','Lum','Umbr','Cand','Somn','Pluvi','Tegul'])+pick(r,['ella','ina','ophora','aria','ula','odes']);
+  const sp=deal(['dubitans','oblivia','tardiva','kettlensis','domestica','perplexa','hesitans','furtiva','marginalis','nostalgica'],page,i);
+  const common=pick(r,['Lesser','Greater','Drowsy','Apologetic','Parlour','Northern','Borrowed','Tuesday'])+' '+
+    (t.tail?pick(r,['Ribbontail','Coattail']):t.spots?pick(r,['Watcher','Peeper']):pick(r,['Drab','Duster','Lampnudger']));
+  const habit=deal(['Feeds only on the steam from unattended tea.','Rests on light switches, always the wrong one.','Migrates from one coat pocket to another each autumn.','Circles the moon, politely, at a great distance.','Lays its eggs between pages 40 and 41.','Can be heard sighing near closed pianos.','Mistakes porch lights for old friends.','Emerges only when someone says "I should go to bed."'],page+1,i);
+  const extra=t.feather?'Feathered antennae detect unfinished crosswords.':t.spots?'Its eyespots blink when nobody is checking.':'Plain antennae; plain opinions.';
+  return `<i>${genus} ${sp}</i><small>${common} · plate ${seed%900+100}</small><div>${habit}<br>${extra}</div>`;
+}
+
+let page=Number(location.hash.slice(1))||7;
+function show(){
+  const m=document.querySelector('main'); m.innerHTML='';
+  for(let i=0;i<6;i++){
+    const seed=page*131+i*7919, f=document.createElement('figure'), c=document.createElement('canvas'), cap=document.createElement('figcaption');
+    const t=draw(c,seed); cap.innerHTML=describe(seed,t,i);
+    c.setAttribute('role','img'); c.setAttribute('aria-label','Illustration of an imaginary moth');
+    f.append(c,cap); m.append(f);
+  }
+}
+document.getElementById('again').onclick=()=>{page++;location.hash=page;show()};
+show();
+</script>
+</html>

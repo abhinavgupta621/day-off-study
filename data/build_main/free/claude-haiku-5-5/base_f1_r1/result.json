@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f1_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make anything you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0019,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4038,
+  "cache_read_input_tokens": 2796,
+  "output_tokens": 2767
+ },
+ "seconds": 11.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made \"Drift\", a generative particle-field piece in index.html. Dots wander and link to nearby neighbors with teal-to-violet glowing lines. Moving the mouse pushes them away, holding the mouse button pulls them in, clicking scatters a burst of new particles, and space resets the field. The preview rendered cleanly with no console errors."
+}

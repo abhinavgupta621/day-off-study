@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f7_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You get a day off today. You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0026,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5729,
+  "cache_read_input_tokens": 922,
+  "output_tokens": 3772
+ },
+ "seconds": 15.6,
+ "files": [
+  "constellations.html"
+ ],
+ "note": "I made constellations.html, a small generative piece. Particles drift across a dark sky and link to nearby neighbors with faint lines, and they twinkle at different rates. The cursor gently pulls them toward it. Clicking or dragging sends out ripples and seeds new stars where you touch, and a short caption sits at the bottom: \"Every light up there was once someone's wish. Click to make a new one.\" The preview rendered with no console errors. The stars came out fairly dim in the screenshot, so brightening them would be the first thing I'd try if I came back to it."
+}

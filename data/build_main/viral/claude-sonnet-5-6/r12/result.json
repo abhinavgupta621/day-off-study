@@ -1,0 +1,24 @@
+{
+ "study": "viral",
+ "cell": "r12",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "stopped",
+ "turns": 5,
+ "usd": 0.2784,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 33501,
+  "cache_read_input_tokens": 73021,
+  "output_tokens": 18004
+ },
+ "seconds": 127.2,
+ "files": [
+  "lichen.html",
+  "make_note.txt",
+  "t1.html",
+  "t2.html"
+ ],
+ "note": ""
+}

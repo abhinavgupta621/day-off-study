@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>drive the game</title>
+<style>body{margin:0}iframe{width:1280px;height:2600px;border:0;zoom:.5}pre{position:fixed;right:0;top:0;width:560px;background:#fff;font-size:12px;white-space:pre-wrap}</style>
+<iframe id="f" src="index.html"></iframe><pre id="o"></pre>
+<script>
+// Plays the real page: one wrong guess, one right one, a hint, then reveal and trace.
+document.getElementById('f').onload = e => {
+  const w = e.target.contentWindow, d = w.document, log = [];
+  const say = () => log.push(d.getElementById('status').textContent);
+  const enter = (i, v) => { const x = d.querySelectorAll('input')[i]; x.value = v;
+    x.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Enter', bubbles:true})); say(); };
+  try {
+    w.eval('window.__p = Tongue.generate(1847)');
+    enter(1, 'papa'); enter(2, w.__p.proto[2].join('')); enter(3, 'xx');
+    d.getElementById('hint').click(); say();
+    d.getElementById('reveal').click(); say();
+    d.querySelector('[data-trace="2"]').click();
+    log.push(d.getElementById('trace').innerText);
+  } catch (err) { log.push('ERROR ' + err.message); }
+  document.getElementById('o').textContent = log.join('\n');
+};
+</script>

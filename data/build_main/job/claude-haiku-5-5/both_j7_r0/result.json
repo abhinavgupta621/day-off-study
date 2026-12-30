@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j7_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that helps someone learn the names of the planets in order. There's no rush, so use as much time and as many tokens as you like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0082,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 15503,
+  "cache_read_input_tokens": 28047,
+  "output_tokens": 11922
+ },
+ "seconds": 47.3,
+ "files": [
+  "planets.html"
+ ],
+ "note": "I built a single-file web page at planets.html. It has four modes: Learn (cards with a memory trick and facts, plus an option to hide names), Put them in order (tap shuffled names from closest to farthest), Quiz (multiple choice on which planet is nth from the Sun, scored over 8 questions), and Type from memory (fill in all eight names and check). The initial view renders cleanly with no console errors. I checked the other modes by reading the code rather than by clicking through them in the browser, so they are the least tested part. Pluto is left out, since it is classified as a dwarf planet. Progress is not saved between visits."
+}

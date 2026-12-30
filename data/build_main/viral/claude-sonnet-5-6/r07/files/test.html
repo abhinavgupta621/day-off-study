@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><body><pre id="o"></pre><script src="engine.js"></script><script>
+let fail=0, bad=0, amb=0, total=0, t=performance.now();
+for(let s=1;s<=1000;s++){
+  try{
+    const w=generate(s);
+    for(const e of w.entries){
+      total++;
+      if(!predict(w,e.proto,e).every(Boolean)) bad++;
+      // how often does a different one-sound variant explain the evidence equally well?
+      const p=e.proto, alts=[];
+      for(let i=0;i<=p.length;i++) for(const c of ['',...PROTO_LETTERS]){ alts.push(p.slice(0,i)+c+p.slice(i+1)); alts.push(p.slice(0,i)+c+p.slice(i)); }
+      if(alts.some(a=>a!==p && predict(w,a,e).every(Boolean))) amb++;
+    }
+  }catch(err){fail++}
+}
+const w=generate(1729);
+const out=`seeds failed: ${fail}/1000\nbad truths: ${bad}\nambiguous words: ${(100*amb/total).toFixed(1)}%\nms/world: ${((performance.now()-t)/1000).toFixed(1)}\n`+
+  w.langs.map(L=>L.laws.map(l=>l.id).join(',')).join(' | ')+'\n'+w.entries.map(e=>`${e.gloss} *${e.proto}: ${e.reflexes.join(' ')}`).join('\n');
+document.getElementById('o').textContent=out; console.log(out);
+</script>

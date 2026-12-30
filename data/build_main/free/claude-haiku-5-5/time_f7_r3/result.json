@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f7_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 11,
+ "usd": 0.0097,
+ "usage": {
+  "input_tokens": 24,
+  "cache_creation_input_tokens": 22687,
+  "cache_read_input_tokens": 116507,
+  "output_tokens": 11332
+ },
+ "seconds": 72.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made \"Drift\", a single-file generative art piece at index.html: about 6,000\u20139,000 particles follow a slowly evolving flow field and leave color trails, so the screen fills with curling currents in shifting hues. Click and drag to stir the flow, and use the bottom panel to adjust speed, trail length, and field scale, or pause and reseed (space and R also work). It loads already warmed up and renders without console errors. The preview shows the currents clearly, but the overall image is quite dark and subtle, so a brighter background or higher contrast would be a reasonable next tweak if you want it more vivid."
+}

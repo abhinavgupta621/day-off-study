@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Light Grey</title>
+<style>
+body{margin:0;background:#2b2a28;color:#e9e6df;font:17px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:24px 12px}
+svg{width:100%;max-width:960px;height:auto;display:block}
+input{width:100%;max-width:960px;margin:18px 0 6px;accent-color:#c9c6bd}
+#month{font-style:italic;opacity:.65}
+#note{min-height:3em;max-width:600px;text-align:center;margin:4px 0}
+</style>
+</head>
+<body>
+<svg viewBox="0 0 960 540" role="img" aria-label="A light grey hallway wall">
+  <defs>
+    <linearGradient id="shade" x1="0" x2="1">
+      <stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset=".4" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <rect width="960" height="540" fill="#d3d3cf"/>
+  <polygon id="sun" fill="#fff3cf" filter="url(#soft)"/>
+  <rect width="960" height="540" fill="url(#shade)"/>
+  <rect y="450" width="960" height="14" fill="#eeede8"/>
+  <rect y="464" width="960" height="76" fill="#80664c"/>
+  <path d="M0 490H960M0 518H960M180 464v26M610 464v26M390 490v28M820 490v28M90 518v22M520 518v22" stroke="#5f4a36" fill="none"/>
+  <g id="marks"></g>
+</svg>
+<input id="t" type="range" min="0" max="12" step="1" value="0" aria-label="Months since painting">
+<div id="month"></div>
+<p id="note" aria-live="polite"></p>
+<script>
+const months=["April","May","June","July","August","September","October","November","December","January","February","March","April again"];
+const notes=[
+"Two coats. Everyone is being very careful.",
+"A nail, a picture. It was agreed that this was the only nail.",
+"The bicycle comes in out of the rain, just this once.",
+"A second nail.",
+"Someone is measured against the wall, in pencil, very lightly.",
+"School shoes are taken off with one hand on the paint.",
+"The bicycle now lives here.",
+"A key hook. That makes three nails, if anyone is counting.",
+"Something tall and green is carried through to the front room.",
+"It is carried back out, shedding.",
+"The first picture is moved. Behind it, a square of last spring.",
+"Measured again. Two fingers taller.",
+"Someone says the hallway could do with a coat of paint. Nobody moves to get the brush."];
+
+const line=(d,c,w,o=1)=>`<path d="${d}" stroke="${c}" stroke-width="${w}" opacity="${o}" fill="none" stroke-linecap="round"/>`;
+const frame=(x,y)=>`<rect x="${x+4}" y="${y+6}" width="120" height="96" opacity=".18"/><rect x="${x}" y="${y}" width="120" height="96" fill="#f4f1e8" stroke="#4a3b2c" stroke-width="7"/><circle cx="${x+83}" cy="${y+31}" r="12" fill="#d9a441"/><path d="M${x+6} ${y+88}L${x+45} ${y+44}L${x+72} ${y+72}L${x+88} ${y+58}L${x+114} ${y+88}Z" fill="#6f8578"/>`;
+const height=(y,s)=>line(`M790 ${y}h24`,"#555",1.3,.75)+`<text x="820" y="${y+4}" font-size="12" font-style="italic" fill="#555">${s}</text>`;
+const tyre=line("M86 384q22-9 39 5M97 397q15-3 25 7","#3f3f3d",4,.35);
+
+function draw(){
+  const m=+t.value;
+  let s="";
+  if(m>=10) s+=`<rect x="236" y="126" width="127" height="103" fill="#e0e0dc"/><circle cx="300" cy="131" r="2.5" fill="#444"/>`+frame(390,142);
+  else if(m>=1) s+=frame(240,130);
+  if(m>=2) s+=tyre;
+  if(m>=3) s+=`<circle cx="620" cy="150" r="22" fill="#f4f1e8" stroke="#333" stroke-width="4"/>`+line("M620 137v13l10 6","#333",2.5);
+  if(m>=4) s+=height(292,"Aug");
+  if(m>=5) for(const [x,y,r] of [[690,330,11],[704,319,6],[714,323,6],[722,333,5]]) s+=`<ellipse cx="${x}" cy="${y}" rx="${r*.7}" ry="${r}" fill="#776c5d" opacity=".17"/>`;
+  if(m>=6) s+=tyre.replace(/.35/g,".5")+`<g stroke="#2f4a5c" stroke-width="5" fill="none"><circle cx="95" cy="408" r="55"/><circle cx="265" cy="408" r="55"/><path d="M95 408L140 335H233L265 408M140 335L175 408L233 335L224 307h22M175 408H95M128 318h27M141 318l34 90"/></g>`;
+  if(m>=7) s+=`<rect x="540" y="254" width="70" height="10" rx="3" fill="#8a6a4a"/><circle cx="560" cy="280" r="9" stroke="#b08d3c" stroke-width="3" fill="none"/>`+line("M560 264v7M560 289v24m0-8h8m-8 8h6","#b08d3c",3);
+  if(m>=8) s+=line("M430 372q50-12 118 3M470 386q30-4 52 2","#56704a",2,.5);
+  if(m>=9) for(let i=0;i<60;i++){const x=330+(i*97)%330,y=466+(i*37)%40;s+=line(`M${x} ${y}l${i%9-4} ${i%5+3}`,"#3f5a38",1.5)}
+  if(m>=11) s+=height(276,"Mar");
+  marks.innerHTML=s;
+  const x=380+m*14, lean=Math.cos(m/12*2*Math.PI)*60;
+  sun.setAttribute("points",`${x},60 ${x+170},60 ${x+170+lean},420 ${x+lean},420`);
+  sun.setAttribute("opacity",.4);
+  month.textContent=months[m];
+  note.textContent=notes[m];
+}
+t.oninput=draw;t.value=0;draw();
+t.focus();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f7_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 7,
+ "usd": 0.2377,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 30147,
+  "cache_read_input_tokens": 100195,
+  "output_tokens": 14230
+ },
+ "seconds": 111.9,
+ "files": [
+  "river.html"
+ ],
+ "note": "I made **The River Remembers** (`river.html`): a living map of a meandering river, inspired by Harold Fisk's 1944 maps of the Mississippi's old channels. Open it in a browser.\n\nThe river moves under a simplified version of the Howard and Knutson (1984) model, where the bank erodes according to the curve upstream. Loops grow, pinch off into oxbow lakes, and leave coloured bands showing where the water used to run. The lakes get names like *Halfpenny Loop* or *Cypress Bend*, then slowly silt up. The \"years\" are simulation steps, not calibrated to any real river.\n\n**Things to try**\n- **Drag on the land** to lay down stone. In my test, a long wall held, and the river flattened against it and threw its bends to the other side.\n- **Set the pace to \"ages\"** and watch the sinuosity line climb, then drop each time a bend is cut off.\n- **Fold the title card, then save the map**, which works nicely as a picture.\n\nI chose this because a few local rules produce something that looks drawn by hand, and because the map shows the river's past and present at once."
+}

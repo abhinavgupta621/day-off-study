@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building Entrances – North Side</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f4f1ea;
+    color: #222;
+  }
+  header {
+    background: #2d4a3e;
+    color: #fff;
+    padding: 24px 32px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; opacity: 0.85; }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 32px 20px 48px;
+  }
+  .plan {
+    background: #fff;
+    border: 1px solid #d8d2c4;
+    border-radius: 8px;
+    padding: 24px;
+  }
+  svg { width: 100%; height: auto; display: block; }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px;
+    margin-top: 28px;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid #d8d2c4;
+    border-left: 6px solid #c8832e;
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .card h2 { margin: 0 0 8px; font-size: 1.15rem; }
+  .card .tag {
+    display: inline-block;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    background: #f3e4cf;
+    color: #7a4a14;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .card ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+  footer {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #777;
+    margin-top: 32px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>North Entrances</h1>
+  <p>Two public entrances on the north face of the building</p>
+</header>
+
+<main>
+  <div class="plan">
+    <svg viewBox="0 0 640 400" role="img" aria-label="Simplified site plan showing the building with two north entrances">
+      <!-- North arrow -->
+      <g transform="translate(590,50)">
+        <polygon points="0,-28 10,8 0,2 -10,8" fill="#2d4a3e"/>
+        <text x="0" y="26" text-anchor="middle" font-size="16" font-weight="bold" fill="#2d4a3e">N</text>
+      </g>
+
+      <!-- Street on north side -->
+      <rect x="0" y="0" width="520" height="70" fill="#e4e4e4"/>
+      <text x="20" y="40" font-size="14" fill="#666">North Street</text>
+      <line x1="0" y1="70" x2="520" y2="70" stroke="#999" stroke-width="2"/>
+
+      <!-- Building footprint -->
+      <rect x="120" y="120" width="320" height="200" fill="#dcd6c6" stroke="#5a5242" stroke-width="3"/>
+      <text x="280" y="230" text-anchor="middle" font-size="18" fill="#4a4336">Building</text>
+
+      <!-- Entrance A -->
+      <rect x="170" y="112" width="60" height="16" fill="#c8832e"/>
+      <text x="200" y="105" text-anchor="middle" font-size="13" font-weight="bold" fill="#7a4a14">Entrance A</text>
+
+      <!-- Entrance B -->
+      <rect x="350" y="112" width="60" height="16" fill="#c8832e"/>
+      <text x="380" y="105" text-anchor="middle" font-size="13" font-weight="bold" fill="#7a4a14">Entrance B</text>
+
+      <!-- Scale note -->
+      <text x="20" y="380" font-size="12" fill="#888">Simplified diagram, not to scale</text>
+    </svg>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <span class="tag">Entrance A</span>
+      <h2>West North Entrance</h2>
+      <ul>
+        <li>Faces North Street directly</li>
+        <li>Step-free access via ramp</li>
+        <li>Nearest to main lobby</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="tag">Entrance B</span>
+      <h2>East North Entrance</h2>
+      <ul>
+        <li>Faces North Street directly</li>
+        <li>Step-free access via ramp</li>
+        <li>Nearest to elevators and stairs</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>Details are placeholders; update them to match the actual building.</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f4_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have today off. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.036,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4536,
+  "cache_read_input_tokens": 908,
+  "output_tokens": 2443
+ },
+ "seconds": 16.8,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made **A Stone, Left Alone** (`lichen.html`), a grey stone where lichen slowly spreads. Each colony grows in faint rings at its own pace and stops where it meets a neighbour. Click to settle a new spore, or press R for a fresh stone.\n\nI picked it because a day off seemed like a good time for something with no score and nothing to finish. The preview loaded with no console messages and the colonies looked right at year 151. I didn't try clicking or pressing R.\n\nThe black crust is the slowest grower, and I'm rooting for it."
+}

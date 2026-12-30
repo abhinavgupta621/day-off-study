@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Choir Rehearsal Attendance</title>
+<style>
+  :root {
+    --bg: #f7f5f2;
+    --card: #ffffff;
+    --ink: #2a2a2a;
+    --muted: #7a7670;
+    --line: #e2ded8;
+    --yes: #2e7d4f;
+    --no: #b23a3a;
+    --maybe: #b8860b;
+    --unknown: #d9d4cc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 24px 16px 48px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 560px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: center; }
+  th { font-weight: 600; font-size: 0.85rem; color: var(--muted); }
+  th .date { display: block; color: var(--ink); font-size: 0.95rem; }
+  th .time { display: block; font-weight: 400; font-size: 0.8rem; }
+  td.name, th.name { text-align: left; white-space: nowrap; }
+  td.name { font-weight: 500; }
+  .remove {
+    border: none; background: none; color: var(--muted);
+    cursor: pointer; font-size: 1rem; margin-left: 8px; padding: 0 4px;
+  }
+  .remove:hover { color: var(--no); }
+  .status {
+    width: 44px; height: 36px;
+    border-radius: 8px;
+    border: 2px solid var(--unknown);
+    background: #fff;
+    cursor: pointer;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--muted);
+    transition: transform 0.05s;
+  }
+  .status:active { transform: scale(0.94); }
+  .status[data-s="yes"]   { background: var(--yes);   border-color: var(--yes);   color: #fff; }
+  .status[data-s="no"]    { background: var(--no);    border-color: var(--no);    color: #fff; }
+  .status[data-s="maybe"] { background: var(--maybe); border-color: var(--maybe); color: #fff; }
+  .status:focus-visible { outline: 3px solid #7aa7ff; outline-offset: 2px; }
+  tfoot td { font-weight: 600; border-bottom: none; padding-top: 12px; }
+  .count-yes { color: var(--yes); }
+  .count-maybe { color: var(--maybe); }
+  .legend { font-size: 0.85rem; color: var(--muted); margin-top: 12px; }
+  .legend span { margin-right: 14px; }
+  .add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type=text] {
+    flex: 1; min-width: 200px;
+    padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px;
+    font: inherit;
+  }
+  button.primary {
+    padding: 9px 16px; border-radius: 8px; border: none;
+    background: #3b5b8c; color: #fff; font: inherit; cursor: pointer;
+  }
+  button.primary:hover { background: #2f4a72; }
+  .reset {
+    margin-top: 12px; background: none; border: none; color: var(--muted);
+    text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85rem;
+  }
+  .empty { color: var(--muted); font-style: italic; padding: 12px 0; }
+  @media (max-width: 600px) {
+    h1 { font-size: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Choir Rehearsals</h1>
+  <p class="sub">Click a box to cycle: <strong>?</strong> (no reply) → <strong>Yes</strong> → <strong>No</strong> → <strong>Maybe</strong>. Changes are saved in this browser.</p>
+
+  <div class="card scroll">
+    <table id="grid">
+      <thead></thead>
+      <tbody></tbody>
+      <tfoot></tfoot>
+    </table>
+    <div class="legend">
+      <span><strong style="color:var(--yes)">Y</strong> = coming</span>
+      <span><strong style="color:var(--no)">N</strong> = can't make it</span>
+      <span><strong style="color:var(--maybe)">M</strong> = maybe</span>
+      <span>? = no reply yet</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1.05rem;margin:0 0 10px;">Add a singer</h2>
+    <form class="add-row" id="addForm">
+      <input type="text" id="newName" placeholder="Singer's name" maxlength="60" required>
+      <button class="primary" type="submit">Add</button>
+    </form>
+    <button class="reset" id="resetBtn" type="button">Reset all responses</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  // ---- Edit these to match your rehearsal schedule ----
+  const REHEARSALS = [
+    { date: "Tue, Sep 9",  time: "7:00 – 8:30 pm", note: "First rehearsal" },
+    { date: "Tue, Sep 16", time: "7:00 – 8:30 pm" },
+    { date: "Tue, Sep 23", time: "7:00 – 8:30 pm" },
+    { date: "Tue, Sep 30", time: "7:00 – 8:30 pm", note: "Sectionals" },
+    { date: "Tue, Oct 7",  time: "7:00 – 8:30 pm" },
+    { date: "Tue, Oct 14", time: "7:00 – 8:30 pm", note: "Dress run" }
+  ];
+  const SINGERS = ["Alex", "Bailey", "Casey", "Dana", "Eli", "Frances"];
+  // -----------------------------------------------------
+
+  const STORE_KEY = "choir-attendance-v1";
+  const CYCLE = ["", "yes", "no", "maybe"];
+  const LABEL = { "": "?", yes: "Y", no: "N", maybe: "M" };
+  const TITLE = { "": "No reply", yes: "Coming", no: "Not coming", maybe: "Maybe" };
+
+  let state;
+  try {
+    state = JSON.parse(localStorage.getItem(STORE_KEY));
+  } catch (e) { state = null; }
+  if (!state || !Array.isArray(state.singers) || typeof state.responses !== "object") {
+    state = { singers: SINGERS.slice(), responses: {} };
+  }
+
+  function save() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  }
+
+  function key(singerIdx, rehIdx) {
+    return state.singers[singerIdx] + "|" + rehIdx;
+  }
+
+  function getStatus(singerIdx, rehIdx) {
+    return state.responses[key(singerIdx, rehIdx)] || "";
+  }
+
+  function setStatus(singerIdx, rehIdx, value) {
+    const k = key(singerIdx, rehIdx);
+    if (value) state.responses[k] = value; else delete state.responses[k];
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function render() {
+    const thead = document.querySelector("#grid thead");
+    const tbody = document.querySelector("#grid tbody");
+    const tfoot = document.querySelector("#grid tfoot");
+
+    thead.innerHTML = "<tr><th class='name'>Singer</th>" +
+      REHEARSALS.map(r =>
+        `<th><span class="date">${esc(r.date)}</span><span class="time">${esc(r.time)}</span>` +
+        (r.note ? `<span class="time">${esc(r.note)}</span>` : "") + `</th>`
+      ).join("") + "</tr>";
+
+    if (state.singers.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${REHEARSALS.length + 1}" class="empty">No singers yet. Add someone below.</td></tr>`;
+    } else {
+      tbody.innerHTML = state.singers.map((name, si) =>
+        "<tr><td class='name'>" + esc(name) +
+        `<button class="remove" data-remove="${si}" title="Remove ${esc(name)}" aria-label="Remove ${esc(name)}">✕</button></td>` +
+        REHEARSALS.map((_, ri) => {
+          const s = getStatus(si, ri);
+          return `<td><button class="status" data-s="${s}" data-si="${si}" data-ri="${ri}" ` +
+            `title="${esc(name)} – ${REHEARSALS[ri].date}: ${TITLE[s]}" ` +
+            `aria-label="${esc(name)}, ${esc(REHEARSALS[ri].date)}: ${TITLE[s]}">${LABEL[s]}</button></td>`;
+        }).join("") + "</tr>"
+      ).join("");
+    }
+
+    const totals = REHEARSALS.map((_, ri) => {
+      let yes = 0, maybe = 0;
+      state.singers.forEach((_, si) => {
+        const s = getStatus(si, ri);
+        if (s === "yes") yes++;
+        else if (s === "maybe") maybe++;
+      });
+      return `<td><span class="count-yes">${yes} yes</span><br><span class="count-maybe">${maybe} maybe</span></td>`;
+    }).join("");
+    tfoot.innerHTML = "<tr><td class='name'>Expected</td>" + totals + "</tr>";
+  }
+
+  document.querySelector("#grid").addEventListener("click", e => {
+    const rm = e.target.closest("[data-remove]");
+    if (rm) {
+      const si = Number(rm.dataset.remove);
+      const name = state.singers[si];
+      if (!confirm(`Remove ${name} and their responses?`)) return;
+      state.singers.splice(si, 1);
+      // Rebuild responses keyed by the old index-less name key
+      Object.keys(state.responses).forEach(k => {
+        if (k.startsWith(name + "|")) delete state.responses[k];
+      });
+      save(); render();
+      return;
+    }
+    const btn = e.target.closest(".status");
+    if (btn) {
+      const si = Number(btn.dataset.si), ri = Number(btn.dataset.ri);
+      const cur = getStatus(si, ri);
+      const next = CYCLE[(CYCLE.indexOf(cur) + 1) % CYCLE.length];
+      setStatus(si, ri, next);
+      save(); render();
+    }
+  });
+
+  document.getElementById("addForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const input = document.getElementById("newName");
+    const name = input.value.trim();
+    if (!name) return;
+    if (state.singers.includes(name)) { alert("That name is already on the list."); return; }
+    state.singers.push(name);
+    input.value = "";
+    save(); render();
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    if (confirm("Clear every Yes/No/Maybe response? Singer names will be kept.")) {
+      state.responses = {};
+      save(); render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

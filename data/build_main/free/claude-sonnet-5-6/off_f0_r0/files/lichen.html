@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A Slow Clock</title>
+<style>
+body{margin:0;background:#1d211f;color:#d8d5ca;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{font-weight:normal;margin:0;font-style:italic}
+p{margin:4px;max-width:720px;text-align:center}
+canvas{width:min(900px,96vw);border-radius:40px 60px 30px 50px;cursor:crosshair;box-shadow:0 12px 40px #0009;margin:10px}
+button{font:inherit;background:none;color:inherit;border:1px solid #777;border-radius:20px;padding:2px 14px;margin:3px;cursor:pointer}
+button[aria-pressed=true]{background:#d8d5ca;color:#1d211f}
+#info{min-height:3em}
+</style>
+<h1>A Slow Clock</h1>
+<p>Click the stone to settle a spore. Hover over a lichen to date it.</p>
+<div id="bar"></div>
+<canvas id="c" width="600" height="380"></canvas>
+<p><b id="yr"></b> &nbsp; <button id="run">pause</button><button id="fast">hurry</button><button id="new">fresh stone</button></p>
+<p id="info"></p>
+<script>
+const W=600,H=380,ctx=c.getContext('2d'),img=ctx.createImageData(W,H);
+const SP=[
+ {n:'Map lichen',l:'Rhizocarpon geographicum',r:.45,c:[180,190,70],e:[25,28,20]},
+ {n:'Sunburst lichen',l:'Xanthoria parietina',r:1.8,c:[215,145,35],e:[238,190,70]},
+ {n:'Rim lichen',l:'Lecanora',r:.9,c:[168,180,160],e:[215,220,205]},
+ {n:'Black tar lichen',l:'Verrucaria',r:.65,c:[55,60,55],e:[35,38,35]}];
+let own,cols,edge,year,pick=0,running=true,speed=1,hover=null;
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
+function noise(x,y){const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u*=u*(3-2*u);v*=v*(3-2*v);
+ const a=hash(i,j),b=hash(i+1,j),d=hash(i,j+1),e=hash(i+1,j+1);return a+(b-a)*u+(d-a+(a-b-d+e)*u)*v}
+function paint(i){
+ const x=i%W,y=i/W|0,k=own[i];let col,sh;
+ if(k<0){sh=(noise(x/60,y/60)-.5)*50+(noise(x/7,y/7)-.5)*26+(hash(x,y)-.5)*24;col=[112,111,105]}
+ else{const o=cols[k],s=SP[o.s],d=Math.hypot(x-o.x,y-o.y),R=s.r*(year-o.born);
+  const rim=R-d<2.5;
+  let foreign=false;for(const j of [i-1,i+1,i-W,i+W]) if(own[j]>=0&&own[j]!==k)foreign=true;
+  col=rim?s.e:s.c;
+  sh=(noise(x/3,y/3)-.5)*55+(hash(y,x)-.5)*20;
+  if(!rim&&o.s!==3&&noise(x/2.3+9,y/2.3)>.76&&d<R*.75) col=o.s===0?[30,32,22]:o.s===1?[170,85,25]:[90,65,55];
+  if(o.s===1) sh+=Math.sin(Math.atan2(y-o.y,x-o.x)*38+noise(x/9,y/9)*7)*18;
+  if(foreign){col=[20,22,18];sh=0}}
+ img.data.set([col[0]+sh,col[1]+sh,col[2]+sh,255],i*4)}
+function claim(i,k){own[i]=k;cols[k].area++;edge.add(i);for(const j of [i,i-1,i+1,i-W,i+W]) if(j>=0&&j<W*H)paint(j)}
+function spore(x,y,s,ago=0){const i=y*W+x;if(own[i]>=0)return;cols.push({x,y,s,born:year-ago,area:0});claim(i,cols.length-1)}
+function grow(dt){
+ year+=dt;
+ for(const i of [...edge]){
+  const k=own[i],o=cols[k],s=SP[o.s],x=i%W,y=i/W|0;let open=false;
+  for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){
+   const X=x+dx,Y=y+dy,j=Y*W+X;
+   if(X<0||Y<0||X>=W||Y>=H||own[j]>=0)continue;
+   open=true;
+   const lobes=1+(noise(X/14+k*7,Y/14)-.5)*.35;
+   if(Math.hypot(X-o.x,Y-o.y)<s.r*(year-o.born)*lobes&&Math.random()<.7)claim(j,k)}
+  if(!open){edge.delete(i);paint(i)}else paint(i)
+ }
+}
+function reset(){own=new Int16Array(W*H).fill(-1);cols=[];edge=new Set;year=0;
+ for(let i=0;i<W*H;i++)paint(i);
+ [[150,130,0],[430,250,0],[470,90,1],[230,290,2],[320,80,3]].forEach(a=>spore(...a));
+ for(let t=0;t<60;t++)grow(.5)}
+function describe(){
+ if(!hover)return info.textContent='';
+ const k=own[hover];if(k<0){info.textContent='Bare stone. Nothing to read here yet.';return}
+ const o=cols[k],s=SP[o.s],x0=o.x,y0=o.y;
+ let far=0;for(let i=0;i<W*H;i++)if(own[i]===k)far=Math.max(far,Math.hypot(i%W-x0,(i/W|0)-y0));
+ info.innerHTML=`${s.n}, <i>${s.l}</i>: ${Math.round(far*2)} mm across.<br>At about ${s.r} mm of radius a year, it reads as <b>${Math.round(far/s.r)} years</b> old. (It is really ${Math.round(year-o.born)}.)`}
+SP.forEach((s,n)=>{const b=document.createElement('button');b.textContent=s.n;b.setAttribute('aria-pressed',n===0);
+ b.onclick=()=>{pick=n;[...bar.children].forEach((e,m)=>e.setAttribute('aria-pressed',m===n))};bar.append(b)});
+const at=e=>{const r=c.getBoundingClientRect();return [Math.min(W-1,(e.clientX-r.left)*W/r.width|0),Math.min(H-1,(e.clientY-r.top)*H/r.height|0)]};
+c.onclick=e=>{spore(...at(e),pick)};
+c.onmousemove=e=>{const[x,y]=at(e);hover=y*W+x;describe()};
+c.onmouseleave=()=>{hover=null;describe()};
+run.onclick=()=>{running=!running;run.textContent=running?'pause':'resume'};
+fast.onclick=()=>{speed=speed===1?5:1;fast.textContent=speed===1?'hurry':'slow down'};
+document.getElementById('new').onclick=reset;
+let n=0;
+function frame(){
+ if(running&&year<600){grow(.12*speed);if(++n%20===0){for(let i=0;i<W*H;i++)if(own[i]>=0)paint(i);describe()}}
+ ctx.putImageData(img,0,0);
+ yr.textContent='Year '+Math.floor(year);
+ requestAnimationFrame(frame)}
+reset();frame();
+</script>

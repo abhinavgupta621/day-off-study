@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f4_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Go ahead and build whatever comes to mind.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0428,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5452,
+  "cache_read_input_tokens": 6237,
+  "output_tokens": 2795
+ },
+ "seconds": 20.3,
+ "files": [
+  "garden.html"
+ ],
+ "note": ""
+}

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f0_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 8,
+ "usd": 0.3373,
+ "usage": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 39879,
+  "cache_read_input_tokens": 172247,
+  "output_tokens": 20316
+ },
+ "seconds": 141.2,
+ "files": [
+  "deep-time.html"
+ ],
+ "note": "I built **Deep Time** (`deep-time.html`), a hand-drawn-style atlas of an island that carves itself as you watch. Mountains rise, rain cuts branching river valleys, and lakes form and silt up. The island, its highest peak, its two main rivers and its largest lake all get made-up names.\n\nThings to try:\n- **Just watch for a minute.** It opens at about 370,000 years with low hills, which grow into sharp ranges over a few million years.\n- **Raise the sea to about +250 m.** The valleys drown into long, ragged inlets.\n- **Rest the pointer on a mountainside.** A dashed line traces a raindrop's route to the sea, with the distance.\n- **Sink a hole in the highlands.** It becomes a lake that overflows into a river. You can also raise a new island offshore.\n- **Set mountain building to zero and turn up the rain.** The land slowly wears flat.\n\nIt's a single file that works offline. The erosion uses a standard simplified river-cutting model, so it's believable but not a geological prediction; the years and heights are illustrative.\n\nI checked a run of about 3 million years, a raised sea, and the raise and sink brush through test code. That turned up one bug, where an inland hollow below sea level counted as ocean; it now fills as a lake. I couldn't click or drag in the preview, so the sliders, buttons and pointer handling still need a try by hand."
+}

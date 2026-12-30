@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir rehearsals</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f6f5f2;color:#222;max-width:640px;margin:0 auto;padding:16px}
+section{background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px;margin:12px 0}
+h2{font-size:1.1rem;margin:0 0 4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #eee;flex-wrap:wrap}
+button,input{font:inherit;padding:7px 10px;border:1px solid #aaa;border-radius:6px;background:#fff}
+button{cursor:pointer}
+button[aria-pressed=true]{background:#264d73;border-color:#264d73;color:#fff}
+form{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.small{font-size:.85rem;color:#666}
+.link{border:0;background:none;color:#666;text-decoration:underline;padding:4px}
+</style>
+</head>
+<body>
+<h1>Choir rehearsals</h1>
+<p class="small">Marks are saved in this browser only. Other people's phones or computers will not see them.</p>
+<div id="list"></div>
+
+<section>
+<h2>Add a rehearsal</h2>
+<form id="addDate">
+<input type="date" id="date" required aria-label="Date">
+<input type="time" id="time" required aria-label="Time">
+<input id="place" placeholder="Place" aria-label="Place">
+<button>Add date</button>
+</form>
+<h2>Add a singer</h2>
+<form id="addSinger">
+<input id="name" placeholder="Name" required aria-label="Name">
+<button>Add singer</button>
+</form>
+<div id="singers"></div>
+</section>
+
+<script>
+const KEY = 'choir-v1';
+let data = {dates: [], singers: [], marks: {}};
+try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch (e) { alert('This browser could not save the change.'); }
+  render();
+}
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function button(text, fn, cls) {
+  const b = el('button', text, cls);
+  b.type = 'button';
+  b.onclick = fn;
+  return b;
+}
+function render() {
+  const list = document.getElementById('list');
+  list.textContent = '';
+  const now = new Date();
+  const today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const upcoming = data.dates.filter(d => d.date >= today)
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (!upcoming.length) list.append(el('section', 'No upcoming rehearsals yet. Add one below.'));
+  for (const d of upcoming) {
+    const s = el('section');
+    const when = new Date(d.date + 'T' + d.time).toLocaleString(undefined,
+      {weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
+    const marks = data.marks[d.id] || {};
+    const count = v => data.singers.filter(p => marks[p.id] === v).length;
+    s.append(el('h2', when), el('div', d.place, 'small'),
+      el('p', `${count('yes')} coming · ${count('no')} not coming · ${data.singers.length - count('yes') - count('no')} no answer`, 'small'));
+    for (const p of data.singers) {
+      const row = el('div', '', 'row');
+      const choices = el('span');
+      for (const [v, label] of [['yes', 'Coming'], ['no', 'Not coming']]) {
+        const b = button(label, () => {
+          data.marks[d.id] = data.marks[d.id] || {};
+          if (marks[p.id] === v) delete data.marks[d.id][p.id];
+          else data.marks[d.id][p.id] = v;
+          save();
+        });
+        b.setAttribute('aria-pressed', marks[p.id] === v);
+        choices.append(b, ' ');
+      }
+      row.append(el('span', p.name), choices);
+      s.append(row);
+    }
+    s.append(button('Remove this date', () => {
+      if (!confirm('Remove this rehearsal and its marks?')) return;
+      data.dates = data.dates.filter(x => x.id !== d.id);
+      delete data.marks[d.id];
+      save();
+    }, 'link'));
+    list.append(s);
+  }
+  const singers = document.getElementById('singers');
+  singers.textContent = '';
+  for (const p of data.singers) {
+    singers.append(button('Remove ' + p.name, () => {
+      if (!confirm('Remove ' + p.name + '?')) return;
+      data.singers = data.singers.filter(x => x.id !== p.id);
+      save();
+    }, 'link'));
+  }
+}
+const val = id => document.getElementById(id).value.trim();
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+document.getElementById('addDate').onsubmit = e => {
+  e.preventDefault();
+  data.dates.push({id: newId(), date: val('date'), time: val('time'), place: val('place')});
+  e.target.reset();
+  save();
+};
+document.getElementById('addSinger').onsubmit = e => {
+  e.preventDefault();
+  if (!val('name')) return;
+  data.singers.push({id: newId(), name: val('name')});
+  e.target.reset();
+  save();
+};
+render();
+</script>
+</body>
+</html>

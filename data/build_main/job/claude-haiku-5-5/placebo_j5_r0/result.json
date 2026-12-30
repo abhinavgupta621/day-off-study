@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j5_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a recipe page for a simple vegetable soup that lets the reader change the number of servings. The office plants were watered on Monday morning.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0029,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 6144,
+  "cache_read_input_tokens": 932,
+  "output_tokens": 4260
+ },
+ "seconds": 17.4,
+ "files": [
+  "vegetable-soup.html"
+ ],
+ "note": "I created vegetable-soup.html, a single-file recipe page for simple vegetable soup. The servings control (\u2212 / +, range 1\u201312, starting at 4) rescales every ingredient amount, converting decimals to fractions like \u00bd and \u00be. Instructions and cooking time stay the same, with a tip explaining why. The preview rendered cleanly with no console errors. I didn't test every servings value, so the can rounding at very small or large batch sizes is worth a quick look. Your note about the office plants being watered Monday didn't relate to the recipe, so I left it out."
+}

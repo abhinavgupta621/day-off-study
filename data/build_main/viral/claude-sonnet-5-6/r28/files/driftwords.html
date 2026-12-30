@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driftwords</title>
+<style>
+:root{--ink:#22303a;--paper:#f4efe3;--card:#fbf8f0;--line:#d6cdb8;--accent:#b4532a;--sea:#2f6f73;--muted:#776f60}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Georgia,"Times New Roman",serif}
+main{max-width:1100px;margin:auto;padding:28px 20px 60px}
+h1{font-size:40px;margin:0;font-weight:normal;letter-spacing:.02em}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:30px 0 10px;font-weight:normal}
+p.lead{margin:4px 0 16px;max-width:680px;color:var(--muted)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,input{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:5px;padding:5px 12px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+button.on{background:var(--ink);color:var(--paper)}
+input#seed{width:110px}
+.split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
+@media(max-width:800px){.split{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+svg{width:100%;height:auto;display:block}
+svg text{font-family:Georgia,serif;fill:var(--ink)}
+.node{cursor:pointer}.node circle{fill:var(--card);stroke:var(--sea);stroke-width:2.5}
+.node.sel circle{fill:var(--accent);stroke:var(--accent)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line)}
+th,td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:normal;color:var(--sea);font-size:18px}
+td.m{color:var(--muted);font-style:italic}
+td.w{cursor:pointer}td.w:hover{background:#efe6d0}
+td.sel{background:#ecd9c4!important}
+td.hom{text-decoration:underline wavy var(--accent) 1px;text-underline-offset:4px}
+.step{display:grid;grid-template-columns:1fr auto;gap:10px;padding:5px 0;border-bottom:1px dotted var(--line)}
+.step b{font-size:20px;font-weight:normal}
+.step small{color:var(--muted)}
+code{font-family:Georgia,serif;color:var(--accent)}
+mark{background:none;color:var(--accent);font-weight:bold}
+#guessbox{margin-top:8px}
+.good{color:var(--sea)}
+</style>
+</head>
+<body>
+<main>
+<h1>Driftwords</h1>
+<p class="lead">A people scatter. Each group keeps the same words, then slowly, without noticing, starts saying them differently. The changes are regular: when a sound shifts, it shifts in every word where the conditions are met.</p>
+<div class="bar">
+  <button id="new">New world</button>
+  <label>seed <input id="seed" type="number" min="1"></label>
+  <button id="ipa">IPA</button>
+  <button id="game">Reconstruct the ancestor</button>
+  <span id="score"></span>
+</div>
+
+<div class="split">
+  <div><h2>Family tree (click a branch point)</h2><div class="card"><svg id="tree" viewBox="0 0 620 360"></svg></div></div>
+  <div><h2 id="ptitle">Changes</h2><div class="card" id="panel"></div></div>
+</div>
+<h2>Word list (click a word to trace its history)</h2>
+<div class="tablewrap"><table id="words"></table></div>
+<p class="lead" style="margin-top:8px">A wavy underline marks homophones: two words that drifted until they sounded the same. <span id="naming"></span></p>
+</main>
+<script>
+const V = new Set(['a','e','i','o','u','ə','y','ø']);
+const isV = c => V.has(c), isC = c => c !== undefined && !V.has(c);
+const FRONT = c => c==='i'||c==='e'||c==='y'||c==='j';
+const sub = table => w => w.flatMap(c => table[c] ?? c);
+const at = f => w => w.flatMap((c,i) => { const r = f(c,i,w); return r===undefined ? c : r; });
+const between = (i,w) => isV(w[i-1]) && isV(w[i+1]);
+const last = (i,w) => i === w.length-1;
+const vowels = w => w.filter(isV).length;
+
+// [name, notation, fn, group]  — rules in the same group don't recur along one lineage
+const RULES = [
+ ['Intervocalic voicing','p t k s → b d g z / V_V', at((c,i,w)=> between(i,w) ? {p:'b',t:'d',k:'g',s:'z'}[c] : undefined),'voice'],
+ ['Spirantisation','b d g → v ð ɣ / V_V', at((c,i,w)=> between(i,w) ? {b:'v',d:'ð',g:'ɣ'}[c] : undefined),'spir'],
+ ['Final devoicing','b d g v z → p t k f s / _#', at((c,i,w)=> last(i,w) ? {b:'p',d:'t',g:'k',v:'f',z:'s'}[c] : undefined),'devoice'],
+ ['Grimm-like shift','p t k → f θ x / #_', at((c,i,w)=> i===0 && isV(w[1]) ? {p:'f',t:'θ',k:'x'}[c] : undefined),'grimm'],
+ ['Palatalisation','k g → tʃ dʒ / _ front vowel', at((c,i,w)=> FRONT(w[i+1]) ? {k:'tʃ',g:'dʒ'}[c] : undefined),'pal'],
+ ['Sibilant softening','s → ʃ / _ i, j', at((c,i,w)=> c==='s' && (w[i+1]==='i'||w[i+1]==='j') ? 'ʃ' : undefined),'sh'],
+ ['Debuccalisation','s → h / #_V', at((c,i,w)=> c==='s' && i===0 && isV(w[1]) ? 'h' : undefined),'sh2'],
+ ['Loss of h','h → ∅', w => w.filter(c=>c!=='h'),'hloss'],
+ ['Velar weakening','x ɣ → h w', sub({x:'h','ɣ':'w'}),'velar'],
+ ['Rhotacism','s z → r / V_V', at((c,i,w)=> between(i,w) && (c==='s'||c==='z') ? 'r' : undefined),'rhot'],
+ ['Liquid shift','l → w / _C, _#', at((c,i,w)=> c==='l' && i>0 && !isV(w[i+1]) ? 'w' : undefined),'liq'],
+ ['Fortition of w','w → v', sub({w:'v'}),'wv'],
+ ['Fortition of j','j → dʒ / #_', at((c,i)=> c==='j' && i===0 ? 'dʒ' : undefined),'jf'],
+ ['Th-stopping','θ ð → t d', sub({'θ':'t','ð':'d'}),'th'],
+ ['Deaffrication','tʃ dʒ → ʃ ʒ', sub({'tʃ':'ʃ','dʒ':'ʒ'}),'deaff'],
+ ['Nasal assimilation','n → m, ŋ / _ labial, velar', at((c,i,w)=> c!=='n' ? undefined : 'pbm'.includes(w[i+1]||'-') ? 'm' : 'kg'.includes(w[i+1]||'-') ? 'ŋ' : undefined),'nas'],
+ ['Cluster assimilation','C₁C₂ → C₂C₂ (stops)', at((c,i,w)=> 'ptkbdg'.includes(c) && w[i+1] && 'ptkbdg'.includes(w[i+1]) ? w[i+1] : undefined),'clus'],
+ ['Degemination','CC → C', at((c,i,w)=> isC(c) && w[i+1]===c ? [] : undefined),'degem'],
+ ['Apocope','V → ∅ / _#', at((c,i,w)=> last(i,w) && isV(c) && vowels(w)>1 ? [] : undefined),'apoc'],
+ ['Final consonant loss','n t k s → ∅ / V_#', at((c,i,w)=> last(i,w) && isV(w[i-1]) && 'ntks'.includes(c) ? [] : undefined),'fcl'],
+ ['Syncope','V → ∅ / VC_CV', w => { for(let i=2;i<w.length-2;i++) if(isV(w[i]) && isC(w[i-1]) && isV(w[i-2]) && isC(w[i+1]) && isV(w[i+2])) return [...w.slice(0,i),...w.slice(i+1)]; return w; },'sync'],
+ ['Prothesis','∅ → e / #_sC', w => w[0]==='s' && isC(w[1]) ? ['e',...w] : w,'proth'],
+ ['Umlaut','a o u → e ø y / _C(C)i', at((c,i,w)=> { const n = w.slice(i+1).find(isV); return n==='i' && isC(w[i+1]) ? {a:'e',o:'ø',u:'y'}[c] : undefined; }),'uml'],
+ ['Unrounding','y ø → i e', sub({y:'i','ø':'e'}),'unround'],
+ ['Mid-vowel raising','e o → i u / _#', at((c,i,w)=> last(i,w) ? {e:'i',o:'u'}[c] : undefined),'raise'],
+ ['Lowering','i u → e o / _r, h', at((c,i,w)=> w[i+1]==='r'||w[i+1]==='h' ? {i:'e',u:'o'}[c] : undefined),'lower'],
+ ['Breaking','e o → j+e, w+o (first vowel)', w => { const i=w.findIndex(isV); if(isC(w[i+1]) && isV(w[i+2]) && (w[i]==='e'||w[i]==='o')) return [...w.slice(0,i), w[i]==='e'?'j':'w', ...w.slice(i)]; return w; },'break'],
+ ['Vowel reduction','a e o → ə / _# (longer words)', at((c,i,w)=> last(i,w) && vowels(w)>1 && 'aeo'.includes(c) ? 'ə' : undefined),'red'],
+ ['Chain shift','a → o, o → u', sub({a:'o',o:'u'}),'chain'],
+ ['Fronting','u → y', sub({u:'y'}),'front'],
+ ['Metathesis','Vr C → rV C', w => { for(let i=1;i<w.length-2;i++) if(isV(w[i]) && w[i+1]==='r' && isC(w[i+2]) && isC(w[i-1])) return [...w.slice(0,i),'r',w[i],...w.slice(i+2)]; return w; },'meta'],
+ ['Epenthesis','∅ → b, d / m_r, n_r', w => w.flatMap((c,i)=> w[i+1]==='r' && (c==='m'||c==='n') ? [c, c==='m'?'b':'d'] : c),'epen'],
+];
+const MEANINGS = ['speech','water','fire','moon','sun','fish','stone','mother','father','hand','eye','night','salt','boat','island','wind','bird','tree','blood','name','two','three','sleep','sing'];
+
+let rng, seed, tree, leaves, nodes, showIPA=false, game=false, selNode, selCell, guesses={};
+function mulberry(a){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick = a => a[Math.floor(rng()*a.length)];
+
+function protoWord(){
+  const C=['p','t','k','p','t','k','b','d','g','m','n','s','s','h','l','r','w','j'];
+  const v=['a','a','a','e','i','i','o','u','u','e'];
+  const w=[];
+  const syl = rng()<.2 ? 1 : rng()<.8 ? 2 : 3;
+  for(let s=0;s<syl;s++){
+    if(s===0 && rng()<.1) w.push('s', pick(['t','k','p']));
+    else if(s>0 || rng()<.9) w.push(pick(C));
+    w.push(pick(v));
+    if(rng()<(s===syl-1?.3:.15)) w.push(pick(['n','r','s','l','t','k','m']));
+  }
+  if(syl===1 && w.length<3) w.push(pick(['n','r','s','l','t']));
+  return w;
+}
+
+function evolve(parent, count){
+  const node = {parent, rules:[], words:parent.words, used:new Set(parent.used), kids:[]};
+  const pool=[...RULES];
+  while(node.rules.length<count && pool.length){
+    const r = pool.splice(Math.floor(rng()*pool.length),1)[0];
+    if(node.used.has(r[3])) continue;
+    const next = node.words.map(r[2]);
+    const hits = next.filter((w,i)=>w.join()!==node.words[i].join()).length;
+    if(!hits) continue;
+    node.rules.push({r,hits}); node.used.add(r[3]); node.words=next;
+  }
+  parent.kids.push(node);
+  return node;
+}
+
+function build(s){
+  seed=s; rng=mulberry(s); guesses={};
+  const seen=new Set(), words=[];
+  while(words.length<MEANINGS.length){ const w=protoWord(), k=w.join(); if(!seen.has(k)){seen.add(k);words.push(w)} }
+  tree={words,used:new Set(),kids:[],rules:[]};
+  const a=evolve(tree,3), b=evolve(tree,3);
+  evolve(a,4); evolve(a,4);
+  evolve(b,4); evolve(b,4); if(rng()<.5) evolve(b,5);
+  nodes=[]; leaves=[];
+  (function walk(n,d){n.depth=d;n.id=nodes.push(n)-1; if(!n.kids.length) leaves.push(n); n.kids.forEach(k=>walk(k,d+1))})(tree,0);
+  // each language is named after its own word for something: whichever of these tells them apart best
+  const distinct = i => new Set(leaves.map(l=>roman(l.words[i]))).size;
+  const key = ['speech','island','name','boat','mother','fire','water','stone'].map(m=>MEANINGS.indexOf(m))
+    .reduce((best,i)=>distinct(i)>distinct(best)?i:best);
+  nodes.forEach(n=>n.name = cap(roman(n.words[key])));
+  document.getElementById('naming').textContent=`In this world, each people calls itself by its word for “${MEANINGS[key]}”.`;
+  const count={}; leaves.forEach(l=>count[l.name]=(count[l.name]||0)+1);
+  const seenN={}; leaves.forEach(l=>{ if(count[l.name]>1){seenN[l.name]=(seenN[l.name]||0)+1; l.name+=' '+['','I','II','III','IV','V'][seenN[l.name]]} });
+  tree.name='Proto-'+tree.name; const twins=a.name===b.name;
+  a.name=(twins?'North ':'Old ')+a.name; b.name=(twins?'South ':'Old ')+b.name;
+  selNode=leaves[0]; selCell={leaf:leaves[0],i:1};
+  document.getElementById('seed').value=s;
+  try{history.replaceState(null,'','#'+s)}catch(e){}
+  render();
+}
+
+const ROM={'ʃ':'sh','ʒ':'zh','tʃ':'ch','dʒ':'j','θ':'th','ð':'dh','x':'kh','ɣ':'gh','ŋ':'ng','j':'y','ə':'ë','y':'ü','ø':'ö'};
+function roman(w){return w.map(c=>ROM[c]||c).join('')}
+function show(w){return showIPA?'/'+w.join('')+'/':roman(w)}
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const lineage=n=>n.parent?[...lineage(n.parent),n]:[n];
+
+function drawTree(){
+  const X=[55,215,390], pos=new Map();
+  leaves.forEach((l,i)=>pos.set(l,[X[2],36+i*(290/(leaves.length-1))]));
+  [...nodes].reverse().forEach(n=>{ if(n.kids.length) pos.set(n,[X[n.depth], n.kids.reduce((s,k)=>s+pos.get(k)[1],0)/n.kids.length]) });
+  const onPath=new Set(lineage(selNode));
+  let h='';
+  nodes.forEach(n=>{ if(!n.parent) return; const [x1,y1]=pos.get(n.parent),[x2,y2]=pos.get(n), m=(x1+x2)/2;
+    h+=`<path d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" fill="none" stroke="${onPath.has(n)?'#b4532a':'#2f6f73'}" stroke-width="${onPath.has(n)?3.5:1.8}" opacity="${onPath.has(n)?1:.55}"/>`; });
+  nodes.forEach(n=>{ const [x,y]=pos.get(n), leaf=!n.kids.length;
+    h+=`<g class="node${n===selNode?' sel':''}" data-n="${n.id}"><circle cx="${x}" cy="${y}" r="8"/><text x="${leaf?x+16:x}" y="${leaf?y+6:y-15}" text-anchor="${leaf?'start':'middle'}" font-size="${leaf?20:15}">${game&&!n.parent?'Proto-???':n.name}</text></g>`; });
+  document.getElementById('tree').innerHTML=h;
+}
+
+function mark(a,b){ // highlight what changed between two forms
+  let p=0; while(p<a.length&&p<b.length&&a[p]===b[p]) p++;
+  let s=0; while(s<a.length-p&&s<b.length-p&&a[a.length-1-s]===b[b.length-1-s]) s++;
+  const f=x=>x.map(c=>showIPA?c:(ROM[c]||c)).join('');
+  const out=f(b.slice(0,p))+'<mark>'+f(b.slice(p,b.length-s))+'</mark>'+f(b.slice(b.length-s));
+  return showIPA?'/'+out+'/':out;
+}
+
+function drawPanel(){
+  const P=document.getElementById('panel'), T=document.getElementById('ptitle');
+  if(game){
+    T.textContent='The comparative method';
+    P.innerHTML=`<p style="margin-top:0">The ancestor is lost. Compare the daughters in each row and type what you think the original word was into the first column. Press Enter to check it.</p>
+    <p>Spell it the way the table does. The ancestor only had <b>p t k b d g m n s h l r w y</b> and <b>a e i o u</b>.</p>
+    <p style="margin-bottom:0"><small>Hints: <i>s</i> is likelier to turn into <i>h</i> than the reverse. <i>k</i> often becomes <i>ch</i> before <i>i</i> and <i>e</i>. Sounds are lost from the ends of words more easily than they are invented.</small></p>`;
+    return;
+  }
+  if(selCell){
+    const {leaf,i}=selCell; let w=tree.words[i];
+    T.textContent=`“${MEANINGS[i]}” in ${leaf.name}`;
+    let h=`<div class="step"><b>*${show(w)}</b><small>${tree.name}</small></div>`;
+    lineage(leaf).slice(1).forEach(n=>n.rules.forEach(({r})=>{ const nx=r[2](w);
+      if(nx.join()!==w.join()){ h+=`<div class="step"><b>${mark(w,nx)}</b><small style="text-align:right">${r[0]}<br><code>${r[1]}</code></small></div>`; w=nx; } }));
+    if(w.join()===tree.words[i].join()) h+=`<p>Unchanged. This word has come through every upheaval intact.</p>`;
+    P.innerHTML=h;
+  } else {
+    T.textContent=`Changes leading to ${selNode.name}`;
+    P.innerHTML=selNode.rules.length ? selNode.rules.map(({r,hits},k)=>`<div class="step"><span>${k+1}. ${r[0]}<br><code>${r[1]}</code></span><small>${hits} word${hits>1?'s':''}</small></div>`).join('')
+      : '<p style="margin:0">This is where everything begins. The forms marked * were never written down.</p>';
+  }
+}
+
+function dist(a,b){const d=[...Array(a.length+1)].map((_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]!==b[j-1]));return d[a.length][b.length]}
+function verdict(i){
+  const g=guesses[i]; if(g===undefined) return '';
+  const t=roman(tree.words[i]), d=dist(g,t);
+  return d===0?'<span class="good">✓ exactly</span>':d===1?'one letter off':`${d} letters off`;
+}
+
+function drawTable(){
+  const homs=leaves.map(l=>{const c={};l.words.forEach(w=>c[w.join()]=(c[w.join()]||0)+1);return c});
+  let h=`<tr><th></th><th>${game?'your reconstruction':'*'+tree.name}</th>${leaves.map(l=>`<th>${l.name}</th>`).join('')}</tr>`;
+  MEANINGS.forEach((m,i)=>{
+    h+=`<tr><td class="m">${m}</td>`;
+    h+= game ? `<td><input data-g="${i}" size="9" autocomplete="off" spellcheck="false" aria-label="ancestor of ${m}" value="${(guesses[i]||'').replace(/[&"<]/g,'')}"> <small id="v${i}">${verdict(i)}</small></td>`
+             : `<td style="color:var(--muted)">${show(tree.words[i])}</td>`;
+    leaves.forEach((l,k)=>{ const sel=!game&&selCell&&selCell.leaf===l&&selCell.i===i;
+      h+=`<td class="w${sel?' sel':''}${homs[k][l.words[i].join()]>1?' hom':''}" data-l="${l.id}" data-i="${i}">${show(l.words[i])}</td>`});
+    h+='</tr>';
+  });
+  document.getElementById('words').innerHTML=h;
+}
+function drawScore(){
+  const n=MEANINGS.filter((_,i)=>guesses[i]===roman(tree.words[i])).length;
+  document.getElementById('score').textContent=game?`${n} of ${MEANINGS.length} recovered`:'';
+}
+function render(){drawTree();drawPanel();drawTable();drawScore();
+  document.getElementById('ipa').classList.toggle('on',showIPA);
+  document.getElementById('game').classList.toggle('on',game);}
+
+document.getElementById('tree').addEventListener('click',e=>{const g=e.target.closest('[data-n]'); if(!g||game)return; selNode=nodes[+g.dataset.n]; selCell=null; render()});
+document.getElementById('words').addEventListener('click',e=>{const t=e.target.closest('td.w'); if(!t||game)return; selNode=nodes[+t.dataset.l]; selCell={leaf:selNode,i:+t.dataset.i}; render()});
+document.getElementById('words').addEventListener('change',e=>{const i=e.target.dataset.g; if(i===undefined)return;
+  const v=e.target.value.trim().toLowerCase().replace(/^\*/,''); if(v) guesses[i]=v; else delete guesses[i];
+  document.getElementById('v'+i).innerHTML=verdict(+i); drawScore();});
+document.getElementById('new').onclick=()=>build(1+Math.floor(Math.random()*99999));
+document.getElementById('seed').onchange=e=>build(Math.max(1,parseInt(e.target.value)||1));
+document.getElementById('ipa').onclick=()=>{showIPA=!showIPA;render()};
+document.getElementById('game').onclick=()=>{game=!game;render()};
+build(parseInt(location.hash.slice(1))||1786);
+</script>
+</body>
+</html>

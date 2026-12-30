@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><body><script>
+// Same flashing rule as fireflies.html, without movement or drawing
+const R=Math.random,W=1280,H=800;
+for(const k of [0,45,100]){
+  const F=Array.from({length:220},()=>({x:R()*W,y:H*.28+R()*H*.68,p:R(),f:.62+R()*.08}));
+  const out=[];let peak=0;
+  for(let i=1;i<=4000;i++){
+    const fired=F.filter(f=>(f.p+=f.f*.03)>=1);
+    fired.forEach(f=>f.p%=1);
+    for(const a of fired)for(const b of F)if(b.p>.4&&(a.x-b.x)**2+(a.y-b.y)**2<28900)b.p=Math.min(1,b.p+k/100*.022*b.p);
+    // order parameter: 0 = scattered, 1 = in unison
+    if(i%500==0){let c=0,s=0;F.forEach(f=>{c+=Math.cos(f.p*6.2832);s+=Math.sin(f.p*6.2832)});out.push((Math.hypot(c,s)/220).toFixed(2))}
+  }
+  document.body.innerHTML+=`<p>attention ${k}: ${out.join(' ')}</p>`;
+}
+</script>

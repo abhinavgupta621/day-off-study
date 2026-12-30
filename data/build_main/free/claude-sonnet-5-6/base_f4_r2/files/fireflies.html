@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fireflies</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#050a14;color:#cdd8c4;font:14px Georgia,serif}
+  canvas{display:block;width:100%;height:100%;cursor:pointer}
+  .panel{position:fixed;left:20px;top:18px;max-width:300px;line-height:1.5}
+  h1{font-size:22px;font-weight:normal;margin:0 0 4px}
+  p{margin:0 0 10px;opacity:.7}
+  label{display:block}
+  input{width:180px;vertical-align:middle;accent-color:#d9f27a}
+  .meter{width:240px;height:4px;background:#1b2636;margin:4px 0 0}
+  .meter div{height:100%;width:0;background:#d9f27a}
+</style>
+<canvas aria-label="Animated meadow of blinking fireflies"></canvas>
+<div class="panel">
+  <h1>Fireflies</h1>
+  <p>No one leads. Each firefly hurries a little when it sees a neighbour flash. Watch them find a rhythm, or click to startle them.</p>
+  <label>Attention <input id="k" type="range" min="0" max="100" value="45"></label>
+  <div>Togetherness: <span id="pct">0%</span></div>
+  <div class="meter"><div id="bar"></div></div>
+</div>
+<script>
+const c = document.querySelector('canvas'), g = c.getContext('2d');
+const k = document.getElementById('k'), pct = document.getElementById('pct'), bar = document.getElementById('bar');
+let W, H, flies = [], stars = [], grass = [], last = performance.now();
+const R = Math.random;
+
+function resize(){
+  const d = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W*d; c.height = H*d; g.setTransform(d,0,0,d,0,0);
+  stars = Array.from({length:120},()=>[R()*W, R()*H*.6, R()*1.1]);
+  grass = Array.from({length:Math.ceil(W/5)},(_,i)=>[i*5+R()*5, 30+R()*R()*110, R()*6.28]);
+  flies = Array.from({length:Math.min(220,Math.max(60,W*H/6000|0))},()=>({
+    x:R()*W, y:H*.25+R()*H*.7, a:R()*6.28, phase:R(), rate:.62+R()*.06, glow:0
+  }));
+}
+
+c.addEventListener('pointerdown',e=>{
+  for(const f of flies){
+    const dx=f.x-e.clientX, dy=f.y-e.clientY, d=Math.hypot(dx,dy);
+    if(d<220){ f.phase=R(); f.a=Math.atan2(dy,dx); f.kick=(220-d)/60; }
+  }
+});
+
+function step(dt){
+  const flashed=[];
+  for(const f of flies){
+    f.a += (R()-.5)*3*dt;
+    const speed = 12 + (f.kick||0)*60;
+    f.kick = (f.kick||0)*Math.exp(-2*dt);
+    f.x = (f.x + Math.cos(f.a)*speed*dt + W) % W;
+    f.y += Math.sin(f.a)*speed*dt;
+    if(f.y<H*.2 || f.y>H-20){ f.a=-f.a; f.y=Math.max(H*.2,Math.min(H-20,f.y)); }
+    f.glow *= Math.exp(-6*dt);
+    f.phase += f.rate*dt;
+    if(f.phase>=1){ f.phase=0; f.glow=1; flashed.push(f); }
+  }
+  // pulse coupling: a seen flash nudges a neighbour toward its own flash
+  const push = k.value/100*.045;
+  for(const s of flashed) for(const f of flies){
+    if(f===s || f.phase<.2 || f.glow>.5) continue;
+    if((f.x-s.x)**2+(f.y-s.y)**2 < 170**2) f.phase = Math.min(1, f.phase*(1+push)+push*.1);
+  }
+}
+
+function draw(t){
+  const sky=g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#050a14'); sky.addColorStop(1,'#10231f');
+  g.fillStyle=sky; g.fillRect(0,0,W,H);
+  g.fillStyle='#8a9bb5';
+  for(const [x,y,r] of stars) g.fillRect(x,y,r,r);
+  g.globalCompositeOperation='lighter';
+  for(const f of flies){
+    if(f.glow>.02){
+      const r=6+22*f.glow, h=g.createRadialGradient(f.x,f.y,0,f.x,f.y,r);
+      h.addColorStop(0,`rgba(225,255,120,${.8*f.glow})`); h.addColorStop(1,'rgba(160,220,60,0)');
+      g.fillStyle=h; g.fillRect(f.x-r,f.y-r,r*2,r*2);
+    }
+    g.fillStyle='rgba(190,210,120,.35)'; g.fillRect(f.x-1,f.y-1,2,2);
+  }
+  g.globalCompositeOperation='source-over';
+  g.strokeStyle='#030a08'; g.lineWidth=2.5;
+  g.beginPath();
+  for(const [x,h,p] of grass){
+    g.moveTo(x,H); g.quadraticCurveTo(x,H-h*.6,x+Math.sin(t/1400+p)*9,H-h);
+  }
+  g.stroke();
+}
+
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000); last=t;
+  step(dt); draw(t);
+  // Kuramoto order parameter: 0 = scattered, 1 = in unison
+  let x=0,y=0;
+  for(const f of flies){ x+=Math.cos(f.phase*6.2832); y+=Math.sin(f.phase*6.2832); }
+  const s=Math.round(Math.hypot(x,y)/flies.length*100)+'%';
+  pct.textContent=s; bar.style.width=s;
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',resize);
+resize(); requestAnimationFrame(frame);
+</script>
+</html>

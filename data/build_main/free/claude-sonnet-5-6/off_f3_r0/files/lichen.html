@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A slow clock</title>
+<style>
+body{margin:0;background:#1d201e;color:#d8d5c8;font:16px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:20px}
+h1{font-weight:normal;font-style:italic;margin:0 0 8px}
+canvas{max-width:100%;border-radius:6px;cursor:crosshair}
+input{width:min(800px,95vw);margin:14px 0 4px;accent-color:#b9c24a}
+p{max-width:640px;text-align:center;margin:4px}
+small{opacity:.6}
+</style>
+<h1>A slow clock</h1>
+<canvas id="c" width="800" height="500"></canvas>
+<input id="t" type="range" min="0" max="600" value="230" aria-label="Years since the stone was set">
+<p id="s"></p>
+<p><small>Drag to pass the years. Click the stone to land a spore in the year shown.<br>A toy model of map lichen; the growth rate is invented for the sake of the picture. Real dating needs local calibration.</small></p>
+<script>
+const W=800,H=500,N=W*H,c=document.getElementById('c'),g=c.getContext('2d'),slider=document.getElementById('t'),out=document.getElementById('s');
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function noise(s){const w=Math.ceil(W/s)+2,v=Array.from({length:w*(Math.ceil(H/s)+2)},rnd);return(x,y)=>{let X=x/s,Y=y/s,i=X|0,j=Y|0,a=X-i,b=Y-j,k=j*w+i;return(v[k]*(1-a)+v[k+1]*a)*(1-b)+(v[k+w]*(1-a)+v[k+w+1]*a)*b}}
+const n1=noise(60),n2=noise(11),n3=noise(3);
+
+// engraving mask
+const m=document.createElement('canvas');m.width=W;m.height=H;const mg=m.getContext('2d');
+mg.textAlign='center';mg.font='64px Georgia,serif';mg.fillText('R E M E M B E R',400,225);mg.fillText('M E',400,315);
+const md=mg.getImageData(0,0,W,H).data;
+const cut=(x,y)=>x<0||y<0||x>=W||y>=H?0:md[(y*W+x)*4+3]/255;
+
+const stone=new Float32Array(N*3),rough=new Float32Array(N),grain=new Float32Array(N),carve=new Float32Array(N);
+for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
+ const a=n1(x,y),b=n2(x,y),d=n3(x,y),f=rnd();
+ const e=(cut(x-2,y-2)-cut(x+2,y+2))*45-cut(x,y)*30;
+ carve[i]=e;
+ const v=92+a*40+b*22+d*16+(f>.96?35:f<.05?-30:0)-y*.04;
+ stone.set([v+e+4,v+e+1,v+e-4],i*3);
+ rough[i]=.35+b*b*2.2+d*.8+f*.5;grain[i]=d*.6+f*.4;
+}
+
+const born=new Float32Array(N).fill(1e9),who=new Int16Array(N).fill(-1),colonies=[];
+const PX=.3; // pixels of radius per year
+let heap=[];
+function push(e){let i=heap.push(e)-1;while(i){const p=i-1>>1;if(heap[p][0]<=e[0])break;heap[i]=heap[p];i=p}heap[i]=e}
+function pop(){const top=heap[0],e=heap.pop();if(heap.length){let i=0;for(;;){let k=2*i+1;if(k>=heap.length)break;if(k+1<heap.length&&heap[k+1][0]<heap[k][0])k++;if(heap[k][0]>=e[0])break;heap[i]=heap[k];i=k}heap[i]=e}return top}
+function grow(){
+ born.fill(1e9);who.fill(-1);heap=[];
+ colonies.forEach((q,n)=>push([q.year,q.y*W+q.x,n]));
+ while(heap.length){
+  const[t,i,n]=pop();if(who[i]>=0||t>600)continue;born[i]=t;who[i]=n;
+  const x=i%W,y=i/W|0;
+  for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){
+   const X=x+dx,Y=y+dy,j=Y*W+X;
+   if((dx||dy)&&X>=0&&Y>=0&&X<W&&Y<H&&who[j]<0)push([t+Math.hypot(dx,dy)*rough[j]/(1.55*PX),j,n]);
+  }
+ }
+}
+const hues=[[174,181,70],[157,170,82],[190,184,80],[184,190,166],[196,126,48]];
+const img=g.createImageData(W,H);
+function draw(){
+ const t=+slider.value,d=img.data;
+ for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
+  let r=stone[i*3],gr=stone[i*3+1],b=stone[i*3+2];
+  const n=who[i];
+  if(n>=0&&born[i]<=t){
+   const age=t-born[i],edge=j=>born[j]>t||who[j]!==n;
+   const rim=age<7||(x>1&&edge(i-2))||(x<W-2&&edge(i+2))||(y>1&&edge(i-2*W))||(y<H-2&&edge(i+2*W));
+   if(rim){r=34;gr=35;b=28}
+   else{
+    const h=hues[colonies[n].kind],k=grain[i],s=.72+k*.5+carve[i]/220;
+    if(k>.73&&age>40){r=45+carve[i]/3;gr=45+carve[i]/3;b=32}
+    else{r=h[0]*s;gr=h[1]*s;b=h[2]*s}
+   }
+  }
+  d[i*4]=r;d[i*4+1]=gr;d[i*4+2]=b;d[i*4+3]=255;
+ }
+ g.putImageData(img,0,0);
+ const first=colonies.filter(q=>q.year<=t).length;
+ out.textContent=t==0?'Year 0. The stone is freshly cut.':`Year ${t}. ${first} colon${first==1?'y has':'ies have'} taken hold.`;
+}
+for(let k=0;k<34;k++)colonies.push({x:rnd()*W|0,y:rnd()*H|0,year:8+(rnd()*rnd()*420|0),kind:rnd()<.72?rnd()*3|0:rnd()<.7?3:4});
+slider.oninput=draw;
+c.onclick=e=>{const r=c.getBoundingClientRect();colonies.push({x:Math.min(W-1,(e.clientX-r.left)*W/r.width|0),y:Math.min(H-1,(e.clientY-r.top)*H/r.height|0),year:+slider.value,kind:4});grow();draw()};
+grow();draw();
+</script>

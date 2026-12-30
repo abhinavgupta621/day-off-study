@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  :root { --ui: rgba(10, 12, 20, 0.72); --text: #d7dcef; --accent: #7aa2ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #panel {
+    position: fixed; top: 16px; left: 16px; width: 240px; padding: 16px;
+    background: var(--ui); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px;
+    backdrop-filter: blur(10px); transition: opacity .3s;
+    font-size: 13px;
+  }
+  #panel h1 { margin: 0 0 4px; font-size: 16px; font-weight: 600; letter-spacing: .02em; }
+  #panel p.hint { margin: 0 0 14px; opacity: .6; font-size: 12px; line-height: 1.4; }
+  .row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .row label { display: flex; justify-content: space-between; opacity: .85; }
+  .row label span { font-variant-numeric: tabular-nums; opacity: .7; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  button {
+    flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer; font: inherit;
+  }
+  button:hover { background: rgba(255,255,255,0.12); }
+  select {
+    width: 100%; padding: 6px; border-radius: 8px; background: #151826; color: var(--text);
+    border: 1px solid rgba(255,255,255,0.12); font: inherit;
+  }
+  #toggle {
+    position: fixed; top: 16px; right: 16px; padding: 6px 10px; flex: none; background: var(--ui);
+  }
+  body.hidden #panel { opacity: 0; pointer-events: none; }
+  kbd { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Flow Field</h1>
+  <p class="hint">Drag to stir the particles. Press <kbd>Space</kbd> to pause, <kbd>S</kbd> to save a PNG, <kbd>H</kbd> to hide this panel.</p>
+
+  <div class="row">
+    <label>Particles <span id="v-count"></span></label>
+    <input type="range" id="count" min="200" max="6000" step="100" value="2500">
+  </div>
+  <div class="row">
+    <label>Noise scale <span id="v-scale"></span></label>
+    <input type="range" id="scale" min="0.001" max="0.02" step="0.0005" value="0.004">
+  </div>
+  <div class="row">
+    <label>Speed <span id="v-speed"></span></label>
+    <input type="range" id="speed" min="0.2" max="4" step="0.1" value="2">
+  </div>
+  <div class="row">
+    <label>Trail fade <span id="v-fade"></span></label>
+    <input type="range" id="fade" min="0.01" max="0.3" step="0.01" value="0.03">
+  </div>
+  <div class="row">
+    <label>Palette</label>
+    <select id="palette">
+      <option value="aurora">Aurora</option>
+      <option value="ember">Ember</option>
+      <option value="ocean">Ocean</option>
+      <option value="mono">Mono</option>
+    </select>
+  </div>
+  <div class="buttons">
+    <button id="pause">Pause</button>
+    <button id="reset">Reset</button>
+    <button id="save">Save PNG</button>
+  </div>
+</div>
+<button id="toggle">Hide UI</button>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  // ---------- Seeded-ish 2D simplex-style noise (value noise w/ smooth interp) ----------
+  const perm = new Uint8Array(512);
+  const grads = [];
+  function seed(s) {
+    let r = s >>> 0;
+    const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const p = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+    grads.length = 0;
+    for (let i = 0; i < 256; i++) { const a = rnd() * Math.PI * 2; grads.push([Math.cos(a), Math.sin(a)]); }
+  }
+  seed(Date.now() & 0xffff);
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const g = (h, dx, dy) => { const v = grads[h & 255]; return v[0] * dx + v[1] * dy; };
+    const aa = perm[perm[X] + Y], ab = perm[perm[X] + Y + 1];
+    const ba = perm[perm[X + 1] + Y], bb = perm[perm[X + 1] + Y + 1];
+    const u = fade(xf), v = fade(yf);
+    return lerp(
+      lerp(g(aa, xf, yf), g(ba, xf - 1, yf), u),
+      lerp(g(ab, xf, yf - 1), g(bb, xf - 1, yf - 1), u),
+      v
+    );
+  }
+
+  // ---------- Palettes ----------
+  const palettes = {
+    aurora: [[80, 255, 200], [90, 160, 255], [200, 110, 255]],
+    ember:  [[255, 220, 120], [255, 120, 60], [200, 40, 80]],
+    ocean:  [[120, 230, 255], [40, 120, 220], [20, 60, 140]],
+    mono:   [[240, 240, 245], [170, 170, 180], [110, 110, 120]],
+  };
+  let palette = palettes.aurora;
+  function colorFor(t, alpha) {
+    const n = palette.length - 1;
+    const f = ((t % 1) + 1) % 1 * n;
+    const i = Math.floor(f), k = f - i;
+    const a = palette[i], b = palette[Math.min(i + 1, n)];
+    return `rgba(${a[0] + (b[0] - a[0]) * k | 0},${a[1] + (b[1] - a[1]) * k | 0},${a[2] + (b[2] - a[2]) * k | 0},${alpha})`;
+  }
+
+  // ---------- State ----------
+  let W, H, dpr;
+  let particles = [];
+  let time = 0;
+  let paused = false;
+  let mouse = { x: 0, y: 0, down: false, px: 0, py: 0, active: false };
+
+  const cfg = {
+    count: +$('count').value,
+    scale: +$('scale').value,
+    speed: +$('speed').value,
+    fade: 0.03,
+  };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.px = p.x; p.py = p.y;
+    p.life = 0;
+    p.maxLife = 150 + Math.random() * 250;
+    p.hue = Math.random();
+  }
+
+  function rebuild() {
+    particles = new Array(cfg.count);
+    for (let i = 0; i < cfg.count; i++) { particles[i] = {}; spawn(particles[i]); }
+  }
+
+  function step() {
+    const fieldT = time * 0.0004;
+    // Fade previous frame to build trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(5,6,10,${cfg.fade})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 1.2;
+
+    for (const p of particles) {
+      const a = noise(p.x * cfg.scale, p.y * cfg.scale + fieldT) * Math.PI * 4;
+      let vx = Math.cos(a), vy = Math.sin(a);
+
+      if (mouse.active) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        const R = 160;
+        if (d2 < R * R) {
+          const f = (1 - Math.sqrt(d2) / R);
+          if (mouse.down) {
+            // Stir: swirl around cursor
+            vx += -dy * 0.02 * f;
+            vy += dx * 0.02 * f;
+          } else {
+            // Gently push away
+            vx += dx * 0.004 * f;
+            vy += dy * 0.004 * f;
+          }
+        }
+      }
+
+      p.px = p.x; p.py = p.y;
+      p.x += vx * cfg.speed;
+      p.y += vy * cfg.speed;
+      p.life++;
+
+      const hue = (p.hue + time * 0.00005) % 1;
+      const alpha = Math.min(1, p.life / 20) * Math.max(0, 1 - p.life / p.maxLife) * 0.9;
+      ctx.strokeStyle = colorFor(hue, alpha);
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.life > p.maxLife || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        spawn(p);
+      }
+    }
+  }
+
+  let raf;
+  function frame() {
+    if (!paused) { step(); time++; }
+    raf = requestAnimationFrame(frame);
+  }
+
+  // ---------- Input ----------
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  canvas.addEventListener('pointerdown', e => {
+    const p = pos(e); mouse.x = p.x; mouse.y = p.y; mouse.down = true; mouse.active = true;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = pos(e); mouse.x = p.x; mouse.y = p.y; mouse.active = true;
+  });
+  const endDrag = () => { mouse.down = false; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerleave', () => { mouse.active = false; });
+
+  function setPaused(p) {
+    paused = p;
+    $('pause').textContent = paused ? 'Resume' : 'Pause';
+  }
+  function save() {
+    const a = document.createElement('a');
+    a.download = `flow-field-${Date.now()}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  }
+  function togglePanel() {
+    document.body.classList.toggle('hidden');
+    $('toggle').textContent = document.body.classList.contains('hidden') ? 'Show UI' : 'Hide UI';
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); setPaused(!paused); }
+    else if (e.key === 's' || e.key === 'S') save();
+    else if (e.key === 'h' || e.key === 'H') togglePanel();
+  });
+
+  $('pause').onclick = () => setPaused(!paused);
+  $('reset').onclick = () => { ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, W, H); seed(Math.random() * 65535); rebuild(); };
+  $('save').onclick = save;
+  $('toggle').onclick = togglePanel;
+  $('palette').onchange = e => { palette = palettes[e.target.value]; };
+
+  function bindRange(id, key, label, fmt, onChange) {
+    const el = $(id);
+    const update = () => {
+      cfg[key] = parseFloat(el.value);
+      $(label).textContent = fmt(cfg[key]);
+      if (onChange) onChange();
+    };
+    el.addEventListener('input', update);
+    update();
+  }
+  bindRange('count', 'count', 'v-count', v => v, rebuild);
+  bindRange('scale', 'scale', 'v-scale', v => v.toFixed(4));
+  bindRange('speed', 'speed', 'v-speed', v => v.toFixed(1) + '×');
+  bindRange('fade', 'fade', 'v-fade', v => v.toFixed(2));
+
+  window.addEventListener('resize', () => { resize(); rebuild(); });
+
+  // ---------- Boot ----------
+  resize();
+  rebuild();
+  // Pre-warm so the canvas is already full of trails on load
+  for (let i = 0; i < 240; i++) { step(); time++; }
+  frame();
+})();
+</script>
+</body>
+</html>

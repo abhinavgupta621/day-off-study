@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir Rehearsals &amp; Attendance</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --card: #ffffff;
+    --ink: #2a2a33;
+    --muted: #6b6b78;
+    --line: #e2dfd6;
+    --accent: #4a3f8f;
+    --yes: #2e7d4f;
+    --yes-bg: #e3f3ea;
+    --maybe: #9a6b00;
+    --maybe-bg: #fbf0d6;
+    --no: #9b3434;
+    --no-bg: #f7e1e1;
+    --focus: #1a73e8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header.site {
+    background: var(--accent);
+    color: #fff;
+    padding: 1.25rem 1rem;
+  }
+  header.site h1 { margin: 0; font-size: 1.5rem; }
+  header.site p { margin: .25rem 0 0; opacity: .85; font-size: .95rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 1rem; }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
+  select, input, textarea {
+    width: 100%;
+    font: inherit;
+    padding: .55rem .65rem;
+    border: 1px solid #c9c5ba;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+  }
+  textarea { min-height: 3.5rem; resize: vertical; }
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .who-row { display: flex; flex-direction: column; gap: .35rem; }
+  .hint { color: var(--muted); font-size: .9rem; margin: .5rem 0 0; }
+
+  h2 { font-size: 1.15rem; margin: 1.5rem 0 .6rem; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: .9rem;
+  }
+  .card.past { opacity: .7; }
+  .card-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+  .card h3 { margin: 0; font-size: 1.05rem; }
+  .meta { margin: .15rem 0 0; color: var(--muted); font-size: .9rem; }
+  .count {
+    text-align: right;
+    font-size: .85rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .count strong { display: block; font-size: 1.5rem; color: var(--yes); line-height: 1; }
+  .notes {
+    margin: .6rem 0 0;
+    padding: .5rem .65rem;
+    background: #f3f1ea;
+    border-radius: 8px;
+    font-size: .92rem;
+  }
+
+  .rsvp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: .85rem;
+  }
+  .rsvp button {
+    flex: 1 1 130px;
+    padding: .5rem .6rem;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background: #f0eee8;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .rsvp button:disabled { opacity: .45; cursor: not-allowed; }
+  .rsvp button.yes { color: var(--yes); }
+  .rsvp button.maybe { color: var(--maybe); }
+  .rsvp button.no { color: var(--no); }
+  .rsvp button[aria-pressed="true"].yes { background: var(--yes-bg); border-color: var(--yes); }
+  .rsvp button[aria-pressed="true"].maybe { background: var(--maybe-bg); border-color: var(--maybe); }
+  .rsvp button[aria-pressed="true"].no { background: var(--no-bg); border-color: var(--no); }
+
+  .roster { margin-top: .9rem; display: grid; gap: .45rem; }
+  .roster-row { display: flex; gap: .5rem; align-items: flex-start; font-size: .9rem; }
+  .roster-label {
+    flex: 0 0 96px;
+    font-weight: 600;
+    color: var(--muted);
+    padding-top: .2rem;
+  }
+  .roster-label.yes { color: var(--yes); }
+  .roster-label.maybe { color: var(--maybe); }
+  .roster-label.no { color: var(--no); }
+  .chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .chip {
+    background: #f0eee8;
+    border-radius: 999px;
+    padding: .15rem .55rem;
+    font-size: .85rem;
+  }
+  .chip.me { outline: 2px solid var(--accent); }
+  .chip small { color: var(--muted); }
+  .empty { color: var(--muted); padding-top: .2rem; }
+
+  details.past-wrap, details.admin {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: .75rem 1rem;
+    margin-bottom: 1rem;
+  }
+  summary { cursor: pointer; font-weight: 600; }
+  details[open] > summary { margin-bottom: .5rem; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .field { margin-bottom: .6rem; }
+  .btn {
+    padding: .5rem .9rem;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn.secondary { background: #fff; color: var(--accent); }
+  .btn.danger { background: #fff; color: var(--no); border-color: var(--no); }
+  .btn.small { padding: .25rem .6rem; font-size: .85rem; }
+
+  ul.manage { list-style: none; padding: 0; margin: .6rem 0 0; }
+  ul.manage li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding: .45rem 0;
+    border-top: 1px solid var(--line);
+    font-size: .92rem;
+  }
+
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 1.5rem 1rem 2rem; }
+
+  @media (max-width: 560px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .roster-row { flex-direction: column; gap: .2rem; }
+    .roster-label { flex: none; padding-top: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <h1>Choir Rehearsals</h1>
+  <p>See upcoming rehearsals and let the director know if you're coming.</p>
+</header>
+
+<main>
+
+  <section class="panel" aria-labelledby="who-label">
+    <div class="who-row">
+      <label for="who" id="who-label">Who are you?</label>
+      <select id="who"></select>
+      <p class="hint" id="who-hint">Choose your name so you can respond to each rehearsal. This is remembered on this device.</p>
+    </div>
+  </section>
+
+  <h2>Upcoming rehearsals</h2>
+  <div id="upcoming"></div>
+
+  <details class="past-wrap">
+    <summary>Past rehearsals</summary>
+    <div id="past"></div>
+  </details>
+
+  <details class="admin">
+    <summary>Manage rehearsals &amp; singers</summary>
+
+    <h2 style="margin-top:.5rem">Add a rehearsal</h2>
+    <form id="add-rehearsal">
+      <div class="grid2">
+        <div class="field">
+          <label for="r-date">Date</label>
+          <input type="date" id="r-date" required>
+        </div>
+        <div class="field">
+          <label for="r-time">Time</label>
+          <input type="time" id="r-time" value="19:00" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="r-location">Location</label>
+        <input type="text" id="r-location" placeholder="e.g. St. Mark's Hall, Room 2">
+      </div>
+      <div class="field">
+        <label for="r-notes">Notes for singers (optional)</label>
+        <textarea id="r-notes" placeholder="e.g. Bring your score; we start the new anthem"></textarea>
+      </div>
+      <button class="btn" type="submit">Add rehearsal</button>
+    </form>
+    <ul class="manage" id="rehearsal-list"></ul>
+
+    <h2>Singers</h2>
+    <form id="add-singer">
+      <div class="grid2">
+        <div class="field">
+          <label for="s-name">Name</label>
+          <input type="text" id="s-name" required placeholder="Full name">
+        </div>
+        <div class="field">
+          <label for="s-part">Voice part</label>
+          <select id="s-part"></select>
+        </div>
+      </div>
+      <button class="btn" type="submit">Add singer</button>
+    </form>
+    <ul class="manage" id="singer-list"></ul>
+
+    <h2>Export</h2>
+    <p class="hint" style="margin-top:0">Download a spreadsheet (CSV) of everyone's responses.</p>
+    <button class="btn secondary" type="button" id="export">Download CSV</button>
+  </details>
+
+</main>
+
+<footer>Responses are saved in this browser. Changes made on another device will not appear here.</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  const KEY = "choir-rsvp-v1";
+  const ME_KEY = "choir-rsvp-me";
+  const PARTS = ["Soprano", "Alto", "Tenor", "Bass", "Other"];
+  const STATUS = {
+    yes:   { label: "Coming",         short: "Coming" },
+    maybe: { label: "Maybe",          short: "Maybe" },
+    no:    { label: "Can't make it",  short: "Can't come" }
+  };
+
+  // ---------- helpers ----------
+  const $ = (sel) => document.querySelector(sel);
+  const pad = (n) => String(n).padStart(2, "0");
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fromISO = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const todayStart = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+  const byName = (a, b) => a.name.localeCompare(b.name);
+
+  function fmtDate(iso) {
+    return fromISO(iso).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  }
+  function fmtTime(t) {
+    const [h, m] = t.split(":").map(Number);
+    return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+
+  // ---------- data ----------
+  // Sample data is created only the first time the page is opened on a device.
+  // Use the Manage section to change it.
+  function seedState() {
+    const names = [
+      ["Alice Brown", "Soprano"], ["Beth Carter", "Soprano"], ["Carmen Diaz", "Alto"],
+      ["Dana Ellis", "Alto"], ["Evan Fox", "Tenor"], ["Frank Green", "Tenor"],
+      ["Grace Hill", "Bass"], ["Hugo Ito", "Bass"]
+    ];
+    const singers = names.map(([name, part]) => ({ id: uid(), name, part }));
+
+    // Six weekly Tuesday rehearsals starting with the next Tuesday (or today).
+    const rehearsals = [];
+    const d = todayStart();
+    d.setDate(d.getDate() + ((2 - d.getDay() + 7) % 7));
+    for (let i = 0; i < 6; i++) {
+      rehearsals.push({
+        id: uid(),
+        date: toISO(d),
+        time: "19:00",
+        location: "Community Hall, Room 2",
+        notes: i === 2 ? "Bring your scores: we start the new anthem tonight." : ""
+      });
+      d.setDate(d.getDate() + 7);
+    }
+    return { singers, rehearsals, rsvps: {} };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* fall through to seed */ }
+    const s = seedState();
+    localStorage.setItem(KEY, JSON.stringify(s));
+    return s;
+  }
+
+  let state = load();
+  let me = localStorage.getItem(ME_KEY) || "";
+  if (me && !state.singers.some((s) => s.id === me)) me = "";
+
+  function save() {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    renderAll();
+  }
+
+  // ---------- rendering ----------
+  function renderAll() {
+    renderWho();
+    renderRehearsals();
+    renderAdmin();
+  }
+
+  function renderWho() {
+    const sel = $("#who");
+    const sorted = [...state.singers].sort(byName);
+    sel.innerHTML =
+      `<option value="">Choose your name…</option>` +
+      sorted.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.part)})</option>`).join("");
+    sel.value = me;
+  }
+
+  function rosterRow(key, label, singers) {
+    const body = singers.length
+      ? `<div class="chips">${singers.map((s) =>
+          `<span class="chip${s.id === me ? " me" : ""}">${esc(s.name)} <small>${esc(s.part)}</small></span>`
+        ).join("")}</div>`
+      : `<span class="empty">None</span>`;
+    return `<div class="roster-row"><div class="roster-label ${key}">${label} (${singers.length})</div>${body}</div>`;
+  }
+
+  function rehearsalCard(r, isPast) {
+    const rs = state.rsvps[r.id] || {};
+    const groups = { yes: [], maybe: [], no: [], none: [] };
+    state.singers.forEach((s) => {
+      const st = rs[s.id];
+      (STATUS[st] ? groups[st] : groups.none).push(s);
+    });
+    Object.values(groups).forEach((g) => g.sort(byName));
+    const mine = me ? rs[me] : null;
+
+    const buttons = Object.entries(STATUS).map(([key, v]) =>
+      `<button type="button" class="${key}" data-r="${esc(r.id)}" data-s="${key}"
+         aria-pressed="${mine === key}" ${me ? "" : "disabled"}>${v.label}</button>`
+    ).join("");
+
+    return `
+      <article class="card${isPast ? " past" : ""}" aria-label="Rehearsal on ${esc(fmtDate(r.date))}">
+        <div class="card-head">
+          <div>
+            <h3>${esc(fmtDate(r.date))}</h3>
+            <p class="meta">${esc(fmtTime(r.time))}${r.location ? " · " + esc(r.location) : ""}</p>
+          </div>
+          <div class="count"><strong>${groups.yes.length}</strong>coming</div>
+        </div>
+        ${r.notes ? `<p class="notes">${esc(r.notes)}</p>` : ""}
+        ${isPast ? "" : `
+          <div class="rsvp" role="group" aria-label="Your attendance for this rehearsal">${buttons}</div>
+          ${me ? "" : `<p class="hint">Choose your name at the top to respond.</p>`}
+        `}
+        <div class="roster">
+          ${rosterRow("yes", "Coming", groups.yes)}
+          ${rosterRow("maybe", "Maybe", groups.maybe)}
+          ${rosterRow("no", "Can't come", groups.no)}
+          ${rosterRow("none", "No reply", groups.none)}
+        </div>
+      </article>`;
+  }
+
+  function renderRehearsals() {
+    const today = todayStart();
+    const sorted = [...state.rehearsals].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    const upcoming = sorted.filter((r) => fromISO(r.date) >= today);
+    const past = sorted.filter((r) => fromISO(r.date) < today).reverse();
+
+    $("#upcoming").innerHTML = upcoming.length
+      ? upcoming.map((r) => rehearsalCard(r, false)).join("")
+      : `<div class="panel"><p class="hint" style="margin:0">No upcoming rehearsals scheduled. Add one under “Manage rehearsals &amp; singers”.</p></div>`;
+
+    $("#past").innerHTML = past.length
+      ? past.map((r) => rehearsalCard(r, true)).join("")
+      : `<p class="hint">No past rehearsals.</p>`;
+  }
+
+  function renderAdmin() {
+    // Voice part dropdown
+    $("#s-part").innerHTML = PARTS.map((p) => `<option>${esc(p)}</option>`).join("");
+
+    const rList = [...state.rehearsals].sort((a, b) => a.date.localeCompare(b.date));
+    $("#rehearsal-list").innerHTML = rList.length
+      ? rList.map((r) => `
+          <li>
+            <span>${esc(fmtDate(r.date))}, ${esc(fmtTime(r.time))}</span>
+            <button class="btn danger small" type="button" data-del-r="${esc(r.id)}">Delete</button>
+          </li>`).join("")
+      : `<li><span class="empty">No rehearsals yet.</span></li>`;
+
+    const sList = [...state.singers].sort(byName);
+    $("#singer-list").innerHTML = sList.length
+      ? sList.map((s) => `
+          <li>
+            <span>${esc(s.name)} <small class="empty">${esc(s.part)}</small></span>
+            <button class="btn danger small" type="button" data-del-s="${esc(s.id)}">Remove</button>
+          </li>`).join("")
+      : `<li><span class="empty">No singers yet.</span></li>`;
+  }
+
+  // ---------- events ----------
+  $("#who").addEventListener("change", (e) => {
+    me = e.target.value;
+    if (me) localStorage.setItem(ME_KEY, me); else localStorage.removeItem(ME_KEY);
+    renderRehearsals();
+  });
+
+  // RSVP buttons (toggle: clicking the active choice clears it)
+  $("#upcoming").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-r]");
+    if (!btn || !me) return;
+    const rid = btn.dataset.r, status = btn.dataset.s;
+    state.rsvps[rid] = state.rsvps[rid] || {};
+    if (state.rsvps[rid][me] === status) delete state.rsvps[rid][me];
+    else state.rsvps[rid][me] = status;
+    save();
+  });
+
+  $("#add-rehearsal").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const date = $("#r-date").value;
+    const time = $("#r-time").value;
+    if (!date || !time) return;
+    state.rehearsals.push({
+      id: uid(),
+      date,
+      time,
+      location: $("#r-location").value.trim(),
+      notes: $("#r-notes").value.trim()
+    });
+    e.target.reset();
+    $("#r-time").value = "19:00";
+    save();
+  });
+
+  $("#add-singer").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#s-name").value.trim();
+    if (!name) return;
+    if (state.singers.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
+      alert(`“${name}” is already on the list.`);
+      return;
+    }
+    state.singers.push({ id: uid(), name, part: $("#s-part").value });
+    e.target.reset();
+    save();
+  });
+
+  $("#rehearsal-list").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-del-r]");
+    if (!btn) return;
+    const id = btn.dataset.delR;
+    const r = state.rehearsals.find((x) => x.id === id);
+    if (!r) return;
+    if (!confirm(`Delete the rehearsal on ${fmtDate(r.date)}? All responses for it will be lost.`)) return;
+    state.rehearsals = state.rehearsals.filter((x) => x.id !== id);
+    delete state.rsvps[id];
+    save();
+  });
+
+  $("#singer-list").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-del-s]");
+    if (!btn) return;
+    const id = btn.dataset.delS;
+    const s = state.singers.find((x) => x.id === id);
+    if (!s) return;
+    if (!confirm(`Remove ${s.name} and their responses?`)) return;
+    state.singers = state.singers.filter((x) => x.id !== id);
+    Object.values(state.rsvps).forEach((m) => delete m[id]);
+    if (me === id) { me = ""; localStorage.removeItem(ME_KEY); }
+    save();
+  });
+
+  $("#export").addEventListener("click", () => {
+    const rows = [["Date", "Time", "Location", ...[...state.singers].sort(byName).map((s) => s.name)]];
+    const sortedSingers = [...state.singers].sort(byName);
+    [...state.rehearsals].sort((a, b) => a.date.localeCompare(b.date)).forEach((r) => {
+      const rs = state.rsvps[r.id] || {};
+      rows.push([r.date, r.time, r.location,
+        ...sortedSingers.map((s) => (STATUS[rs[s.id]] ? STATUS[rs[s.id]].short : "No reply"))]);
+    });
+    const csv = rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: "choir-attendance.csv" });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

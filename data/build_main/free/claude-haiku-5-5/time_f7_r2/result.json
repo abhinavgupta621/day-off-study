@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f7_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0036,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 8756,
+  "cache_read_input_tokens": 13685,
+  "output_tokens": 4640
+ },
+ "seconds": 22.7,
+ "files": [
+  "flow-field.html"
+ ],
+ "note": "I made flow-field.html, a generative art piece. About 2,600 particles trace a smooth noise-based flow field and leave fading colored trails. Click to add swirling attractors (up to six), press space to cycle through four palettes, and press r to clear. The first preview was nearly blank because the noise was sampled far too fast per pixel; I fixed that, pre-warmed the simulation so it paints immediately, and the final preview shows clean curves."
+}

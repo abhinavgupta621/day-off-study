@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mail Countdown</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f4efe6;
+    color: #2b2620;
+    text-align: center;
+    padding: 2rem;
+    box-sizing: border-box;
+  }
+  .envelope {
+    font-size: 4rem;
+    margin-bottom: 0.5rem;
+  }
+  h1 {
+    font-weight: 600;
+    font-size: 1.4rem;
+    margin: 0 0 1.5rem;
+    opacity: 0.8;
+  }
+  #countdown {
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(2.5rem, 10vw, 5rem);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  #status {
+    margin-top: 1rem;
+    font-size: 1.1rem;
+    min-height: 1.5em;
+  }
+  .arrived #countdown { color: #2e7d32; }
+  .arrived #status { color: #2e7d32; font-weight: 600; }
+  .note {
+    margin-top: 2.5rem;
+    font-size: 0.85rem;
+    opacity: 0.6;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1f1c18; color: #efe9df; }
+  }
+</style>
+</head>
+<body>
+  <div class="envelope" aria-hidden="true">✉️</div>
+  <h1>Time until the mail arrives</h1>
+  <div id="countdown">--:--:--</div>
+  <div id="status"></div>
+  <p class="note">Usually a little after 10:00 AM local time.</p>
+
+<script>
+  // Mail is expected a little after 10:00. Adjust these if your carrier varies.
+  const EXPECTED_HOUR = 10;
+  const EXPECTED_MINUTE = 15;
+
+  const countdownEl = document.getElementById("countdown");
+  const statusEl = document.getElementById("status");
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function nextArrival(now) {
+    const target = new Date(now);
+    target.setHours(EXPECTED_HOUR, EXPECTED_MINUTE, 0, 0);
+    if (now >= target) {
+      // Already past today's arrival time: count to tomorrow's.
+      target.setDate(target.getDate() + 1);
+    }
+    return target;
+  }
+
+  function tick() {
+    const now = new Date();
+    const target = nextArrival(now);
+    const arrivedToday = now.getHours() * 60 + now.getMinutes() >= EXPECTED_HOUR * 60 + EXPECTED_MINUTE
+      && now.getHours() < 12;
+
+    if (arrivedToday) {
+      document.body.classList.add("arrived");
+      countdownEl.textContent = "00:00:00";
+      statusEl.textContent = "The mail should be here by now. Go check!";
+      return;
+    }
+
+    document.body.classList.remove("arrived");
+    let diff = Math.floor((target - now) / 1000);
+    const h = Math.floor(diff / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+    const s = diff % 60;
+    countdownEl.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+    statusEl.textContent = "";
+  }
+
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A tide-predicting machine</title>
+<style>
+:root{--page:#e3ecee;--paper:#fff;--ink:#1b2c35;--soft:#4b616b;--line:#a9bdc4;--land:#f1d88f;--water:#a9d5e6;--drying:#a9c08a;--mag:#b0126b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 "Gill Sans","Gill Sans Nova",Calibri,"Trebuchet MS",sans-serif}
+main{max-width:1200px;margin:0 auto;padding:20px 20px 56px}
+.rig{position:relative}
+canvas{display:block;width:100%}
+#machine{touch-action:pan-y}
+aside{margin-bottom:20px}
+h1{font-size:34px;line-height:1.1;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h2{font-size:20px;line-height:1.25;font-weight:600;margin:0 0 4px}
+p{margin:0;max-width:62ch;font-kerning:none}
+fieldset{border:0;padding:0;margin:16px 0 0}
+legend{padding:0;font-weight:600;margin-bottom:6px}
+.ports{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ports label{position:relative;cursor:pointer}
+.ports input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.ports span{display:block;padding:8px 10px;border:1px solid var(--line);border-radius:3px;background:var(--paper);line-height:1.2}
+.ports label:hover span{border-color:var(--ink)}
+.ports input:checked+span{background:var(--land);border-color:var(--ink)}
+.ports input:focus-visible+span,button:focus-visible,select:focus-visible,#month:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+#about{margin-top:8px;color:var(--soft);min-height:3em}
+.now{display:flex;gap:24px;align-items:baseline;margin-top:12px;font-variant-numeric:tabular-nums}
+.now b{font-size:26px;font-weight:600;line-height:1.2;white-space:nowrap}
+#next{font-variant-numeric:tabular-nums;color:var(--soft)}
+.run{display:flex;gap:8px;margin-top:12px}
+button,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:3px;padding:7px 12px;min-height:40px;cursor:pointer}
+button{background:var(--ink);color:#fff;min-width:88px}
+section{margin-top:36px}
+section>p{color:var(--soft);margin-bottom:12px}
+#month{cursor:pointer;touch-action:pan-y;background:var(--paper)}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:0 48px}
+.part{display:grid;grid-template-columns:44px 1fr 130px 58px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.part strong{font-size:21px;font-weight:600}
+.part small{display:block;font-size:14px;color:var(--soft);line-height:1.35}
+.part label{line-height:1.3}
+.part output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--mag);height:28px;margin:0}
+@media(min-width:1180px){
+ aside{position:absolute;right:0;top:0;width:372px;margin:0;z-index:1}
+}
+@media(max-width:560px){
+ main{padding:16px 14px 40px}
+ .part{grid-template-columns:36px 1fr 58px}.part input{grid-column:2/4;grid-row:2}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="rig" id="rig">
+ <aside>
+  <h1>A machine that adds up the tide</h1>
+  <p>Each wheel turns in time with one rhythm of the Moon or Sun. A single cord runs through them all, so its free end moves by their sum. William Thomson, later Lord Kelvin, designed the first of these in the 1870s.</p>
+  <fieldset><legend>Set the wheels for a kind of harbour</legend><div class="ports" id="ports"></div></fieldset>
+  <p id="about"></p>
+  <div class="now"><b id="clock"></b><b id="height"></b></div>
+  <div id="next"></div>
+  <div class="run"><button id="play">Pause</button>
+   <select id="speed" aria-label="Running speed"><option value="1">1 hour a second</option><option value="3" selected>3 hours a second</option><option value="12">12 hours a second</option></select></div>
+ </aside>
+ <canvas id="machine" role="img" aria-label="Eight crank wheels move eight pulleys. A cord threaded through them drives a pen that draws the tide curve, level with the water in a small harbour."></canvas>
+</div>
+<section>
+ <h2>Thirty days at once</h2>
+ <p>Tides swell and shrink as the rhythms drift in and out of step. Click anywhere to go to that day.</p>
+ <canvas id="month" tabindex="0" role="slider" aria-label="Time, in days" aria-valuemin="1" aria-valuemax="30"></canvas>
+</section>
+<section>
+ <h2>The eight wheels</h2>
+ <p>Change how far each one swings. With a mouse, you can also drag the pins on the machine, or drag the paper to move through time.</p>
+ <div class="parts" id="parts"></div>
+</section>
+<section><p>The wheel speeds are the real astronomical ones. The harbours are invented to show four common patterns, so please don’t sail by them.</p></section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), TAU=Math.PI*2, RAD=Math.PI/180;
+const INK='#1b2c35',SOFT='#4b616b',LINE='#a9bdc4',LAND='#f1d88f',WATER='#a9d5e6',DRY='#a9c08a',MAG='#b0126b',PAPER='#fff';
+// speed in degrees per hour
+const C=[
+ {n:'M₂',w:28.9841042,max:2,  d:'The Moon passing overhead, then underfoot'},
+ {n:'S₂',w:30,        max:1,  d:'The Sun doing the same'},
+ {n:'N₂',w:28.4397295,max:.6, d:'The Moon’s distance changing over a month'},
+ {n:'K₂',w:30.0821373,max:.4, d:'Moon and Sun moving north and south'},
+ {n:'K₁',w:15.0410686,max:1.2,d:'Moon and Sun off the equator, once a day'},
+ {n:'O₁',w:13.9430356,max:1,  d:'The Moon off the equator, once a day'},
+ {n:'P₁',w:14.9589314,max:.4, d:'The Sun off the equator, once a day'},
+ {n:'M₄',w:57.9682084,max:.6, d:'The Moon’s tide distorted by shallow water'}];
+const PORTS=[
+ {n:'Twice a day',a:[1.5,.5,.3,.14,.1,.08,.03,.05],g:[40,76,20,76,100,300,100,120],t:'Two similar high waters each day, with big spring tides shortly after new and full moon.'},
+ {n:'Uneven pair',a:[.6,.15,.13,.04,.42,.27,.13,.01],g:[40,70,20,70,106,90,104,0],t:'Two high waters a day, but one is often much higher than the other.'},
+ {n:'Once a day',a:[.05,.03,.01,.01,.72,.66,.22,0],g:[40,76,20,76,100,60,98,0],t:'One high water a day. About every two weeks the main wheels cancel and the tide almost stops.'},
+ {n:'Double high',a:[.9,.18,.12,.05,.06,.04,.02,.52],g:[0,20,350,20,100,60,98,180],t:'Shallow water splits the peak, so the harbour stays full for hours.'}];
+const target={a:PORTS[0].a.slice(),g:PORTS[0].g.slice()};
+let A=target.a.slice(),G=target.g.slice();
+let t=128,running=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=3,scale=1,dirty=true,last=0;
+
+const comp=(i,h)=>A[i]*Math.cos((C[i].w*h-G[i])*RAD);
+const tide=h=>{let s=0;for(let i=0;i<8;i++)s+=comp(i,h);return s};
+const sum=()=>A.reduce((x,y)=>x+y,0);
+const pad=n=>String(n).padStart(2,'0');
+const hhmm=h=>{const m=Math.round(h*60);return pad(Math.floor(m/60)%24)+':'+pad(m%60)};
+const metres=h=>(h<-.005?'−':h>.005?'+':'')+Math.abs(h).toFixed(2)+' m';
+function nextHigh(){
+ let a=tide(t),b=tide(t+.1);
+ for(let h=t+.2;h<t+80;h+=.1){const c=tide(h);if(b>a&&b>=c)return h-.1;a=b;b=c}
+ return null;
+}
+
+/* controls */
+PORTS.forEach((p,i)=>{
+ const l=document.createElement('label');
+ l.innerHTML=`<input type="radio" name="port" ${i?'':'checked'}><span>${p.n}</span>`;
+ l.firstChild.addEventListener('change',()=>{target.a=p.a.slice();target.g=p.g.slice();$('about').textContent=p.t;syncParts();dirty=true});
+ $('ports').append(l);
+});
+$('about').textContent=PORTS[0].t;
+const sliders=C.map((c,i)=>{
+ const d=document.createElement('div');d.className='part';
+ d.innerHTML=`<strong>${c.n}</strong><label for="s${i}">${c.d}<small>One turn in ${(360/c.w).toFixed(2)} hours</small></label><input id="s${i}" type="range" min="0" max="${c.max}" step="0.01"><output for="s${i}"></output>`;
+ $('parts').append(d);
+ const s=d.querySelector('input');
+ s.addEventListener('input',()=>setAmp(i,+s.value));
+ return {s,o:d.querySelector('output')};
+});
+function syncParts(){sliders.forEach((x,i)=>{x.s.value=target.a[i];x.o.textContent=target.a[i].toFixed(2)+' m'})}
+function setAmp(i,v){
+ target.a[i]=A[i]=Math.max(0,Math.min(C[i].max,v));
+ document.querySelectorAll('[name=port]').forEach(r=>r.checked=false);
+ $('about').textContent='Your own setting. Choose a harbour above to go back.';
+ syncParts();dirty=true;
+}
+const showPlay=()=>$('play').textContent=running?'Pause':'Run';
+$('play').onclick=()=>{running=!running;showPlay();dirty=true};
+$('speed').onchange=e=>{speed=+e.target.value};
+
+/* geometry: neighbouring pulleys sit one diameter apart, so every run of
+   cord is vertical and a pulley moving d takes up exactly 2d of cord */
+const mc=$('machine'),mx=mc.getContext('2d'),oc=$('month'),ox=oc.getContext('2d');
+let L={},mw=0;const MH=132;
+function layout(){
+ const W=$('rig').clientWidth,dpr=Math.min(3,devicePixelRatio||1);
+ const D=W<600?W/11.6:Math.min(80,W/13.2),r=D/2,cr=.7*D,lab=W<600?18:24,x0=.8*D;
+ const yU=lab+2.4*D+8,yL=yU+.9*D,mach=yL+2.4*D+8+lab,sp=.58*D,ph=4*sp+(W<600?26:48);
+ L={W,D,r,cr,lab,x0,yU,yL,sp,ph,wU:lab+cr,wL:mach-lab-cr,pt:mach+10,pen:x0+8.5*D,small:W<600};
+ L.pb=L.pt+ph;L.mid=L.pt+ph/2;L.H=L.pb+24;L.gy=L.wU;
+ mc.width=W*dpr;mc.height=L.H*dpr;mc.style.height=L.H+'px';mx.setTransform(dpr,0,0,dpr,0,0);
+ mw=W;oc.width=W*dpr;oc.height=MH*dpr;oc.style.height=MH+'px';ox.setTransform(dpr,0,0,dpr,0,0);
+ L.pph=L.small?4.5:8;dirty=true;
+}
+const font=(c,s,b)=>c.font=(b?'600 ':'')+s+'px "Gill Sans","Gill Sans Nova",Calibri,"Trebuchet MS",sans-serif';
+function circ(c,x,y,r,f,s,w){c.beginPath();c.arc(x,y,r,0,TAU);if(f){c.fillStyle=f;c.fill()}if(s){c.strokeStyle=s;c.lineWidth=w||1;c.stroke()}}
+function seg(c,x1,y1,x2,y2,s,w){c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.strokeStyle=s;c.lineWidth=w||1;c.stroke()}
+function pulley(x,y,r,spin){
+ circ(mx,x,y,r-1,PAPER,INK,L.small?1:1.5);
+ circ(mx,x,y,r*.8,null,LINE,1);
+ for(let k=0;k<5;k++){const a=spin+k*TAU/5;seg(mx,x+Math.cos(a)*r*.18,y+Math.sin(a)*r*.18,x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.8,SOFT,L.small?1:2)}
+ circ(mx,x,y,r*.18,INK);
+}
+
+function drawMachine(){
+ const c=mx,{W,D,r,cr,x0,yU,yL,wU,wL,pen,small}=L;
+ c.clearRect(0,0,W,L.H);c.lineCap='round';c.textAlign='center';c.textBaseline='middle';
+ const d=C.map((_,i)=>comp(i,t)*scale),X=i=>x0+i*D;
+ const total=d.reduce((a,b)=>a+b,0),penY=L.mid-2*total;
+ drawPaper(penY);c.textAlign='center';c.textBaseline='middle';
+ // frame rails that guide the rods
+ const g1=wU+cr+5,g2=wL-cr-5,rx=X(7)+r+4;
+ seg(c,2,g1,rx,g1,LINE,small?3:7);seg(c,2,g2,rx,g2,LINE,small?3:7);
+ // cranks
+ const px=[],P=[];
+ for(let i=0;i<8;i++){
+  const up=i%2===0,x=X(i),y=up?wU:wL,s=up?-1:1,a=(C[i].w*t-G[i])*RAD,R=A[i]*scale;
+  circ(c,x,y,cr,LAND,INK,small?1:1.5);circ(c,x,y,cr*.9,null,'#c9ac58',1);
+  for(let k=0;k<12;k++){const q=a*(up?1:-1)+k*TAU/12;seg(c,x+Math.cos(q)*cr*.9,y+Math.sin(q)*cr*.9,x+Math.cos(q)*cr,y+Math.sin(q)*cr,INK,1)}
+  const qx=x+Math.sin(a)*R,qy=y+s*Math.cos(a)*R;
+  if(R>1)circ(c,x,y,R,null,'#c9ac58',1);
+  const py=(up?yU:yL)+s*d[i];P[i]=py;
+  // yoke: slotted bar at pin height, rod down to the pulley
+  const half=Math.max(R+(small?3:7),small?6:14);
+  seg(c,x-half,qy,x+half,qy,INK,small?4:9);seg(c,x-half,qy,x+half,qy,PAPER,small?2:5);
+  seg(c,x,qy-s*(small?2:4),x,py,INK,small?1.5:3);
+  seg(c,x,y,qx,qy,INK,small?1:2);circ(c,x,y,small?1.5:3,INK);
+  circ(c,qx,qy,small?2.5:5,INK);
+  font(c,small?13:18,1);c.fillStyle=INK;c.fillText(C[i].n,x,up?L.lab/2-1:L.H-L.ph-34-L.lab/2+2);
+ }
+ // pulleys, turned by the cord that has passed them
+ let run=0;
+ for(let i=0;i<8;i++){const T=run+d[i];pulley(X(i),P[i],r,(i%2?1:-1)*T/r);run+=2*d[i]}
+ const gx=X(8);pulley(gx,L.gy,r,-run/r);
+ // cord
+ c.beginPath();c.moveTo(X(0)-r,g2);
+ for(let i=0;i<8;i++){const up=i%2===0;c.arc(X(i),P[i],r,Math.PI,0,!up)}
+ c.arc(gx,L.gy,r,Math.PI,0,false);c.lineTo(pen,penY);
+ c.strokeStyle=MAG;c.lineWidth=small?1.8:3;c.stroke();
+ c.fillStyle=INK;c.fillRect(X(0)-r-5,g2-4,10,8);
+ drawHarbour(penY);
+ // pen
+ const k=small?5:9;c.fillStyle=INK;c.fillRect(pen-k/2,penY-k*2.4,k,k*1.8);
+ c.beginPath();c.moveTo(pen-k/2,penY-k*.6);c.lineTo(pen+k/2,penY-k*.6);c.lineTo(pen,penY);c.fill();
+}
+
+function drawPaper(penY){
+ const c=mx,{pt,pb,mid,pen,pph,small}=L,m=2*scale;
+ c.save();c.fillStyle=PAPER;c.fillRect(0,pt,pen,pb-pt);
+ c.beginPath();c.rect(0,pt,pen,L.H-pt);c.clip();
+ const t0=t-pen/pph;font(c,small?11:13);c.textBaseline='middle';
+ for(let h=-6;h<=6;h++){const y=mid-h*m;if(y>pt+4&&y<pb-4)seg(c,0,y,pen,y,h?'#dbe5e8':LINE,1)}
+ for(let h=Math.ceil(Math.max(0,t0)/6)*6;h<=t;h+=6){
+  const x=pen-(t-h)*pph,day=h%24===0;
+  seg(c,x,pt,x,pb,day?LINE:'#e6edef',1);
+  if(day){c.fillStyle=SOFT;c.textAlign='left';c.fillText('Day '+(h/24+1),x+2,pb+12)}
+ }
+ c.beginPath();let first=true;
+ for(let x=0;x<=pen;x+=1.5){const h=t-(pen-x)/pph;if(h<0)continue;const y=mid-tide(h)*m;first?c.moveTo(x,y):c.lineTo(x,y);first=false}
+ c.lineTo(pen,penY);c.strokeStyle=MAG;c.lineWidth=small?1.6:2.4;c.lineJoin='round';c.stroke();
+ if(!small){
+  // write the height over each high water already drawn
+  c.textAlign='center';c.fillStyle=INK;let lx=-99,h=Math.ceil(Math.max(0,t0)*10)/10,a=tide(h-.1),b=tide(h);
+  for(;h<t-3;h+=.1){const n=tide(h+.1);if(b>a&&b>=n){const x=pen-(t-h)*pph;if(x-lx>46&&x>20){c.fillText(b.toFixed(1)+' m',x,mid-b*m-12);lx=x}}a=b;b=n}
+ }
+ c.restore();
+}
+
+function drawHarbour(wy){
+ const c=mx,{pt,pb,mid,pen,ph,W,small}=L,k=small?.5:1;
+ const x0=pen+(small?8:18),w=W-x0,wall=x0+w*.7,top=pt+6;
+ const bed=x=>{const u=(x-x0)/(wall-x0);return mid+ph*(.46-.36*u*u*(1.6-.6*u))};
+ // water
+ c.fillStyle=WATER;c.fillRect(x0,wy,wall-x0,pb-wy);
+ seg(c,x0,wy,wall,wy,'#3f7f9b',1.2);
+ // boat floats until its keel meets the bed
+ const bx=x0+w*.36,draft=9*k,bedY=bed(bx),afloat=wy+draft<=bedY;
+ const y=Math.min(wy,bedY-draft),lean=afloat?0:Math.min(1,(wy+draft-bedY)/(14*k))*-.13;
+ // land
+ c.beginPath();c.moveTo(x0,pb);for(let x=x0;x<=wall;x+=2)c.lineTo(x,bed(x));
+ c.lineTo(wall,bed(wall));c.lineTo(wall,top);c.lineTo(W-1,top);c.lineTo(W-1,pb);c.closePath();
+ c.fillStyle=LAND;c.fill();c.strokeStyle=INK;c.lineWidth=1.2;c.stroke();
+ // shore that dries at low water is green, as on a sea chart
+ const low=mid+2*scale*sum()*.85;c.beginPath();let on=false;
+ for(let x=x0;x<=wall-1;x+=2)if(bed(x)<low){on?c.lineTo(x,bed(x)+3*k):c.moveTo(x,bed(x)+3*k);on=true}
+ c.strokeStyle=DRY;c.lineCap='butt';c.lineWidth=6*k;c.stroke();c.lineCap='round';
+ // tide staff on the quay wall
+ font(c,small?10:13);c.textAlign='left';c.textBaseline='middle';
+ for(let h=-5;h<=5;h++){const q=mid-h*2*scale;if(q>top+6&&q<bed(wall)+ph*.3){seg(c,wall,q,wall+(h?6:11)*k,q,INK,1.2);if(!small){c.fillStyle=INK;c.fillText(h<0?'−'+-h:h,wall+14,q)}}}
+ // house and bollard
+ const hx=wall+w*.13,hw=w*.14,hh=30*k;
+ c.fillStyle=PAPER;c.strokeStyle=INK;c.lineWidth=1.2;
+ c.fillRect(hx,top-hh,hw,hh);c.strokeRect(hx,top-hh,hw,hh);
+ c.beginPath();c.moveTo(hx-4*k,top-hh);c.lineTo(hx+hw/2,top-hh-18*k);c.lineTo(hx+hw+4*k,top-hh);c.closePath();c.fillStyle=INK;c.fill();
+ c.fillRect(hx+hw*.58,top-19*k,8*k,19*k);c.fillRect(hx+hw*.18,top-20*k,9*k,8*k);
+ c.fillRect(wall+5*k,top-7*k,6*k,7*k);
+ // mooring line, then boat
+ const bow=bx+31*k;c.beginPath();c.moveTo(bow,y-9*k);
+ c.quadraticCurveTo((bow+wall)/2,Math.max(y-9*k,top)+4*k,wall+7*k,top-5*k);c.strokeStyle=SOFT;c.lineWidth=1;c.stroke();
+ c.save();c.translate(bx,y+draft);c.rotate(lean);c.translate(0,-draft);c.scale(k,k);
+ c.beginPath();c.moveTo(-28,-7);c.quadraticCurveTo(0,-3,32,-10);c.quadraticCurveTo(24,8,10,9);c.lineTo(-20,9);c.closePath();c.fillStyle=INK;c.fill();
+ c.fillStyle=PAPER;c.strokeStyle=INK;c.lineWidth=1.3;c.fillRect(-20,-19,17,14);c.strokeRect(-20,-19,17,14);
+ seg(c,4,-6,4,-46,INK,2);seg(c,4,-44,30,-10,INK,.8);seg(c,4,-44,-26,-8,INK,.8);
+ c.restore();
+ // same level: pen and water
+ c.setLineDash([3,4]);seg(c,pen+4,wy,x0,wy,INK,1);c.setLineDash([]);
+}
+
+const SPAN=720;
+function moon(c,x,y,r,p){ // p: 0 new, .25 first quarter, .5 full
+ circ(c,x,y,r,INK,INK,1);c.fillStyle=PAPER;c.beginPath();
+ if(p===.5)c.arc(x,y,r-1,0,TAU);
+ else if(p===.25)c.arc(x,y,r-1,-Math.PI/2,Math.PI/2);
+ else if(p===.75)c.arc(x,y,r-1,Math.PI/2,-Math.PI/2);
+ c.fill();
+}
+function drawMonth(){
+ const c=ox,W=mw,p0=Math.floor(t/SPAN)*SPAN,mid=72,m=40/Math.max(sum(),2.4),x=h=>(h-p0)/SPAN*W;
+ c.fillStyle=PAPER;c.fillRect(0,0,W,MH);font(c,W<600?11:13);c.textAlign='left';c.textBaseline='middle';
+ for(let d=0;d<30;d+=5){const q=d/30*W;seg(c,q,24,q,MH,'#dbe5e8',1);c.fillStyle=SOFT;c.fillText('Day '+(p0/24+d+1),q+4,MH-8)}
+ c.beginPath();for(let q=0;q<=W;q+=.5){const y=mid-tide(p0+q/W*SPAN)*m;q?c.lineTo(q,y):c.moveTo(q,y)}
+ c.strokeStyle='#3f7f9b';c.lineWidth=1;c.stroke();
+ const quarter=180/(30-C[0].w); // hours between moon phases: half the spring-neap beat
+ for(let k=Math.ceil(p0/quarter);k*quarter<p0+SPAN;k++){const q=Math.max(9,Math.min(W-9,x(k*quarter)));moon(c,q,12,7,(k%4)/4)}
+ seg(c,x(t),22,x(t),MH,MAG,2);
+ oc.setAttribute('aria-valuenow',Math.floor(t/24-p0/24)+1);
+ oc.setAttribute('aria-valuetext','Day '+(Math.floor(t/24)+1));
+}
+function readout(){
+ const m=Math.round(t*60);$('clock').textContent=`Day ${Math.floor(m/1440)+1}, ${hhmm(m/60)}`;
+ $('height').textContent=metres(tide(t));
+ const n=sum()>.005?nextHigh():null;
+ $('next').textContent=n===null?'No high water: the sea is still':`${tide(t+.05)>tide(t)?'Rising':'Falling'}. Next high water ${hhmm(n)}, ${metres(tide(n))}`;
+}
+
+/* direct manipulation */
+let drag=null;
+const pos=e=>{const b=mc.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+const wheelAt=(x,y)=>{for(let i=0;i<8;i++){const q=Math.hypot(x-L.x0-i*L.D,y-(i%2?L.wL:L.wU));if(q<L.cr)return[i,q]}return null};
+const onPaper=(x,y)=>x<L.pen&&y>L.pt&&y<L.pb;
+mc.addEventListener('pointerdown',e=>{
+ const[x,y]=pos(e),w=wheelAt(x,y);
+ if(w&&e.pointerType!=='touch'){drag={i:w[0]};setAmp(w[0],w[1]/scale)}
+ else if(onPaper(x,y))drag={x,t};
+ if(drag){mc.setPointerCapture(e.pointerId);dirty=true}
+});
+mc.addEventListener('pointermove',e=>{
+ const[x,y]=pos(e);
+ if(!drag){mc.style.cursor=wheelAt(x,y)?'grab':onPaper(x,y)?'ew-resize':'';return}
+ if('i'in drag){const i=drag.i;setAmp(i,Math.hypot(x-L.x0-i*L.D,y-(i%2?L.wL:L.wU))/scale)}
+ else{t=Math.max(0,drag.t-(x-drag.x)/L.pph);dirty=true}
+});
+for(const n of['pointerup','pointercancel'])mc.addEventListener(n,()=>{drag=null;dirty=true});
+const jump=e=>{const b=oc.getBoundingClientRect(),u=Math.max(0,Math.min(.9999,(e.clientX-b.left)/b.width));t=(Math.floor(t/SPAN)+u)*SPAN;dirty=true};
+oc.addEventListener('pointerdown',e=>{oc.setPointerCapture(e.pointerId);jump(e)});
+oc.addEventListener('pointermove',e=>{if(oc.hasPointerCapture(e.pointerId))jump(e)});
+oc.addEventListener('keydown',e=>{const s={ArrowRight:6,ArrowUp:6,ArrowLeft:-6,ArrowDown:-6,PageUp:24,PageDown:-24}[e.key];if(s){t=Math.max(0,t+s);dirty=true;e.preventDefault()}});
+
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000||0);last=now;
+ if(running&&!(drag)){t+=dt*speed;dirty=true}
+ if(dirty){
+  dirty=false;const e=1-Math.exp(-dt*7);
+  for(let i=0;i<8;i++){
+   const da=target.a[i]-A[i];let dg=((target.g[i]-G[i])%360+540)%360-180;
+   if(Math.abs(da)>.0005){A[i]+=da*e;dirty=true}else A[i]=target.a[i];
+   if(Math.abs(dg)>.05){G[i]+=dg*e;dirty=true}else G[i]=target.g[i];
+  }
+  scale=L.sp/Math.max(sum(),2.4);
+  drawMachine();drawMonth();readout();
+ }
+ requestAnimationFrame(frame);
+}
+syncParts();showPlay();layout();
+new ResizeObserver(()=>{if($('rig').clientWidth!==L.W)layout()}).observe($('rig'));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

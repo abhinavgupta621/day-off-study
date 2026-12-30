@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r23",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0051,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 9760,
+  "cache_read_input_tokens": 17920,
+  "output_tokens": 7301
+ },
+ "seconds": 30.7,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built Flow, a single self-contained file at index.html (no dependencies, runs offline). It's a generative flow-field painting: thousands of particles follow a seeded value-noise field and leave fading trails. Click and drag to swirl the field, shift-click to repel, and Space pauses. A side panel adjusts particle count, turbulence, speed, and trail fade, with four palettes, plus reseed, clear, and save-as-PNG. H hides the UI. I fixed a noise-scale bug before the first preview and boosted trail opacity after seeing the first render; the final preview shows no console errors."
+}

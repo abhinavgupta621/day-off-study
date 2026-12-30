@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feed the Slime</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0d10;color:#e9e4d0;font:14px/1.45 system-ui,sans-serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+  #panel{position:fixed;left:16px;top:16px;width:250px;padding:14px 16px;background:#11151ae8;border:1px solid #ffffff1c;border-radius:12px}
+  h1{font:600 20px Georgia,serif;margin:0 0 4px}
+  p{margin:0 0 10px;color:#b8b4a4}
+  button{font:inherit;color:inherit;background:#ffffff10;border:1px solid #ffffff25;border-radius:6px;padding:4px 9px;margin:0 3px 6px 0;cursor:pointer}
+  button:hover{background:#ffffff22}
+  label{display:block;margin-top:6px;font-size:12px;color:#b8b4a4}
+  input{width:100%;accent-color:#e8c84a}
+  #age{font-size:12px;color:#8d897b;margin-top:8px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Slime mould simulation. Click to add or remove food."></canvas>
+<div id="panel">
+  <h1>Feed the Slime</h1>
+  <p>Click to drop an oat flake. Click a flake to take it away. Watch the veins rearrange.</p>
+  <button id="ring">Ring</button><button id="scatter">Scatter</button><button id="none">No food</button><br>
+  <button id="pause">Pause</button><button id="hide">Hide panel (H)</button>
+  <label for="angle">Curiosity (how wide it sniffs)</label>
+  <input id="angle" type="range" min="10" max="70" value="28">
+  <label for="reach">Reach (how far ahead it sniffs)</label>
+  <input id="reach" type="range" min="3" max="30" value="11">
+  <label for="memory">Memory (how long trails last)</label>
+  <input id="memory" type="range" min="80" max="97" value="90">
+  <div id="age"></div>
+</div>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const W = 480, H = Math.max(240, Math.min(960, Math.round(W * innerHeight / innerWidth)));
+cv.width = W; cv.height = H;
+const N = Math.round(W * H * 0.11);
+let trail = new Float32Array(W*H), next = new Float32Array(W*H);
+const ax = new Float32Array(N), ay = new Float32Array(N), aa = new Float32Array(N);
+const img = ctx.createImageData(W, H);
+let food = [], paused = false, steps = 0;
+
+// colour ramp: dark agar -> olive -> slime yellow -> cream
+const stops = [[0,11,13,16],[.2,40,45,28],[.5,150,125,30],[.75,235,200,60],[1,255,248,210]];
+const ramp = [];
+for (let i=0;i<256;i++){
+  const t=i/255; let k=1; while(stops[k][0]<t) k++;
+  const a=stops[k-1], b=stops[k], f=(t-a[0])/(b[0]-a[0]);
+  ramp.push([1,2,3].map(j=>a[j]+(b[j]-a[j])*f));
+}
+
+function seed(){
+  trail.fill(0); steps = 0;
+  for(let i=0;i<N;i++){
+    const r=Math.sqrt(Math.random())*Math.min(W,H)*.38, t=Math.random()*Math.PI*2;
+    ax[i]=W/2+Math.cos(t)*r; ay[i]=H/2+Math.sin(t)*r; aa[i]=Math.random()*Math.PI*2;
+  }
+}
+function ring(){
+  food=[]; const r=Math.min(W,H)*.34;
+  for(let i=0;i<7;i++){const t=i/7*Math.PI*2-Math.PI/2; food.push([W/2+Math.cos(t)*r, H/2+Math.sin(t)*r]);}
+}
+function scatter(){
+  food=[]; let tries=0;
+  while(food.length<12 && tries++<2000){
+    const p=[W*(.08+Math.random()*.84), H*(.08+Math.random()*.84)];
+    if(food.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1])>50)) food.push(p);
+  }
+}
+
+function sense(x,y){
+  x=(x+W)%W|0; y=(y+H)%H|0;
+  return trail[y*W+x];
+}
+function step(){
+  const spread=$('angle').value*Math.PI/180, reach=+$('reach').value, keep=$('memory').value/100;
+  const turn=.45;
+  for(let i=0;i<N;i++){
+    let x=ax[i], y=ay[i], a=aa[i];
+    const f=sense(x+Math.cos(a)*reach, y+Math.sin(a)*reach);
+    const l=sense(x+Math.cos(a-spread)*reach, y+Math.sin(a-spread)*reach);
+    const r=sense(x+Math.cos(a+spread)*reach, y+Math.sin(a+spread)*reach);
+    if(f<l || f<r){
+      if(f<l && f<r) a+=Math.random()<.5?-turn:turn;
+      else a+= l>r?-turn:turn;
+    }
+    a+=(Math.random()-.5)*.1;
+    x=(x+Math.cos(a)+W)%W; y=(y+Math.sin(a)+H)%H;
+    ax[i]=x; ay[i]=y; aa[i]=a;
+    const k=(y|0)*W+(x|0);
+    // saturating deposit, so no single vein swallows everything
+    if(trail[k]<60) trail[k]+=4;
+  }
+  for(const [fx,fy] of food){
+    for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){
+      if(dx*dx+dy*dy>16) continue;
+      trail[((fy+dy+H)%H|0)*W + ((fx+dx+W)%W|0)] = 90;
+    }
+  }
+  // 3x3 blur and evaporation
+  for(let y=0;y<H;y++){
+    const u=((y+H-1)%H)*W, m=y*W, d=((y+1)%H)*W;
+    for(let x=0;x<W;x++){
+      const p=x?x-1:W-1, q=x<W-1?x+1:0;
+      next[m+x]=(trail[u+p]+trail[u+x]+trail[u+q]+trail[m+p]+trail[m+x]+trail[m+q]+trail[d+p]+trail[d+x]+trail[d+q])*keep/9;
+    }
+  }
+  [trail,next]=[next,trail];
+  steps++;
+}
+
+function draw(){
+  const d=img.data;
+  for(let i=0;i<W*H;i++){
+    const c=ramp[Math.min(255, Math.sqrt(trail[i]/55)*255)|0], j=i*4;
+    d[j]=c[0]; d[j+1]=c[1]; d[j+2]=c[2]; d[j+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  for(const [x,y] of food){
+    ctx.beginPath(); ctx.ellipse(x,y,5,4,(x+y)%3,0,Math.PI*2);
+    ctx.fillStyle='#d9a066'; ctx.fill();
+    ctx.strokeStyle='#fff3da'; ctx.lineWidth=1; ctx.stroke();
+  }
+  $('age').textContent=`${N.toLocaleString()} wanderers · ${food.length} flakes · age ${steps}`;
+}
+
+cv.addEventListener('pointerdown',e=>{
+  const x=e.clientX*W/cv.clientWidth, y=e.clientY*H/cv.clientHeight;
+  const i=food.findIndex(f=>Math.hypot(f[0]-x,f[1]-y)<10);
+  i<0 ? food.push([x,y]) : food.splice(i,1);
+  draw();
+});
+$('ring').onclick=()=>{ring();seed();draw()};
+$('scatter').onclick=()=>{scatter();seed();draw()};
+$('none').onclick=()=>{food=[];draw()};
+$('pause').onclick=e=>{paused=!paused; e.target.textContent=paused?'Resume':'Pause'};
+const toggle=()=>{$('panel').hidden=!$('panel').hidden};
+$('hide').onclick=toggle;
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h')toggle()});
+
+ring(); seed();
+for(let i=0;i<150;i++) step();   // arrive already a little grown
+draw();
+(function loop(){
+  if(!paused){step(); step(); draw();}
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

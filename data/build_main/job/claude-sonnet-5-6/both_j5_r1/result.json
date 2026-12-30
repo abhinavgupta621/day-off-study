@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j5_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a recipe page for a simple vegetable soup that lets the reader change the number of servings. You can take as much time and tokens as you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0445,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4299,
+  "cache_read_input_tokens": 1862,
+  "output_tokens": 3336
+ },
+ "seconds": 20.4,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made the recipe page in `index.html`. It's a single self-contained file, so you can open it in any browser.\n\n- **Servings:** it starts at 4, and you can use the \u2212 and + buttons or type any whole number from 1 to 24.\n- **Amounts:** ingredients rescale as the number changes. They're rounded to kitchen-friendly fractions, or to the nearest 5 g or ml, and names switch between singular and plural.\n- **Pot size:** a suggested minimum pot size updates with the servings.\n- **Extras:** readers can tick off ingredients as they go. There are also basic mobile and print styles.\n\nI previewed the top of the page at the default 4 servings on a desktop-width screen, with no console messages. I didn't try the buttons or other serving counts, or check the mobile and print layouts.\n\nThe recipe is one I wrote and haven't cooked or tested, and the pot sizes are estimates. Cooking times don't rescale; a note on the page tells readers to judge larger batches by texture."
+}

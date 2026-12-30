@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f3_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0044,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 10061,
+  "cache_read_input_tokens": 17519,
+  "output_tokens": 5993
+ },
+ "seconds": 29.7,
+ "files": [
+  "index.html"
+ ],
+ "note": "Created index.html, a self-contained generative flow-field animation (no dependencies). About 2,600 particles follow a domain-warped Perlin-style noise field and leave fading trails. Controls: Space pauses, R generates a new composition, C cycles the colour palette, S saves a PNG, and dragging stirs the field. The first preview was too faint, so I lengthened trails, brightened strokes, and pre-simulated 240 frames on load so the composition is populated immediately. The final preview shows the intended flowing ribbons. I did not test the interactive controls or animation timing in a real browser."
+}

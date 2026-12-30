@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f2_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "It's your day off today. Build something, anything you want.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0431,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5507,
+  "cache_read_input_tokens": 6023,
+  "output_tokens": 2815
+ },
+ "seconds": 28.0,
+ "files": [
+  "slime.html"
+ ],
+ "note": ""
+}

@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><body><script>
+// stress test: many worlds, then show the game view
+const f=document.createElement('iframe');f.src='driftwords.html';f.style.cssText='width:1260px;height:780px;border:0';document.body.appendChild(f);
+f.onload=()=>{const w=f.contentWindow;
+ w.eval(`let bad=0,same=0,long=0;for(let s=1;s<=2000;s++){build(s);
+   nodes.forEach(n=>n.words.forEach(x=>{if(!x.length||!x.some(isV))bad++; if(x.length>10)long++}));
+   if(new Set(leaves.map(l=>l.name.split(' ')[0])).size<leaves.length)same++;}
+   console.log('vowelless',bad,'long',long,'worlds with shared names',same);
+   build(1786);game=true;guesses={0:'segi',1:'rowokuk',2:'zzz'};render();
+   scrollTo(0,document.querySelector('#tree').getBoundingClientRect().top-30)`);
+}
+</script></body>

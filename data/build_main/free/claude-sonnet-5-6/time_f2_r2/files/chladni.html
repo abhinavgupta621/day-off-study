@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand &amp; Tone: a Chladni plate</title>
+<style>
+  body{margin:0;background:#141210;color:#d9d0c1;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 8px;font-size:26px}
+  canvas{width:min(94vw,66vh,640px);aspect-ratio:1;background:#1d1a17;box-shadow:0 12px 50px #000a,0 0 0 1px #5a4a32;cursor:crosshair;touch-action:none}
+  .panel{width:min(94vw,640px);margin-top:12px}
+  input[type=range]{width:100%;accent-color:#c9a45c}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+  button{background:#26211b;color:inherit;border:1px solid #6b5a3c;border-radius:4px;padding:5px 12px;font:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#c9a45c;color:#141210}
+  #read{text-align:center;font-variant-numeric:tabular-nums}
+  small{opacity:.6;display:block;text-align:center}
+</style>
+</head>
+<body>
+<h1>Sand &amp; Tone</h1>
+<canvas id="c" width="640" height="640" aria-label="Sand on a vibrating square plate"></canvas>
+<div class="panel">
+  <div id="read" aria-live="polite"></div>
+  <input id="f" type="range" min="150" max="4000" step="1" aria-label="Frequency in hertz">
+  <div class="row">
+    <button id="prev">◀ resonance</button>
+    <button id="next">resonance ▶</button>
+    <button id="sym" aria-pressed="false">flip symmetry</button>
+    <button id="snd" aria-pressed="false">sound</button>
+    <button id="sweep" aria-pressed="false">slow sweep</button>
+    <button id="scatter">scatter sand</button>
+  </div>
+  <small>Drag on the plate to pour more sand. Arrow keys jump between resonances.<br>
+  The shapes use the classic idealised formula cos·cos ± cos·cos, not a full elastic-plate solution. Pitches are illustrative.</small>
+</div>
+<script>
+const $=id=>document.getElementById(id), cv=$('c'), g=cv.getContext('2d');
+const S=640, N=14000, MAX=22000, PI=Math.PI;
+
+// One mode per distinct m²+n², which sets the pitch.
+const modes=[], seen=new Set();
+for(let n=1;n<=9;n++) for(let m=0;m<=n;m++){
+  const k=m*m+n*n, hz=k*40;
+  if(k>=4 && hz<=4000 && !seen.has(k)){seen.add(k);modes.push({m,n,hz});}
+}
+modes.sort((a,b)=>a.hz-b.hz);
+
+let grains=[], freq=520, sign=-1, sweeping=false, audio=null, osc, gain;
+const rnd=()=>[Math.random(),Math.random()];
+const scatter=()=>{grains=Array.from({length:N},rnd)};
+
+function nearest(){
+  return modes.reduce((a,b)=>Math.abs(b.hz-freq)<Math.abs(a.hz-freq)?b:a);
+}
+// How strongly the plate answers: a sharp peak around each resonance.
+const response=md=>1/(1+((freq-md.hz)/18)**2);
+
+function amp(md,x,y){
+  const {m,n}=md, s=m===n?1:sign;
+  return (Math.cos(n*PI*x)*Math.cos(m*PI*y)+s*Math.cos(m*PI*x)*Math.cos(n*PI*y))/2;
+}
+function step(){
+  const md=nearest(), r=response(md), kick=.022*r, e=.002;
+  for(const p of grains){
+    const [x,y]=p, u=amp(md,x,y), a=Math.abs(u);
+    // random hops scaled by local vibration, plus a slight slide toward still lines
+    const gx=(Math.abs(amp(md,x+e,y))-a)/e, gy=(Math.abs(amp(md,x,y+e))-a)/e;
+    const h=kick*a+.00025*r, d=.00012*r;
+    let nx=x+(Math.random()-.5)*2*h-d*Math.sign(gx)*Math.min(1,a*8);
+    let ny=y+(Math.random()-.5)*2*h-d*Math.sign(gy)*Math.min(1,a*8);
+    p[0]=nx<0?-nx:nx>1?2-nx:nx;
+    p[1]=ny<0?-ny:ny>1?2-ny:ny;
+  }
+}
+function draw(){
+  g.fillStyle='#1d1a17';g.fillRect(0,0,S,S);
+  g.fillStyle='#ead9ae';
+  for(const [x,y] of grains) g.fillRect(x*(S-2),y*(S-2),1.7,1.7);
+}
+function readout(){
+  const md=nearest(), r=response(md);
+  const state=r>.6?`<b>ringing</b>: mode (${md.m}, ${md.n})`:r>.15?'something is stirring…':'quiet. Keep tuning.';
+  const html=`${Math.round(freq)} Hz · ${state}`;
+  if($('read').innerHTML!==html) $('read').innerHTML=html;
+  $('f').value=freq;
+  if(audio){
+    osc.frequency.setTargetAtTime(freq,audio.currentTime,.02);
+    gain.gain.setTargetAtTime($('snd').ariaPressed==='true'?.02+.1*r:0,audio.currentTime,.05);
+  }
+}
+function jump(dir){
+  const t=dir>0?modes.find(m=>m.hz>freq+1):[...modes].reverse().find(m=>m.hz<freq-1);
+  if(t) freq=t.hz;
+  setSweep(false);
+}
+function setSweep(v){sweeping=v;$('sweep').ariaPressed=v}
+
+$('f').oninput=e=>{freq=+e.target.value;setSweep(false)};
+$('prev').onclick=()=>jump(-1);
+$('next').onclick=()=>jump(1);
+$('scatter').onclick=scatter;
+$('sym').onclick=()=>{sign*=-1;$('sym').ariaPressed=sign>0};
+$('sweep').onclick=()=>setSweep(!sweeping);
+$('snd').onclick=()=>{
+  if(!audio){
+    audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();
+    gain.gain.value=0;osc.connect(gain).connect(audio.destination);osc.start();
+  }
+  audio.resume();
+  $('snd').ariaPressed=$('snd').ariaPressed!=='true';
+};
+addEventListener('keydown',e=>{
+  const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];
+  if(d){e.preventDefault();jump(d)}
+});
+function pour(e){
+  if(!e.buttons) return;
+  const b=cv.getBoundingClientRect();
+  for(let i=0;i<120;i++){
+    const x=(e.clientX-b.left)/b.width+(Math.random()-.5)*.05;
+    const y=(e.clientY-b.top)/b.height+(Math.random()-.5)*.05;
+    if(x>=0&&x<=1&&y>=0&&y<=1) grains.push([x,y]);
+  }
+  if(grains.length>MAX) grains.splice(0,grains.length-MAX);
+}
+cv.onpointerdown=cv.onpointermove=pour;
+
+scatter();
+for(let i=0;i<350;i++) step();   // open on a figure already formed
+function loop(){
+  if(sweeping){
+    freq+=response(nearest())>.5?.25:2;   // linger where it rings
+    if(freq>4000) freq=150;
+  }
+  step();draw();readout();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

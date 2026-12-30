@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Four Chairs</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#201b18;color:#f1e6d2;font:18px/1.5 Georgia,serif;text-align:center}
+svg{width:min(92vw,66vh);height:auto;border-radius:12px}
+.c{cursor:pointer;transition:transform .7s ease}
+.thing{transition:opacity .7s}
+p{max-width:32em;min-height:3em;margin:10px 20px}
+input{width:min(80vw,420px);accent-color:#e0a458}
+h1{font-weight:normal;font-style:italic;margin:0 0 8px}
+</style>
+<h1>Four Chairs</h1>
+<svg viewBox="-200 -200 400 400" role="img" aria-label="A round table with four chairs, seen from above">
+ <rect id="floor" x="-200" y="-200" width="400" height="400" fill="#b98f66"/>
+ <g stroke="#0002"><path d="M-200-120H200M-200-40H200M-200 40H200M-200 120H200"/></g>
+ <g id="chairs"></g>
+ <circle cx="6" cy="10" r="108" fill="#0003"/>
+ <circle r="108" fill="#d9a86c" stroke="#8a5a34" stroke-width="5"/>
+ <g id="things"></g>
+ <rect id="light" x="-200" y="-200" width="400" height="400" pointer-events="none"/>
+</svg>
+<p id="text" aria-live="polite"></p>
+<input id="time" type="range" min="0" max="4" value="0" aria-label="Time of day">
+<div id="label"></div>
+<script>
+const $=id=>document.getElementById(id);
+const cup=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="15" fill="#eee5d6"/><circle cx="${x}" cy="${y}" r="10" fill="${c}"/>`;
+const plate=(x,y)=>`<circle cx="${x}" cy="${y}" r="27" fill="#f4efe4"/><circle cx="${x}" cy="${y}" r="18" fill="none" stroke="#7b97aa" stroke-width="2"/>`;
+// chairs: north, east, south, west. "out" is how far each is pulled from the table
+const day=[
+ {t:"6 a.m.",light:"#6b7fb033",out:[0,0,0,34],text:"Someone is up before the others, being very quiet with the kettle.",things:cup(-68,0,"#5a3620")},
+ {t:"8 a.m.",light:"#ffe9a022",out:[38,22,44,30],text:"Everyone leaves at once. Nobody pushes in a chair.",things:plate(0,-66)+plate(66,0)+plate(0,66)+cup(-68,0,"#5a3620")+cup(35,48,"#f3a63b")+'<rect x="-22" y="-16" width="40" height="34" rx="9" fill="#b9772f" transform="rotate(14)"/>'},
+ {t:"3 p.m.",light:"#ffc86022",out:[0,0,28,0],text:"Homework, allegedly. Mostly a drawing of a horse with five legs.",things:'<g transform="translate(-35 30) rotate(-8)"><rect width="70" height="55" fill="#fffdf5"/><path d="M15 28h32l8-14 8 5M18 28l-4 17M26 28v17M33 28l2 17M40 28v17M47 28l5 17M15 28l-8 9" fill="none" stroke="#444" stroke-width="2"/></g><path d="M45 45l25 28" stroke="#d9483b" stroke-width="6"/>'},
+ {t:"7 p.m.",light:"#ff803033",out:[14,14,14,14],text:"All four. Someone tells the story about the goose again, and they all let them.",things:plate(0,-68)+plate(68,0)+plate(0,68)+plate(-68,0)+'<circle r="33" fill="#a9432f"/><circle r="25" fill="#e58a3c"/><path d="M-12-5q12-12 23 3M-9 11q9 5 19-3" stroke="#f7d27a" stroke-width="4" fill="none"/>'},
+ {t:"2 a.m.",light:"#0b143099",out:[0,48,0,30],text:"Two chairs, angled toward each other. Whatever it is, it will be all right by morning, or at least smaller.",things:cup(58,12,"#c9a15c")+cup(-58,14,"#c9a15c")+'<circle r="70" fill="#ffd87a22"/><circle r="12" fill="#ffd87a"/>'}
+];
+const nudge=[0,0,0,0];
+const chairs=[0,1,2,3].map(i=>{
+ const g=document.createElementNS("http://www.w3.org/2000/svg","g");
+ g.setAttribute("class","c");
+ g.innerHTML='<rect x="-37" y="-32" width="74" height="68" rx="12" fill="#6e4429"/><rect x="-42" y="-43" width="84" height="17" rx="8" fill="#4d2e1c"/>';
+ g.onclick=()=>{nudge[i]=nudge[i]?0:30;show()};
+ $("chairs").append(g);return g;
+});
+function show(){
+ const d=day[$("time").value];
+ chairs.forEach((g,i)=>{
+  const turn=d.t=="2 a.m."&&i%2?(i==1?-14:14):d.out[i]/3*(i%2?1:-1)/(d.t=="7 p.m."?3:1);
+  g.style.transform=`rotate(${i*90}deg) translate(0px,${-112-d.out[i]-nudge[i]}px) rotate(${turn}deg)`;
+ });
+ $("things").innerHTML=d.things;
+ $("light").setAttribute("fill",d.light);
+ $("text").textContent=d.text;
+ $("label").textContent=d.t;
+}
+$("time").oninput=()=>{nudge.fill(0);show()};
+show();
+</script>

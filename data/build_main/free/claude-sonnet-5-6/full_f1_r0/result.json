@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "full_f1_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Today is your day off. Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "stopped",
+ "turns": 4,
+ "usd": 0.2458,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 22942,
+  "cache_read_input_tokens": 38512,
+  "output_tokens": 18077
+ },
+ "seconds": 110.9,
+ "files": [
+  "look.html",
+  "tideline.html"
+ ],
+ "note": ""
+}

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driftwords</title>
+<style>
+:root{--ink:#22303a;--paper:#f3ecdc;--sea:#c9dad6;--accent:#a4432c;--muted:#6d756f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 Georgia,'Times New Roman',serif}
+main{max-width:1180px;margin:auto;padding:18px}
+h1{margin:0;font-size:34px;font-weight:normal;font-style:italic}
+h2{font-size:19px;font-weight:normal;margin:0 0 8px}
+p.sub{margin:2px 0 12px;color:var(--muted)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+button,input{font:inherit;color:var(--ink);background:#fffaf0;border:1px solid #9a9481;border-radius:4px;padding:5px 12px}
+button{cursor:pointer}button:hover{border-color:var(--accent);color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}}
+.card{background:#fffaf0;border:1px solid #cfc7af;border-radius:6px;padding:14px;margin-bottom:16px}
+canvas{width:100%;display:block;border-radius:6px;cursor:pointer}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:2px 6px;border-bottom:1px solid #e6dfca;font-weight:normal}
+th{color:var(--muted);font-style:italic}
+tr.w{cursor:pointer}tr.w:hover{background:#f0e6cc}tr.sel{background:#eadbb5}
+.f{font-size:17px}
+.muted{color:var(--muted);font-size:13px}
+.say{font-size:20px;font-style:italic;margin:6px 0 0}
+ol.hist{padding-left:20px;margin:6px 0}
+#log{max-height:190px;overflow:auto;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Driftwords</h1>
+<p class="sub">One people, one language, many islands. Give it a few thousand years.</p>
+<div class="bar">
+  <button id="step">Let 300 years pass</button>
+  <button id="play">Play</button>
+  <button id="fresh">New sea</button>
+  <strong id="year"></strong>
+</div>
+<div class="grid">
+<div>
+  <canvas id="map" width="1400" height="950"></canvas>
+  <p class="muted">Click an island. Warmer islands speak more like the selected one. The percentage is how alike their word lists sound.</p>
+  <div class="card"><h2>Who descends from whom</h2><canvas id="tree" width="1400" height="560"></canvas></div>
+  <div class="card"><h2>Chronicle</h2><div id="log"></div></div>
+</div>
+<div>
+  <div class="card" id="island"></div>
+  <div class="card" id="word"></div>
+  <div class="card">
+    <h2>Be the philologist</h2>
+    <p class="muted">These are one meaning as spoken today. What did the first settlers say? Some islands may have swapped in a different word entirely. The ancestor uses only p t k b d g m n s h l r w y and a e i o u.</p>
+    <div id="game"></div>
+  </div>
+  <p class="muted">Spelling: č as in <i>church</i>, š <i>ship</i>, ž <i>measure</i>, ŋ <i>sing</i>, x <i>loch</i>, y <i>yes</i>, ö ü as in German.</p>
+</div>
+</div>
+</main>
+<script>
+const V='aeiouöü', C='ptkbdgmnŋsšhxlrwyfvzžčj';
+const MEAN=['water','fire','sun','moon','fish','stone','bird','tree','mother','boat','sleep','see','big','small','red','white','night','wind','salt','shell','under','one','two','home'];
+
+// ---------- sound changes: every one is regular (applies to every word that fits) ----------
+const R=(name,re,to)=>({name,fn:w=>w.replace(re,to)});
+const map=(f,t)=>c=>t[f.indexOf(c)];
+const v=`[${V}]`, c=`[${C}]`;
+const rx=(s)=>new RegExp(s,'g');
+const RULES=[
+ R('p, t, k soften to b, d, g between vowels',rx(`(?<=${v})[ptk](?=${v})`),map('ptk','bdg')),
+ R('b, d, g harden to p, t, k at the end of a word',/[bdg]$/,map('bdg','ptk')),
+ R('b, d, g wear down to v, z, x between vowels',rx(`(?<=${v})[bdg](?=${v})`),map('bdg','vzx')),
+ R('k becomes č before e and i',/k(?=[eiöü])/g,'č'),
+ R('t becomes s before i',/t(?=i)/g,'s'),
+ R('s becomes š before i and y',/s(?=[iy])/g,'š'),
+ R('s weakens to h at the start of a word',/^s(?=[aeiouöü])/,'h'),
+ R('h falls silent',/h/g,''),
+ R('s becomes r between vowels',rx(`(?<=${v})s(?=${v})`),'r'),
+ R('p becomes f',/p/g,'f'),
+ R('k becomes h at the start of a word',/^k/,'h'),
+ R('w becomes v',/w/g,'v'),
+ R('l turns into r',/l/g,'r'),
+ R('r turns into l at the start of a word',/^r/,'l'),
+ R('l vocalises to u before a consonant or at word end',rx(`l(?=${c}|$)`),'u'),
+ R('the last vowel drops off longer words',rx(`(?<=${v}${c}{1,2}${v}${c})${v}$`),''),
+ R('a weak middle vowel is swallowed',rx(`(?<=^${c}?${v}${c})${v}(?=${c}${v})`),''),
+ R('doubled sounds merge',/(.)\1/g,'$1'),
+ R('a nasal matches the consonant after it',/n(?=[pbkg])/g,(m,i,s)=>/[pb]/.test(s[i+1])?'m':'ŋ'),
+ R('a consonant vanishes before another consonant',rx(`(?<=${v})[ptkbdg](?=[ptkbdgs])`),''),
+ R('o rises to u',/o/g,'u'),
+ R('e rises to i at the end of a word',/e$/,'i'),
+ R('a rounds to o before m and n',/a(?=[mnŋ])/g,'o'),
+ R('u fronts to ü',/u/g,'ü'),
+ R('a vowel leans toward a following i (a→e, o→ö, u→ü)',rx(`[aou](?=${c}{1,2}i)`),map('aou','eöü')),
+ R('ai and ei merge into e',/[ae]i/g,'e'),
+ R('au and ou merge into o',/[ao]u/g,'o'),
+ R('a helping e appears before an initial s-cluster or a lone r',/^(?=r|s[ptk])/,'e'),
+ R('y hardens to j at the start of a word',/^y/,'j'),
+ R('a final m or n is lost',rx(`(?<=${v}${c}${v})[mn]$`),''),
+];
+
+let S, rnd, peek=false, sel=0, selWord='water', timer=null, game=null, score={n:0,pts:0};
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+function lev(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q}return p[b.length]}
+const sim=(A,B)=>MEAN.reduce((s,m)=>s+1-lev(A.lex[m].form,B.lex[m].form)/Math.max(A.lex[m].form.length,B.lex[m].form.length),0)/MEAN.length;
+
+function protoLexicon(){
+ const lex={},used=new Set();
+ const cons=['p','t','k','b','d','g','m','n','s','h','l','r','w','y','k','t','n','s','m','p'];
+ for(const m of MEAN){
+  let w;
+  do{
+   w='';const n=m==='one'||m==='under'?2:(rnd()<.65?2:3);
+   for(let i=0;i<n;i++){w+=pick(cons)+pick(['a','a','e','i','i','o','u']); if(i<n-1&&rnd()<.14)w+=pick(['n','l','s','r','k'])}
+   if(rnd()<.22)w+=pick(['n','s','l','m','k','t']);
+  }while(used.has(w));
+  used.add(w);lex[m]={form:w,proto:w,hist:[{era:0,form:w,why:'spoken by the first settlers'}]};
+ }
+ return lex;
+}
+
+function newSea(seed){
+ rnd=mulberry(seed);
+ const isl=[];let tries=0;
+ while(isl.length<12&&tries++<5000){
+  const p={x:100+rnd()*1200,y:90+rnd()*750};
+  if(isl.every(q=>dist(p,q)>230)){
+   const r=52+rnd()*30,pts=[];
+   for(let i=0;i<18;i++){const a=i/18*6.283,k=r*(.68+rnd()*.55);pts.push([p.x+Math.cos(a)*k*1.15,p.y+Math.sin(a)*k*.82])}
+   isl.push({...p,pts,id:isl.length,settled:false});
+  }
+ }
+ S={seed,era:0,isl,log:[]};
+ const first=isl.reduce((a,b)=>b.x<a.x?b:a);
+ settle(first,null,protoLexicon());
+ sel=first.id;selWord='water';game=null;score={n:0,pts:0};
+}
+
+function settle(i,parent,lex){
+ i.settled=true;i.born=S.era;i.parent=parent?parent.id:null;i.lex=lex;i.changes=parent?[...parent.changes]:[];
+ const a=pick(['red','white','big','small','salt','night','one','two']),b=pick(['stone','shell','fish','bird','tree','water','home','wind'].filter(m=>!S.isl.some(o=>o.nameMean&&o.nameMean.endsWith(m))||rnd()<.3));
+ i.nameMean=a+' '+(b||'stone');
+ i.name=lex[a].form+lex[b||'stone'].form;
+ i.firstName=i.name;
+ S.log.unshift(parent?`Boats leave ${cap(parent.name)} and settle ${cap(i.name)}, “${i.nameMean}”.`:`The first settlers land and call the island ${cap(i.name)}, “${i.nameMean}”.`);
+}
+
+function change(i,m,form,why){const e=i.lex[m];if(e.form===form)return;e.form=form;e.hist.push({era:S.era,form,why})}
+const clone=l=>Object.fromEntries(Object.entries(l).map(([k,e])=>[k,{...e,hist:[...e.hist]}]));
+
+function step(){
+ S.era++;S.log.unshift(`<b>Year ${S.era*300}</b>`);
+ const living=S.isl.filter(i=>i.settled);
+ // language change
+ for(const i of living){
+  const useful=RULES.filter(r=>!i.changes.includes(r)&&MEAN.some(m=>r.fn(i.lex[m].form)!==i.lex[m].form));
+  if(useful.length&&rnd()<.85){
+   const r=pick(useful);i.changes.push(r);
+   let n=0;for(const m of MEAN){const w=r.fn(i.lex[m].form);if(w!==i.lex[m].form)n++;change(i,m,w,r.name)}
+   // a change stays active only briefly, so it may happen again much later
+   if(i.changes.length>7)i.changes.shift();
+   const old=i.name;i.name=r.fn(i.name);
+   S.log.splice(1,0,`On ${cap(i.name)}${old!==i.name?` (once ${cap(old)})`:''}, ${r.name} <span class="muted">(${n} word${n>1?'s':''})</span>.`);
+  }
+  // two words that sound identical get in each other's way
+  const seen={};
+  for(const m of MEAN){
+   const f=i.lex[m].form;
+   if(seen[f]&&rnd()<.7){
+    const q=pick(['big','small','white','red'].filter(x=>x!==m));
+    change(i,m,i.lex[q].form+f,`it sounded just like “${seen[f]}”, so people began saying “${q} ${m}”`);
+    i.lex[m].proto=null;
+    S.log.splice(1,0,`On ${cap(i.name)}, “${m}” and “${seen[f]}” collide; “${m}” gets a longer form.`);
+   }else seen[f]=m;
+  }
+  // trade
+  const near=living.filter(o=>o!==i&&dist(i,o)<420);
+  if(near.length&&rnd()<.22){
+   const o=pick(near),m=pick(MEAN),w=o.lex[m].form;
+   if(w!==i.lex[m].form){
+    change(i,m,w,`borrowed from traders of ${cap(o.name)}`);
+    i.lex[m].proto=o.lex[m].proto;
+    S.log.splice(1,0,`${cap(i.name)} borrows ${cap(o.name)}’s word for “${m}”: <i>${w}</i>.`);
+   }
+  }
+ }
+ // migration
+ const empty=S.isl.filter(i=>!i.settled);
+ if(empty.length){
+  const n=1+(rnd()<.4?1:0);
+  for(let k=0;k<n;k++){
+   const pairs=[];
+   for(const a of S.isl.filter(i=>i.settled&&i.born<S.era))for(const b of S.isl.filter(i=>!i.settled))pairs.push([dist(a,b)*(.8+rnd()*.5),a,b]);
+   if(!pairs.length)break;
+   pairs.sort((x,y)=>x[0]-y[0]);
+   settle(pairs[0][2],pairs[0][1],clone(pairs[0][1].lex));
+  }
+ }
+}
+
+// ---------- drawing ----------
+function heat(t){t=Math.max(0,Math.min(1,(t-.2)/.8));const a=[157,170,128],b=[222,184,112],d=[190,92,60];const [x,y,k]=t<.5?[a,b,t*2]:[b,d,t*2-1];return`rgb(${x.map((n,i)=>Math.round(n+(y[i]-n)*k))})`}
+function drawMap(){
+ const g=map_.getContext('2d'),me=S.isl[sel];
+ g.fillStyle='#c9dad6';g.fillRect(0,0,1400,950);
+ g.strokeStyle='#b4cac6';g.lineWidth=2;
+ for(let y=30;y<950;y+=55)for(let x=(y%110)/2;x<1400;x+=130){g.beginPath();g.arc(x,y,14,.3,2.8);g.stroke()}
+ g.setLineDash([9,9]);g.strokeStyle='#6d756f';
+ for(const i of S.isl)if(i.settled&&i.parent!==null){const p=S.isl[i.parent];g.beginPath();g.moveTo(p.x,p.y);g.quadraticCurveTo((p.x+i.x)/2+(i.y-p.y)*.18,(p.y+i.y)/2-(i.x-p.x)*.18,i.x,i.y);g.stroke()}
+ g.setLineDash([]);
+ g.textAlign='center';
+ for(const i of S.isl){
+  const s=i.settled?sim(me,i):0;
+  g.beginPath();const P=i.pts;
+  g.moveTo((P[0][0]+P[17][0])/2,(P[0][1]+P[17][1])/2);
+  P.forEach((p,k)=>{const q=P[(k+1)%18];g.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)});
+  g.strokeStyle='#e9dfc2';g.lineWidth=16;g.stroke();
+  g.fillStyle=i.settled?heat(s):'#cfd0bd';g.fill();
+  g.strokeStyle=i.id===sel?'#22303a':'#857f68';g.lineWidth=i.id===sel?6:2;g.stroke();
+  g.fillStyle='#22303a';
+  if(i.settled){
+   g.font='italic 34px Georgia';g.lineWidth=6;g.strokeStyle='#fffaf0cc';g.strokeText(cap(i.name),i.x,i.y+4);g.fillText(cap(i.name),i.x,i.y+4);
+   g.font='22px Georgia';g.fillText(i.id===sel?'selected':Math.round(s*100)+'%',i.x,i.y+34);
+  }else{g.font='italic 24px Georgia';g.fillStyle='#6d756f';g.fillText('unsettled',i.x,i.y+8)}
+ }
+}
+let treeHit=[];
+function drawTree(){
+ const g=tree_.getContext('2d');g.clearRect(0,0,1400,560);
+ const living=S.isl.filter(i=>i.settled),order=[];
+ (function walk(i){order.push(i);living.filter(c=>c.parent===i.id).sort((a,b)=>b.born-a.born).forEach(walk)})(living.find(i=>i.parent===null));
+ const X=e=>30+e/Math.max(S.era,1)*1150,Y=k=>25+k*Math.min(46,510/Math.max(order.length-1,1));
+ treeHit=[];g.font='italic 26px Georgia';
+ order.forEach((i,k)=>{
+  g.strokeStyle=i.id===sel?'#a4432c':'#857f68';g.lineWidth=i.id===sel?6:3;
+  g.beginPath();
+  if(i.parent!==null){const pk=order.findIndex(o=>o.id===i.parent);g.moveTo(X(i.born),Y(pk));g.lineTo(X(i.born),Y(k))}else g.moveTo(X(0),Y(k));
+  g.lineTo(X(S.era)+4,Y(k));g.stroke();
+  g.fillStyle=i.id===sel?'#a4432c':'#22303a';g.fillText(cap(i.name),X(S.era)+16,Y(k)+8);
+  treeHit.push([Y(k),i.id]);
+ });
+}
+
+function render(){
+ const i=S.isl[sel];
+ year.textContent=`Year ${S.era*300} · ${S.isl.filter(x=>x.settled).length} of ${S.isl.length} islands settled`;
+ drawMap();drawTree();
+ const L=m=>i.lex[m].form;
+ island.innerHTML=`<h2>The speech of <i>${cap(i.name)}</i></h2>
+ <div class="muted">Named “${i.nameMean}”${i.firstName!==i.name?`; the founders said <i>${cap(i.firstName)}</i>`:''}. Settled year ${i.born*300}.</div>
+ <div class="say">“${cap(L('small'))} ${L('fish')} ${L('sleep')} ${L('under')} ${L('white')} ${L('moon')}.”</div>
+ <div class="muted">The small fish sleeps under the white moon.</div>
+ <table><tr><th>meaning</th><th>today</th><th><a href="#" id="peek" style="color:inherit">${peek?'first tongue (hide)':'first tongue (peek)'}</a></th></tr>${MEAN.map(m=>`<tr class="w ${m===selWord?'sel':''}" data-m="${m}"><td>${m}</td><td class="f">${L(m)}</td><td class="muted">${!peek||(game&&!game.done&&game.m===m)?'·':S.first[m]}</td></tr>`).join('')}</table>`;
+ document.getElementById('peek').onclick=e=>{e.preventDefault();peek=!peek;render()};
+ const hidden=game&&!game.done&&game.m===selWord;
+ word.innerHTML=`<h2>The life of “${selWord}” on ${cap(i.name)}</h2>`+(hidden?'<p class="muted">Sealed until you make your guess below.</p>':
+ `<ol class="hist">${i.lex[selWord].hist.slice(peek||(game&&game.done&&game.m===selWord)?0:-3).map(h=>`<li><span class="f">${h.form}</span> <span class="muted">— year ${h.era*300}, ${h.why}</span></li>`).join('')}</ol>`+(!peek&&!(game&&game.done&&game.m===selWord)&&i.lex[selWord].hist.length>3?'<p class="muted">Only the recent past is remembered. Peek at the first tongue to see it all.</p>':''));
+ log.innerHTML=S.log.map(l=>`<div>${l}</div>`).join('');
+ renderGame();
+}
+
+function renderGame(){
+ const living=S.isl.filter(i=>i.settled);
+ if(living.length<3){gameEl.innerHTML='<p class="muted">Wait until at least three islands are settled.</p>';return}
+ if(!game){gameEl.innerHTML=`<button id="deal">Give me a word</button>`;deal.onclick=newRound;return}
+ const rows=living.map(i=>`<tr><td><i>${cap(i.name)}</i></td><td class="f">${i.lex[game.m].form}</td></tr>`).join('');
+ gameEl.innerHTML=`<p>Meaning: <b>${game.m}</b></p><table>${rows}</table>`+(game.done?
+ `<p>You said <span class="f">${game.guess}</span>. It was <span class="f"><b>${S.first[game.m]}</b></span>. ${game.verdict}</p>
+  <p class="muted">${score.pts}% average over ${score.n} word${score.n>1?'s':''}. Click islands to see how it drifted.</p><button id="deal">Another</button>`:
+ `<p><input id="guess" placeholder="ancestral form" autocomplete="off" size="14"> <button id="go">Reconstruct</button></p>`);
+ if(game.done)deal.onclick=newRound;
+ else{go.onclick=judge;guess.onkeydown=e=>{if(e.key==='Enter')judge()}}
+}
+function newRound(){
+ const living=S.isl.filter(i=>i.settled);
+ const ok=MEAN.filter(m=>living.filter(i=>i.lex[m].proto===S.first[m]).length>=living.length*.6&&living.some(i=>i.lex[m].form!==S.first[m])&&(!game||m!==game.m));
+ const m=ok.length?ok[Math.floor(Math.random()*ok.length)]:MEAN[Math.floor(Math.random()*MEAN.length)];
+ game={m,done:false};selWord=m;render();
+}
+function judge(){
+ const g=guess.value.trim().toLowerCase();if(!g)return;
+ const a=S.first[game.m],p=Math.round(100*Math.max(0,1-lev(g,a)/Math.max(g.length,a.length)));
+ score.pts=Math.round((score.pts*score.n+p)/(score.n+1));score.n++;
+ game.done=true;game.guess=g.replace(/[<>&]/g,'');
+ game.verdict=p===100?'Exact. The ancestors would understand you.':p>=75?'Very close.':p>=50?'You have the bones of it.':'Time has hidden it well.';
+ render();
+}
+
+const map_=document.getElementById('map'),tree_=document.getElementById('tree'),gameEl=document.getElementById('game');
+function start(seed,eras){
+ newSea(seed);S.first=Object.fromEntries(MEAN.map(m=>[m,S.isl[sel].lex[m].form]));
+ for(let k=0;k<eras;k++)step();
+ history.replaceState(null,'','#'+seed);render();
+}
+function stop(){clearInterval(timer);timer=null;play.textContent='Play'}
+function advance(){if(S.era>=30){stop();return}step();if(game&&!game.done)game=null;render();document.getElementById('step').disabled=S.era>=30}
+document.getElementById('step').onclick=advance;
+play.onclick=()=>{if(timer)return stop();play.textContent='Pause';timer=setInterval(advance,1100)};
+fresh.onclick=()=>{stop();document.getElementById('step').disabled=false;start(Math.floor(Math.random()*1e6),6)};
+map_.onclick=e=>{const r=map_.getBoundingClientRect(),p={x:(e.clientX-r.left)*1400/r.width,y:(e.clientY-r.top)*950/r.height};const h=S.isl.find(i=>i.settled&&dist(i,p)<85);if(h){sel=h.id;render()}};
+tree_.onclick=e=>{const r=tree_.getBoundingClientRect(),y=(e.clientY-r.top)*560/r.height;const h=treeHit.find(t=>Math.abs(t[0]-y)<22);if(h){sel=h[1];render()}};
+island.onclick=e=>{const t=e.target.closest('tr.w');if(t){selWord=t.dataset.m;render()}};
+start(+location.hash.slice(1)||1847,7);
+</script>
+</body>
+</html>

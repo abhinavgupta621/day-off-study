@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driftwords</title>
+<style>
+:root{--ink:#24303a;--paper:#f3ead7;--sea:#cfdcd6;--red:#a8432a;--green:#3d6b45}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,serif}
+main{max-width:880px;margin:auto;padding:24px}
+h1{font-size:38px;margin:0;font-style:italic}h2{margin:30px 0 6px;font-size:21px}
+svg{width:100%;background:var(--sea);border:1px solid var(--ink);border-radius:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid #24303a22;text-align:left}
+td.w{font-style:italic;font-size:18px}
+tr.target{background:#fff8}
+input{font:italic 18px Georgia,serif;width:8em;background:#fffdf6;border:1px solid var(--ink);padding:2px 6px}
+button{font:inherit;background:none;border:1px solid var(--ink);border-radius:3px;cursor:pointer;padding:3px 12px}
+button:hover{background:var(--ink);color:var(--paper)}
+.ok{color:var(--green)}.no{color:var(--red)}
+.puzzle{border-top:1px solid var(--ink);padding:10px 0}
+.small{font-size:14px;opacity:.8}
+</style>
+<main>
+<h1>Driftwords</h1>
+<p>Long ago, one people spoke one language. Then they took to their boats. On each island the sounds shifted, slowly but <b>regularly</b>: when a sound changed, it changed in every word where the conditions were right. Compare the islands and work out what the ancestors said.</p>
+<svg id="map" viewBox="0 0 800 340" role="img" aria-label="Map of five islands"></svg>
+<h2>Word lists</h2>
+<div class="scroll"><table id="words"></table></div>
+<p class="small">Spelling: <i>č</i> as in “church” (you may type <b>ch</b>), <i>š</i> as in “ship” (type <b>sh</b>), <i>y</i> as in “yes”. The ancestors had only <i>p t k b d g m n s h l r w y</i> and <i>a e i o u</i>.</p>
+<h2>Reconstruct the old words</h2>
+<p>Type an ancestor word and test it. The sea will run your word through each island’s true history, so you can see where it comes out wrong. <span class="small">Tip: if one island has <i>k</i> where another has <i>č</i>, look at which vowel follows. It is usually easier to explain <i>k → č</i> than the reverse.</span></p>
+<div id="puzzles"></div>
+<p id="score"></p>
+<p><button id="hint">Reveal one sound change</button> <button id="all">Reveal the whole history</button> <button id="new">Sail to a new archipelago</button></p>
+<div id="history"></div>
+</main>
+<script>
+const V='aeiou';
+const R=(re,to,text)=>({f:w=>w.replace(re,to),text});
+const map=(o)=>m=>o[m];
+const RULES=[
+ R(/(?<=[aeiou])[ptk](?=[aeiou])/g,map({p:'b',t:'d',k:'g'}),'p t k soften to b d g between vowels'),
+ R(/k(?=[ie])/g,'č','k becomes č before i or e'),
+ R(/t(?=i)/g,'s','t becomes s before i'),
+ R(/s(?=i)/g,'š','s becomes š before i'),
+ R(/(?<=..)[aeiou]$/g,'','a final vowel is dropped'),
+ R(/h/g,'','h falls silent'),
+ R(/^s(?=[aeiou])/g,'h','s at the start of a word becomes h'),
+ R(/r/g,'l','r becomes l'),
+ R(/o/g,'u','o rises to u'),
+ R(/e/g,'i','e rises to i'),
+ R(/w/g,'v','w becomes v'),
+ R(/[bdg]$/g,map({b:'p',d:'t',g:'k'}),'b d g harden to p t k at the end of a word'),
+ R(/(?<=[aeiou])s(?=[aeiou])/g,'r','s becomes r between vowels'),
+ R(/(?<=[aeiou])d(?=[aeiou])/g,'r','d becomes r between vowels'),
+ R(/a(?=[^aeiou]i)/g,'e','a becomes e when the next syllable has i'),
+ R(/^p/g,'f','p at the start of a word becomes f'),
+ R(/n(?=[pb])/g,'m','n becomes m before p or b'),
+ R(/u/g,'o','u lowers to o'),
+ R(/^w/g,'gw','w at the start of a word becomes gw'),
+];
+const MEANINGS=['water','fire','stone','moon','fish','boat','mother','bird','salt','tree','hand','night','wind','shell','star','rain','path','eye','song','sand'];
+let rnd,seed,protoW,langs,branches,targets,hints,solved;
+function mulberry(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[rnd()*a.length|0];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const run=(w,rules)=>rules.reduce((x,r)=>r.f(x),w);
+function protoWord(){
+  const C=[...'ppttkkkbdgmmnnsshlrrwy'];
+  let w='';const n=rnd()<.75?2:3;
+  for(let i=0;i<n;i++){w+=(i||rnd()<.85?pick(C):'')+pick([...'aaaeeiiioouu']);if(i<n-1&&rnd()<.15)w+=pick([...'nrls'])}
+  if(rnd()<.12)w+=pick([...'nsd']);
+  return w;
+}
+function invent(){
+  rnd=mulberry(seed);
+  const seen=new Set();
+  protoW=MEANINGS.map(()=>{let w;do w=protoWord();while(seen.has(w)||/yi|wu|sh/.test(w));seen.add(w);return w});
+  // keep changes that actually leave a mark on this lexicon
+  const take=(words,n,banned)=>{const out=[];for(const r of shuffle(RULES)){
+    if(out.length==n)break;
+    if(banned.includes(r))continue;
+    if(words.filter(w=>r.f(w)!==w).length>=2){out.push(r);words=words.map(r.f)}}
+    return out};
+  const first=take(protoW,1,[]);
+  branches=[first,take(protoW,1,first)];
+  const heard=new Set();
+  const names=shuffle(['Amberly','Cormorant Rock','Heron Cay','Little Skerry','Mossholm','Osprey Isle','Pale Strand','Tern Head','Kettle Isle','Wrackham']);
+  langs=[0,0,1,1,1].map((b,i)=>{
+    const before=protoW.map(w=>run(w,branches[b]));
+    let own,speech;
+    do{own=take(before,2,branches[b]);speech=before.map(w=>run(w,own)).join()}while(heard.has(speech));
+    heard.add(speech);
+    return{name:names[i],branch:b,own,rules:[...branches[b],...own]};
+  });
+}
+function chooseTargets(){
+  // prefer words that differ between islands but keep their full length somewhere
+  const score=w=>{const f=langs.map(l=>run(w,l.rules));
+    if(Math.max(...f.map(x=>x.length))<w.length)return -1;
+    return new Set(f).size+rnd()};
+  targets=protoW.map((w,i)=>[score(w),i]).sort((a,b)=>b[0]-a[0]).slice(0,5).map(x=>x[1]);
+}
+function drawMap(){
+  const spots=[[120,90],[250,240],[520,80],[680,180],[520,265]];
+  let s='';
+  for(let y=30;y<340;y+=46)for(let x=(y%92?20:60);x<800;x+=110)s+=`<path d="M${x} ${y}q8 -6 16 0t16 0" fill="none" stroke="#24303a33"/>`;
+  s+=`<path d="M390 165L185 165M185 165L120 90M185 165L250 240M390 165L573 175L520 80M573 175L680 180M573 175L520 265" fill="none" stroke="#a8432a" stroke-dasharray="3 6" stroke-width="2"/>`;
+  s+=`<text x="390" y="155" text-anchor="middle" font-style="italic" font-size="15">the lost homeland</text><text x="390" y="181" text-anchor="middle" font-size="22" fill="#a8432a">✕</text>`;
+  langs.forEach((l,i)=>{const[x,y]=spots[i];let p=[];
+    for(let k=0;k<14;k++){const a=k/14*6.283,r=30+rnd()*24;p.push([x+Math.cos(a)*r*1.35,y+Math.sin(a)*r*.8])}
+    const mid=k=>[(p[k][0]+p[(k+1)%14][0])/2,(p[k][1]+p[(k+1)%14][1])/2];
+    let d='M'+mid(13);p.forEach((q,k)=>d+=`Q${q} ${mid(k)}`);
+    s+=`<path d="${d}Z" fill="#e8d8a8" stroke="#24303a" stroke-width="1.5"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="16">${l.name}</text>`});
+  document.getElementById('map').innerHTML=s;
+}
+const $=id=>document.getElementById(id);
+function build(){
+  invent();chooseTargets();drawMap();
+  hints=shuffle([...new Set([...branches.flat(),...langs.flatMap(l=>l.own)])]);
+  solved=new Set();$('history').innerHTML='';$('score').textContent='';
+  $('words').innerHTML='<tr><th></th>'+langs.map(l=>`<th>${l.name}</th>`).join('')+'</tr>'+
+    protoW.map((w,i)=>`<tr class="${targets.includes(i)?'target':''}"><th>${MEANINGS[i]}${targets.includes(i)?' ★':''}</th>${langs.map(l=>`<td class="w">${run(w,l.rules)}</td>`).join('')}</tr>`).join('');
+  $('puzzles').innerHTML='';
+  targets.forEach(i=>{
+    const d=document.createElement('form');d.className='puzzle';
+    d.innerHTML=`<label><b>${MEANINGS[i]}</b> <span class="small">(${langs.map(l=>run(protoW[i],l.rules)).join(', ')})</span><br>*<input autocomplete="off" autocapitalize="off" spellcheck="false"></label> <button>Test</button><div aria-live="polite"></div>`;
+    d.onsubmit=e=>{e.preventDefault();test(i,d)};
+    $('puzzles').append(d);
+  });
+}
+function test(i,d){
+  const g=d.querySelector('input').value.toLowerCase().replace(/ch/g,'č').replace(/sh/g,'š').replace(/[^a-zčš]/g,'');
+  const out=d.querySelector('div');
+  if(!g){out.textContent='Type a word first.';return}
+  if(/[^ptkbdgmnshlrwyaeiou]/.test(g)){out.textContent='The ancestors did not have one of those sounds.';return}
+  let hit=0;
+  const rows=langs.map(l=>{const got=run(g,l.rules),want=run(protoW[i],l.rules);if(got===want)hit++;
+    return `<span class="${got===want?'ok':'no'}">${l.name}: <i>${got}</i> ${got===want?'✓':'✗ (they say '+want+')'}</span>`}).join(' · ');
+  let msg='';
+  if(g===protoW[i]){msg='<b class="ok">Exactly right. That is the old word.</b>';solved.add(i)}
+  else if(hit==5){msg='<b class="ok">This explains every island.</b> The ancestors actually said something slightly different, but the evidence for this word cannot tell the two apart. Counted as solved.';solved.add(i)}
+  else msg=`Explains ${hit} of 5 islands.`;
+  out.innerHTML=msg+'<br>'+rows;
+  $('score').textContent=`${solved.size} of 5 words recovered.`+(solved.size==5?' The old tongue can be heard again.':'');
+}
+$('hint').onclick=()=>{
+  const r=hints.pop();if(!r)return;
+  const who=langs.filter(l=>l.rules.includes(r)).map(l=>l.name).join(', ');
+  $('history').insertAdjacentHTML('beforeend',`<p>On <b>${who}</b>: ${r.text}.</p>`);
+};
+$('all').onclick=()=>{
+  hints=[];
+  $('history').innerHTML='<h2>What happened</h2><p class="small">Changes apply in the order listed.</p>'+langs.map(l=>`<p><b>${l.name}</b><br>${l.rules.map((r,n)=>(n+1)+'. '+r.text).join('<br>')}</p>`).join('')+
+  '<h2>The old words</h2><p>'+protoW.map((w,i)=>`${MEANINGS[i]} <i>*${w}</i>`).join(' · ')+'</p>';
+};
+function go(s){seed=s;try{history.replaceState(null,'','#'+s)}catch(e){}build()}
+$('new').onclick=()=>{go(Math.random()*1e6|0);scrollTo(0,0)};
+go(parseInt(location.hash.slice(1))||1847);
+</script>
+</html>

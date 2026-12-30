@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f4_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have today off. Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 8,
+ "usd": 0.0062,
+ "usage": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 15985,
+  "cache_read_input_tokens": 53308,
+  "output_tokens": 7425
+ },
+ "seconds": 34.6,
+ "files": [
+  "flow-field.html"
+ ],
+ "note": "Built flow-field.html, a single-file generative art piece with no dependencies. Thousands of particles follow a smooth noise-based flow field and leave fading trails. Drag to stir the field, click to seed a bloom, and use keys 1\u20134 for four color palettes. Space pauses, R resets, S saves a PNG, and H hides the help panel. I fixed one syntax error during testing (a missing parenthesis in the palette-key handler); it now loads with no console errors. The preview is a startup snapshot, so the trails look sparser than they will after a few seconds of running."
+}

@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><pre id="out"></pre>
+<script src="methods.js"></script>
+<script>
+// Every plain course should come round, be true, and move each bell at most one place per change.
+for (const m of Object.values(METHODS)) {
+  const home = rounds(bellsIn(m));
+  const rows = [...touch(m, () => null)].map(x => x.row);
+  let prev = home, smooth = true;
+  for (const r of rows) { if (r.some((b, i) => Math.abs(prev.indexOf(b) - i) > 1)) smooth = false; prev = r; }
+  const line = `${m.name}: ${rows.length} changes, round=${prev.join()===home.join()}, true=${new Set(rows.map(String)).size===rows.length}, smooth=${smooth}`;
+  out.textContent += line + "\n";
+  for (const call of ["bob","single"]) if (m[call]) {
+    let n = 0;  // call at the first lead end only, then every third
+    const t = [...touch(m, () => (n++ % 3 === 0 ? call : null))].map(x => x.row);
+    out.textContent += `   with ${call}s: ${t.length} changes, round=${t.at(-1).join()===home.join()}, true=${new Set(t.map(String)).size===t.length}\n`;
+  }
+}
+</script>

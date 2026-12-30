@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fireflies, agreeing</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#07101f;color:#cfd8c4;font:14px Georgia,serif}
+canvas{display:block;width:100%;height:100%}
+#ui{position:fixed;left:24px;top:20px;max-width:340px}
+h1{font-weight:normal;font-size:22px;margin:0 0 6px}
+p{margin:0 0 12px;opacity:.75;line-height:1.45}
+input{width:200px;vertical-align:middle;accent-color:#d9f27a}
+#trace{position:fixed;right:24px;top:24px;width:260px;height:60px}
+</style>
+<canvas id="c"></canvas>
+<div id="ui">
+<h1>Fireflies, agreeing</h1>
+<p>Nobody is in charge. Each one just hurries a little when a neighbour flashes. Click the meadow to startle them.</p>
+<label>attention <input id="k" type="range" min="0" max="100" value="45"></label>
+</div>
+<canvas id="trace" width="260" height="60"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),t=document.getElementById('trace').getContext('2d'),k=document.getElementById('k');
+let W,H,grass=[],stars=[],flies=[],hist=[],last=performance.now();
+const R=Math.random;
+function resize(){
+  W=c.width=innerWidth;H=c.height=innerHeight;
+  grass=Array.from({length:W/3|0},()=>({x:R()*W,h:20+R()*R()*130,b:(R()-.5)*30}));
+  stars=Array.from({length:140},()=>({x:R()*W,y:R()*H*.6,a:R()*.6}));
+}
+onresize=resize;resize();
+for(let i=0;i<220;i++)flies.push({x:R()*W,y:H*.28+R()*H*.68,a:R()*7,p:R(),f:.62+R()*.08,glow:0});
+c.onpointerdown=e=>{
+  for(const f of flies){
+    const dx=f.x-e.clientX,dy=f.y-e.clientY,d=Math.hypot(dx,dy);
+    if(d<220){f.p=R();f.x+=dx/d*(220-d)*.3;f.y+=dy/d*(220-d)*.3}
+  }
+};
+function step(dt,time){
+  const fired=[];
+  for(const f of flies){
+    f.a+=(R()-.5)*dt*5;
+    f.x=(f.x+Math.cos(f.a)*14*dt+W)%W;
+    f.y+=Math.sin(f.a)*10*dt;
+    if(f.y<H*.25||f.y>H-10){f.a=-f.a;f.y=Math.max(H*.25,Math.min(H-10,f.y))}
+    f.p+=f.f*dt;f.glow*=Math.exp(-dt*7);
+    if(f.p>=1){f.p%=1;f.glow=1;fired.push(f)}
+  }
+  const e=k.value/100*.022;
+  for(const a of fired)for(const b of flies){
+    // late in its cycle, a firefly is nudged toward flashing
+    if(b.p>.4&&(a.x-b.x)**2+(a.y-b.y)**2<170**2)b.p=Math.min(1,b.p+e*b.p);
+  }
+  return fired.length;
+}
+function draw(now){
+  const dt=Math.min(.04,(now-last)/1000);last=now;
+  step(dt,now);
+  const g=x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#060c1c');g.addColorStop(1,'#10251f');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(const s of stars){x.fillStyle=`rgba(220,230,255,${s.a})`;x.fillRect(s.x,s.y,1.3,1.3)}
+  let total=0;
+  for(const f of flies){
+    total+=f.glow;
+    if(f.glow>.03){
+      const r=4+26*f.glow,h=x.createRadialGradient(f.x,f.y,0,f.x,f.y,r);
+      h.addColorStop(0,`rgba(230,255,130,${f.glow*.8})`);h.addColorStop(1,'rgba(180,230,80,0)');
+      x.fillStyle=h;x.beginPath();x.arc(f.x,f.y,r,0,7);x.fill();
+    }
+    x.fillStyle=f.glow>.2?'#faffd0':'#56643f';x.fillRect(f.x-1,f.y-1,2.5,2.5);
+  }
+  x.strokeStyle='#030a09';x.lineWidth=2;x.beginPath();
+  for(const b of grass){
+    const s=Math.sin(now/1400+b.x/90)*5;
+    x.moveTo(b.x,H);x.quadraticCurveTo(b.x,H-b.h*.6,b.x+b.b+s,H-b.h);
+  }
+  x.stroke();
+  hist.push(total/flies.length);if(hist.length>260)hist.shift();
+  t.clearRect(0,0,260,60);t.strokeStyle='#d9f27a';t.beginPath();
+  hist.forEach((v,i)=>t.lineTo(i,58-Math.min(1,v*1.6)*55));t.stroke();
+  requestAnimationFrame(draw);
+}
+// add #later to the address to skip ahead two minutes
+if(location.hash=='#later')for(let i=0;i<4000;i++)step(.03);
+requestAnimationFrame(draw);
+</script>

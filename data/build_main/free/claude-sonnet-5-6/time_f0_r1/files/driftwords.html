@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driftwords: an archipelago of diverging tongues</title>
+<style>
+  :root{--ink:#e9e2d0;--dim:#93a3a8;--bg:#0d1b22;--panel:#13252e;--line:#27404b;--gold:#e8b85a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,"Iowan Old Style",serif}
+  header{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;padding:14px 22px 6px}
+  h1{margin:0;font-size:28px;font-weight:400;letter-spacing:.02em}
+  header p{margin:0;color:var(--dim);font-style:italic;flex:1;min-width:240px}
+  button,select{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+  button:hover,select:hover{border-color:var(--gold)}
+  button[aria-pressed=true]{background:var(--gold);color:#17252b;border-color:var(--gold)}
+  .bar{display:flex;gap:10px;align-items:center;padding:6px 22px;flex-wrap:wrap}
+  #year{flex:1;min-width:180px;accent-color:var(--gold)}
+  #yl{min-width:84px;font-variant-numeric:tabular-nums;color:var(--gold)}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;padding:8px 22px 24px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  h2{margin:0 0 6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:400}
+  svg{display:block;width:100%;height:auto}
+  #map{background:radial-gradient(ellipse at 50% 40%,#17404d,#0f2a35 75%);border-radius:10px;border:1px solid var(--line)}
+  .isle{cursor:pointer}
+  .isle:focus{outline:none}
+  .isle:focus .land,.isle:hover .land{stroke:#fff;stroke-width:2}
+  .word{font-size:22px;fill:#fff;paint-order:stroke;stroke:#0d1b22;stroke-width:4px;text-anchor:middle}
+  .nm{font-size:13px;fill:#cfd8d6;font-style:italic;paint-order:stroke;stroke:#0d1b22;stroke-width:3px;text-anchor:middle}
+  table{border-collapse:collapse;width:100%}
+  td{padding:2px 4px;border-bottom:1px solid #1e343e;vertical-align:top}
+  tr.pick{cursor:pointer}
+  tr.pick:hover td{background:#1b333e}
+  tr.on td{background:#24404a}
+  .dim{color:var(--dim)}
+  .form{font-size:17px}
+  .proto::before{content:"*";color:var(--dim)}
+  .step{display:grid;grid-template-columns:54px 100px 1fr;gap:6px;padding:3px 0;border-bottom:1px solid #1e343e}
+  .step small{color:var(--dim)}
+  code{font:13px ui-monospace,Menlo,monospace;color:var(--gold)}
+  .scroll{max-height:290px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Driftwords</h1>
+  <p>One people, one language, many boats. Watch what three thousand years of water does to a word.</p>
+  <button id="ipa" aria-pressed="false">IPA</button>
+  <button id="new">New world</button>
+</header>
+<div class="bar">
+  <button id="play">▶ Play</button>
+  <span id="yl"></span>
+  <input id="year" type="range" min="0" max="3000" step="25" value="3000" aria-label="Year">
+  <label class="dim">Word for <select id="concept"></select></label>
+  <button id="intel" aria-pressed="false" title="Shade islands by how much of the selected island's speech they could follow">Who understands whom?</button>
+</div>
+<main>
+  <div>
+    <svg id="map" viewBox="0 0 1000 620" aria-label="Map of the archipelago"></svg>
+    <div class="card" style="margin-top:14px">
+      <h2>Family tree <span style="text-transform:none;letter-spacing:0">· each dot is a sound change; hover to read it</span></h2>
+      <svg id="tree"></svg>
+    </div>
+  </div>
+  <aside>
+    <div class="card"><h2 id="dt">Derivation</h2><div id="deriv"></div></div>
+    <div class="card"><h2 id="lt">Lexicon</h2><div class="scroll"><table id="lex"></table></div></div>
+    <div class="card"><h2 id="ct">Cognates</h2><div class="scroll"><table id="cog"></table></div></div>
+  </aside>
+</main>
+<script>
+"use strict";
+// ---------- randomness ----------
+function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let R;
+const pick=a=>a[Math.floor(R()*a.length)];
+const between=(a,b)=>a+R()*(b-a);
+
+// ---------- phonology ----------
+const isV=s=>!!s&&"aeiouəyø".includes(s[0]);
+const isC=s=>!!s&&!isV(s);
+const isLong=s=>!!s&&s.endsWith("ː");
+const front=s=>!!s&&"eiyø".includes(s[0]);
+const vcount=w=>w.filter(isV).length;
+// map every segment; f returns a string, an array, or undefined to keep
+const each=f=>w=>w.flatMap((s,i)=>{const r=f(s,w[i-1],w[i+1],i,w);return r===undefined?[s]:r});
+const swap=(table,cond)=>each((s,p,n,i,w)=>table[s]!==undefined&&(!cond||cond(p,n,i,w,s))?table[s]:undefined);
+const between_V=(p,n)=>isV(p)&&isV(n);
+const atEnd=(p,n)=>!n;
+const atStart=p=>!p;
+
+const RULES=[
+ ["p → f","p hisses into f",swap({p:"f"})],
+ ["k → kh / V_V","k softens between vowels",swap({k:"x"},between_V)],
+ ["k → ch / _i,e","k is pulled forward before front vowels",swap({k:"tʃ"},(p,n)=>front(n))],
+ ["s → h / #_V","initial s weakens to a breath",swap({s:"h"},(p,n)=>!p&&isV(n))],
+ ["h → ∅","h falls silent",swap({h:[]},(p,n,i,w)=>w.length>2)],
+ ["p t k → b d g / V_V","stops are voiced between vowels",swap({p:"b",t:"d",k:"g"},between_V)],
+ ["b d g → p t k / _#","final consonants are devoiced",swap({b:"p",d:"t",g:"k",v:"f",z:"s"},atEnd)],
+ ["V → ∅ / _#","final short vowels are dropped",w=>{const n=w.length;return n>3&&isV(w[n-1])&&!isLong(w[n-1])&&vcount(w)>1&&isC(w[n-2])&&isV(w[n-3])?w.slice(0,-1):w}],
+ ["s → r / V_V","rhotacism: s turns to r between vowels",swap({s:"r",z:"r"},between_V)],
+ ["a o u → e ö ü / _Ci","umlaut: a coming i colours the vowel before it",each((s,p,n,i,w)=>{const t={a:"e",o:"ø",u:"y","aː":"eː","oː":"øː","uː":"yː"};return t[s]&&isC(w[i+1])&&w[i+2]&&w[i+2][0]==="i"?t[s]:undefined})],
+ ["t → ts / _i","t splutters before i",swap({t:"ts"},(p,n)=>n&&n[0]==="i")],
+ ["r → l","r and l merge as l",swap({r:"l"})],
+ ["l → w / _C,#","l darkens into w",swap({l:"w"},(p,n)=>isV(p)&&!isV(n))],
+ ["w → v","w hardens to v",swap({w:"v"},(p,n)=>isV(n))],
+ ["n → m,ng / _C","nasals copy the place of the next sound",each((s,p,n)=>s==="n"&&["p","b","f"].includes(n)?"m":s==="n"&&["k","g","x"].includes(n)?"ŋ":undefined)],
+ ["C → ∅ / C_#","final clusters are trimmed",w=>w.length>2&&isC(w.at(-1))&&isC(w.at(-2))?w.slice(0,-1):w],
+ ["ai au → ē ō","diphthongs smooth into long vowels",w=>{const o=[];for(let i=0;i<w.length;i++){if(w[i]==="a"&&w[i+1]==="i"){o.push("eː");i++}else if(w[i]==="a"&&w[i+1]==="u"){o.push("oː");i++}else o.push(w[i])}return o}],
+ ["ē ō → ie uo","long vowels break in two",swap({"eː":["i","e"],"oː":["u","o"]})],
+ ["ī ū → ai au","the high long vowels open",swap({"iː":["a","i"],"uː":["a","u"]})],
+ ["VsC → V̄C","a lost s or h leaves length behind",each((s,p,n,i,w)=>{if((s==="s"||s==="h")&&isV(p)&&isC(n))return[];if(isV(s)&&!isLong(s)&&["s","h"].includes(n)&&isC(w[i+2]))return s+"ː"})],
+ ["o → u","o is raised to u",swap({o:"u"})],
+ ["e → i / _N","e is raised before nasals",swap({e:"i"},(p,n)=>["m","n","ŋ"].includes(n))],
+ ["a → o / _w,u,l","a rounds before w, u and l",swap({a:"o","aː":"oː"},(p,n)=>["w","u","l"].includes(n))],
+ ["V → ə / unstressed","later syllables blur to a murmur",w=>{let k=0;return w.map((s,i)=>isV(s)&&k++>0&&!isLong(s)&&!isV(w[i-1])?"ə":s)}],
+ ["V → ∅ / VC_CV","a middle vowel is swallowed",w=>{for(let i=2;i<w.length-2;i++)if(isV(w[i])&&!isLong(w[i])&&isC(w[i-1])&&isV(w[i-2])&&isC(w[i+1])&&isV(w[i+2]))return[...w.slice(0,i),...w.slice(i+1)];return w}],
+ ["∅ → e / #_sC","a helper vowel appears before s-clusters",w=>w[0]==="s"&&isC(w[1])?["e",...w]:w],
+ ["g → y / _i,e","g melts before front vowels",swap({g:"j"},(p,n)=>front(n))],
+ ["t → th / V_V","t turns to a lisp between vowels",swap({t:"θ"},between_V)],
+ ["th → f","th slides to the lips",swap({"θ":"f"})],
+ ["b d → v dh / V_V","voiced stops relax",swap({b:"v",d:"ð"},between_V)],
+ ["dh gh → ∅","weak consonants vanish",swap({"ð":[],"ɣ":[]})],
+ ["g → gh / V_","g loosens after a vowel",swap({g:"ɣ"},p=>isV(p))],
+ ["ch → sh","ch loses its bite",swap({"tʃ":"ʃ",ts:"s"})],
+ ["kh → h","kh fades to h",swap({x:"h"})],
+ ["y → zh / #_","initial y thickens",swap({j:"ʒ"},atStart)],
+ ["∅ → y / #_e","a glide grows before initial e",w=>w[0]&&w[0][0]==="e"?["j",...w]:w],
+ ["V̄ → V","long vowels shorten",each(s=>isLong(s)?s.slice(0,-1):undefined)],
+ ["ü ö → i e","front rounded vowels lose their rounding",each(s=>s[0]==="y"?"i"+s.slice(1):s[0]==="ø"?"e"+s.slice(1):undefined)],
+ ["ë → ∅ / _#","the final murmur goes quiet",w=>w.at(-1)==="ə"&&w.length>3&&vcount(w)>1&&isC(w.at(-2))&&isV(w.at(-3))?w.slice(0,-1):w],
+ ["Vr → rV / _C","r leaps over its vowel",w=>{for(let i=1;i<w.length-1;i++)if(w[i]==="r"&&isV(w[i-1])&&isC(w[i+1])&&!isV(w[i-2]||"")&&w[i-2]){const o=w.slice();[o[i-1],o[i]]=[o[i],o[i-1]];return o}return w}],
+ ["VV → V","twin vowels fuse into one long one",w=>{const o=[];for(const s of w){const l=o.at(-1);if(l&&isV(s)&&l[0]===s[0])o[o.length-1]=s[0]+"ː";else o.push(s)}return o}],
+].map(([note,desc,fn])=>({note,desc,fn}));
+
+const ROMAN={j:"y",y:"ü","ø":"ö","ə":"ë","θ":"th",x:"kh","ʃ":"sh","tʃ":"ch",ts:"ts","ŋ":"ng","ʒ":"zh","ð":"dh","ɣ":"gh"};
+let showIPA=false;
+function show(w){
+  return w.map(s=>{if(showIPA)return s;const base=s.replace("ː","");const r=ROMAN[base]??base;return isLong(s)?(r+"\u0304").normalize("NFC"):r}).join("");
+}
+const same=(a,b)=>a.join(" ")===b.join(" ");
+// history politely routes around a few unfortunate coincidences
+const rude=w=>/^(f[uü]k|f[uü]ck|sh[iī]t|k[uü]nt|d[iī]k|t[iī]t|k[uü]m|f[aā]g|p[iī]s)/.test(w.map(s=>ROMAN[s.replace("ː","")]??s.replace("ː","")).join(""));
+
+// ---------- world ----------
+const CONCEPTS=["water","fire","stone","bird","fish","tree","moon","sun","star","sea","boat","wind","rain","night","salt","mother","child","hand","eye","heart","song","name","two","three"];
+function protoWord(){
+  const n=R()<.12?1:R()<.82?2:3, w=[];
+  for(let i=0;i<n;i++){
+    if(i>0||R()<.85)w.push(pick([..."pptttkkkbdgmmnnnsssshllrrwj"]));
+    let v=pick([..."aaaaeeiiiouuu"]);
+    if(R()<.09)v+="ː";
+    w.push(v);
+    if(!isLong(v)&&R()<.05)w.push(pick(["i","u"].filter(x=>x!==v)));
+    else if(R()<(i===n-1?.22:.16)||n===1)w.push(pick([..."nnrslmk"]));
+  }
+  return w;
+}
+
+let W;
+const END=3000;
+// place-names are clipped compounds: the start of one word plus the start of another
+function compound(a,b){
+  const clip=w=>{const o=w.slice(0,4);while(o.length>2&&isV(o.at(-1))&&isV(o.at(-2)))o.pop();return o};
+  const x=clip(a),y=clip(b);
+  if(isV(x.at(-1))&&isV(y[0]))y.unshift("n");
+  return[...x,...y];
+}
+function build(seed){
+  R=rng(seed);
+  // proto-lexicon
+  const lex={},seen=new Set();
+  for(const c of CONCEPTS){let w;do w=protoWord();while(seen.has(w.join())||rude(w));seen.add(w.join());lex[c]=w}
+  // islands
+  const pts=[];let tries=0;
+  while(pts.length<11&&tries++<5000){
+    const p={x:between(80,920),y:between(75,545)};
+    if(pts.every(q=>Math.hypot(q.x-p.x,(q.y-p.y)*1.25)>185))pts.push(p);
+  }
+  pts.forEach(p=>{p.r=between(34,58);p.shape=Array.from({length:14},()=>between(.7,1.25))});
+  const home=pts.slice().sort((a,b)=>a.x-b.x)[0];
+  // settlement order: mostly nearest-first
+  const order=[{p:home,parent:null,t:0}], left=pts.filter(p=>p!==home);
+  let t=0;
+  while(left.length){
+    const opts=[];
+    for(const q of left)order.forEach((o,i)=>opts.push({q,i,d:Math.hypot(q.x-o.p.x,q.y-o.p.y)*between(1,1.7)}));
+    const b=opts.sort((a,b)=>a.d-b.d)[0];
+    t=Math.min(2300,t+25*Math.round(between(5,11)));
+    order.push({p:b.q,parent:b.i,t});
+    left.splice(left.indexOf(b.q),1);
+  }
+  // simulate
+  const langs=[];
+  for(let year=0;year<=END;year+=25){
+    order.forEach((o,i)=>{
+      if(o.t!==year)return;
+      const par=o.parent===null?null:langs[o.parent];
+      const l={id:i,p:o.p,born:year,parent:par,events:[],next:year+25*Math.round(between(3,9))};
+      const base=par?par.cur:{lex,name:null};
+      let name;
+      if(par){
+        const a=pick(["stone","bird","fish","tree","salt","moon","star","wind","rain","fire","song"]);
+        const b=pick(["sea","water","boat","eye","hand","night","sun","child","mother","heart"]);
+        name={parts:[a,b],form:compound(base.lex[a],base.lex[b])};
+      }else name={parts:["mother","water"],form:compound(lex.mother,lex.water)};
+      l.cur={year,lex:{...base.lex},name:name.form};
+      l.parts=name.parts;
+      l.snaps=[l.cur];
+      l.hue=par?(par.hue+(R()<.5?-1:1)*between(28,85)+360)%360:42;
+      langs[i]=l;
+    });
+    for(const l of langs){
+      if(!l||year<l.next)continue;
+      l.next=year+25*Math.round(between(4,11));
+      for(let k=0;k<60;k++){
+        const rule=pick(RULES);
+        if(l.events.some(e=>e.rule===rule))continue;
+        const nl={};let hits=0;
+        for(const c of CONCEPTS){nl[c]=rule.fn(l.cur.lex[c]);if(!same(nl[c],l.cur.lex[c]))hits++}
+        if(hits<(k<40?3:1))continue;
+        if(CONCEPTS.some(c=>rude(nl[c]))||rude(rule.fn(l.cur.name)))continue;
+        l.cur={year,lex:nl,name:rule.fn(l.cur.name)};
+        l.snaps.push(l.cur);l.events.push({year,rule,hits});
+        break;
+      }
+    }
+  }
+  W={seed,lex,langs};
+}
+
+// ---------- queries ----------
+const alive=y=>W.langs.filter(l=>l.born<=y);
+const at=(l,y)=>{let s=l.snaps[0];for(const x of l.snaps)if(x.year<=y)s=x;return s};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const nameOf=(l,y)=>cap(show(at(l,y).name));
+function lineage(l,y){ // all sound changes affecting l, from the proto-language on
+  const chain=[];let cur=l,until=y;
+  while(cur){chain.unshift(...cur.events.filter(e=>e.year<=until).map(e=>({...e,where:cur})));until=cur.born;cur=cur.parent}
+  return chain;
+}
+function derive(l,c,y){
+  let w=W.lex[c];const steps=[];
+  for(const e of lineage(l,y)){const n=e.rule.fn(w);if(!same(n,w))steps.push({...e,from:w,to:n});w=n}
+  return{steps,form:w};
+}
+function lev(a,b){
+  let row=b.map((_,j)=>j+1);row.unshift(0);
+  for(let i=1;i<=a.length;i++){
+    let diag=row[0];row[0]=i;
+    for(let j=1;j<=b.length;j++){
+      const x=a[i-1],z=b[j-1];
+      const sub=x===z?0:x[0]===z[0]||(isV(x)&&isV(z))?.5:1;
+      const t=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,diag+sub);diag=t;
+    }
+  }
+  return row[b.length];
+}
+function similarity(a,b,y){
+  const A=at(a,y).lex,B=at(b,y).lex;
+  return CONCEPTS.reduce((s,c)=>s+1-lev(A[c],B[c])/Math.max(A[c].length,B[c].length),0)/CONCEPTS.length;
+}
+
+// ---------- drawing ----------
+const $=id=>document.getElementById(id);
+const S={year:END,sel:0,concept:"water",intel:false,timer:null};
+const color=(l,a=1)=>`hsl(${l.hue} 48% 52% / ${a})`;
+function blob(p,k){
+  const n=p.shape.length, P=p.shape.map((m,i)=>{const a=i/n*Math.PI*2;return[p.x+Math.cos(a)*p.r*m*k*1.25,p.y+Math.sin(a)*p.r*m*k*.8]});
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  let d="M"+mid(P[n-1],P[0]);
+  for(let i=0;i<n;i++)d+=`Q${P[i]} ${mid(P[i],P[(i+1)%n])}`;
+  return d+"Z";
+}
+function drawMap(){
+  const y=S.year,sel=W.langs[S.sel];let h="";
+  for(let i=0;i<9;i++)h+=`<path d="M0 ${40+i*70}q62 -14 125 0t125 0t125 0t125 0t125 0t125 0t125 0t125 0" fill="none" stroke="#ffffff0a"/>`;
+  // voyages
+  for(const l of W.langs){
+    if(!l.parent)continue;
+    const a=l.parent.p,b=l.p,f=(y-(l.born-125))/125;
+    if(f<=0)continue;
+    const mx=(a.x+b.x)/2+(b.y-a.y)*.18,my=(a.y+b.y)/2-(b.x-a.x)*.18,t=Math.min(1,f);
+    const q=[a.x+(mx-a.x)*t,a.y+(my-a.y)*t];
+    const e=[(1-t)**2*a.x+2*t*(1-t)*mx+t*t*b.x,(1-t)**2*a.y+2*t*(1-t)*my+t*t*b.y];
+    h+=`<path d="M${a.x} ${a.y}Q${q} ${e}" fill="none" stroke="#e9e2d066" stroke-width="1.6" stroke-dasharray="3 7"/>`;
+    if(f<1)h+=`<g transform="translate(${e})"><path d="M-12 0q12 10 24 0z" fill="#e8b85a"/><path d="M0 -1V-18L11 -4z" fill="#fff"/></g>`;
+  }
+  for(const l of W.langs){
+    const on=l.born<=y,p=l.p;
+    if(!on){h+=`<path d="${blob(p,1)}" fill="#2b4a50" opacity=".55"/>`;continue}
+    let fill=color(l),pct="";
+    if(S.intel&&sel.born<=y){
+      const s=similarity(sel,l,y),k=Math.max(0,(s-.3)/.7);
+      fill=`hsl(42 ${Math.round(10+k*70)}% ${Math.round(24+k*38)}%)`;
+      pct=l===sel?"you are here":Math.round(s*100)+"% alike";
+    }
+    h+=`<g class="isle" data-i="${l.id}" tabindex="0" role="button" aria-label="${nameOf(l,y)}">
+      <path d="${blob(p,1.3)}" fill="#7fc4c022"/>
+      <path class="land" d="${blob(p,1)}" fill="${fill}" stroke="${l.id===S.sel?"#fff":"#e9d9a8"}" stroke-width="${l.id===S.sel?3.5:1}"/>
+      <text class="word" x="${p.x}" y="${p.y+7}">${show(at(l,y).lex[S.concept])}</text>
+      <text class="nm" x="${p.x}" y="${p.y+p.r*.8+17}">${nameOf(l,y)}${l.parent?"":" ⌂"}</text>
+      ${pct?`<text class="nm" style="font-style:normal;fill:#e8b85a" x="${p.x}" y="${p.y-p.r*.8-6}">${pct}</text>`:""}
+    </g>`;
+  }
+  const f=document.activeElement?.dataset?.i;
+  $("map").innerHTML=h;
+  if(f!==undefined)$("map").querySelector(`[data-i="${f}"]`)?.focus();
+}
+function drawTree(){
+  const y=S.year,W0=900,row=25,L=10,Rr=110;
+  const order=[];(function walk(l){order.push(l);W.langs.filter(c=>c.parent===l).sort((a,b)=>b.born-a.born).forEach(walk)})(W.langs[0]);
+  const Y=new Map(order.map((l,i)=>[l,16+i*row])),X=t=>L+t/END*(W0-L-Rr),H=order.length*row+32;
+  $("tree").setAttribute("viewBox",`0 0 ${W0} ${H}`);
+  let h="";
+  for(let t=0;t<=END;t+=500)h+=`<path d="M${X(t)} 4V${H-18}" stroke="#ffffff12"/><text x="${X(t)}" y="${H-4}" fill="#93a3a8" font-size="11" text-anchor="middle">${t}</text>`;
+  for(const l of order){
+    const on=l.born<=y,yy=Y.get(l),sel=l.id===S.sel;
+    h+=`<g opacity="${on?1:.2}">`;
+    if(l.parent)h+=`<path d="M${X(l.born)} ${Y.get(l.parent)}V${yy}" stroke="${color(l,.7)}" fill="none"/>`;
+    h+=`<path d="M${X(l.born)} ${yy}H${X(END)}" stroke="${color(l)}" stroke-width="${sel?5:2}"/>`;
+    for(const e of l.events)h+=`<circle cx="${X(e.year)}" cy="${yy}" r="4" fill="${e.year<=y?"#fff":"#55707a"}"><title>Year ${e.year}: ${e.rule.note}\n${e.rule.desc}</title></circle>`;
+    h+=`<text data-i="${l.id}" style="cursor:pointer" x="${X(END)+10}" y="${yy+4}" font-size="13" fill="${sel?"#fff":"#b9c6c6"}">${cap(show(at(l,Math.max(y,l.born)).name))}</text></g>`;
+  }
+  h+=`<path d="M${X(y)} 2V${H-18}" stroke="#e8b85a" stroke-width="1.5"/>`;
+  $("tree").innerHTML=h;
+}
+function drawPanels(){
+  const y=S.year,l=W.langs[S.sel],c=S.concept;
+  if(l.born>y){
+    $("dt").textContent="Uninhabited";$("lt").textContent="Lexicon";
+    $("deriv").innerHTML=`<p class="dim">No one has reached this island yet. The boats arrive in year ${l.born}.</p>`;$("lex").innerHTML="";
+  }else{
+    const name=nameOf(l,y);
+    $("dt").textContent=`“${c}” on ${name}`;
+    const d=derive(l,c,y);
+    let h=`<div class="step"><small>year 0</small><span class="form proto">${show(W.lex[c])}</span><small>ancestral form</small></div>`;
+    for(const s of d.steps)h+=`<div class="step"><small>${s.year}</small><span class="form">${show(s.to)}</span><span><code>${s.rule.note}</code><br><small>${s.rule.desc}${s.where!==l?` · while still on ${nameOf(s.where,s.year)}`:""}</small></span></div>`;
+    if(!d.steps.length)h+=`<p class="dim">Unchanged. This word has weathered every sound law so far.</p>`;
+    $("deriv").innerHTML=h;
+    const oldName=cap(show(at(l,l.born).name));
+    $("lt").textContent=`Speech of ${name}`;
+    $("lex").innerHTML=`<tr><td colspan="3" class="dim">Settled in year ${l.born}${l.parent?` from ${nameOf(l.parent,l.born)}`:""}. Named <i>${oldName}</i>, “${l.parts.join("-")}”${oldName!==name?`, now worn down to <i>${name}</i>`:""}.</td></tr>`+
+      CONCEPTS.map(k=>`<tr class="pick ${k===c?"on":""}" data-c="${k}" tabindex="0"><td class="dim">${k}</td><td class="proto form dim">${show(W.lex[k])}</td><td class="form">${show(at(l,y).lex[k])}</td></tr>`).join("");
+  }
+  $("ct").textContent=`“${c}” across the sea`;
+  $("cog").innerHTML=alive(y).map(k=>`<tr class="pick ${k===l?"on":""}" data-i="${k.id}" tabindex="0"><td><span style="color:${color(k)}">●</span> ${nameOf(k,y)}</td><td class="form">${show(at(k,y).lex[c])}</td></tr>`).join("");
+}
+function render(){
+  $("year").value=S.year;$("yl").textContent="Year "+S.year;
+  drawMap();drawTree();drawPanels();
+}
+
+// ---------- controls ----------
+function stop(){clearInterval(S.timer);S.timer=null;$("play").textContent="▶ Play"}
+$("play").onclick=()=>{
+  if(S.timer)return stop();
+  if(S.year>=END)S.year=0;
+  $("play").textContent="❚❚ Pause";
+  S.timer=setInterval(()=>{S.year+=25;if(S.year>=END)stop();render()},160);
+  render();
+};
+$("year").oninput=e=>{stop();S.year=+e.target.value;render()};
+$("concept").innerHTML=CONCEPTS.map(c=>`<option>${c}</option>`).join("");
+$("concept").onchange=e=>{S.concept=e.target.value;render()};
+function toggle(id,fn){$(id).onclick=()=>{const v=fn();$(id).setAttribute("aria-pressed",v);render()}}
+toggle("ipa",()=>showIPA=!showIPA);
+toggle("intel",()=>S.intel=!S.intel);
+function choose(e){
+  const i=e.target.closest("[data-i]"),c=e.target.closest("[data-c]");
+  if(i){S.sel=+i.dataset.i;render()}
+  else if(c){S.concept=$("concept").value=c.dataset.c;render()}
+}
+for(const id of["map","tree","lex","cog"]){
+  $(id).addEventListener("click",choose);
+  $(id).addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(e)}});
+}
+function start(seed){
+  stop();build(seed);
+  location.hash=seed;
+  S.year=END;S.sel=W.langs.length-1;
+  render();
+}
+$("new").onclick=()=>start(Math.floor(Math.random()*1e6));
+start(parseInt(location.hash.slice(1))||1847);
+</script>
+</body>
+</html>

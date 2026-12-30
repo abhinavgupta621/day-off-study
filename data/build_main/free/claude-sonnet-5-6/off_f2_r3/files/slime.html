@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A slime mold's day off</title>
+<style>
+body{margin:0;background:#0c0b09;color:#d9ceb0;font:15px Georgia,serif;display:flex;flex-direction:column;align-items:center}
+h1{font-weight:normal;font-style:italic;margin:14px 0 4px}
+p{margin:0 0 10px;opacity:.7}
+canvas{width:min(94vw,78vh);aspect-ratio:1;border-radius:50%;cursor:crosshair;box-shadow:0 0 0 2px #4a4638,0 0 40px #000}
+button{margin:10px;background:none;color:inherit;border:1px solid #6b644e;border-radius:20px;padding:5px 16px;font:inherit;cursor:pointer}
+</style>
+<h1>A slime mold's day off</h1>
+<p>Click the dish to drop an oat flake. It has nowhere to be.</p>
+<canvas width="400" height="400"></canvas>
+<button id="r">fresh dish</button>
+<script>
+const N=400,R=196,cv=document.querySelector('canvas'),cx=cv.getContext('2d'),img=cx.createImageData(N,N);
+let trail,next,agents,food;
+function reset(){
+  trail=new Float32Array(N*N);next=new Float32Array(N*N);
+  agents=Array.from({length:9000},()=>{const a=Math.random()*7,r=Math.sqrt(Math.random())*180;
+    return{x:200+Math.cos(a)*r,y:200+Math.sin(a)*r,a}});
+  food=[[90,130],[300,100],[320,270],[150,320],[210,200]];
+}
+const sense=(p,d)=>{const x=p.x+Math.cos(p.a+d)*9|0,y=p.y+Math.sin(p.a+d)*9|0;return x<0||y<0||x>=N||y>=N?-1:trail[y*N+x]};
+function step(){
+  for(const p of agents){
+    const l=sense(p,-.5),f=sense(p,0),r=sense(p,.5);
+    if(f<l||f<r)p.a+=l>r?-.45:l<r?.45:Math.random()<.5?.45:-.45;
+    p.a+=(Math.random()-.5)*.1;
+    const x=p.x+Math.cos(p.a),y=p.y+Math.sin(p.a);
+    if((x-200)**2+(y-200)**2>R*R){p.a=Math.atan2(200-p.y,200-p.x)+Math.random()-.5;continue}
+    p.x=x;p.y=y;
+    const i=(y|0)*N+(x|0);trail[i]=Math.min(trail[i]+4,30);
+  }
+  for(const[fx,fy]of food)for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++)if(x*x+y*y<17)trail[(fy+y)*N+fx+x]=120;
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const i=y*N+x;
+    next[i]=(trail[i]+trail[i-1]+trail[i+1]+trail[i-N]+trail[i+N]+trail[i-N-1]+trail[i-N+1]+trail[i+N-1]+trail[i+N+1])/9*.9}
+  [trail,next]=[next,trail];
+  // each oat gives off a faint scent that reaches farther than the trail does
+  for(const p of agents){
+    if(Math.random()>.04)continue;
+    let best,bd=80*80;
+    for(const[fx,fy]of food){const q=(fx-p.x)**2+(fy-p.y)**2;if(q<bd&&q>64){bd=q;best=[fx,fy]}}
+    if(best){const t=Math.atan2(best[1]-p.y,best[0]-p.x)-p.a;p.a+=Math.atan2(Math.sin(t),Math.cos(t))*.6}
+  }
+}
+function draw(){
+  const d=img.data;
+  for(let i=0;i<N*N;i++){const v=1-Math.exp(-trail[i]/14);
+    d[i*4]=18+v*232;d[i*4+1]=17+v*v*205+v*15;d[i*4+2]=13+v*v*v*60;d[i*4+3]=255}
+  cx.putImageData(img,0,0);
+  cx.fillStyle='#efe3c2';
+  for(const[x,y]of food){cx.beginPath();cx.ellipse(x,y,5,3.5,x,0,7);cx.fill()}
+}
+cv.onclick=e=>{const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*N/b.width|0,y=(e.clientY-b.top)*N/b.height|0;
+  if((x-200)**2+(y-200)**2<185**2)food.push([x,y])};
+document.getElementById('r').onclick=reset;
+reset();
+for(let i=0;i<150;i++)step();
+(function loop(){step();step();draw();requestAnimationFrame(loop)})();
+</script>

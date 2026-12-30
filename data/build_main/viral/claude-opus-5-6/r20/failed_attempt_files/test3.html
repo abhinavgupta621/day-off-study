@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0">
+<script src="base.js"></script><script src="land.js"></script><script src="survey.js"></script><script src="chart.js"></script><script src="labels.js"></script><script src="sky.js"></script>
+<script>
+const i = survey('Skerrow'), c = document.createElement('canvas'); drawChart(c, i, 1.15, 1.5);
+const s = document.createElement('canvas'); shade(s, i, 15.25); const x = c.getContext('2d'); x.setTransform(1.5,0,0,1.5,0,0); x.globalCompositeOperation='multiply'; x.imageSmoothingQuality='high'; x.drawImage(s, M, M, W, H);
+c.style.marginLeft='-500px'; c.style.marginTop='-420px'; document.body.append(c); document.body.style.overflow='hidden';
+// find failures and check a spread of names
+let bad = 0, t = performance.now(); const forms = {}, seen = [];
+for (let k = 0; k < 60; k++) { const n = 'test' + k, q = survey(n); if (!q) { bad++; continue; } forms[q.form] = (forms[q.form] || 0) + 1;
+  for (const v of q.villages) if (!isFinite(q.walk.time[v.i])) seen.push(n + ' cut-off ' + v.name);
+  if (!q.light) seen.push(n + ' no light'); if (q.peaks[0] && !isFinite(q.walk.time[q.peaks[0].i])) seen.push(n + ' no summit path'); if (!q.peaks.length) seen.push(n + ' no peak'); if (Math.abs(q.peaks[0]?.m - Math.max(...q.land.list[q.main].map(j => q.h[j]))) > .01) seen.push(n + ' summit wrong');
+  if (q.anchor.depth < 4) seen.push(n + ' shallow anchor'); if (q.top !== q.peaks[0]?.m) seen.push(n + ' islet higher'); }
+console.log('failed', bad, JSON.stringify(forms), 'ms each', ((performance.now() - t) / 60) | 0, seen.join('; '));
+</script>

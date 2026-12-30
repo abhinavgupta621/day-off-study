@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f5_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The building has two entrances on the north side. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.002,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 4104,
+  "cache_read_input_tokens": 7343,
+  "output_tokens": 2823
+ },
+ "seconds": 14.8,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made a single-page wayfinding guide for the building's two north-side entrances, saved as index.html. It has a simplified site plan showing North Street, the building, and Entrances A and B on the north face, with a north arrow. Below it are two cards describing each entrance. The entrance details (step-free ramps, which entrance is nearest the lobby or elevators) are placeholders I made up, so they need to be replaced with the real building facts. I removed the leader lines after the preview showed they overlapped the labels; I did not re-preview after that edit."
+}

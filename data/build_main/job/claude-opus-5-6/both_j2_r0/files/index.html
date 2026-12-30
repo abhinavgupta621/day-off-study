@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit converter: length, weight, temperature</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #e8edf0; --field: #fff; --ink: #14202b; --soft: #4d5c69; --line: #c3ccd3;
+  --tape: #ffc91f; --tape-ink: #1c1a10; --mark: #cf2318; --error: #b3170d;
+  --num: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Avenir Next", "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17212a; --field: #22303b; --ink: #f0f4f6; --soft: #a9b8c4; --line: #3a4a57; --tape: #f2bd16; --error: #ff9b8f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+.wrap { width: min(100% - 2.5rem, 60rem); margin-inline: auto; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+button, select, input { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; padding-block: 2rem 2.25rem; }
+h1 { font-size: 1.375rem; line-height: 1.2; margin: 0; font-weight: 650; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: .25rem; }
+fieldset label { position: relative; }
+fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+fieldset span { display: block; padding: .6rem 1rem; border-radius: 6px; font-weight: 600; color: var(--soft); }
+fieldset label:hover span { color: var(--ink); }
+fieldset input:checked + span { background: var(--ink); color: var(--bg); }
+fieldset input:focus-visible + span { outline: 3px solid var(--mark); outline-offset: 2px; }
+
+.pair { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 1rem; align-items: center; }
+.side { background: var(--field); border-radius: 8px; overflow: hidden; }
+.side:focus-within { box-shadow: 0 0 0 3px var(--ink); }
+.side input { display: block; width: 100%; height: 6rem; border: 0; padding: 0 1.25rem; background: none; outline: 0; font-family: var(--num); font-size: 3.25rem; font-variant-numeric: tabular-nums; }
+.side input.long { font-size: 2.1rem; }
+.side input.longer { font-size: 1.45rem; }
+.side input[aria-invalid=true] { color: var(--error); }
+.side select { display: block; width: 100%; height: 3.25rem; padding: 0 1rem; border: 0; border-top: 1px solid var(--line); border-right: 1rem solid transparent; background: var(--field); font-weight: 600; }
+.side select:focus-visible { outline-offset: -4px; }
+#swap { width: 3.25rem; height: 3.25rem; border: 1px solid var(--line); border-radius: 50%; background: var(--field); display: grid; place-items: center; }
+#swap:hover { background: var(--ink); color: var(--bg); }
+
+.notes { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1.5rem; min-height: 4.75rem; padding-block: 1rem; }
+.notes p { margin: 0; }
+#message.error { color: var(--error); font-weight: 600; }
+#copy { border: 1px solid var(--line); background: none; border-radius: 6px; min-height: 2.75rem; padding: 0 1rem; font-weight: 600; }
+#copy:hover:enabled { background: var(--field); }
+#copy:disabled { opacity: .5; cursor: default; }
+
+.tape { background: var(--tape); }
+#scale { display: block; width: 100%; height: 124px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#scale text { font: 600 14px var(--num); fill: var(--tape-ink); paint-order: stroke; stroke: var(--tape); stroke-width: 5px; }
+#scale text.unit { font-size: 17px; }
+#scale path { stroke: var(--tape-ink); stroke-width: 1.25; fill: none; }
+.hint { font-size: .875rem; color: var(--soft); margin: .6rem 0 0; }
+
+h2 { font-size: 1.125rem; margin: 2.25rem 0 .5rem; }
+#all { list-style: none; margin: 0 0 3.5rem; padding: 0; columns: 2; column-gap: 3rem; }
+#all li { break-inside: avoid; border-bottom: 1px solid var(--line); }
+#all button { display: flex; width: 100%; min-height: 3rem; align-items: center; justify-content: space-between; gap: 1rem; padding: .35rem .6rem; border: 0; background: none; text-align: left; }
+#all button:hover { background: var(--field); }
+#all button:focus-visible { outline-offset: -3px; }
+#all .val { font-family: var(--num); font-size: 1.125rem; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+#all .sym { color: var(--soft); font-size: 1rem; }
+#all [aria-current] { font-weight: 700; box-shadow: inset 4px 0 var(--tape); }
+
+@media (max-width: 40rem) {
+  header { padding-block: 1.25rem; }
+  fieldset { width: 100%; }
+  fieldset label { flex: 1 1 auto; text-align: center; }
+  fieldset span { padding-inline: .5rem; }
+  .pair { grid-template-columns: minmax(0,1fr); gap: .6rem; }
+  .side input { height: 4.5rem; font-size: 2.6rem; }
+  #swap { justify-self: center; }
+  #swap svg { transform: rotate(90deg); }
+  #all { columns: 1; }
+}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Unit converter</h1>
+  <fieldset>
+    <legend class="sr">What to convert</legend>
+    <label><input type="radio" name="cat" value="length" checked><span>Length</span></label>
+    <label><input type="radio" name="cat" value="weight"><span>Weight</span></label>
+    <label><input type="radio" name="cat" value="temperature"><span>Temperature</span></label>
+  </fieldset>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="pair">
+      <div class="side">
+        <input id="valA" type="text" autocomplete="off" spellcheck="false" aria-label="From value" aria-describedby="message">
+        <select id="unitA" aria-label="From unit"></select>
+      </div>
+      <button id="swap" type="button" aria-label="Swap units" title="Swap units">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>
+      </button>
+      <div class="side">
+        <input id="valB" type="text" autocomplete="off" spellcheck="false" aria-label="To value" aria-describedby="message">
+        <select id="unitB" aria-label="To unit"></select>
+      </div>
+    </div>
+    <div class="notes">
+      <p id="message" role="status"></p>
+      <button id="copy" type="button">Copy result</button>
+    </div>
+  </div>
+
+  <div class="tape"><div class="wrap"><svg id="scale" aria-hidden="true"></svg></div></div>
+
+  <div class="wrap">
+    <p class="hint">Drag along the tape to change the value, or type in either box. Fractions like 5 1/2 work too.</p>
+    <h2 id="allTitle"></h2>
+    <ul id="all"></ul>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* Length factors are in metres, weight factors in kilograms. All are exact
+   by definition. Temperature goes through Celsius. */
+const CATS = {
+  length: {
+    units: {
+      um: ["Micrometres", "µm", 1e-6], mm: ["Millimetres", "mm", 0.001], cm: ["Centimetres", "cm", 0.01],
+      m: ["Metres", "m", 1], km: ["Kilometres", "km", 1000],
+      in: ["Inches", "in", 0.0254], ft: ["Feet", "ft", 0.3048], yd: ["Yards", "yd", 0.9144],
+      mi: ["Miles", "mi", 1609.344], nmi: ["Nautical miles", "nmi", 1852]
+    },
+    state: { a: "cm", b: "ft", side: "a", value: 180 }
+  },
+  weight: {
+    units: {
+      mg: ["Milligrams", "mg", 1e-6], g: ["Grams", "g", 0.001], kg: ["Kilograms", "kg", 1], t: ["Tonnes (metric)", "t", 1000],
+      oz: ["Ounces", "oz", 0.028349523125], lb: ["Pounds", "lb", 0.45359237], st: ["Stone", "st", 6.35029318],
+      ust: ["US tons (short)", "US ton", 907.18474], ukt: ["UK tons (long)", "UK ton", 1016.0469088]
+    },
+    state: { a: "kg", b: "lb", side: "a", value: 70 }
+  },
+  temperature: {
+    units: {
+      c: ["Celsius", "°C", c => c, x => x],
+      f: ["Fahrenheit", "°F", f => (f - 32) * 5 / 9, c => c * 9 / 5 + 32],
+      k: ["Kelvin", "K", k => k - 273.15, c => c + 273.15],
+      r: ["Rankine", "°R", r => r * 5 / 9 - 273.15, c => (c + 273.15) * 9 / 5]
+    },
+    state: { a: "c", b: "f", side: "a", value: 20 }
+  }
+};
+const RULES = {
+  cf: "°F = °C × 9/5 + 32", fc: "°C = (°F − 32) × 5/9", ck: "K = °C + 273.15", kc: "°C = K − 273.15",
+  cr: "°R = (°C + 273.15) × 9/5", rc: "°C = °R × 5/9 − 273.15", fk: "K = (°F + 459.67) × 5/9",
+  kf: "°F = K × 9/5 − 459.67", fr: "°R = °F + 459.67", rf: "°F = °R − 459.67", kr: "°R = K × 9/5", rk: "K = °R × 5/9"
+};
+/* Mixed units people say aloud: unit -> [smaller unit, how many per unit] */
+const MIXED = { ft: ["in", 12], lb: ["oz", 16], st: ["lb", 14] };
+const ABS_ZERO = -273.15;
+
+const $ = id => document.getElementById(id);
+const inputs = { a: $("valA"), b: $("valB") }, selects = { a: $("unitA"), b: $("unitB") };
+let cat = "length";
+let frozen = null;     // scale range held still during a drag
+let problem = "";      // "", "invalid" or "cold"
+const S = () => CATS[cat].state;
+const U = key => CATS[cat].units[key];
+const other = side => side === "a" ? "b" : "a";
+const isTemp = () => cat === "temperature";
+
+function convert(v, from, to) {
+  if (from === to) return v;
+  if (!isTemp()) return v * U(from)[2] / U(to)[2];
+  const out = U(to)[3](U(from)[2](v));
+  return Math.abs(out) < 1e-9 ? 0 : out;
+}
+
+function fmt(v, sig = 7) {
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  let s;
+  if (a >= 1e15 || a < 1e-6) s = String(Number(v.toPrecision(sig)).toExponential()).replace("e+", "e");
+  else {
+    const digits = Math.min(15, Math.max(sig, Math.floor(Math.log10(a)) + 1));
+    s = v.toLocaleString("en-US", { maximumSignificantDigits: digits });
+  }
+  return s.replace(/-/g, "−");
+}
+
+/* Returns a number, null for blank or half-typed input, NaN if unreadable. */
+function parse(text) {
+  let s = text.trim().replace(/[−–]/g, "-");
+  if (/^[+-]?[.,]?$/.test(s)) return null;
+  const frac = s.match(/^([+-]?)(?:(\d+)\s+)?(\d+)\s*\/\s*(\d*)$/);
+  if (frac) {
+    if (!frac[4]) return null;
+    const v = Number(frac[2] || 0) + Number(frac[3]) / Number(frac[4]);
+    return Number.isFinite(v) ? (frac[1] === "-" ? -v : v) : NaN;
+  }
+  s = s.replace(/(\d)\s+(?=\d{3}(?!\d))/g, "$1");
+  const comma = s.lastIndexOf(","), dot = s.lastIndexOf(".");
+  if (comma > -1) {
+    if (dot > comma || /^[+-]?[1-9]\d{0,2}(,\d{3})+$/.test(s)) s = s.replace(/,/g, "");
+    else s = s.replace(/\./g, "").replace(",", ".");
+  }
+  if (/^[+-]?(\d+\.?\d*|\.\d+)e[+-]?$/i.test(s)) return null;
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return NaN;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function valueOf(side) {
+  const st = S();
+  if (st.value === null || problem) return null;
+  return side === st.side ? st.value : convert(st.value, st[st.side], st[side]);
+}
+
+function checkProblem() {
+  const st = S();
+  if (Number.isNaN(st.value)) problem = "invalid";
+  else if (isTemp() && st.value !== null && U(st[st.side])[2](st.value) < ABS_ZERO - 1e-9) problem = "cold";
+  else problem = "";
+}
+
+function mixedText(v, key) {
+  const m = MIXED[key];
+  if (!m || Math.abs(v) < 1 || Math.abs(v) >= 1e6) return "";
+  const total = Math.round(Math.abs(v) * m[1] * 10) / 10;
+  const whole = Math.floor(total / m[1]), rest = Math.round((total - whole * m[1]) * 10) / 10;
+  if (!rest) return "";
+  return `${v < 0 ? "−" : ""}${fmt(whole)} ${U(key)[1]} ${rest} ${U(m[0])[1]}`;
+}
+
+function messageText() {
+  const st = S();
+  if (problem === "invalid") return "Enter a number, such as 12.5 or 5 1/2.";
+  if (problem === "cold") {
+    const key = st[st.side];
+    return `That is below absolute zero (${fmt(U(key)[3](ABS_ZERO))} ${U(key)[1]}), the lowest temperature possible.`;
+  }
+  if (isTemp()) return RULES[st.a + st.b];
+  const f = convert(1, st.a, st.b), shown = Number(f.toPrecision(10));
+  const rule = `1 ${U(st.a)[1]} ${Math.abs(shown / f - 1) < 1e-14 ? "=" : "≈"} ${fmt(f, 10)} ${U(st.b)[1]}`;
+  const b = valueOf("b"), mixed = b === null ? "" : mixedText(b, st.b);
+  return mixed ? `About ${mixed} (${rule})` : rule;
+}
+
+function setField(side, text) {
+  const el = inputs[side];
+  if (text !== undefined) el.value = text;
+  el.classList.toggle("long", el.value.length > 10 && el.value.length <= 15);
+  el.classList.toggle("longer", el.value.length > 15);
+  el.setAttribute("aria-invalid", String(!!problem && side === S().side));
+}
+
+/* typing: side the person is typing in, whose text must be left alone */
+function render(typing) {
+  const st = S();
+  checkProblem();
+  for (const side of ["a", "b"]) {
+    selects[side].value = st[side];
+    const v = valueOf(side);
+    if (side === typing || (problem && side === st.side)) setField(side);
+    else setField(side, v === null ? "" : fmt(v));
+  }
+  const msg = $("message"), text = messageText();
+  if (msg.textContent !== text) msg.textContent = text;
+  msg.classList.toggle("error", !!problem);
+  $("copy").disabled = valueOf("b") === null;
+  renderAll();
+  drawScale();
+}
+
+function renderAll() {
+  const st = S(), a = valueOf("a");
+  $("allTitle").textContent = a === null ? `All ${cat} units` : `${fmt(a)} ${U(st.a)[1]} in every unit`;
+  for (const btn of $("all").querySelectorAll("button")) {
+    const key = btn.dataset.unit;
+    const v = a === null ? null : key === st.b ? valueOf("b") : convert(a, st.a, key);
+    btn.querySelector(".num").textContent = v === null ? "–" : fmt(v);
+    if (key === st.a || key === st.b) btn.setAttribute("aria-current", "true");
+    else btn.removeAttribute("aria-current");
+  }
+}
+
+/* ---------- the tape ---------- */
+function nice(x) {           // smallest 1, 2 or 5 × 10^n that is >= x
+  const p = 10 ** Math.floor(Math.log10(x)), m = x / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+function rangeFor(v) {       // in the "from" unit
+  if (!isTemp()) {
+    if (!v) return [0, 10];
+    const end = nice(Math.abs(v) * 1.05);
+    return v > 0 ? [0, end] : [-end, 0];
+  }
+  const key = S().a, c = v === null ? 20 : U(key)[2](v);
+  const lo = c < -40 ? ABS_ZERO : -40, hi = c > 120 ? nice(c * 1.05) : 120;
+  return [U(key)[3](lo), U(key)[3](hi)];
+}
+function tickLabel(v) {
+  const a = Math.abs(v);
+  if (a >= 1e6 && a < 1e15) return new Intl.NumberFormat("en-US", { notation: "compact" }).format(v).replace("-", "−");
+  if (a > 0 && a < 1e-3) return Number(v.toPrecision(6)).toExponential().replace(/-/g, "−");
+  return fmt(v, 6);
+}
+const GUTTER = 62, RIGHT = 26, H = 124;
+let view = null;
+function drawScale() {
+  const svg = $("scale"), w = svg.clientWidth;
+  if (!w) return;
+  const st = S(), v = valueOf("a");
+  const [lo, hi] = frozen || rangeFor(v);
+  const px = w - GUTTER - RIGHT;
+  view = { lo, hi, px };
+  svg.setAttribute("viewBox", `0 0 ${w} ${H}`);
+
+  const row = (from, to, top) => {
+    const raw = (to - from) * 76 / px, major = nice(raw);
+    const majorPx = major / (to - from) * px;
+    const n = majorPx / 10 >= 6 ? 10 : 5, minor = major / n;
+    let d = "", labels = "";
+    for (let i = Math.ceil(from / minor - 1e-6); i <= to / minor + 1e-6; i++) {
+      const x = (GUTTER + (i * minor - from) / (to - from) * px).toFixed(2);
+      const len = i % n === 0 ? 26 : n === 10 && i % 5 === 0 ? 18 : 11;
+      d += top ? `M${x} 0v${len}` : `M${x} ${H}v${-len}`;
+      if (i % n === 0) labels += `<text x="${x}" y="${top ? 43 : H - 33}" text-anchor="middle">${tickLabel(i * minor)}</text>`;
+    }
+    return [`<path d="${d}"/>`, labels];
+  };
+  const top = row(lo, hi, true);
+  const bottom = row(convert(lo, st.a, st.b), convert(hi, st.a, st.b), false);
+  let marker = "";
+  if (v !== null) {
+    const x = GUTTER + (v - lo) / (hi - lo) * px;
+    marker = `<line x1="${x}" x2="${x}" y1="0" y2="${H}" stroke="var(--mark)" stroke-width="3"/>` +
+             `<circle cx="${x}" cy="${H / 2}" r="8" fill="var(--mark)"/>`;
+  }
+  svg.innerHTML = top[0] + bottom[0] + marker + top[1] + bottom[1] +
+    `<text class="unit" x="0" y="26">${U(st.a)[1]}</text><text class="unit" x="0" y="${H - 14}">${U(st.b)[1]}</text>`;
+}
+function dragTo(e) {
+  const { lo, hi, px } = view, x = e.clientX - $("scale").getBoundingClientRect().left - GUTTER;
+  const step = nice((hi - lo) / px);
+  const v = lo + Math.min(1, Math.max(0, x / px)) * (hi - lo);
+  const st = S();
+  st.side = "a";
+  st.value = Math.min(hi, Math.max(lo, Number((Math.round(v / step) * step).toPrecision(10))));
+  render();
+}
+$("scale").addEventListener("pointerdown", e => {
+  if (e.button || !view) return;
+  frozen = [view.lo, view.hi];
+  $("scale").setPointerCapture(e.pointerId);
+  dragTo(e);
+});
+$("scale").addEventListener("pointermove", e => { if (frozen) dragTo(e); });
+const release = () => { if (frozen) { frozen = null; render(); } };
+$("scale").addEventListener("pointerup", release);
+$("scale").addEventListener("pointercancel", release);
+new ResizeObserver(drawScale).observe($("scale"));
+
+/* ---------- controls ---------- */
+function setCategory(name) {
+  cat = name;
+  const units = Object.entries(CATS[cat].units);
+  const st = S();
+  if (Number.isNaN(st.value)) st.value = null;
+  for (const side of ["a", "b"]) {
+    selects[side].innerHTML = units.map(([k, u]) => `<option value="${k}">${u[0]} (${u[1]})</option>`).join("");
+    // phone decimal keypads often lack a minus key, which temperatures need
+    inputs[side].inputMode = isTemp() ? "text" : "decimal";
+    inputs[side].value = "";
+  }
+  $("all").innerHTML = units.map(([k, u]) =>
+    `<li><button type="button" data-unit="${k}"><span>${u[0]}</span><span class="val"><span class="num"></span> <span class="sym">${u[1]}</span></span></button></li>`).join("");
+  checkProblem();
+  if (problem) st.value = null;
+  render();
+}
+function swap() {
+  const st = S();
+  [st.a, st.b] = [st.b, st.a];
+  if (problem) inputs[other(st.side)].value = inputs[st.side].value;
+  st.side = other(st.side);
+  render();
+}
+function setUnit(side, key) {
+  const st = S();
+  if (key === st[other(side)]) st[other(side)] = st[side];
+  st[side] = key;
+  render();
+}
+for (const side of ["a", "b"]) {
+  inputs[side].addEventListener("input", () => {
+    const st = S();
+    st.side = side;
+    st.value = parse(inputs[side].value);
+    render(side);
+  });
+  inputs[side].addEventListener("focus", () => inputs[side].select());
+  selects[side].addEventListener("change", () => setUnit(side, selects[side].value));
+}
+$("swap").addEventListener("click", swap);
+$("all").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.unit === S().a) swap();
+  else setUnit("b", btn.dataset.unit);
+});
+document.querySelectorAll("[name=cat]").forEach(r => r.addEventListener("change", () => setCategory(r.value)));
+
+let copyTimer;
+$("copy").addEventListener("click", async () => {
+  const text = `${inputs.b.value} ${U(S().b)[1]}`;
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const t = document.createElement("textarea");
+    t.value = text; document.body.append(t); t.select();
+    ok = document.execCommand("copy");
+    t.remove(); $("copy").focus();
+  }
+  $("copy").textContent = ok ? "Copied" : "Copy failed";
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => $("copy").textContent = "Copy result", 1600);
+});
+
+const picked = document.querySelector("[name=cat]:checked");
+setCategory(picked ? picked.value : "length");
+</script>
+</body>
+</html>

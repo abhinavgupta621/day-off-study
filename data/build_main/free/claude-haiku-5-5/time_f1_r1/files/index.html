@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravity Bloom</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060a;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+    color: #cfd8ff;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    font-size: 12px;
+    opacity: 0.55;
+    pointer-events: none;
+    letter-spacing: 0.03em;
+  }
+  #hud b { color: #ffd6a5; font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>Move</b> to steer &middot; <b>Hold</b> to attract &middot; <b>Right-click / Space</b> to repel &middot; <b>R</b> reset &middot; <b>C</b> change palette
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  const palettes = [
+    ['#ff9a8b', '#ff6a88', '#ffd6a5', '#fdffb6', '#a0e7e5'],
+    ['#7b2ff7', '#f107a3', '#00f5d4', '#fee440', '#4cc9f0'],
+    ['#0b3c5d', '#328cc1', '#d9b310', '#984b43', '#76323f'],
+    ['#e0fbfc', '#98c1d9', '#3d5a80', '#ee6c4d', '#293241'],
+  ];
+  let paletteIndex = 0;
+
+  const TAU = Math.PI * 2;
+  let W, H, dpr;
+  let particles = [];
+  const mouse = { x: 0, y: 0, active: false, down: false, mode: 1 };
+  let time = 0;
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn(p) {
+    const angle = rand(0, TAU);
+    const radius = rand(Math.min(W, H) * 0.25, Math.min(W, H) * 0.55);
+    p.x = W / 2 + Math.cos(angle) * radius;
+    p.y = H / 2 + Math.sin(angle) * radius;
+    // tangential velocity gives an initial orbit
+    const speed = rand(0.4, 1.4);
+    p.vx = -Math.sin(angle) * speed;
+    p.vy = Math.cos(angle) * speed;
+    p.life = rand(300, 900);
+    p.age = 0;
+    p.size = rand(0.6, 2.4);
+    p.color = palettes[paletteIndex][Math.floor(Math.random() * 5)];
+    return p;
+  }
+
+  function reset() {
+    const count = Math.round(Math.min(900, (W * H) / 1800));
+    particles = [];
+    for (let i = 0; i < count; i++) particles.push(spawn({}));
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function step() {
+    time += 0.01;
+    // fade previous frame for trails
+    ctx.fillStyle = 'rgba(5, 6, 10, 0.08)';
+    ctx.fillRect(0, 0, W, H);
+
+    const cx = W / 2, cy = H / 2;
+    // a slowly drifting invisible attractor at the center
+    const wobbleX = cx + Math.cos(time * 0.7) * W * 0.12;
+    const wobbleY = cy + Math.sin(time * 0.9) * H * 0.12;
+
+    for (const p of particles) {
+      // central pull
+      let ax = 0, ay = 0;
+      let dx = wobbleX - p.x, dy = wobbleY - p.y;
+      let d2 = dx * dx + dy * dy + 400;
+      let f = 900 / d2;
+      ax += dx * f * 0.02;
+      ay += dy * f * 0.02;
+
+      // mouse influence
+      if (mouse.active) {
+        const mx = mouse.x - p.x, my = mouse.y - p.y;
+        const md2 = mx * mx + my * my + 900;
+        const strength = (mouse.down ? 1 : 0.35) * mouse.mode;
+        const mf = (strength * 3000) / md2;
+        ax += mx * mf * 0.01;
+        ay += my * mf * 0.01;
+        // swirl around the cursor
+        ax += -my * 0.0009 * strength;
+        ay += mx * 0.0009 * strength;
+      }
+
+      p.vx = (p.vx + ax) * 0.992;
+      p.vy = (p.vy + ay) * 0.992;
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > 6) { p.vx *= 6 / sp; p.vy *= 6 / sp; }
+
+      const px = p.x, py = p.y;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.age++;
+
+      const alpha = Math.max(0, 1 - p.age / p.life) * 0.9;
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = p.size;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.age > p.life || p.x < -50 || p.x > W + 50 || p.y < -50 || p.y > H + 50) {
+        spawn(p);
+      }
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(step);
+  }
+
+  function setMouse(e) {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+  }
+
+  canvas.addEventListener('pointermove', setMouse);
+  canvas.addEventListener('pointerdown', (e) => {
+    setMouse(e);
+    if (e.button === 2) mouse.mode = -1; else mouse.down = true;
+  });
+  window.addEventListener('pointerup', () => { mouse.down = false; mouse.mode = 1; });
+  canvas.addEventListener('pointerleave', () => { mouse.active = false; mouse.down = false; });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); mouse.mode = -1; mouse.active = true; mouse.x = W / 2; mouse.y = H / 2; }
+    if (e.key === 'r' || e.key === 'R') reset();
+    if (e.key === 'c' || e.key === 'C') {
+      paletteIndex = (paletteIndex + 1) % palettes.length;
+      reset();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') mouse.mode = 1;
+  });
+
+  window.addEventListener('resize', () => { resize(); reset(); });
+
+  resize();
+  reset();
+  step();
+})();
+</script>
+</body>
+</html>

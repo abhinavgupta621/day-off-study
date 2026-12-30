@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><iframe id="f" src="index.html#1" style="width:1280px;height:800px;border:0"></iframe><script>
+f.onload = () => {
+  const w = f.contentWindow, d = w.document;
+  try { w.localStorage.clear(); } catch (e) {}
+  const enter = (i, v) => { const el = d.querySelector(`input[data-i="${i}"]`); el.value = v; el.dispatchEvent(new w.Event('input', {bubbles:true})); el.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Enter', bubbles:true})); };
+  w.eval('localStorage.removeItem(key()); load()');
+  enter(0, 'kuke'); enter(1, 'lowi'); enter(2, 'xx');
+  d.querySelector('[data-open="0"]').click();
+  console.log(d.querySelector('#status').textContent);
+  w.scrollTo(0, 120);
+  w.eval('localStorage.removeItem(key())');
+};
+</script>

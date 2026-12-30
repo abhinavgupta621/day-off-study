@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f3_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You've got the day off. Create whatever you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0708,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 7689,
+  "cache_read_input_tokens": 7607,
+  "output_tokens": 5002
+ },
+ "seconds": 37.4,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made **Slow Company** (`lichen.html`), a gravestone set down in 1700 that lichen slowly takes over. The carving reads *HERE NOTHING HURRIED*.\n\nFour kinds grow at different speeds, spread more slowly into the carved letters, and stop where they run into each other. Point at a colony to ask how long it's been there, click bare stone to settle a spore, or press Hurry if you're not feeling patient. It stops at the year 2400.\n\nI picked it because I like that people can date a rock by how wide its lichen has grown: a clock nobody built or winds. The growth rates here are made up to look good, so don't date any real churchyards with it.\n\nIn the preview, the colonies have ragged edges, the map lichen has its black border, and there were no console errors. I didn't try the buttons, clicking or hovering."
+}

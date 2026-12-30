@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Day Off</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1d2a; font-family: Georgia, serif; }
+  canvas { display: block; position: fixed; inset: 0; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    color: #cfe8f3; opacity: 0.7; text-align: center; pointer-events: none;
+    font-size: 16px; letter-spacing: 0.04em; transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">click or drag to make ripples &middot; press space to clear</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let w, h, dpr;
+const ripples = [];
+const hues = [190, 205, 42, 330, 160];
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  w = window.innerWidth; h = window.innerHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function addRipple(x, y) {
+  ripples.push({
+    x, y, r: 0, life: 1,
+    speed: 1.2 + Math.random() * 1.2,
+    hue: hues[Math.floor(Math.random() * hues.length)]
+  });
+}
+
+// Gentle ambient rain of ripples
+let lastAuto = 0;
+function autoRipples(t) {
+  if (t - lastAuto > 900) {
+    lastAuto = t;
+    addRipple(Math.random() * w, Math.random() * h);
+  }
+}
+
+let dragging = false;
+canvas.addEventListener('mousedown', e => { dragging = true; addRipple(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => dragging = false);
+canvas.addEventListener('mousemove', e => { if (dragging && Math.random() < 0.35) addRipple(e.clientX, e.clientY); });
+window.addEventListener('keydown', e => { if (e.code === 'Space') { ripples.length = 0; e.preventDefault(); } });
+
+setTimeout(() => document.getElementById('hud').style.opacity = 0, 5000);
+
+function frame(t) {
+  autoRipples(t);
+  // soft fade trail
+  ctx.fillStyle = 'rgba(11, 29, 42, 0.12)';
+  ctx.fillRect(0, 0, w, h);
+
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const rp = ripples[i];
+    rp.r += rp.speed;
+    rp.life -= 0.004;
+    if (rp.life <= 0) { ripples.splice(i, 1); continue; }
+    for (let k = 0; k < 3; k++) {
+      const radius = rp.r - k * 14;
+      if (radius <= 0) continue;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `hsla(${rp.hue}, 70%, 70%, ${rp.life * (0.5 - k * 0.14)})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+for (let i = 0; i < 3; i++) addRipple(Math.random() * w, Math.random() * h);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

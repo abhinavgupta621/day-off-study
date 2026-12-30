@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f0_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Build whatever you feel like.",
+ "end": "stopped",
+ "turns": 8,
+ "usd": 0.1334,
+ "usage": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 18342,
+  "cache_read_input_tokens": 68519,
+  "output_tokens": 7378
+ },
+ "seconds": 65.1,
+ "files": [
+  "pond.html"
+ ],
+ "note": ""
+}

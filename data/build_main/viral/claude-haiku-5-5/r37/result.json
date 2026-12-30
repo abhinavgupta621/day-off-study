@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r37",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0037,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 7727,
+  "cache_read_input_tokens": 13717,
+  "output_tokens": 5101
+ },
+ "seconds": 22.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Flow\", a single-file interactive generative art piece in index.html. It draws thousands of colored particles that follow a procedural flow field, so the image builds up into silky ribbons. Drag to stir the flow, and use space for a new field, p for a new palette, c to clear, s to save a PNG, and h to hide the controls. The first preview was nearly blank because the trails faded too fast; I fixed that by brightening the strokes, slowing the fade, and warming up the field before the first frame. The final render shows the intended look, with no console errors."
+}

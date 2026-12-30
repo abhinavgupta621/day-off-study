@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Island That Names Itself</title>
+<style>
+:root{--ink:#35261a;--paper:#eadcb9;--red:#8e2f1f;--dim:#7a6448}
+*{box-sizing:border-box}
+body{margin:0;background:#241b14;color:var(--ink);font-family:"Iowan Old Style",Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+main{display:flex;gap:14px;padding:14px;align-items:flex-start;flex-wrap:wrap}
+#mapwrap{position:relative;flex:1 1 640px;min-width:0;box-shadow:0 8px 40px #000a}
+canvas{display:block;width:100%;height:auto}
+#over{position:absolute;inset:0;cursor:crosshair}
+aside{flex:1 1 280px;max-width:380px;height:calc(100vh - 28px);min-height:480px;background:var(--paper);display:flex;flex-direction:column;box-shadow:0 8px 40px #000a}
+header{padding:14px 18px 10px;border-bottom:3px double var(--dim)}
+h1{font-size:20px;margin:0 0 4px;font-weight:normal;font-style:italic}
+header p{margin:0 0 10px;font-size:13px;color:var(--dim);line-height:1.4}
+button{font:inherit;font-size:13px;background:none;border:1px solid var(--ink);padding:4px 10px;cursor:pointer;color:var(--ink);margin-right:5px}
+button:hover,button.on{background:var(--ink);color:var(--paper)}
+#list{overflow:auto;padding:6px 18px 20px;flex:1}
+h2{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--red);margin:16px 0 4px;font-weight:normal}
+.e{padding:6px 8px;margin:0 -8px;cursor:pointer;line-height:1.35}
+.e:hover,.e.on{background:#d9c592}
+.e b{font-size:16px;font-weight:normal}
+.e i{color:var(--red);font-size:13.5px}
+.e small{display:block;font-size:12px;color:var(--dim)}
+.story{font-size:14px;line-height:1.55}
+.story em{color:var(--red)}
+#tip{position:absolute;pointer-events:none;background:#f3e8cc;border:1px solid var(--ink);padding:7px 10px;font-size:13px;max-width:260px;display:none;box-shadow:2px 3px 0 #0003;line-height:1.35}
+</style>
+</head>
+<body>
+<main>
+<div id="mapwrap"><canvas id="map"></canvas><canvas id="over"></canvas><div id="tip"></div></div>
+<aside>
+<header>
+<h1>The Island That Names Itself</h1>
+<p>Every name means something true about the ground it sits on. Hover to read it. Click two settlements to walk between them.</p>
+<button id="new">Sail to another</button><button id="tab-g" class="on">Gazetteer</button><button id="tab-l">Lexicon</button>
+</header>
+<div id="list"></div>
+</aside>
+</main>
+<script>
+"use strict";
+const GW=320,GH=240,S=4,W=GW*S,H=GH*S,N=GW*GH,KM=.25;
+let seed,R,noise;
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function makeNoise(r){const P=new Float32Array(65536);for(let i=0;i<P.length;i++)P[i]=r();
+ const g=(x,y)=>P[((y&255)<<8)|(x&255)];
+ const n=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),u=x-xi,v=y-yi,a=u*u*(3-2*u),b=v*v*(3-2*v);
+  return (g(xi,yi)*(1-a)+g(xi+1,yi)*a)*(1-b)+(g(xi,yi+1)*(1-a)+g(xi+1,yi+1)*a)*b};
+ return (x,y,o=5)=>{let s=0,a=.5,f=1,t=0;for(let i=0;i<o;i++){s+=a*n(x*f+i*17.3,y*f+i*9.1);t+=a;a*=.5;f*=2.03}return s/t}}
+const pick=a=>a[Math.floor(R()*a.length)];
+const X=i=>i%GW,Y=i=>(i/GW)|0;
+const nb=(i,f)=>{const x=X(i),y=Y(i);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<GW&&b<GH)f(b*GW+a,dx&&dy?1.414:1)}};
+const dist=(a,b)=>Math.hypot(X(a)-X(b),Y(a)-Y(b));
+class Heap{constructor(){this.a=[]}push(k,v){const a=this.a;let i=a.length;a.push(0);while(i){const p=(i-1)>>1;if(a[p][0]<=k)break;a[i]=a[p];i=p}a[i]=[k,v]}
+ pop(){const a=this.a,top=a[0],l=a.pop();if(a.length){let i=0;for(;;){let c=2*i+1;if(c>=a.length)break;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[c][0]>=l[0])break;a[i]=a[c];i=c}a[i]=l}return top}
+ get size(){return this.a.length}}
+
+/* ---------- land and water ---------- */
+let T;
+function terrain(){
+ const h=new Float32Array(N),ang=R()*Math.PI,ca=Math.cos(ang),sa=Math.sin(ang);
+ for(let i=0;i<N;i++){
+  const x=X(i)/GH,y=Y(i)/GH;
+  const wx=x+(noise(x*2.5+40,y*2.5)-.5)*.55,wy=y+(noise(x*2.5,y*2.5+40)-.5)*.55;
+  const dx=(wx-GW/GH/2),dy=wy-.5;
+  const d=Math.hypot((dx*ca+dy*sa)/.62,(-dx*sa+dy*ca)/.44);
+  const rid=1-Math.abs(noise(wx*3.2+9,wy*3.2+9)*2-1);
+  let v=(noise(wx*4,wy*4,6)-.5)*1.5+.34-d*d*.34+Math.pow(rid,4)*.42*Math.max(0,1-d);
+  const edge=Math.min(X(i),GW-1-X(i),Y(i),GH-1-Y(i));
+  if(edge<22)v-=(22-edge)*.028;
+  h[i]=v;
+ }
+ let fl,order,recv,acc;
+ function drain(){
+  fl=Float32Array.from(h);order=[];const seen=new Uint8Array(N),q=new Heap();
+  for(let i=0;i<N;i++)if(X(i)==0||Y(i)==0||X(i)==GW-1||Y(i)==GH-1){seen[i]=1;q.push(fl[i],i)}
+  while(q.size){const[,i]=q.pop();order.push(i);nb(i,j=>{if(seen[j])return;seen[j]=1;if(h[j]>0||fl[i]>0)fl[j]=Math.max(h[j],fl[i]+1e-5);q.push(fl[j],j)})}
+  recv=new Int32Array(N).fill(-1);acc=new Float32Array(N).fill(1);
+  for(let i=0;i<N;i++){if(fl[i]<=0)continue;let best=0;nb(i,(j,d)=>{const s=(fl[i]-fl[j])/d*(.85+.3*noise(X(j)*.4,Y(j)*.4,2));if(s>best){best=s;recv[i]=j}})}
+  for(let k=N-1;k>=0;k--){const i=order[k];if(recv[i]>=0)acc[recv[i]]+=acc[i]}
+ }
+ for(let it=0;it<3;it++){drain();for(let i=0;i<N;i++)if(h[i]>0&&recv[i]>=0){const s=Math.max(0,h[i]-h[recv[i]]);h[i]=Math.max(.002,h[i]-Math.min(s*.7,.0016*Math.sqrt(acc[i])*(1+s*20)*.35))}}
+ drain();
+ const sea=new Uint8Array(N),lake=new Uint8Array(N);
+ for(let i=0;i<N;i++){sea[i]=fl[i]<=0?1:0;lake[i]=!sea[i]&&fl[i]-h[i]>.014?1:0}
+ comps(i=>lake[i]).forEach(c=>{if(c.length<14)c.forEach(i=>lake[i]=0)});
+ const land=i=>!sea[i]&&!lake[i];
+ const river=new Uint8Array(N);for(let i=0;i<N;i++)river[i]=land(i)&&acc[i]>110?1:0;
+ // distance to fresh water
+ const wet=new Float32Array(N).fill(99),q=[];
+ for(let i=0;i<N;i++)if(river[i]||lake[i]){wet[i]=0;q.push(i)}
+ for(let k=0;k<q.length;k++){const i=q[k];if(wet[i]>14)continue;nb(i,(j,d)=>{if(wet[i]+d<wet[j]){wet[j]=wet[i]+d;q.push(j)}})}
+ const forest=new Uint8Array(N),marsh=new Uint8Array(N);
+ for(let i=0;i<N;i++){if(!land(i))continue;const x=X(i),y=Y(i);
+  if(h[i]<.075&&wet[i]<6&&noise(x/17+80,y/17)>.5)marsh[i]=1;
+  else if(h[i]<.36&&h[i]>.025&&noise(x/34+200,y/34,5)+Math.max(0,6-wet[i])*.008>.59)forest[i]=1}
+ const main=new Uint8Array(N);comps(land).sort((a,b)=>b.length-a.length)[0].forEach(i=>main[i]=1);
+ T={h,fl,recv,acc,sea,lake,river,forest,marsh,main,land,wet};
+}
+function comps(test){const seen=new Uint8Array(N),out=[];for(let i=0;i<N;i++){if(seen[i]||!test(i))continue;const c=[i];seen[i]=1;for(let k=0;k<c.length;k++)nb(c[k],j=>{if(!seen[j]&&test(j)){seen[j]=1;c.push(j)}});out.push(c)}return out}
+
+/* ---------- the language ---------- */
+let L;
+const STYLES=[
+ {on:["l","m","n","r","v","th","s","h","el","f","c","d"],v:["a","e","i","o","a","e","ae","ia"],co:["n","l","r","s","th"],note:"soft and liquid"},
+ {on:["k","g","sk","h","v","t","br","dr","r","n","m","st","th"],v:["a","o","u","i","e","a","ei","au"],co:["k","r","n","ld","rn","g","m","st"],note:"hard-edged and northern"},
+ {on:["p","t","k","m","n","w","l","h","s","y"],v:["a","i","u","o","a","e","ā","ō"],co:["n","","",""],note:"open and vowel-rich"},
+ {on:["z","sh","m","t","k","r","d","b","kh","n","l"],v:["a","e","o","u","a","ii","i"],co:["sh","r","m","z","k","n",""],note:"buzzing and throaty"}];
+const WORDS="river water mouth ford lake hill peak wood marsh bay head haven home hearth field town isle sea north south east west black white red green grey old long great little high low still cold salt stone heron otter wolf crow seal eel hare wind mist alder of".split(" ");
+function language(){
+ const st=pick(STYLES),lex={},used=new Set();
+ const headLast=R()<.65;
+ const syl=(end)=>pick(st.on).replace(/^el$/,"l")+pick(st.v)+(R()<(end?.55:.15)?pick(st.co):"");
+ for(const w of WORDS){let s,n=0;do{s=R()<.62||["great","old","of","sea","isle"].includes(w)?syl(true):syl(false)+syl(true);if(w!="of"&&R()<.12)s=pick(st.v)[0]+pick(st.co.filter(c=>c).concat("l"))+s.slice(-2);n++}while((used.has(s)||s.length<2)&&n<50);used.add(s);lex[w]=s}
+ L={lex,headLast,st};
+}
+const isV=c=>/[aeiouāō]/.test(c);
+function join(a,b){
+ if(isV(a.slice(-1))&&isV(b[0]))a=a.replace(/[aeiouāō]+$/,"")||a;
+ if(a.slice(-1)==b[0])b=b.slice(1);
+ const tail=a.match(/[^aeiouāō]*$/)[0].length,head=b.match(/^[^aeiouāō]*/)[0].length;
+ if(tail&&head&&tail+head>2)a+=pick_link;
+ return a+b;
+}
+let pick_link="a";
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+/* parts are given modifier-first: ["black","hill"] */
+function word(parts){const seq=L.headLast?parts:[...parts].reverse();return seq.map(p=>L.lex[p]||p.raw||p).reduce(join)}
+function wear(s){ // long names used daily lose a syllable
+ const m=[...s.matchAll(/[aeiouāō]+/g)];if(m.length<4)return null;
+ const k=m[m.length-2],w=s.slice(0,k.index)+s.slice(k.index+k[0].length);
+ return /[^aeiouāō]{3}/.test(w)?null:w; // never wear a name into something unsayable
+}
+
+/* ---------- naming the land ---------- */
+let F,roads,taken;
+const GLOSS={of:"of"};
+function gloss(parts,poss){
+ const t=parts.map(p=>typeof p=="string"?p:p.short);
+ if(poss){const h=t.pop();return "the "+h+" of the "+t.join(" ")}
+ return "the "+t.join(" ")
+}
+function feature(type,cell,options,why,extra={}){
+ // choose the first candidate name not already in use
+ let parts,name;
+ for(const o of options){parts=o;name=cap(word(o));if(!taken.has(name))break}
+ if(taken.has(name)){parts=["old",...parts];name=cap(word(parts))}
+ taken.add(name);
+ const poss=parts.some(p=>typeof p!="string");
+ const f={type,cell,name,parts,gloss:gloss(parts,poss),why,...extra};
+ F.push(f);return f;
+}
+const ref=f=>({raw:f.name.toLowerCase(),short:f.name});
+function spread(cands,n,sep){const out=[];cands.sort((a,b)=>b[0]-a[0]);for(const[s,i,d]of cands){if(out.every(o=>dist(o[1],i)>sep))out.push([s,i,d]);if(out.length>=n)break}return out}
+const centre=c=>{let x=0,y=0;c.forEach(i=>{x+=X(i);y+=Y(i)});x/=c.length;y/=c.length;return c.reduce((a,i)=>Math.hypot(X(i)-x,Y(i)-y)<Math.hypot(X(a)-x,Y(a)-y)?i:a,c[0])};
+let mc; // main island centre
+const quarter=i=>{const dx=X(i)-X(mc),dy=Y(i)-Y(mc);return Math.abs(dx)>Math.abs(dy)*1.25?(dx>0?"east":"west"):(dy>0?"south":"north")};
+const has=(i,r,test)=>{let n=0;const x=X(i),y=Y(i);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<GW&&b<GH&&dx*dx+dy*dy<=r*r&&test(b*GW+a))n++}return n};
+
+function nameAll(){
+ F=[];taken=new Set();pick_link=pick(L.st.v)[0];
+ const{h,recv,acc,sea,lake,river,forest,marsh,main}=T;
+ const mainCells=[];for(let i=0;i<N;i++)if(main[i])mainCells.push(i);
+ mc=centre(mainCells);
+ const area=Math.round(mainCells.length*KM*KM);
+
+ // peaks
+ let c=[];for(const i of mainCells)if(h[i]>.2){let top=true;nb(i,j=>{if(h[j]>h[i])top=false});if(top)c.push([h[i],i])}
+ const elev=v=>Math.round(v*1350/10)*10;
+ spread(c,5,26).forEach(([v,i],k)=>{
+  const nearWood=has(i,9,j=>forest[j]),q=quarter(i),seaNear=has(i,18,j=>sea[j]);
+  const opts=[];let why;
+  if(k==0){opts.push(["great","peak"],["high","peak"]);why=`The highest ground on the island, ${elev(v)} m.`}
+  else if(nearWood>50){opts.push(["green","hill"],["alder","hill"]);why=`Woods climb its flanks. ${elev(v)} m.`}
+  else if(seaNear>60){opts.push(["salt","hill"],["seal","head"],["wind","hill"]);why=`It stands close over the sea. ${elev(v)} m.`}
+  const col=pick([["black","dark rock that stays dark after rain"],["grey","bare grey scree"],["red","rust-coloured stone at the summit"],["white","snow that lingers late"],["mist","cloud that sits on it most mornings"],["crow","the crows that roost in its crags"]]);
+  opts.push([col[0],"hill"],[q,"hill"],[col[0],"peak"]);
+  feature("peak",i,opts,why||`Known for ${col[1]}. ${elev(v)} m.`,{elev:elev(v)});
+ });
+
+ // rivers: trace each mouth back upstream along the biggest branch
+ const up=Array.from({length:N},()=>null);
+ for(let i=0;i<N;i++)if(river[i]){const r=recv[i];if(r>=0)(up[r]||(up[r]=[])).push(i)}
+ const rivers=[];
+ for(let i=0;i<N;i++)if(river[i]&&recv[i]>=0&&sea[recv[i]]){
+  const path=[recv[i],i];let k=i,lakes=0;
+  for(;;){const u=[];nb(k,j=>{if(recv[j]==k&&!sea[j]&&acc[j]>60)u.push(j)});if(!u.length)break;k=u.reduce((a,b)=>acc[b]>acc[a]?b:a);if(lake[k])lakes++;path.push(k)}
+  if(path.length>16&&main[i])rivers.push({path,len:path.length*KM*1.15,flow:acc[i],lakes,mouth:i});
+ }
+ rivers.sort((a,b)=>b.len-a.len);const R5=rivers.slice(0,5);
+ const fastest=[...R5].sort((a,b)=>(h[b.path.at(-1)]/b.len)-(h[a.path.at(-1)]/a.len))[0];
+ R5.forEach((rv,k)=>{
+  const p=rv.path,nf=p.filter(i=>forest[i]).length/p.length,nm=p.filter(i=>marsh[i]).length/p.length,km=rv.len.toFixed(0);
+  let opts=[],why;
+  if(k==0){opts=[["long","river"],["great","water"]];why=`The longest river, about ${km} km from source to sea.`}
+  else if(nm>.18){opts=[["eel","river"],["still","water"]];why=`It idles through marshland, thick with eels. ${km} km.`}
+  else if(nf>.35){opts=[["otter","river"],["green","water"]];why=`It runs under trees for much of its ${km} km; otters den in the banks.`}
+  else if(rv.lakes){opts=[["still","river"],["grey","water"]];why=`It passes through still lake water on its ${km} km way.`}
+  else if(rv==fastest){opts=[["cold","water"],["white","water"]];why=`It drops steeply off the heights, cold and quick. ${km} km.`}
+  opts.push([quarter(rv.mouth),"river"],["little","river"],["stone","river"],["hare","water"]);
+  if(!why)why=`A river of ${km} km reaching the sea on the ${quarter(rv.mouth)} side.`;
+  const i=p[Math.floor(p.length*.45)];
+  Object.assign(rv,{f:feature("river",i,opts,why,{path:p})});
+ });
+
+ // lakes, woods, marshes
+ comps(i=>lake[i]).sort((a,b)=>b.length-a.length).slice(0,3).forEach((cl,k)=>{
+  const i=centre(cl),a=(cl.length*KM*KM).toFixed(1),woods=has(i,12,j=>forest[j]);
+  const opts=k==0?[["great","lake"]]:[];
+  if(woods>60)opts.push(["green","lake"],["alder","lake"]);
+  if(h[i]>.16)opts.push(["high","lake"],["cold","lake"]);
+  opts.push(["still","lake"],["mist","lake"],["little","lake"],[quarter(i),"lake"]);
+  feature("lake",i,opts,`A lake of ${a} km², ${woods>60?"ringed partly by woodland":h[i]>.16?"held up in the high country":"lying quiet in low ground"}.`,{cells:cl});
+ });
+ comps(i=>forest[i]&&main[i]).filter(c=>c.length>160).sort((a,b)=>b.length-a.length).slice(0,4).forEach((cl,k)=>{
+  const i=centre(cl),a=Math.round(cl.length*KM*KM),q=quarter(i);
+  const b=pick([["wolf","where wolves are still heard"],["alder","mostly alder and willow"],["black","so close-grown it is dim at noon"],["hare","with many hare runs at its edges"]]);
+  const opts=k==0?[["great","wood"]]:[];opts.push([b[0],"wood"],[q,"wood"],["old","wood"]);
+  feature("wood",i,opts,`${a} km² of forest${k==0?", the largest on the island":", "+b[1]}.`,{cells:cl});
+ });
+ comps(i=>marsh[i]&&main[i]).filter(c=>c.length>25).sort((a,b)=>b.length-a.length).slice(0,2).forEach(cl=>{
+  const i=centre(cl);feature("marsh",i,[["heron","marsh"],["eel","marsh"],["mist","marsh"]],"Low, sodden ground beside fresh water, where herons stand. Slow going on foot.",{cells:cl});
+ });
+
+ // coast
+ const bays=[],capes=[];
+ for(const i of mainCells){let coast=false;nb(i,j=>{if(sea[j])coast=true});if(!coast)continue;
+  const fr=has(i,11,j=>!sea[j])/377;if(fr>.64)bays.push([fr,i]);if(fr<.34)capes.push([1-fr,i])}
+ const bayF=spread(bays,4,38).map(([s,i],k)=>{
+  const q=quarter(i);
+  return feature("bay",i,[...(k==0?[["still","haven"]]:[]),["seal","bay"],[q,"bay"],["salt","bay"],["grey","haven"]],`An inlet on the ${q} coast, ${k==0?"the most sheltered anchorage on the island":"where the land closes round the water"}.`)});
+ spread(capes,4,38).forEach(([s,i])=>{
+  const q=quarter(i);
+  feature("cape",i,[[q,"head"],["wind","head"],["stone","head"],["seal","head"]],`A headland reaching out from the ${q} side.`)});
+
+ // settlements
+ c=[];const rivF=F.filter(f=>f.type=="river");
+ for(const i of mainCells){if(h[i]>.25||marsh[i]||X(i)%2||Y(i)%2)continue;
+  const coast=has(i,3,j=>sea[j]),fresh=has(i,4,j=>river[j]||lake[j]);
+  let s=R()*.9+(fresh?2:0)+(coast?1.2:0)+(coast&&fresh?1.5:0)-h[i]*4;
+  if(bayF.some(b=>dist(b.cell,i)<9))s+=1.5;
+  c.push([s,i])}
+ const towns=spread(c,8,34);
+ towns.forEach(([s,i],k)=>{
+  const near=(type,r)=>F.filter(f=>f.type==type).find(f=>f.path?f.path.some(p=>dist(p,i)<r):f.cells?f.cells.some(p=>dist(p,i)<r):dist(f.cell,i)<r);
+  const rv=near("river",6),bay=near("bay",13),lk=near("lake",8),wd=near("wood",8),pk=near("peak",20),mr=near("marsh",9),cp=near("cape",12);
+  const coast=has(i,3,j=>sea[j]);let opts=[],why;
+  if(rv&&coast&&dist(rv.path[1],i)<10){opts=[[ref(rv),"mouth"],[ref(rv),"haven"]];why=`Where the ${rv.name} meets the sea.`}
+  else if(bay){opts=[[ref(bay),pick(["town","home","haven","hearth"])]];why=`A harbour on the inlet of ${bay.name}.`}
+  else if(lk){opts=[[ref(lk),pick(["town","hearth","home"])]];why=`Built on the shore of the lake ${lk.name}.`}
+  else if(rv){opts=[[ref(rv),"ford"],[ref(rv),"field"]];why=`At a crossing of the ${rv.name}.`}
+  else if(mr){opts=[[ref(mr),"field"]];why=`On the firm edge of ${mr.name}.`}
+  else if(wd){opts=[[ref(wd),"hearth"],["wood","town"]];why=`A clearing settlement by ${wd.name}.`}
+  else if(cp){opts=[[ref(cp),"home"]];why=`Out by ${cp.name}.`}
+  else if(pk){opts=[[ref(pk),"field"]];why=`Farms below ${pk.name}.`}
+  else if(coast){opts=[["salt","home"],["seal","haven"]];why="A shore village living from the sea."}
+  opts.push([quarter(i),"field"],["hare","field"],["old","hearth"],["little","home"]);
+  if(!why)why="A farming village in open country.";
+  const t=feature("town",i,opts,why,{chief:k==0,river:rv});
+  const w=wear(t.name);
+  if(w&&!taken.has(w)){t.old=t.name;t.name=w;taken.add(w)}
+ });
+ // the island is only given names it has earned
+ const share=test=>mainCells.filter(test).length/mainCells.length;
+ const woody=share(i=>forest[i]),high=share(i=>h[i]>.3),boggy=share(i=>marsh[i]);
+ let sx=0,sy=0,xy=0;for(const i of mainCells){const a=X(i)-X(mc),b=Y(i)-Y(mc);sx+=a*a;sy+=b*b;xy+=a*b}
+ const mid=(sx+sy)/2,half=Math.hypot((sx-sy)/2,xy),stretch=Math.sqrt((mid+half)/(mid-half));
+ const earned=[];
+ if(stretch>1.7)earned.push(["long","isle"]);
+ if(woody>.14)earned.push(["green","isle"]);
+ if(high>.22)earned.push(["high","isle"]);
+ if(boggy>.025)earned.push(["heron","isle"]);
+ earned.sort(()=>R()-.5);earned.push(["grey","isle"],["mist","isle"]);
+ const isle=feature("isle",mc,earned,"",{area});
+ isle.why=`About ${area} km², ${high>.22?"mountainous":"mostly lowland"}, ${woody>.14?"well wooded":"with open country between its woods"}${stretch>1.7?", and much longer than it is wide":""}.`;
+ isle.seaName=cap(word([pick(["cold","grey","wind","salt"]),"sea"]));
+}
+
+/* ---------- paths ---------- */
+function route(a,b){
+ const{h,lake,sea,river,forest,marsh,acc}=T,g=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),q=new Heap();
+ g[a]=0;q.push(0,a);
+ while(q.size){const[k,i]=q.pop();if(i==b)break;if(k-dist(i,b)*.45>g[i]+.01)continue;
+  nb(i,(j,d)=>{if(sea[j]||lake[j])return;
+   let c=1+Math.abs(h[j]-h[i])*90+Math.max(0,h[j]-.2)*5+(forest[j]?.7:0)+(marsh[j]?2.5:0)+(river[j]?(acc[j]>500?5:2):0);
+   if(roads.has(j))c*=.45;
+   const n=g[i]+c*d;if(n<g[j]){g[j]=n;from[j]=i;q.push(n+dist(j,b)*.45,j)}})}
+ if(from[b]<0&&a!=b)return null;
+ const p=[b];while(p[0]!=a)p.unshift(from[p[0]]);return p;
+}
+function makeRoads(){
+ roads=new Set();const t=F.filter(f=>f.type=="town"),inT=[t[0]],paths=[];
+ while(inT.length<t.length){let best=null;for(const a of inT)for(const b of t)if(!inT.includes(b)){const d=dist(a.cell,b.cell);if(!best||d<best[0])best=[d,a,b]}
+  const p=route(best[1].cell,best[2].cell);inT.push(best[2]);if(p){paths.push(p);p.forEach(i=>roads.add(i))}}
+ return paths;
+}
+
+/* ---------- drawing ---------- */
+const cv=document.getElementById("map"),ov=document.getElementById("over");
+cv.width=ov.width=W;cv.height=ov.height=H;
+const g=cv.getContext("2d"),o=ov.getContext("2d");
+const INK="#35261a";
+const P=i=>[X(i)*S+S/2,Y(i)*S+S/2];
+function contour(c,field,level){ // marching squares, returns path
+ const p=new Path2D();
+ for(let y=0;y<GH-1;y++)for(let x=0;x<GW-1;x++){
+  const i=y*GW+x,v=[field[i],field[i+1],field[i+GW+1],field[i+GW]];
+  const pts=[],co=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]];
+  for(let e=0;e<4;e++){const a=v[e],b=v[(e+1)%4];if((a>level)!=(b>level)){const t=(level-a)/(b-a),A=co[e],B=co[(e+1)%4];pts.push([(A[0]+(B[0]-A[0])*t)*S+S/2,(A[1]+(B[1]-A[1])*t)*S+S/2])}}
+  for(let k=0;k+1<pts.length;k+=2){p.moveTo(...pts[k]);p.lineTo(...pts[k+1])}
+ }
+ return p;
+}
+function chaikin(pts,n=3){while(n--){const q=[pts[0]];for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}q.push(pts.at(-1));pts=q}return pts}
+function smooth(cells,step=3){const p=cells.filter((_,i)=>i%step==0).map(P);p.push(P(cells.at(-1)));return chaikin(p)}
+function line(c,p){c.beginPath();c.moveTo(...p[0]);for(const q of p.slice(1))c.lineTo(...q);c.stroke()}
+
+function draw(roadPaths){
+ const{h,fl,sea,lake,river,forest,marsh,acc,recv}=T;
+ // ground colour, sampled smoothly
+ const small=document.createElement("canvas");small.width=W/2;small.height=H/2;
+ const sg=small.getContext("2d"),img=sg.createImageData(W/2,H/2);
+ const bil=(a,x,y)=>{x=Math.max(0,Math.min(GW-1.001,x));y=Math.max(0,Math.min(GH-1.001,y));const xi=x|0,yi=y|0,u=x-xi,v=y-yi,i=yi*GW+xi;return(a[i]*(1-u)+a[i+1]*u)*(1-v)+(a[i+GW]*(1-u)+a[i+GW+1]*u)*v};
+ const field=new Float32Array(N);for(let i=0;i<N;i++)field[i]=sea[i]?Math.min(h[i],-.004):Math.max(h[i],.004);
+ const lf=Float32Array.from(lake);
+ for(let py=0;py<H/2;py++)for(let px=0;px<W/2;px++){
+  const x=(px*2+1)/S-.5,y=(py*2+1)/S-.5,v=bil(field,x,y);
+  const grain=(noise(px/70,py/70,6)-.5)*42+(noise(px/2.3,py/2.3,2)-.5)*16;
+  let col;
+  if(v<=0){const d=Math.min(1,-v*2);col=[186-d*30,192-d*24,168-d*14]}
+  else if(bil(lf,x,y)>.5)col=[174,188,170];
+  else{const t=Math.min(1,v*1.7);col=[232-t*30,215-t*46,166-t*50];
+   const shade=(bil(h,x-1.2,y-1.2)-bil(h,x+1.2,y+1.2))*-260;const s=Math.max(-28,Math.min(22,shade));col=col.map(c=>c+s)}
+  const k=(py*W/2+px)*4;img.data[k]=col[0]+grain;img.data[k+1]=col[1]+grain;img.data[k+2]=col[2]+grain*.8;img.data[k+3]=255;
+ }
+ sg.putImageData(img,0,0);g.drawImage(small,0,0,W,H);
+ // rhumb lines
+ const rose=corner();
+ g.strokeStyle="#35261a18";g.lineWidth=1;
+ for(let k=0;k<32;k++){const a=k*Math.PI/16;line(g,[rose,[rose[0]+Math.cos(a)*2000,rose[1]+Math.sin(a)*2000]])}
+ // water lines around the coast
+ const d=new Float32Array(N).fill(99),q=[];for(let i=0;i<N;i++)if(!sea[i]){d[i]=0;q.push(i)}
+ for(let k=0;k<q.length;k++){const i=q[k];if(d[i]>16)continue;nb(i,(j,w)=>{if(d[i]+w<d[j]){d[j]=d[i]+w;q.push(j)}})}
+ const ds=Float32Array.from(d);for(let r=0;r<2;r++){const s=Float32Array.from(ds);for(let i=GW;i<N-GW;i++)ds[i]=(s[i]*4+s[i-1]+s[i+1]+s[i-GW]+s[i+GW])/8}
+ [[1.7,.5],[3.6,.34],[6,.22],[9,.13]].forEach(([l,a])=>{g.strokeStyle=`rgba(53,38,26,${a})`;g.lineWidth=1;g.stroke(contour(g,ds,l))});
+ g.strokeStyle=INK;g.lineWidth=1.8;g.lineCap="round";g.stroke(contour(g,field,0));
+ g.lineWidth=1.3;g.stroke(contour(g,lf,.5));
+ // rivers: segment by segment so they widen downstream
+ g.strokeStyle="#3f5250";g.lineJoin="round";
+ const jit=i=>{const[x,y]=P(i);return[x+(noise(x/9,y/9,2)-.5)*7,y+(noise(y/9+30,x/9,2)-.5)*7]};
+ for(let i=0;i<N;i++){if(!river[i]||recv[i]<0)continue;const r=recv[i];
+  const a=jit(i),b=sea[r]?P(r):jit(r),ups=[];nb(i,j=>{if(river[j]&&recv[j]==i)ups.push(j)});
+  const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  g.lineWidth=Math.min(4.6,.6+Math.sqrt(acc[i])/17);
+  const from=ups.length?jit(ups.reduce((m,j)=>acc[j]>acc[m]?j:m)):null;
+  g.beginPath();
+  if(from){for(const u of ups){const f=jit(u);g.moveTo((f[0]+a[0])/2,(f[1]+a[1])/2);g.quadraticCurveTo(a[0],a[1],mid[0],mid[1])}}
+  else{g.moveTo(...a);g.lineTo(...mid)}
+  if(sea[r]||lake[r]||!river[r]){g.moveTo(...mid);g.lineTo(...b)}
+  g.stroke();
+ }
+ // roads
+ g.setLineDash([2,6]);g.strokeStyle="#7b2d1dbb";g.lineWidth=1.8;roadPaths.forEach(p=>line(g,smooth(p,4)));g.setLineDash([]);
+ // glyphs, back to front
+ const gl=[];
+ for(let y=2;y<GH-2;y+=3)for(let x=2;x<GW-2;x+=3){
+  const i=(y+(R()*3|0)-1)*GW+x+(R()*3|0)-1;
+  if(forest[i]&&!roads.has(i)&&!river[i])gl.push(["tree",...P(i),R()]);
+  else if(marsh[i]&&R()<.7)gl.push(["marsh",...P(i),R()]);
+ }
+ const mts=[];for(let i=0;i<N;i++)if(h[i]>.31&&!lake[i]&&!sea[i]&&X(i)%2==0&&Y(i)%2==0)mts.push([h[i]+R()*.07,i]);
+ spread(mts,230,8.5).forEach(([v,i])=>{if(!river[i])gl.push(["mt",...P(i),h[i]])});
+ gl.sort((a,b)=>a[2]-b[2]);
+ g.strokeStyle=INK;
+ for(const[t,x,y,v]of gl){
+  if(t=="tree"){const r=3.2+v*1.8;g.lineWidth=.9;line(g,[[x,y],[x,y+r+2]]);g.fillStyle=v<.5?"#8f9462":"#7d8556";g.beginPath();g.ellipse(x,y,r*.85,r,0,0,7);g.fill();g.stroke();g.fillStyle="#35261a55";g.beginPath();g.ellipse(x+r*.25,y+r*.15,r*.45,r*.7,0,0,7);g.fill()}
+  else if(t=="marsh"){g.lineWidth=.9;line(g,[[x-7,y+2],[x+7,y+2]]);for(const dx of[-3,0,3])line(g,[[x+dx,y+2],[x+dx*1.5,y-3-v*3]])}
+  else{const s=5+Math.pow(v-.28,.8)*34,w=s*1.05,px=x+(R()-.5)*s*.2,top=y-s*.75,base=y+s*.3;
+   g.fillStyle="#d9c393";g.beginPath();g.moveTo(x-w,base);g.quadraticCurveTo(x-w*.3,y-s*.2,px,top);g.quadraticCurveTo(x+w*.4,y-s*.15,x+w,base);g.fill();
+   g.fillStyle="#35261a48";g.beginPath();g.moveTo(px,top);g.quadraticCurveTo(x+w*.4,y-s*.15,x+w,base);g.lineTo(x+w*.15,base);g.lineTo(px+w*.1,y);g.fill();
+   g.lineWidth=1.3;g.beginPath();g.moveTo(x-w,base);g.quadraticCurveTo(x-w*.3,y-s*.2,px,top);g.quadraticCurveTo(x+w*.4,y-s*.15,x+w,base);g.stroke();
+   g.lineWidth=.6;for(let k=1;k<4;k++)line(g,[[px+k*w*.2,top+k*s*.28+2],[px+k*w*.2-s*.1,base-1]]);
+   if(v>.46){g.fillStyle="#f4ecd6";g.beginPath();g.moveTo(px,top);g.lineTo(px-w*.22,top+s*.28);g.lineTo(px,top+s*.2);g.lineTo(px+w*.24,top+s*.3);g.fill();g.stroke()}
+  }
+ }
+ // towns
+ for(const f of F.filter(f=>f.type=="town")){const[x,y]=P(f.cell);g.lineWidth=1.4;
+  g.fillStyle="#eadcb9";g.beginPath();g.arc(x,y,f.chief?9:5.5,0,7);g.fill();g.stroke();
+  g.fillStyle="#8e2f1f";g.beginPath();g.arc(x,y,f.chief?4.5:2.6,0,7);g.fill()}
+ labels(rose);
+ compass(...rose);
+ frame();
+}
+// emptiest corner for the compass
+let used;
+function seaScore(x0,y0,w,h){let n=0,t=0;for(let y=y0;y<y0+h;y+=12)for(let x=x0;x<x0+w;x+=12){t++;if(T.sea[((y/S)|0)*GW+((x/S)|0)])n++}return n/t}
+function corners(){return[[40,40],[W-380,40],[40,H-200],[W-380,H-200]].map(([x,y],k)=>[seaScore(x,y,340,160),x,y,k]).sort((a,b)=>b[0]-a[0])}
+function corner(){ // most open water, away from the title's corner
+ const t=corners()[0],tx=t[3]%2?W-200:200,ty=t[3]>1?H-100:100;let best=null;
+ for(let y=130;y<=H-120;y+=30)for(let x=120;x<=W-120;x+=40){
+  if(Math.abs(x-tx)<290&&Math.abs(y-ty)<170)continue;
+  const s=seaScore(x-85,y-100,170,180)+Math.hypot(x-W/2,y-H/2)/4000;
+  if(!best||s>best[0])best=[s,x,y]}
+ return[best[1],best[2]];
+}
+
+function labels(rose){
+ used=[[rose[0]-80,rose[1]-85,160,170]];
+ const cc=corners()[0];
+ // title cartouche
+ const isle=F.find(f=>f.type=="isle"),tx=cc[1],ty=cc[2]+10;
+ g.save();g.font="italic 44px Palatino,Georgia,serif";
+ const tw=Math.max(300,g.measureText(isle.name).width+60);
+ const bx=cc[3]%2?W-40-tw:40,by=cc[3]>1?H-160:44;
+ g.fillStyle="#eadcb9ee";g.fillRect(bx,by,tw,114);g.strokeStyle=INK;g.lineWidth=2;g.strokeRect(bx,by,tw,114);g.lineWidth=.8;g.strokeRect(bx+5,by+5,tw-10,104);
+ g.fillStyle=INK;g.textAlign="center";g.fillText(isle.name,bx+tw/2,by+56);
+ g.font="15px Palatino,Georgia,serif";g.fillStyle="#8e2f1f";g.fillText(isle.gloss.toUpperCase(),bx+tw/2,by+82);
+ g.fillStyle=INK;g.font="italic 13px Palatino,Georgia,serif";g.fillText(`in the ${isle.seaName}`,bx+tw/2,by+101);
+ g.restore();used.push([bx,by,tw,114]);isle.box=[bx,by,tw,114];
+ for(const f of F.filter(f=>f.type=="town")){const[x,y]=P(f.cell);used.push([x-9,y-9,18,18])}
+ const order={town:0,peak:1,river:2,lake:3,wood:4,bay:5,cape:6,marsh:7};
+ const list=F.filter(f=>f.type!="isle").sort((a,b)=>(order[a.type]-order[b.type])||((b.chief?1:0)-(a.chief?1:0)));
+ for(const f of list){
+  const t=f.type,[x,y]=P(f.cell);
+  const size=f.chief?21:t=="town"?16:t=="wood"?18:15;
+  const font=`${t=="town"?"":"italic "}${size}px Palatino,Georgia,serif`;
+  const txt=t=="wood"?f.name.toUpperCase():f.name;
+  g.font=font;g.letterSpacing=t=="wood"?"3px":"0px";
+  const w=g.measureText(txt).width,hh=size;
+  let cands;
+  if(t=="town")cands=[[12,-hh/2],[-w-12,-hh/2],[-w/2,11],[-w/2,-hh-11],[8,6],[-w-8,-hh-6]];
+  else if(t=="peak")cands=[[-w/2,13],[-w/2,-38],[18,-8],[-w-18,-8]];
+  else if(t=="bay"||t=="cape"){const sx=Math.sign(X(f.cell)-X(mc))||1,sy=Math.sign(Y(f.cell)-Y(mc))||1;cands=[[sx>0?14:-w-14,sy>0?8:-hh-8],[-w/2,sy>0?16:-hh-16],[sx>0?14:-w-14,-hh/2]]}
+  else cands=[[-w/2,-hh/2],[-w/2,10],[-w/2,-hh-12],[12,-hh/2],[-w-12,-hh/2],[-w/2,26],[-w/2,-44]];
+  let box;
+  for(const[dx,dy]of cands){const b=[x+dx-2,y+dy,w+4,hh+3];
+   if(b[0]<30||b[0]+b[2]>W-30||b[1]<30||b[1]+b[3]>H-30)continue;
+   if(!used.some(u=>b[0]<u[0]+u[2]&&b[0]+b[2]>u[0]&&b[1]<u[1]+u[3]&&b[1]+b[3]>u[1])){box=b;break}}
+  f.box=box;
+  if(!box)continue;used.push(box);
+  g.textBaseline="top";g.lineJoin="round";g.lineWidth=4;g.strokeStyle=t=="bay"||t=="cape"?"#c3c5a8cc":"#e4d4abdd";
+  g.strokeText(txt,box[0]+2,box[1]);g.fillStyle=t=="river"||t=="lake"||t=="bay"?"#263f42":INK;g.fillText(txt,box[0]+2,box[1]);
+ }
+ g.letterSpacing="0px";g.textBaseline="alphabetic";
+}
+function compass(x,y){
+ g.save();g.translate(x,y);g.strokeStyle=INK;g.lineWidth=1;
+ for(const r of[50,45]){g.beginPath();g.arc(0,0,r,0,7);g.stroke()}
+ for(const[len,off,n]of[[34,Math.PI/8,8],[46,Math.PI/4,4],[68,0,4]])for(let k=0;k<n;k++){const a=off+k*2*Math.PI/n-Math.PI/2;
+  for(const s of[-1,1]){g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(a)*len,Math.sin(a)*len);g.lineTo(Math.cos(a+s*.5)*len*.22,Math.sin(a+s*.5)*len*.22);g.closePath();g.fillStyle=s<0?INK:"#eadcb9";g.fill();g.stroke()}}
+ g.fillStyle=INK;g.font="italic 15px Palatino,Georgia,serif";g.textAlign="center";g.fillText(cap(L.lex.north)+" · N",0,-73);
+ g.restore();
+}
+function frame(){
+ g.strokeStyle=INK;g.lineWidth=3;g.strokeRect(12,12,W-24,H-24);g.lineWidth=1;g.strokeRect(22,22,W-44,H-44);
+ g.fillStyle=INK;for(let x=22;x<W-22;x+=80)g.fillRect(x,12,Math.min(40,W-22-x),10),g.fillRect(x,H-22,Math.min(40,W-22-x),10);
+ for(let y=22;y<H-22;y+=80)g.fillRect(12,y,10,Math.min(40,H-22-y)),g.fillRect(W-22,y,10,Math.min(40,H-22-y));
+ const s=corners()[2],x=s[3]%2?W-270:60,y=s[3]>1?H-50:64;
+ // scale bar: 10 km
+ const len=10/KM*S;
+ if(!used.some(u=>x<u[0]+u[2]&&x+len>u[0]&&y-20<u[1]+u[3]&&y+8>u[1])){
+  for(let k=0;k<4;k++){g.fillStyle=k%2?"#eadcb9":INK;g.fillRect(x+k*len/4,y,len/4,6)}g.strokeRect(x,y,len,6);
+  g.fillStyle=INK;g.font="italic 13px Palatino,Georgia,serif";g.fillText("ten kilometres",x+35,y-7)}
+}
+
+/* ---------- interaction ---------- */
+let hover=null,from=null,trip=null,tab="g";
+const list=document.getElementById("list"),tip=document.getElementById("tip");
+const breakdown=f=>{const seq=L.headLast?f.parts:[...f.parts].reverse();return seq.map(p=>typeof p=="string"?`${L.lex[p]} “${p}”`:`${p.short} (a name)`).join(" + ")+(f.old?` — worn down from ${f.old}`:"")};
+function overlay(){
+ o.clearRect(0,0,W,H);
+ if(trip){o.strokeStyle="#f4e6bf";o.lineWidth=8;o.lineCap=o.lineJoin="round";line(o,smooth(trip.path,3));o.strokeStyle="#a5301c";o.lineWidth=3.5;o.setLineDash([10,7]);line(o,smooth(trip.path,3));o.setLineDash([])}
+ const ring=(f,r)=>{const[x,y]=P(f.cell);o.strokeStyle="#a5301c";o.lineWidth=3;o.beginPath();o.arc(x,y,r,0,7);o.stroke()};
+ if(from)ring(from,15);
+ if(!hover)return;
+ const f=hover;
+ if(f.path){o.strokeStyle="#a5301ccc";o.lineWidth=5;o.lineJoin="round";line(o,smooth(f.path,3))}
+ else if(f.cells){o.fillStyle="#a5301c3a";for(const i of f.cells)o.fillRect(X(i)*S,Y(i)*S,S,S)}
+ else if(f.type!="isle")ring(f,f.type=="town"?14:24);
+ if(f.box){o.strokeStyle="#a5301c";o.lineWidth=1.5;o.strokeRect(f.box[0]-2,f.box[1]-2,f.box[2]+4,f.box[3]+4)}
+}
+const entry=f=>`<div class="e" data-i="${F.indexOf(f)}"><b>${f.name}</b> <i>${f.gloss}</i><small>${breakdown(f)}</small><small>${f.why}</small></div>`;
+function panel(){
+ document.getElementById("tab-g").classList.toggle("on",tab=="g");document.getElementById("tab-l").classList.toggle("on",tab=="l");
+ if(tab=="l"){
+  list.innerHTML=`<h2>The island tongue</h2><p class="story">It sounds ${L.st.note}. In compounds the ${L.headLast?"thing named comes <em>last</em>: describer, then thing":"thing named comes <em>first</em>: thing, then describer"}. Where sounds collide they are trimmed or cushioned with <em>-${pick_link}-</em>.</p>`+
+   WORDS.filter(w=>w!="of").sort().map(w=>`<div class="story"><b>${L.lex[w]}</b> — ${w}</div>`).join("");return}
+ const groups=[["isle","The island"],["town","Settlements"],["peak","Heights"],["river","Rivers"],["lake","Lakes"],["wood","Woods"],["marsh","Marshes"],["bay","Bays"],["cape","Headlands"]];
+ list.innerHTML=(trip?trip.html:from?`<h2>A journey</h2><p class="story">Setting out from <em>${from.name}</em>. Now choose where to go.</p>`:"")+groups.map(([t,n])=>{const a=F.filter(f=>f.type==t);return a.length?`<h2>${n}</h2>`+a.map(entry).join(""):""}).join("");
+}
+function journey(a,b){
+ const p=route(a.cell,b.cell);
+ if(!p)return{path:[a.cell,a.cell],html:`<p class="story">No way overland.</p>`};
+ let km=0,effort=0;const{h,forest,marsh,acc,river}=T,events=[],seen=new Set();
+ p.forEach((i,k)=>{
+  if(k){const d=dist(i,p[k-1])*KM;km+=d;effort+=d*(1+Math.abs(h[i]-h[p[k-1]])*45+(forest[i]?.4:0)+(marsh[i]?1.2:0))}
+  for(const f of F){if(seen.has(f)||f==a||f==b)continue;let text=null;
+   if(f.type=="river"&&river[i]&&f.path.includes(i))text=`cross the <em>${f.name}</em>`;
+   else if(f.type=="wood"&&f.cells.includes(i))text=`go in under the trees of <em>${f.name}</em>`;
+   else if(f.type=="marsh"&&f.cells.includes(i))text=`pick your way over <em>${f.name}</em>`;
+   else if(f.type=="lake"&&f.cells.some(j=>dist(i,j)<4))text=`follow the shore of <em>${f.name}</em>`;
+   else if(f.type=="town"&&dist(i,f.cell)<4)text=`pass through <em>${f.name}</em>`;
+   else if(f.type=="peak"&&dist(i,f.cell)<16)text=`see <em>${f.name}</em>, ${f.gloss}, rising nearby`;
+   if(text){seen.add(f);events.push([km,text])}
+  }
+ });
+ const days=effort/24,when=days<.35?"a short morning’s walk":days<.75?"most of a day":days<1.3?"a long day":`about ${Math.round(days*2)/2} days`;
+ const steps=events.length?events.map(([k,t])=>`At ${k.toFixed(0)} km you ${t}.`).join("<br>"):"The road is quiet and nothing with a name lies along it.";
+ return{path:p,html:`<h2>${a.name} to ${b.name}</h2><p class="story">${km.toFixed(0)} km, ${when}.<br>${steps}<br>And so to <em>${b.name}</em>, ${b.gloss}.</p>`};
+}
+function at(ev){
+ const r=ov.getBoundingClientRect(),x=(ev.clientX-r.left)*W/r.width,y=(ev.clientY-r.top)*H/r.height;
+ const town=F.find(f=>f.type=="town"&&Math.hypot(P(f.cell)[0]-x,P(f.cell)[1]-y)<14);
+ if(town)return town;
+ const lab=F.find(f=>f.box&&x>=f.box[0]&&x<=f.box[0]+f.box[2]&&y>=f.box[1]&&y<=f.box[1]+f.box[3]);
+ if(lab)return lab;
+ const i=Math.floor(y/S)*GW+Math.floor(x/S);
+ return F.find(f=>f.type=="peak"&&dist(f.cell,i)<6)||F.find(f=>f.path&&f.path.some(j=>!T.sea[j]&&dist(i,j)<2))||F.find(f=>f.cells&&f.cells.includes(i))||null;
+}
+ov.onmousemove=e=>{
+ hover=at(e);overlay();
+ if(!hover){tip.style.display="none";return}
+ const r=ov.getBoundingClientRect();tip.style.display="block";
+ tip.innerHTML=`<b>${hover.name}</b> <i style="color:#8e2f1f">${hover.gloss}</i><br><small>${breakdown(hover)}</small><br>${hover.why}`;
+ let x=e.clientX-r.left+16,y=e.clientY-r.top+16;if(x+270>r.width)x-=290;if(y+tip.offsetHeight>r.height)y-=tip.offsetHeight+30;
+ tip.style.left=x+"px";tip.style.top=y+"px";
+};
+ov.onmouseleave=()=>{hover=null;tip.style.display="none";overlay()};
+function choose(f){
+ if(f.type!="town")return;
+ if(!from||trip){from=f;trip=null}else if(from!=f){trip=journey(from,f);from=null}else from=null;
+ tab="g";panel();overlay();list.scrollTop=0;
+}
+ov.onclick=e=>{const f=at(e);if(f)choose(f);else{from=trip=null;panel();overlay()}};
+list.onmouseover=e=>{const d=e.target.closest(".e");hover=d?F[d.dataset.i]:null;overlay()};
+list.onmouseleave=()=>{hover=null;overlay()};
+list.onclick=e=>{const d=e.target.closest(".e");if(d)choose(F[d.dataset.i])};
+document.getElementById("tab-g").onclick=()=>{tab="g";panel()};
+document.getElementById("tab-l").onclick=()=>{tab="l";panel()};
+document.getElementById("new").onclick=()=>{location.hash=1+Math.floor(Math.random()*99999)};
+
+function make(){
+ seed=parseInt(location.hash.slice(1))||1847;
+ R=rng(seed);noise=makeNoise(rng(seed*7+3));
+ hover=from=trip=null;
+ terrain();language();nameAll();const paths=makeRoads();draw(paths);panel();overlay();list.scrollTop=0;
+}
+window.onhashchange=make;
+make();
+</script>
+</body>
+</html>

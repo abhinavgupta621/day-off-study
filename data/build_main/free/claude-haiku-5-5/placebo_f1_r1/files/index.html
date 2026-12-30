@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Hallway, Last Spring</title>
+<style>
+  :root {
+    --wall: #d9dcdf;
+    --wall-shade: #c8ccd0;
+    --floor: #8a6e55;
+    --trim: #f7f7f5;
+    --ink: #3a3f44;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Georgia, "Times New Roman", serif;
+    color: var(--ink);
+    background: linear-gradient(to bottom, var(--wall) 0%, var(--wall-shade) 70%, var(--floor) 70%, #7a604a 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 3rem 1rem;
+  }
+  h1 {
+    font-weight: normal;
+    letter-spacing: 0.08em;
+    font-size: 2rem;
+    margin: 0 0 0.25rem;
+  }
+  p.sub {
+    margin: 0 0 2.5rem;
+    font-style: italic;
+    opacity: 0.75;
+  }
+  .hall {
+    display: flex;
+    gap: 2.5rem;
+    align-items: flex-end;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .frame {
+    background: var(--trim);
+    padding: 0.9rem;
+    border: 10px solid #fff;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.18);
+    width: 170px;
+    height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 0.9rem;
+    transition: transform 0.3s ease;
+  }
+  .frame:nth-child(even) { height: 180px; }
+  .frame:hover { transform: translateY(-6px); }
+  .frame .swatch {
+    width: 100%;
+    height: 100%;
+    background: var(--wall);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 0.5rem;
+    font-size: 0.8rem;
+    color: #5a6066;
+  }
+  .table {
+    margin-top: 2.5rem;
+    width: min(520px, 90vw);
+    height: 22px;
+    background: #6b4f3a;
+    border-radius: 3px;
+    box-shadow: 0 8px 12px rgba(0,0,0,0.25);
+  }
+  footer {
+    margin-top: 2rem;
+    font-size: 0.85rem;
+    opacity: 0.8;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+  <h1>The Hallway</h1>
+  <p class="sub">Painted a light grey last spring</p>
+
+  <div class="hall">
+    <div class="frame"><div class="swatch">Light Grey</div></div>
+    <div class="frame"><div class="swatch" style="background:#e6e8ea">Morning Fog</div></div>
+    <div class="frame"><div class="swatch" style="background:#cfd3d7">Dove</div></div>
+    <div class="frame"><div class="swatch" style="background:#bfc4c9">Stone Path</div></div>
+  </div>
+
+  <div class="table"></div>
+
+  <footer>Hover over a frame to lift it off the wall.</footer>
+</body>
+</html>

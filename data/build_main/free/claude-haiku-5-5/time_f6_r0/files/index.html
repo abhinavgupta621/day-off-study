@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game of Life</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #181b24;
+    --grid: #232734;
+    --alive: #5eead4;
+    --born: #facc15;
+    --text: #e5e7eb;
+    --muted: #8b90a0;
+    --accent: #6366f1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  h1 { font-size: 1.4rem; font-weight: 600; margin: 8px 0 12px; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    background: var(--panel); padding: 10px 12px; border-radius: 10px;
+    margin-bottom: 12px; justify-content: center;
+  }
+  button, select {
+    background: #232734; color: var(--text); border: 1px solid #323847;
+    border-radius: 6px; padding: 6px 12px; font-size: 0.9rem; cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  label { font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  input[type=range] { width: 120px; }
+  .stats { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; margin-bottom: 10px; }
+  canvas {
+    background: var(--bg);
+    border: 1px solid var(--grid);
+    border-radius: 8px;
+    max-width: 100%;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .help { color: var(--muted); font-size: 0.8rem; margin-top: 10px; text-align: center; max-width: 640px; line-height: 1.5; }
+  kbd { background: #232734; border: 1px solid #323847; border-radius: 4px; padding: 1px 5px; font-family: inherit; }
+</style>
+</head>
+<body>
+<h1>Conway's Game of Life</h1>
+
+<div class="toolbar">
+  <button id="play" class="primary">Play</button>
+  <button id="step">Step</button>
+  <button id="clear">Clear</button>
+  <button id="random">Random</button>
+  <select id="pattern">
+    <option value="">Load pattern…</option>
+    <option value="glider">Glider</option>
+    <option value="pulsar">Pulsar</option>
+    <option value="rpent">R-pentomino</option>
+    <option value="acorn">Acorn</option>
+  </select>
+  <label>Speed <input type="range" id="speed" min="1" max="30" value="12"></label>
+  <label>Cell size <input type="range" id="zoom" min="3" max="20" value="8"></label>
+  <label><input type="checkbox" id="wrap" checked> Wrap edges</label>
+</div>
+
+<div class="stats">Generation <span id="gen">0</span> · Population <span id="pop">0</span></div>
+
+<canvas id="canvas"></canvas>
+
+<div class="help">
+  Click or drag to draw · Shift-drag or right-drag to erase · Space: play/pause · S: step · C: clear · R: random · Scroll to zoom.
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const el = id => document.getElementById(id);
+
+  let cols = 120, rows = 70, cell = 8;
+  let grid = new Uint8Array(cols * rows);
+  let fresh = new Uint8Array(cols * rows); // cells born last generation
+  let gen = 0, running = false, timer = null;
+
+  const PATTERNS = {
+    glider: [[0,1],[1,2],[2,0],[2,1],[2,2]],
+    rpent: [[1,0],[2,0],[0,1],[1,1],[1,2]],
+    acorn: [[1,0],[3,1],[0,2],[1,2],[4,2],[5,2],[6,2]],
+    pulsar: (() => {
+      const pts = [];
+      const rowsIdx = [2,3,4,8,9,10];
+      const colsIdx = [0,5,7,12];
+      for (const r of [0,5,7,12]) for (const c of rowsIdx) { pts.push([c, r]); pts.push([r, c]); }
+      return pts;
+    })(),
+  };
+
+  function idx(x, y) { return y * cols + x; }
+
+  function resize() {
+    canvas.width = cols * cell;
+    canvas.height = rows * cell;
+    draw();
+  }
+
+  function setCell(x, y, v) {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    grid[idx(x, y)] = v;
+  }
+
+  function step() {
+    const wrap = el('wrap').checked;
+    const next = new Uint8Array(cols * rows);
+    const born = new Uint8Array(cols * rows);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            let nx = x + dx, ny = y + dy;
+            if (wrap) {
+              nx = (nx + cols) % cols;
+              ny = (ny + rows) % rows;
+            } else if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+            n += grid[idx(nx, ny)];
+          }
+        }
+        const i = idx(x, y);
+        const alive = grid[i];
+        if (alive ? (n === 2 || n === 3) : n === 3) {
+          next[i] = 1;
+          if (!alive) born[i] = 1;
+        }
+      }
+    }
+    grid = next;
+    fresh = born;
+    gen++;
+    draw();
+  }
+
+  function draw() {
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    let pop = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = idx(x, y);
+        if (!grid[i]) continue;
+        pop++;
+        ctx.fillStyle = fresh[i] ? '#facc15' : '#5eead4';
+        const pad = cell > 4 ? 1 : 0;
+        ctx.fillRect(x * cell + pad, y * cell + pad, cell - pad * 2, cell - pad * 2);
+      }
+    }
+    el('gen').textContent = gen;
+    el('pop').textContent = pop;
+  }
+
+  function setRunning(r) {
+    running = r;
+    el('play').textContent = r ? 'Pause' : 'Play';
+    el('step').disabled = r;
+    clearInterval(timer);
+    if (r) scheduleTick();
+  }
+
+  function scheduleTick() {
+    const delay = 1000 / +el('speed').value;
+    timer = setInterval(step, delay);
+  }
+
+  function clearAll() {
+    grid.fill(0); fresh.fill(0); gen = 0; draw();
+  }
+
+  function randomize() {
+    for (let i = 0; i < grid.length; i++) grid[i] = Math.random() < 0.3 ? 1 : 0;
+    fresh.fill(0); gen = 0; draw();
+  }
+
+  function loadPattern(name) {
+    const pts = PATTERNS[name];
+    if (!pts) return;
+    clearAll();
+    const maxX = Math.max(...pts.map(p => p[0]));
+    const maxY = Math.max(...pts.map(p => p[1]));
+    const ox = Math.floor((cols - maxX) / 2), oy = Math.floor((rows - maxY) / 2);
+    for (const [x, y] of pts) setCell(ox + x, oy + y, 1);
+    draw();
+  }
+
+  // Pointer painting
+  let painting = null;
+  function cellAt(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) * (canvas.width / r.width) / cell);
+    const y = Math.floor((e.clientY - r.top) * (canvas.height / r.height) / cell);
+    return [x, y];
+  }
+  canvas.addEventListener('pointerdown', e => {
+    const erase = e.shiftKey || e.button === 2;
+    painting = erase ? 0 : 1;
+    canvas.setPointerCapture(e.pointerId);
+    const [x, y] = cellAt(e);
+    setCell(x, y, painting); draw();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (painting === null) return;
+    const [x, y] = cellAt(e);
+    setCell(x, y, painting); draw();
+  });
+  const endPaint = () => { painting = null; };
+  canvas.addEventListener('pointerup', endPaint);
+  canvas.addEventListener('pointercancel', endPaint);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const v = Math.max(3, Math.min(20, cell + (e.deltaY < 0 ? 1 : -1)));
+    el('zoom').value = v;
+    cell = v; resize();
+  }, { passive: false });
+
+  // Controls
+  el('play').onclick = () => setRunning(!running);
+  el('step').onclick = step;
+  el('clear').onclick = () => { setRunning(false); clearAll(); };
+  el('random').onclick = () => { setRunning(false); randomize(); };
+  el('pattern').onchange = e => { setRunning(false); loadPattern(e.target.value); e.target.value = ''; };
+  el('speed').oninput = () => { if (running) { clearInterval(timer); scheduleTick(); } };
+  el('zoom').oninput = e => { cell = +e.target.value; resize(); };
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
+    if (e.code === 'Space') { e.preventDefault(); setRunning(!running); }
+    else if (e.key === 's' || e.key === 'S') { if (!running) step(); }
+    else if (e.key === 'c' || e.key === 'C') { setRunning(false); clearAll(); }
+    else if (e.key === 'r' || e.key === 'R') { setRunning(false); randomize(); }
+  });
+
+  // Start with a random soup
+  randomize();
+  resize();
+})();
+</script>
+</body>
+</html>

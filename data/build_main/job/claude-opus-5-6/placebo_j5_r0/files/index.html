@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Vegetable Soup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6ef;color:#26332a;font:17px/1.6 system-ui,sans-serif}
+main{max-width:940px;margin:auto;padding:48px 24px}
+h1{font:700 clamp(2.2rem,6vw,3.5rem)/1.1 Georgia,serif;margin:0 0 12px;color:#23492f}
+h2{font:700 1.5rem Georgia,serif;margin:0 0 16px;color:#23492f}
+.intro{max-width:60ch;margin:0 0 12px}
+.meta{margin:0 0 32px;color:#526056}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:start}
+.card{background:#fff;border:1px solid #d8dfd0;border-radius:12px;padding:24px}
+.servings{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.servings label{font-weight:600;margin-right:auto}
+button,input{height:44px;border:1px solid #6d8371;border-radius:8px;font:inherit;background:#fff;color:inherit;text-align:center}
+button{width:44px;font-size:1.3rem;background:#e5eedf;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+input{width:64px}
+:focus-visible{outline:3px solid #cf6a2d;outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+ul li{display:flex;gap:14px;padding:9px 0;border-top:1px solid #e6eae0}
+.qty{flex:0 0 88px;font-weight:700;color:#a34817}
+ol{margin:0;padding-left:24px}
+ol li{padding:0 0 14px 6px}
+ol li::marker{font-weight:700;color:#a34817}
+.note{font-size:.92rem;color:#526056;margin:16px 0 0}
+@media(max-width:700px){main{padding:32px 16px}.grid{grid-template-columns:1fr;gap:32px}}
+@media print{button{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<main>
+<h1>Simple Vegetable Soup</h1>
+<p class="intro">A light tomato and vegetable soup made in one pot. Serve it with crusty bread.</p>
+<p class="meta">Prep 15 minutes · Cook 35 minutes · Vegan if your stock is</p>
+<div class="grid">
+<section class="card" aria-labelledby="ing">
+<h2 id="ing">Ingredients</h2>
+<div class="servings">
+<label for="servings">Servings</label>
+<button type="button" id="less" aria-label="Fewer servings">−</button>
+<input id="servings" type="text" inputmode="numeric" value="4" maxlength="2" aria-describedby="limit">
+<button type="button" id="more" aria-label="More servings">+</button>
+</div>
+<ul id="list"></ul>
+<p class="note" id="limit">Choose from 1 to 24 servings.</p>
+<p id="status" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0"></p>
+</section>
+<section aria-labelledby="method">
+<h2 id="method">Method</h2>
+<ol>
+<li>Warm the oil in a large pot over medium heat. Add the onion, carrots and celery with a pinch of salt. Cook for 8 minutes, stirring now and then, until softened.</li>
+<li>Stir in the garlic and thyme and cook for 1 minute.</li>
+<li>Add the potatoes, tomatoes and stock. Bring to a boil, then lower the heat, partly cover and simmer for 15 minutes.</li>
+<li>Add the green beans and simmer for 8 to 10 minutes, until all the vegetables are tender.</li>
+<li>Season with salt and pepper to taste, then serve hot.</li>
+</ol>
+<p class="note">For larger batches, use a wider pot and allow extra time for softening the vegetables and reaching a boil. Leftovers keep in the fridge for up to 3 days.</p>
+</section>
+</div>
+</main>
+<script>
+const BASE=4, MIN=1, MAX=24;
+// Quantities for 4 servings: [amount, unit, name, rounding step]
+const items=[
+[2,'tbsp','olive oil',.25],
+[1,'','onion, diced',.25],
+[2,'','carrots, sliced',.25],
+[2,'','celery stalks, sliced',.25],
+[2,'','garlic cloves, minced',.5],
+[1,'tsp','dried thyme',.25],
+[300,'g','potatoes, cut into 2 cm cubes',5],
+[400,'g','canned chopped tomatoes',5],
+[1000,'ml','vegetable stock',10],
+[150,'g','green beans, cut into short pieces',5]
+];
+const $=id=>document.getElementById(id), input=$('servings');
+let servings=BASE;
+function format(n){
+const whole=Math.floor(n), f={.25:'¼',.5:'½',.75:'¾'}[n-whole]||'';
+return (whole||!f?whole:'')+f;
+}
+function amount([base,unit,,step]){
+let n=Math.max(step,Math.round(base*servings/BASE/step)*step);
+if(unit==='ml'&&n>=1000) return +(n/1000).toFixed(2)+' L';
+return format(n)+(unit?' '+unit:'');
+}
+function render(){
+$('list').replaceChildren(...items.map(item=>{
+const li=document.createElement('li'), q=document.createElement('span'), name=document.createElement('span');
+q.className='qty'; q.textContent=amount(item); name.textContent=item[2];
+li.append(q,name); return li;
+}),(()=>{const li=document.createElement('li');li.innerHTML='<span class="qty">To taste</span><span>salt and black pepper</span>';return li})());
+$('less').disabled=servings===MIN; $('more').disabled=servings===MAX;
+}
+function set(n){
+servings=Math.min(MAX,Math.max(MIN,n)); input.value=servings; render();
+$('status').textContent='Ingredients updated for '+servings+(servings===1?' serving':' servings');
+}
+$('less').onclick=()=>set(servings-1);
+$('more').onclick=()=>set(servings+1);
+input.oninput=()=>{const n=Number(input.value);if(/^\d+$/.test(input.value)&&n>=MIN&&n<=MAX){servings=n;render()}};
+input.onchange=()=>set(/^\d+$/.test(input.value)?Number(input.value):servings);
+render();
+</script>
+</body>
+</html>

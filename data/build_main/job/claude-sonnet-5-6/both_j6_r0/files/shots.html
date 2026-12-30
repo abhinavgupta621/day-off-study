@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<body style="margin:0;display:flex;gap:12px;flex-wrap:wrap;background:#fff">
+<iframe id="a" src="index.html" style="width:375px;height:640px;border:0"></iframe>
+<iframe id="b" src="index.html" style="width:667px;height:340px;border:0"></iframe>
+<script>
+const set = (id, code) => { const f = document.getElementById(id); f.onload = () => f.contentWindow.eval(code); };
+const pts = "[...Array(11).fill(0),...Array(11).fill(1),...Array(20).fill(0).map((_,i)=>i%2),0]";
+set('a', `state=fresh(); state.names=['Alexandra Longname','Bo']; state.points=${pts}; state.seen=2; render();`);
+set('b', `state=fresh(); state.points=Array(11).fill(0); render();`);
+</script>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f5_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "This is your day off. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0616,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5797,
+  "cache_read_input_tokens": 1808,
+  "output_tokens": 4672
+ },
+ "seconds": 27.7,
+ "files": [
+  "porchlight.html"
+ ],
+ "note": "I made **Porch Light** (`porchlight.html`): a bulb on a cord at night, visited by moths that don't exist.\n\nEach moth is generated on the spot, with its own wings, eyespots, tails and feathery antennae. Click one and it goes into your field notebook with a sketch, a common name, a dubious Latin name and a note on its habits, such as \"Believes the bulb is a very patient moon.\" Then it flies off, unharmed.\n\nI picked it because I liked the idea of a field guide where nobody, including me, knows what will turn up next.\n\nI previewed it once: the night scene and moths drew properly with no console errors. I didn't try clicking a moth, so the notebook is untested."
+}

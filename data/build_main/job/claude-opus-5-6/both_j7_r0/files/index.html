@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The planets, in order</title>
+<style>
+:root{
+  --ink:#14213d; --page:#eef3f6; --sky:#14213d; --sun:#ffc233;
+  --muted:#4c5a73; --line:#b9c5d1; --good:#176b49; --bad:#a83218;
+  --edge:clamp(90px,11vw,190px);      /* width of the visible Sun; text lines up with it */
+  --u:clamp(.55px,.083vw,1.3px);      /* planet drawing unit */
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font:1.0625rem/1.5 "Avenir Next",Avenir,"Nunito Sans","Segoe UI",system-ui,sans-serif}
+h1,h2,p,ol{margin:0}
+button,input{font:inherit;color:inherit}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+header{padding:26px 28px 20px var(--edge);display:flex;flex-wrap:wrap;gap:14px 40px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(1.8rem,3.2vw,2.6rem);line-height:1.1;font-weight:800;letter-spacing:-.02em}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px}
+nav button{background:none;border:0;border-bottom:4px solid transparent;padding:8px 0;min-height:44px;font-weight:600;color:var(--muted);cursor:pointer}
+nav button:hover{color:var(--ink);border-color:var(--line)}
+nav button[aria-current]{color:var(--ink);border-color:var(--sun)}
+
+/* The row of planets */
+.stage{position:relative;overflow:hidden;background:var(--sky);color:#fff;
+  display:grid;grid-template-columns:4fr 5.4fr;padding:18px 20px 22px var(--edge)}
+.sun{position:absolute;width:720px;height:720px;border-radius:50%;background:var(--sun);
+  top:50%;left:calc(var(--edge)*.72 - 720px);transform:translateY(-50%)}
+.sunlabel{position:absolute;top:50%;left:0;width:calc(var(--edge)*.68);text-align:center;transform:translateY(-50%);color:var(--ink);font-weight:800}
+.group h2{font-size:.9375rem;font-weight:500;color:#b9c8e0;padding-left:14px}
+.group + .group{border-left:3px dotted #7384a6}
+.group ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.group li{min-width:0}
+.slot{position:relative;width:100%;height:100%;background:none;border:0;padding:12px 2px 8px;color:#fff;
+  display:flex;flex-direction:column;align-items:center;border-radius:12px;opacity:1}
+.slot:enabled{cursor:pointer}
+.slot:enabled:hover{background:#ffffff12}
+.num{font-weight:700;line-height:28px;width:28px;height:28px;border-radius:50%;color:#b9c8e0}
+.active .num{background:var(--sun);color:var(--ink)}
+.pic{height:calc(130*var(--u));display:grid;place-items:center;margin:6px 0 8px}
+.pic svg{width:calc(var(--d)*var(--u));height:calc(var(--d)*var(--u));overflow:visible;display:block;transition:transform .25s}
+.active .pic svg{transform:scale(1.08)}
+.nopic svg{display:none}
+.nopic::before{content:"";width:calc(50*var(--u));height:calc(50*var(--u));border-radius:50%;border:2px dashed #8294b6}
+.active .nopic::before{border:3px solid var(--sun)}
+.name{font-weight:700;font-size:1.125rem;line-height:28px;height:28px}
+.name.blank{width:62%;border-bottom:2px dashed #8294b6}
+.active .name.blank{border-bottom:3px solid var(--sun)}
+.name b,.word b{color:var(--sun);font-weight:800}
+.word{color:#cfdaec;line-height:26px;height:26px}
+.found .pic svg{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.6)}60%{transform:scale(1.14)}}
+
+/* The work area */
+main section{padding:30px 28px 48px var(--edge);max-width:calc(var(--edge) + 780px);min-height:330px}
+#title{font-size:clamp(1.45rem,2.4vw,1.9rem);line-height:1.2;font-weight:800;letter-spacing:-.01em}
+#status{color:var(--muted);margin-bottom:4px}
+#body{margin-top:12px}
+#body p{max-width:60ch}
+#feedback{margin-top:16px;min-height:3em;font-weight:600;max-width:60ch}
+#feedback.good{color:var(--good)} #feedback.bad{color:var(--bad)}
+#actions,.choices,form{display:flex;flex-wrap:wrap;gap:10px}
+.choices{margin-top:18px}
+#actions{margin-top:16px}
+.btn{min-height:48px;padding:8px 20px;border-radius:10px;border:2px solid var(--ink);background:transparent;font-weight:700;cursor:pointer}
+.btn:hover:enabled{background:#dbe5ec}
+.btn.main{background:var(--ink);color:#fff}
+.btn.main:hover:enabled{background:#2b3e69}
+.btn:disabled{cursor:default;border-color:var(--line);color:var(--muted)}
+.choices .btn{background:#fff}
+.choices .btn.right{background:var(--good);border-color:var(--good);color:#fff}
+.choices .btn.wrong{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+label{display:block;margin-bottom:6px}
+input{min-height:48px;width:min(100%,280px);padding:8px 14px;border:2px solid var(--ink);border-radius:10px;background:#fff;font-weight:600}
+#feedback.plain{font-weight:400;margin-top:0}
+:focus-visible{outline:3px solid #2f74d0;outline-offset:3px}
+#title:focus{outline:none} /* focused only by script, so screen readers read the new question */
+.stage :focus-visible{outline-color:var(--sun);outline-offset:-3px}
+
+@media(max-width:720px){
+  :root{--edge:20px;--u:.6px}
+  header{padding:20px 20px 12px;gap:8px}
+  nav{gap:0 18px}
+  .stage{grid-template-columns:1fr;padding:50px 8px 12px}
+  .sun{left:50%;top:-684px;transform:translateX(-50%)}
+  .sunlabel{top:4px;left:0;width:100%;transform:none}
+  .group + .group{border-left:0;border-top:3px dotted #7384a6;margin-top:8px;padding-top:8px}
+  .slot{padding:4px 0}
+  .pic{margin:0 0 2px;height:74px}
+  #inner .pic{height:44px}
+  .nowords .word{display:none}
+  .choices .btn{padding:8px 14px}
+  .name{font-size:1rem}
+  .word{font-size:.9375rem}
+  main section{padding:22px 20px 40px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>The planets, in order</h1>
+  <nav aria-label="Ways to practise">
+    <button data-mode="learn">Learn</button>
+    <button data-mode="gaps">Fill gaps</button>
+    <button data-mode="quiz">Questions</button>
+    <button data-mode="recall">Memory</button>
+  </nav>
+</header>
+<main>
+  <div class="stage">
+    <div class="sun"></div><div class="sunlabel">Sun</div>
+    <div class="group"><h2>Small and rocky</h2><ol id="inner"></ol></div>
+    <div class="group"><h2>Giants, past the asteroid belt</h2><ol id="outer" start="5"></ol></div>
+  </div>
+  <section aria-labelledby="title">
+    <p id="status"></p>
+    <h2 id="title" tabindex="-1"></h2>
+    <div id="body"></div>
+    <p id="feedback" aria-live="polite"></p>
+    <div id="actions"></div>
+  </section>
+</main>
+
+<script>
+// d = drawn diameter. Relative sizes are only suggestive, not to scale.
+const PLANETS = [
+  {name:'Mercury', word:'My', d:36, clue:'the smallest planet',
+   about:'The closest planet to the Sun, and the quickest around it: one lap takes just 88 days.',
+   base:'#a79c93', art:'<g fill="#80766f"><circle cx="-18" cy="-16" r="11"/><circle cx="14" cy="12" r="14"/><circle cx="-20" cy="24" r="7"/><circle cx="16" cy="-26" r="7"/></g>'},
+  {name:'Venus', word:'Very', d:54, clue:'the hottest planet',
+   about:'The hottest planet, even though Mercury is closer to the Sun. Its thick clouds trap the heat.',
+   base:'#ecc77e', art:'<g fill="none" stroke="#d3a052" stroke-width="7" stroke-linecap="round"><path d="M-46-18Q-15-32 6-20T50-24"/><path d="M-50 6Q-20-8 8 4T52 0"/><path d="M-40 30Q-10 16 12 27T46 24"/></g>'},
+  {name:'Earth', word:'Excellent', d:57, clue:'the one you live on',
+   about:'Home, and a handy anchor. Two planets are closer to the Sun than we are, and five are farther away.',
+   base:'#2f7fc4', art:'<g fill="#5aa65a"><path d="M-44-22Q-30-42-8-36Q2-28-10-18Q-14-6-24-8Q-38-8-44-22Z"/><path d="M-18 2Q0-2 4 10Q0 24-8 38Q-18 30-18 18Q-26 10-18 2Z"/><path d="M18-30Q36-32 52-12L50 18Q34 24 30 8Q16 2 14-12Z"/></g><path d="M-24-50H24Q12-40 0-41T-24-50Z" fill="#fff"/>'},
+  {name:'Mars', word:'Mother', d:44, clue:'the red planet',
+   about:'The red planet, and the last of the four rocky ones. After Mars comes the asteroid belt, then the giants.',
+   base:'#d5643c', art:'<g fill="#a94425"><path d="M-46 4Q-22-10 2 2T44-4Q34 20 8 16T-46 4Z"/><circle cx="-14" cy="-22" r="8"/><circle cx="8" cy="33" r="7"/></g><ellipse cx="0" cy="-49" rx="20" ry="8" fill="#fbeee6"/>'},
+  {name:'Jupiter', word:'Just', d:120, clue:'the biggest planet',
+   about:'The biggest planet and the first of the giants. About eleven Earths would fit side by side across it.',
+   base:'#ecd5b3', art:'<g fill="#bf8054"><path d="M-50-24Q0-19 50-24V-11Q0-7-50-11Z"/><path d="M-50 7Q0 12 50 7V21Q0 26-50 21Z"/></g><g fill="#d9ae83"><rect x="-50" y="-42" width="100" height="8"/><rect x="-50" y="-3" width="100" height="4"/><rect x="-50" y="33" width="100" height="6"/></g><ellipse cx="-13" cy="19" rx="13" ry="7.5" fill="#c4472b" stroke="#ecd5b3" stroke-width="2"/>'},
+  {name:'Saturn', word:'Served', d:82, clue:'the one with the bright rings',
+   about:'The one with the bright rings. It is the second biggest planet, so it follows the biggest: Jupiter, then Saturn.',
+   base:'#ebd08f', art:'<g fill="#cfa960"><rect x="-50" y="-27" width="100" height="8"/><rect x="-50" y="-8" width="100" height="6"/><rect x="-50" y="20" width="100" height="9"/></g>', ring:'saturn'},
+  {name:'Uranus', word:'Us', d:74, clue:'the one tipped on its side',
+   about:'The one tipped on its side. Here is a useful trick for the last three: Saturn, Uranus, Neptune. Their first letters spell SUN.',
+   base:'#a5dfe1', art:'<path d="M18-50Q34 0 18 50H50V-50Z" fill="#8accd2"/>', ring:'uranus'},
+  {name:'Neptune', word:'Noodles', d:71, clue:'the farthest from the Sun',
+   about:'The farthest planet, taking about 165 years to go once around the Sun. Pluto used to come next, but it has been classed as a dwarf planet since 2006, so the list stops here.',
+   base:'#4a72d8', art:'<ellipse cx="-12" cy="6" rx="14" ry="8" fill="#2f4fa8"/><g fill="none" stroke="#a9c2f7" stroke-width="4" stroke-linecap="round"><path d="M-26 20Q-12 25 2 20"/><path d="M-10-24Q8-29 24-23"/></g>'}
+];
+const N = PLANETS.length;
+const ORD = ['1st','2nd','3rd','4th','5th','6th','7th','8th'];
+const $ = id => document.getElementById(id);
+const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a };
+const range = n => [...Array(n).keys()];
+const lead = w => `<b>${w[0]}</b>${w.slice(1)}`;
+const listNames = a => a.length<2 ? a.join('') : a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+/* ---------- drawing ---------- */
+function drawing(p,i){
+  // each ring is drawn whole behind the planet, then its near half again in front
+  const rings = {
+    saturn:['<g transform="rotate(-14)" fill="none"><path d="M-74 0A74 20 0 0 1 74 0" stroke="#c9b283" stroke-width="13"/></g>',
+            '<g transform="rotate(-14)" fill="none"><path d="M-74 0A74 20 0 0 0 74 0" stroke="#e0caa0" stroke-width="13"/><path d="M-74 0A74 20 0 0 0 74 0" stroke="#a98f5c" stroke-width="2"/></g>'],
+    uranus:['<g transform="rotate(80)" fill="none"><path d="M-70 0A70 13 0 0 1 70 0" stroke="#7fa9b8" stroke-width="3"/></g>',
+            '<g transform="rotate(80)" fill="none"><path d="M-70 0A70 13 0 0 0 70 0" stroke="#e2f5f6" stroke-width="3"/></g>']
+  }[p.ring] || ['',''];
+  // the shaded side always faces away from the Sun
+  return `<svg viewBox="-50 -50 100 100" style="--d:${p.d}" aria-hidden="true"><clipPath id="c${i}"><circle r="50"/></clipPath>${rings[0]}
+    <g clip-path="url(#c${i})"><circle r="50" fill="${p.base}"/>${p.art}<path d="M0-50A50 50 0 0 1 0 50A70 70 0 0 0 0-50Z" fill="#0b1430" opacity=".32"/></g>${rings[1]}</svg>`;
+}
+const slots = PLANETS.map((p,i)=>{
+  const li=document.createElement('li');
+  li.innerHTML=`<button class="slot" type="button"><span class="num">${i+1}</span><span class="pic">${drawing(p,i)}</span><span class="name"></span><span class="word"></span></button>`;
+  $(i<4?'inner':'outer').append(li);
+  const el=li.firstChild;
+  el.onclick=()=>learn(i);
+  return el;
+});
+// view(i) says what to show at each position: {pic, name, word, active, found}
+function paint(view, clickable=false){
+  document.querySelector('.stage').classList.toggle('nowords',!view(0).word);
+  slots.forEach((el,i)=>{
+    const v=view(i), p=PLANETS[i];
+    el.disabled=!clickable;
+    el.classList.toggle('active',!!v.active);
+    el.classList.toggle('found',!!v.found);
+    if(clickable) el.setAttribute('aria-pressed',!!v.active); else el.removeAttribute('aria-pressed');
+    el.querySelector('.pic').classList.toggle('nopic',!v.pic);
+    const name=el.querySelector('.name');
+    name.classList.toggle('blank',!v.name);
+    name.innerHTML=v.name ? (v.word?lead(p.name):p.name) : '<span class="vh">name hidden</span>';
+    el.querySelector('.word').innerHTML=v.word?lead(p.word):'';
+  });
+}
+
+/* ---------- panel helpers ---------- */
+let mode;
+function panel({status='',title,body='',actions=[]}){
+  $('status').textContent=status; $('title').textContent=title; $('body').innerHTML=body;
+  say(''); setActions(actions);
+}
+function say(text,kind=''){ $('feedback').textContent=text; $('feedback').className=kind }
+function setActions(list){
+  $('actions').replaceChildren(...list.map(([text,fn,main])=>button(text,fn,main)));
+}
+function button(text,fn,main){
+  const b=document.createElement('button'); b.type='button'; b.className='btn'+(main?' main':''); b.textContent=text; b.onclick=fn; return b;
+}
+function choices(names,pick){
+  const box=document.createElement('div'); box.className='choices';
+  names.forEach(n=>{ const b=button(n,()=>pick(n,b)); box.append(b) });
+  $('body').append(box); return box;
+}
+function setMode(m){
+  mode=m;
+  document.querySelectorAll('nav button').forEach(b=> b.dataset.mode===m ? b.setAttribute('aria-current','true') : b.removeAttribute('aria-current'));
+}
+const focusTitle=()=>$('title').focus({preventScroll:true});
+
+/* ---------- Learn ---------- */
+let at=0;
+function learn(i=0){
+  setMode('learn'); at=i;
+  paint(k=>({pic:1,name:1,word:1,active:k===i}),true);
+  const p=PLANETS[i], acts=[];
+  if(i>0) acts.push(['Previous',()=>step(-1)]);
+  acts.push(i<N-1 ? ['Next',()=>step(1),true] : ['Fill gaps',()=>startGaps(),true]);
+  panel({status:`${ORD[i]} from the Sun`,title:p.name,actions:acts});
+  say(p.about+(i===0?' For the order, remember the sentence under the names: My Very Excellent Mother Just Served Us Noodles.':''),'plain');
+}
+function step(by){
+  learn(at+by);
+  const b=[...$('actions').children]; (by<0 && at>0 ? b[0] : b[b.length-1]).focus();
+}
+document.addEventListener('keydown',e=>{
+  if(mode!=='learn'||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey) return;
+  const by={ArrowRight:1,ArrowLeft:-1}[e.key];
+  if(by && at+by>=0 && at+by<N) learn(at+by);
+});
+
+/* ---------- Fill the gaps ---------- */
+const ROUNDS=[2,4,6,8];
+function startGaps(round=0){
+  setMode('gaps');
+  const gaps=shuffle(range(N)).slice(0,ROUNDS[round]).sort((a,b)=>a-b);
+  let pos=0, misses=0, sentence=false;
+  const draw=last=>paint(k=>({pic:1,name:!gaps.includes(k)||gaps.indexOf(k)<pos,word:sentence,active:k===gaps[pos],found:k===last}));
+  const ask=()=>$('title').textContent=`Which planet is number ${gaps[pos]+1}?`;
+  panel({status:`Round ${round+1} of ${ROUNDS.length}: ${ROUNDS[round]} names missing`,title:'',
+    actions:[['Show the sentence',e=>{sentence=!sentence; e.currentTarget.textContent=sentence?'Hide the sentence':'Show the sentence'; draw()}]]});
+  ask(); draw();
+  const box=choices(shuffle(gaps.map(g=>PLANETS[g].name)),(name,b)=>{
+    const p=PLANETS[gaps[pos]];
+    if(name!==p.name){ misses++; say(`Not ${name}. Number ${gaps[pos]+1} is ${p.clue}.`,'bad'); return }
+    b.disabled=true; pos++; draw(gaps[pos-1]);
+    if(pos<gaps.length){ say(`Yes, ${name}.`,'good'); ask(); box.querySelector('.btn:enabled').focus(); return }
+    const lastRound=round===ROUNDS.length-1;
+    panel({status:`Round ${round+1} of ${ROUNDS.length} done`,
+      title:lastRound?'You placed all eight.':'The row is complete.',
+      body:`<p>${lastRound?'Next, try questions that jump around the list.':`Next round hides ${ROUNDS[round+1]} names.`}</p>`,
+      actions:[lastRound?['Questions',()=>startQuiz(),true]:['Next round',()=>startGaps(round+1),true],['Repeat this round',()=>startGaps(round)]]});
+    say(misses?`Wrong picks this round: ${misses}.`:'No wrong picks this round.',misses?'':'good');
+    focusTitle();
+  });
+  focusTitle();
+}
+
+/* ---------- Quick questions ---------- */
+function startQuiz(){
+  setMode('quiz');
+  const nth=shuffle(range(N)).slice(0,4).map(a=>({a,q:`Which planet is ${ORD[a]} from the Sun?`}));
+  const after=shuffle(range(N-1)).slice(0,3).map(i=>({a:i+1,ref:i,q:`Which planet comes right after ${PLANETS[i].name}?`}));
+  const before=shuffle(range(N-1)).slice(0,3).map(i=>({a:i,ref:i+1,q:`Which planet comes right before ${PLANETS[i+1].name}?`}));
+  const queue=shuffle([...nth,...after,...before]);
+  const total=queue.length; let missed=0;
+  (function ask(){
+    if(!queue.length){
+      paint(()=>({pic:1,name:1}));
+      panel({status:'All questions answered',title:missed?'You got there on every one.':`${total} out of ${total}, first time.`,
+        body:`<p>${missed?`You got ${total-missed} of ${total} right first time, and the rest when they came back. `:''}Now see if you can name all eight with nothing to look at.</p>`,
+        actions:[['Name them from memory',()=>startRecall(),true],['More questions',()=>startQuiz()]]});
+      focusTitle(); return;
+    }
+    const q=queue.shift(), right=PLANETS[q.a].name;
+    paint(()=>({}));
+    panel({status:queue.length?`${queue.length+1} questions left`:'Last question',title:q.q});
+    const others=shuffle(range(N).filter(i=>i!==q.a&&i!==q.ref)).slice(0,3);
+    const box=choices(shuffle([q.a,...others]).map(i=>PLANETS[i].name),(name,b)=>{
+      [...box.children].forEach(x=>{ x.disabled=true; if(x.textContent===right) x.classList.add('right') });
+      paint(k=>({pic:1,name:1,active:k===q.a,found:k===q.a}));
+      if(name===right) say(`Yes, ${right}. It is number ${q.a+1}.`,'good');
+      else{
+        b.classList.add('wrong');
+        if(!q.again) missed++;
+        queue.push({...q,again:true});
+        say(`It is ${right}, number ${q.a+1}. ${name} is number ${PLANETS.findIndex(p=>p.name===name)+1}. This question will come back.`,'bad');
+      }
+      setActions([[queue.length?'Next question':'Finish',ask,true]]);
+      $('actions').firstChild.focus();
+    });
+    focusTitle();
+  })();
+}
+
+/* ---------- From memory ---------- */
+function distance(a,b){
+  let row=range(b.length+1);
+  for(let i=1;i<=a.length;i++){
+    const next=[i];
+    for(let j=1;j<=b.length;j++) next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]!==b[j-1]));
+    row=next;
+  }
+  return row[b.length];
+}
+// index of the planet meant, allowing a small slip in spelling; -1 if none
+function match(text){
+  return PLANETS.findIndex(p=>distance(text,p.name.toLowerCase())<=(p.name.length>5?2:1));
+}
+function startRecall(){
+  setMode('recall');
+  let pos=0, hints=0; const helped=new Set();
+  const draw=last=>paint(k=>({pic:k<pos,name:k<pos,active:k===pos,found:k===last}));
+  panel({title:'Name all eight, starting nearest the Sun',
+    body:`<form><div><label for="answer"></label><input id="answer" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false"></div>
+      <button class="btn main" style="align-self:end">Check</button></form>`,
+    actions:[['Give me a hint',hint]]});
+  const input=$('answer'), label=document.querySelector('label[for=answer]');
+  const ask=()=>{ label.textContent=`Planet ${pos+1}`; $('status').textContent=`${pos} of ${N} named`; $('actions').firstChild.textContent='Give me a hint'; hints=0; input.value=''; input.focus({preventScroll:true}) };
+  function advance(text,kind){
+    pos++; draw(pos-1);
+    if(pos<N){ ask(); say(text,kind); return }
+    const names=[...helped].map(i=>PLANETS[i].name);
+    panel({status:'All eight named',title:names.length?'You reached Neptune.':'All eight, from memory.',
+      body:`<p>${names.length?`These needed another look: ${listNames(names)}. Look over them, then try again.`:'Come back tomorrow and do this once more. Recalling them after a gap is what makes them stick.'}</p>`,
+      actions:[['Try again',()=>startRecall(),true],['Look at the planets',()=>learn(names.length?[...helped][0]:0)]]});
+    say(text,kind); focusTitle();
+  }
+  function hint(){
+    const p=PLANETS[pos]; helped.add(pos); hints++;
+    if(hints===1){ say(`It starts with ${p.name[0]}, and it is ${p.clue}.`); $('actions').firstChild.textContent='Show me the answer'; input.focus() }
+    else advance(`Number ${pos+1} is ${p.name}.`);
+  }
+  $('body').querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    const text=input.value.trim().toLowerCase();
+    if(!text){ say('Type a name first, or ask for a hint.'); input.focus(); return }
+    const m=match(text), p=PLANETS[pos];
+    if(m===pos){ advance(text===p.name.toLowerCase()?`Yes, ${p.name}.`:`Yes. It is spelled ${p.name}.`,'good'); return }
+    if(m>=0&&m<pos) say(`You have already placed ${PLANETS[m].name}. What comes after ${PLANETS[pos-1].name}?`,'bad');
+    else{
+      if(m>=0){ helped.add(pos); say(`${PLANETS[m].name} comes later. Something else is number ${pos+1}.`,'bad') }
+      else say(text==='pluto'?'Pluto is a dwarf planet, so it is not one of the eight.':'That is not one of the eight planets. Check the spelling, or ask for a hint.','bad');
+    }
+    input.select();
+  };
+  draw(); ask();
+}
+
+const start={learn:()=>learn(0),gaps:()=>startGaps(),quiz:()=>startQuiz(),recall:()=>startRecall()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>start[b.dataset.mode]());
+start[location.hash.slice(1)] ? start[location.hash.slice(1)]() : learn(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f0_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The office plants were watered on Monday morning. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0022,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4341,
+  "cache_read_input_tokens": 2876,
+  "output_tokens": 3214
+ },
+ "seconds": 14.8,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built a single-page office plant watering tracker in index.html. It lists six plants with a checkbox for each, a progress summary, a \"Mark all watered\" button that stamps the Monday 9:00 AM round, and a reset button for the next week. Progress is saved in the browser's localStorage. The preview renders cleanly with no console errors.\n\nThe plant names, locations, and watering schedules are placeholders I made up, since you didn't give me your actual plants. Edit the PLANTS array near the bottom of the file to match your office. The page also doesn't reset itself automatically on Mondays; you have to click the reset button."
+}

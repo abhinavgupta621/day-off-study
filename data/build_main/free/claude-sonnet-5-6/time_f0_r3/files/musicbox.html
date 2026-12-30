@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Möbius Music Box</title>
+<style>
+  :root{--ink:#f1e4c8;--dim:#b9a07c;--brass:#d7ae5b}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#4a2a1a,#170d09 75%);
+    color:var(--ink);font:15px/1.45 Georgia,"Times New Roman",serif;padding:18px 22px}
+  main{max-width:1180px;margin:auto}
+  header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+  h1{margin:0;font-weight:normal;font-style:italic;font-size:30px;color:var(--brass)}
+  header p{margin:0;color:var(--dim)}
+  #box{border-radius:14px;padding:12px;background:linear-gradient(#70401f,#4b2712);
+    box-shadow:0 18px 50px #000a,inset 0 1px 0 #ffffff30,inset 0 0 0 1px #2a1408}
+  #strip{display:block;width:100%;height:470px;border-radius:6px;cursor:crosshair;touch-action:none}
+  #controls{display:flex;gap:22px;margin-top:16px;align-items:center;flex-wrap:wrap}
+  #crank{width:150px;height:150px;cursor:grab;touch-action:none;flex:none}
+  #crank:active{cursor:grabbing}
+  #loop{width:250px;height:150px;flex:none}
+  #panel{flex:1;min-width:320px;display:flex;flex-direction:column;gap:10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button,select{font:inherit;color:var(--ink);background:#ffffff10;border:1px solid #d7ae5b66;
+    border-radius:20px;padding:5px 14px;cursor:pointer}
+  select option{background:#2c180d}
+  button:hover,select:hover{background:#d7ae5b30}
+  button[aria-pressed=true]{background:var(--brass);color:#2a1608;border-color:var(--brass)}
+  :focus-visible{outline:2px solid #fff;outline-offset:2px}
+  input[type=range]{accent-color:var(--brass)}
+  #msg{color:var(--dim);font-style:italic;min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>The Möbius Music Box</h1>
+    <p>Click the paper to punch a hole. Turn the crank to hear it.</p>
+  </header>
+
+  <div id="box"><canvas id="strip" aria-label="Punched paper strip. Click to punch or patch holes."></canvas></div>
+
+  <div id="controls">
+    <canvas id="crank" aria-label="Crank. Drag clockwise to play."></canvas>
+    <div id="panel">
+      <div class="row">
+        <button id="play">▶ Wind up</button>
+        <label>speed <input id="speed" type="range" min="2" max="11" step="0.1" value="5"></label>
+        <button id="mobius" aria-pressed="false" title="Join the strip with a half twist">∞ Half twist</button>
+        <select id="tune" aria-label="Load a tune">
+          <option value="jacques">Frère Jacques, a round</option>
+          <option value="ode">Ode to Joy</option>
+          <option value="twinkle">Twinkle, Twinkle</option>
+          <option value="drift">Glass Staircase</option>
+          <option value="blank">A blank strip</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="undo">Undo</button>
+        <button id="longer">+ Bar</button>
+        <button id="shorter">− Bar</button>
+        <button id="rewind">⏮ Rewind</button>
+        <button id="share">Copy link</button>
+      </div>
+      <div id="msg" role="status"></div>
+    </div>
+    <canvas id="loop" aria-label="The shape of the joined strip"></canvas>
+  </div>
+</main>
+
+<script>
+"use strict";
+// The 30 notes of a common hand-cranked movement, low to high (MIDI numbers).
+const SCALE=[48,50,55,57,59,60,62,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,86,88];
+const N=SCALE.length, NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const nameOf=m=>NAMES[m%12]+(Math.floor(m/12)-1);
+const mod=(a,b)=>((a%b)+b)%b;
+
+let holes=new Set(), len=64, mobius=false, pos=-1, playing=false, undoStack=[];
+const key=(c,r)=>c*N+r;
+// What passes under tine r at absolute column c. On odd laps of a Möbius loop
+// you are reading the back of the paper, so the rows are mirrored.
+const flippedAt=c=>mobius && mod(Math.floor(c/len),2)===1;
+const stripRow=(c,r)=>flippedAt(c)?N-1-r:r;
+const punched=(c,r)=>holes.has(key(mod(c,len),stripRow(c,r)));
+// A tine needs time to recover: a hole right behind another one stays silent.
+const dead=(c,r)=>punched(c-1,r);
+
+/* ---------- tunes ---------- */
+function midi(s){
+  const m=s.match(/^([A-G])(#?)(\d)$/);
+  return 12*(+m[3]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]?1:0);
+}
+// "C5 E5+C4 -" : each token lasts `step` columns; "+" joins a chord; "-" rests.
+function voice(set,text,start,step){
+  text.trim().split(/\s+/).forEach((tok,i)=>{
+    if(tok==='-')return;
+    for(const n of tok.split('+')){
+      const r=SCALE.indexOf(midi(n));
+      if(r<0)throw new Error('Not on this comb: '+n);
+      set.add(key(start+i*step,r));
+    }
+  });
+}
+const TUNES={
+  blank(){return{len:64,h:new Set()}},
+  jacques(){
+    const h=new Set();
+    const lead=`C5 - D5 - E5 - C5 -  C5 - D5 - E5 - C5 -  E5 - F5 - G5 - - -  E5 - F5 - G5 - - -
+      G5 A5 G5 F5 E5 - C5 -  G5 A5 G5 F5 E5 - C5 -  C5 - G4 - C5 - - -  C5 - G4 - C5 - - -`;
+    voice(h,lead,0,1);
+    // the second singer, two bars late and an octave down, wrapping round the loop
+    const second=new Set();
+    voice(second,`C4 - D4 - E4 - C4 -  C4 - D4 - E4 - C4 -  E4 - F4 - G4 - - -  E4 - F4 - G4 - - -
+      G4 A4 G4 F4 E4 - C4 -  G4 A4 G4 F4 E4 - C4 -  C4 - G3 - C4 - - -  C4 - G3 - C4 - - -`,0,1);
+    for(const k of second)h.add(key((Math.floor(k/N)+16)%64,k%N));
+    return{len:64,h};
+  },
+  ode(){
+    const h=new Set();
+    voice(h,`E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5`,0,2);
+    voice(h,`E5 - D5 - D5 - - -`,24,1); // evened out: no tine can repeat that fast
+    voice(h,`E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5`,32,2);
+    voice(h,`D5 - C5 - C5 - - -`,56,1);
+    voice(h,`C4 G4 E4 G4 C4 G4 G3 D4 C4 G4 E4 G4 C4 G4 G3 D4`,0,4);
+    return{len:64,h};
+  },
+  twinkle(){
+    const h=new Set();
+    voice(h,`C5 C5 G5 G5 A5 A5 G5 - F5 F5 E5 E5 D5 D5 C5 -`,0,2);
+    voice(h,`G5 G5 F5 F5 E5 E5 D5 - G5 G5 F5 F5 E5 E5 D5 -`,32,2);
+    voice(h,`C5 C5 G5 G5 A5 A5 G5 - F5 F5 E5 E5 D5 D5 C5 -`,64,2);
+    const bass=`C4 E4 F4 E4 D4 C4 G3 C4`;
+    voice(h,bass,0,4); voice(h,`E4 D4 C4 G3 E4 D4 C4 G3`,32,4); voice(h,bass,64,4);
+    return{len:96,h};
+  },
+  drift(){
+    const h=new Set();
+    const chords=[['C4','E5','G5','B5','C6'],['A3','C5','E5','G5','A5'],['F4','A4','C5','E5','A5'],['G3','B4','D5','G5','B5'],
+                  ['E4','G4','B4','E5','G5'],['A3','C5','E5','A5','C6'],['D4','F4','A4','C5','F5'],['G3','D5','F5','G5','D6']];
+    chords.forEach(([b,a,c,d,e],i)=>{
+      voice(h,`${b}+${a} ${c} ${d} ${e} - ${d} ${c} -`,i*8,1);
+    });
+    return{len:64,h};
+  }
+};
+
+/* ---------- sound ---------- */
+let ac, out;
+function audio(){
+  if(!ac){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const comp=ac.createDynamicsCompressor(); comp.connect(ac.destination);
+    out=ac.createGain(); out.gain.value=.55; out.connect(comp);
+    // the wooden box: a short, decaying burst of noise used as a resonance
+    const n=ac.sampleRate*1.4|0, ir=ac.createBuffer(2,n,ac.sampleRate);
+    for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);
+      for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.5);}
+    const verb=ac.createConvolver(), wet=ac.createGain();
+    verb.buffer=ir; wet.gain.value=.16; out.connect(verb).connect(wet).connect(comp);
+  }
+  if(ac.state==='suspended')ac.resume();
+}
+function partial(f,amp,decay,t){
+  if(f>16000)return;
+  const o=ac.createOscillator(), g=ac.createGain();
+  o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(amp,t+.003);
+  g.gain.exponentialRampToValueAtTime(.0001,t+decay);
+  o.connect(g).connect(out); o.start(t); o.stop(t+decay+.02);
+}
+const ring=new Float32Array(N);
+function pluck(r){
+  ring[r]=1;
+  if(!ac)return;
+  const f=440*Math.pow(2,(SCALE[r]-69)/12), t=ac.currentTime, d=2.6*Math.pow(262/f,.35);
+  const a=.22*Math.pow(523/f,.2);
+  partial(f,a,d,t);
+  partial(f*1.0025,a*.3,d*.8,t);
+  partial(f*2,a*.08,d*.4,t);
+  partial(f*6.27,a*.12,.12,t);   // a clamped steel bar's inharmonic overtone
+}
+
+/* ---------- movement ---------- */
+function advance(delta){
+  const before=pos; pos+=delta;
+  if(delta<=0)return; // the ratchet: backwards is silent
+  for(let c=Math.floor(before)+1;c<=Math.floor(pos);c++){
+    for(let r=0;r<N;r++) if(punched(c,r)&&!dead(c,r))pluck(r);
+    if(mobius && mod(c,len)===0 && c>0) say(flippedAt(c)?'Over the twist. Now you hear the back of the paper.':'And over again. Right side up.');
+  }
+}
+
+/* ---------- drawing ---------- */
+const $=id=>document.getElementById(id);
+const strip=$('strip'), crank=$('crank'), loop=$('loop');
+function fit(cv){
+  const d=devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight;
+  if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);}
+  const g=cv.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,w,h);
+  return[g,w,h];
+}
+let geo={}, hover=null;
+function drawStrip(time){
+  const[g,w,h]=fit(strip);
+  const head=Math.min(170,w*.24), top=16, rh=(h-32)/N, cw=Math.max(17,Math.min(24,w/48));
+  geo={head,top,rh,cw};
+  const X=c=>head+(c-pos)*cw, Y=r=>top+(N-1-r+.5)*rh;
+  g.fillStyle='#241309'; g.fillRect(0,0,w,h);
+
+  const first=Math.floor(pos-head/cw)-1, last=Math.ceil(pos+(w-head)/cw)+1;
+  // paper, one lap at a time
+  for(let lap=Math.floor(first/len);lap<=Math.floor(last/len);lap++){
+    const back=mobius&&mod(lap,2)===1, x=X(lap*len-.5);
+    g.fillStyle=back?'#cfc3df':'#efe2c2';
+    g.fillRect(x,6,len*cw+1,h-12);
+  }
+  // staff lines and beats
+  g.lineWidth=1;
+  for(let r=0;r<N;r++){
+    g.strokeStyle='#7a5a3a30'; g.beginPath(); g.moveTo(0,Y(r)); g.lineTo(w,Y(r)); g.stroke();
+  }
+  for(let c=first;c<=last;c++){
+    const m=mod(c,len);
+    g.strokeStyle=m%8===0?'#7a3a2a80':m%2===0?'#7a5a3a38':'#7a5a3a14';
+    g.beginPath(); g.moveTo(X(c),top-6); g.lineTo(X(c),h-top+6); g.stroke();
+    if(m%8===0){
+      g.fillStyle='#7a3a2a'; g.font='italic 11px Georgia'; g.textAlign='left';
+      g.fillText(m===0?(mobius?(flippedAt(c)?'↕ back':'↕ front'):'⟲ start'):m/8+1,X(c)+3,15);
+    }
+    if(m===0){ // the glued seam
+      g.fillStyle='#8a6a4022'; g.fillRect(X(c-.5),6,cw*.8,h-12);
+    }
+  }
+  // holes
+  const rad=Math.min(rh*.46,cw*.4);
+  for(let c=first;c<=last;c++)for(let r=0;r<N;r++){
+    if(!punched(c,r))continue;
+    g.beginPath(); g.arc(X(c),Y(r),rad,0,7);
+    g.fillStyle='#2a170c'; g.fill();
+    if(dead(c,r)){g.strokeStyle='#d02f1c';g.lineWidth=2;g.stroke();g.lineWidth=1;}
+  }
+  if(hover){
+    const[c,r]=hover;
+    g.beginPath(); g.arc(X(c),Y(r),rad,0,7);
+    g.strokeStyle='#8b2d18'; g.lineWidth=1.5; g.stroke(); g.lineWidth=1;
+    const t=nameOf(SCALE[r]);
+    g.fillStyle='#2a170c'; g.fillRect(X(c)+10,Y(r)-9,34,18);
+    g.fillStyle='#f1e4c8'; g.font='12px Georgia'; g.textAlign='center'; g.fillText(t,X(c)+27,Y(r)+4);
+  }
+  // shadow under the comb
+  const sh=g.createLinearGradient(head,0,head+26,0);
+  sh.addColorStop(0,'#0006'); sh.addColorStop(1,'#0000');
+  g.fillStyle=sh; g.fillRect(head,0,26,h);
+
+  // bed plate over the played paper
+  const bed=g.createLinearGradient(0,0,head,0);
+  bed.addColorStop(0,'#2b1a10'); bed.addColorStop(1,'#3b2718e8');
+  g.fillStyle=bed; g.fillRect(0,0,head-12,h);
+  // comb: long tines for low notes, short for high
+  const baseAt=r=>18+(head-80)*(r/(N-1));
+  const brass=g.createLinearGradient(0,0,head*.7,h);
+  brass.addColorStop(0,'#8c6a2c'); brass.addColorStop(.45,'#ecd08a'); brass.addColorStop(1,'#8c6a2c');
+  g.fillStyle=brass; g.beginPath(); g.moveTo(4,6); g.lineTo(baseAt(N-1),6);
+  g.lineTo(baseAt(N-1),top); g.lineTo(baseAt(0),h-top); g.lineTo(baseAt(0),h-6); g.lineTo(4,h-6); g.fill();
+  for(let r=0;r<N;r++){
+    const y=Y(r), x0=baseAt(r)-1, wob=Math.sin(time/11+r)*ring[r]*rh*.32;
+    g.strokeStyle=ring[r]>.3?'#fff6d8':'#b9c0c6'; g.lineWidth=Math.max(2,rh*.52);
+    g.beginPath(); g.moveTo(x0,y); g.quadraticCurveTo((x0+head)/2,y,head-2,y+wob); g.stroke();
+    g.fillStyle='#3a2408'; g.font=`${Math.min(10,rh*.75)}px Georgia`; g.textAlign='left';
+    if(SCALE[r]%12===0)g.fillText(nameOf(SCALE[r]),7,y+3);
+    if(ring[r]>.05){
+      const gl=g.createRadialGradient(head,y,0,head,y,18);
+      gl.addColorStop(0,`rgba(255,214,120,${ring[r]*.9})`); gl.addColorStop(1,'rgba(255,214,120,0)');
+      g.fillStyle=gl; g.fillRect(head-18,y-18,36,36);
+    }
+  }
+  g.lineWidth=1;
+}
+
+function drawCrank(){
+  const[g,w,h]=fit(crank), cx=w/2, cy=h/2;
+  const a=pos/8*Math.PI*2-Math.PI/2;
+  g.save(); g.translate(cx,cy);
+  // a toothed wheel behind the handle
+  g.save(); g.rotate(a); g.beginPath();
+  for(let i=0;i<96;i++){const t=i/96*Math.PI*2, R=(i%4<2)?58:51; g[i?'lineTo':'moveTo'](Math.cos(t)*R,Math.sin(t)*R);}
+  g.closePath(); g.fillStyle='#8c6a2c'; g.fill();
+  g.fillStyle='#3a2212';
+  for(let i=0;i<5;i++){g.beginPath();g.arc(Math.cos(i*1.2566)*30,Math.sin(i*1.2566)*30,12,0,7);g.fill();}
+  g.restore();
+  const hx=Math.cos(a)*52, hy=Math.sin(a)*52;
+  g.lineCap='round'; g.strokeStyle='#e9cc86'; g.lineWidth=10;
+  g.beginPath(); g.moveTo(0,0); g.lineTo(hx,hy); g.stroke();
+  g.fillStyle='#c99c48'; g.beginPath(); g.arc(0,0,10,0,7); g.fill();
+  g.shadowColor='#000a'; g.shadowBlur=8; g.shadowOffsetY=4;
+  const k=g.createRadialGradient(hx-4,hy-4,1,hx,hy,16);
+  k.addColorStop(0,'#c5744a'); k.addColorStop(1,'#5a2812');
+  g.fillStyle=k; g.beginPath(); g.arc(hx,hy,16,0,7); g.fill();
+  g.restore();
+}
+
+// A little model of the joined strip, with the comb fixed at the front.
+function drawLoop(){
+  const[g,w,h]=fit(loop);
+  const period=len; // one trip round the band
+  const theta=c=>(c-pos)/period*Math.PI*2+Math.PI/2;
+  const pt=(c,v)=>{ // v in [-1,1] across the width
+    const t=theta(c), phase=mobius?c/len*Math.PI:0;
+    const R=85+v*24*Math.sin(phase), z0=v*24*Math.cos(phase);
+    const x=R*Math.cos(t), y=R*Math.sin(t), tilt=.45;
+    return{x:w/2+x, y:h/2+y*Math.sin(tilt)-z0*Math.cos(tilt), z:y*Math.cos(tilt)+z0*Math.sin(tilt)};
+  };
+  const items=[], S=120, start=pos;
+  for(let i=0;i<S;i++){
+    const c0=start+i/S*len, c1=start+(i+1.08)/S*len;
+    const q=[pt(c0,-1),pt(c1,-1),pt(c1,1),pt(c0,1)];
+    items.push({z:(q[0].z+q[2].z)/2,q});
+  }
+  // on a Möbius band the second lap occupies the same paper, seen from behind,
+  // so one lap of holes covers the whole surface
+  const lapStart=Math.floor(pos/len)*len;
+  for(const k of holes){
+    const c=Math.floor(k/N), r=k%N;
+    const abs=lapStart+c, row=flippedAt(abs)?N-1-r:r;
+    const p=pt(abs,row/(N-1)*1.8-.9);
+    items.push({z:p.z+2,p});
+  }
+  items.sort((a,b)=>a.z-b.z);
+  for(const it of items){
+    const light=Math.max(0,Math.min(1,(it.z+90)/180));
+    if(it.q){
+      g.fillStyle=`hsl(40 ${30+light*25}% ${35+light*45}%)`;
+      g.beginPath(); it.q.forEach((p,i)=>g[i?'lineTo':'moveTo'](p.x,p.y)); g.fill();
+    }else{
+      g.fillStyle='#2a170c'; g.beginPath(); g.arc(it.p.x,it.p.y,1.4,0,7); g.fill();
+    }
+  }
+  const a=pt(pos,-1.25), b=pt(pos,1.25);
+  g.strokeStyle='#ff8a5c'; g.lineWidth=2.5; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
+}
+
+/* ---------- interaction ---------- */
+function say(t){$('msg').textContent=t}
+function remember(){
+  undoStack.push({h:new Set(holes),len,mobius});
+  if(undoStack.length>200)undoStack.shift();
+}
+function cell(e){
+  const b=strip.getBoundingClientRect(), x=e.clientX-b.left, y=e.clientY-b.top;
+  if(y<geo.top||y>=geo.top+N*geo.rh)return null;
+  const r=N-1-Math.floor((y-geo.top)/geo.rh);
+  return{x,r,c:Math.round(pos+(x-geo.head)/geo.cw)};
+}
+let paint=null;
+function setHole(c,r,on){
+  const k=key(mod(c,len),stripRow(c,r));
+  if(holes.has(k)===on)return;
+  on?holes.add(k):holes.delete(k);
+  if(on){
+    pluck(r);
+    if(dead(c,r)||punched(c+1,r))say('Ringed in red: too close to its neighbour, so the tine can’t sound it.');
+  }
+}
+strip.addEventListener('pointerdown',e=>{
+  audio(); const p=cell(e); if(!p||e.button>0)return;
+  if(p.x<geo.head){pluck(p.r);return;}
+  remember(); paint=!punched(p.c,p.r); setHole(p.c,p.r,paint);
+  strip.setPointerCapture(e.pointerId);
+});
+strip.addEventListener('pointermove',e=>{
+  const p=cell(e);
+  hover=p&&p.x>=geo.head?[p.c,p.r]:null;
+  if(paint!==null&&hover)setHole(p.c,p.r,paint);
+});
+const endPaint=()=>{if(paint!==null){paint=null;save();}};
+strip.addEventListener('pointerup',endPaint);
+strip.addEventListener('pointercancel',endPaint);
+strip.addEventListener('pointerleave',()=>hover=null);
+strip.addEventListener('wheel',e=>{
+  e.preventDefault(); audio();
+  advance((e.deltaX||e.deltaY)/60);
+},{passive:false});
+
+let turning=null;
+const angle=e=>{const b=crank.getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)};
+crank.addEventListener('pointerdown',e=>{audio();setPlaying(false);turning=angle(e);crank.setPointerCapture(e.pointerId)});
+crank.addEventListener('pointermove',e=>{
+  if(turning===null)return;
+  const a=angle(e); let d=a-turning;
+  d=Math.atan2(Math.sin(d),Math.cos(d)); turning=a;
+  advance(d/(Math.PI*2)*8);
+});
+crank.addEventListener('pointerup',()=>turning=null);
+crank.addEventListener('pointercancel',()=>turning=null);
+
+function setPlaying(v){playing=v;$('play').textContent=v?'❚❚ Stop':'▶ Wind up';$('play').setAttribute('aria-pressed',v)}
+$('play').onclick=()=>{audio();setPlaying(!playing)};
+function setMobius(v){mobius=v;$('mobius').setAttribute('aria-pressed',v)}
+$('mobius').onclick=()=>{
+  remember(); setMobius(!mobius); save();
+  say(mobius?'Glued with a half twist. Every second lap plays the tune upside down.':'Untwisted: an ordinary loop.');
+};
+function load(name){
+  const t=TUNES[name](); holes=t.h; len=t.len; pos=-1;
+}
+$('tune').onchange=e=>{remember();load(e.target.value);save();say(e.target.value==='blank'?'Fresh paper. Low notes at the bottom.':'Threaded in.')};
+function undo(){
+  const s=undoStack.pop(); if(!s){say('Nothing to undo.');return;}
+  holes=s.h; len=s.len; setMobius(s.mobius); save();
+}
+$('undo').onclick=undo;
+$('longer').onclick=()=>{
+  if(len>=256){say('That is all the paper there is.');return;}
+  remember(); len+=8; save(); say(`${len/8} bars.`);
+};
+$('shorter').onclick=()=>{
+  if(len<=8)return;
+  remember(); len-=8;
+  holes=new Set([...holes].filter(k=>Math.floor(k/N)<len)); save(); say(`${len/8} bars. Undo brings the offcut back.`);
+};
+$('rewind').onclick=()=>{pos=-1};
+function encode(){return `${len}.${mobius?1:0}.${[...holes].sort((a,b)=>a-b).map(k=>k.toString(36)).join('-')}`}
+function save(){history.replaceState(null,'','#'+encode())}
+function restore(){
+  const m=location.hash.match(/^#(\d+)\.([01])\.([0-9a-z-]*)$/);
+  if(!m)return false;
+  const L=+m[1]; if(L<8||L>256||L%8)return false;
+  len=L; setMobius(m[2]==='1');
+  holes=new Set(m[3].split('-').filter(Boolean).map(s=>parseInt(s,36)).filter(k=>k>=0&&k<L*N));
+  return true;
+}
+$('share').onclick=async()=>{
+  save();
+  try{await navigator.clipboard.writeText(location.href);say('Link copied. Your strip is folded up inside it.')}
+  catch{say('Copy the address bar: your strip is folded up inside it.')}
+};
+addEventListener('keydown',e=>{
+  if(/SELECT|INPUT|BUTTON/.test(e.target.tagName))return;
+  if(e.code==='Space'){e.preventDefault();$('play').click()}
+  else if(e.key==='ArrowRight'){e.preventDefault();audio();advance(1)}
+  else if(e.key==='ArrowLeft'){e.preventDefault();advance(-1)}
+  else if(e.key.toLowerCase()==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();undo()}
+});
+
+let then=performance.now();
+function frame(now){
+  const dt=Math.min(.1,Math.max(0,(now-then)/1000)); then=now;
+  if(playing)advance(dt*+$('speed').value);
+  for(let r=0;r<N;r++)ring[r]*=Math.exp(-dt*4);
+  drawStrip(now); drawCrank(); drawLoop();
+  requestAnimationFrame(frame);
+}
+if(!restore())load('jacques');
+say('Press “Wind up”, or drag the crank clockwise. Then try the half twist.');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

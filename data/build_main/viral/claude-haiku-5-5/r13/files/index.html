@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Currents</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060a;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+    color: #9aa6c4;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px;
+    font-size: 12px; letter-spacing: 0.08em; opacity: 0.55;
+    pointer-events: none; user-select: none;
+  }
+  #hud kbd {
+    border: 1px solid #3a4560; border-radius: 4px; padding: 1px 5px; margin: 0 3px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  click: place a well &nbsp;·&nbsp; <kbd>space</kbd> pause &nbsp;·&nbsp; <kbd>c</kbd> clear &nbsp;·&nbsp; <kbd>r</kbd> new field
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  let W, H, dpr;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---- seeded random + simple 2D value-noise-ish field -----------------
+  let seed = Math.floor(Math.random() * 1e9);
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  let perm, grad;
+  function buildField() {
+    perm = new Uint8Array(512);
+    const p = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+    grad = new Float32Array(256);
+    for (let i = 0; i < 256; i++) grad[i] = rand() * 2 - 1;
+  }
+
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const u = fade(xf), v = fade(yf);
+    const aa = grad[perm[perm[X] + Y] & 255];
+    const ab = grad[perm[perm[X] + Y + 1] & 255];
+    const ba = grad[perm[perm[X + 1] + Y] & 255];
+    const bb = grad[perm[perm[X + 1] + Y + 1] & 255];
+    return lerp(lerp(aa, ba, u), lerp(ab, bb, u), v);
+  }
+
+  // ---- wells (click attractors / repellers) ---------------------------
+  let wells = [];
+  function addWell(x, y) {
+    wells.push({ x, y, life: 1, sign: wells.length % 2 ? 1 : -1 });
+    if (wells.length > 6) wells.shift();
+  }
+
+  // ---- particles --------------------------------------------------------
+  const PARTICLE_COUNT = () => Math.floor(Math.min(2600, (W * H) / 650));
+  let particles = [];
+  function spawn(p) {
+    p.x = rand() * W;
+    p.y = rand() * H;
+    p.age = 0;
+    p.max = 180 + rand() * 260;
+    p.hue = 190 + rand() * 90;   // blue -> violet -> teal range
+    p.speed = 0.6 + rand() * 1.2;
+    return p;
+  }
+  function initParticles() {
+    particles = [];
+    const n = PARTICLE_COUNT();
+    for (let i = 0; i < n; i++) particles.push(spawn({}));
+  }
+
+  let t = 0;
+  let paused = false;
+
+  function fieldAt(x, y) {
+    const s = 0.0028;
+    const n1 = noise(x * s + 13.1, y * s + t * 0.15);
+    const n2 = noise(x * s + 71.7 - t * 0.1, y * s + 4.2);
+    let angle = (n1 + n2 * 0.5) * Math.PI * 2;
+    let vx = Math.cos(angle), vy = Math.sin(angle);
+
+    for (const w of wells) {
+      const dx = w.x - x, dy = w.y - y;
+      const d2 = dx * dx + dy * dy + 1;
+      const f = (w.sign * 9000 * w.life) / d2;
+      // tangential swirl plus radial pull gives orbiting currents
+      vx += (dx * f * 0.0009) - dy * f * 0.0016;
+      vy += (dy * f * 0.0009) + dx * f * 0.0016;
+    }
+    return [vx, vy];
+  }
+
+  function step() {
+    // fade trails
+    ctx.fillStyle = 'rgba(5, 6, 10, 0.06)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of particles) {
+      const [vx, vy] = fieldAt(p.x, p.y);
+      const nx = p.x + vx * p.speed;
+      const ny = p.y + vy * p.speed;
+
+      const light = 45 + 25 * Math.sin(p.age * 0.02 + p.hue);
+      ctx.strokeStyle = `hsla(${p.hue}, 90%, ${light + 15}%, 0.6)`;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      p.x = nx; p.y = ny; p.age++;
+      if (p.age > p.max || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        spawn(p);
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // draw wells as faint rings
+    for (const w of wells) {
+      w.life *= 0.9985;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 6 + 2 * Math.sin(t * 2 + w.x), 0, Math.PI * 2);
+      ctx.strokeStyle = w.sign > 0
+        ? `rgba(120, 200, 255, ${0.25 * w.life})`
+        : `rgba(255, 140, 190, ${0.25 * w.life})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    wells = wells.filter(w => w.life > 0.05);
+  }
+
+  function frame() {
+    if (!paused) {
+      t += 0.01;
+      step();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---- input ----------------------------------------------------------
+  canvas.addEventListener('pointerdown', e => addWell(e.clientX, e.clientY));
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 'c' || e.key === 'C') {
+      ctx.fillStyle = '#05060a';
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (e.key === 'r' || e.key === 'R') {
+      seed = Math.floor(Math.random() * 1e9);
+      buildField();
+      ctx.fillStyle = '#05060a';
+      ctx.fillRect(0, 0, W, H);
+      initParticles();
+    }
+  });
+  window.addEventListener('resize', () => initParticles());
+
+  buildField();
+  initParticles();
+  frame();
+})();
+</script>
+</body>
+</html>

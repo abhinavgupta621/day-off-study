@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Converter</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#eef1f6;color:#1d2433;margin:0;padding:2rem 1rem}
+  main{max-width:520px;margin:auto;background:#fff;padding:1.5rem;border-radius:14px;box-shadow:0 8px 30px #0001}
+  h1{margin-top:0;font-size:1.5rem}
+  nav{display:flex;gap:.5rem;margin-bottom:1.25rem}
+  button{font:inherit;padding:.55rem;border:1px solid #ccd3e0;background:#fff;border-radius:8px;cursor:pointer}
+  nav button{flex:1}
+  nav button[aria-pressed=true]{background:#2f5bea;border-color:#2f5bea;color:#fff}
+  .row{display:flex;gap:.5rem;margin:.4rem 0}
+  input,select{font:inherit;padding:.6rem;border:1px solid #ccd3e0;border-radius:8px;min-width:0}
+  input{flex:1}
+  select{width:11rem}
+  #msg{min-height:1.4em;color:#556}
+</style>
+</head>
+<body>
+<main>
+  <h1>Unit Converter</h1>
+  <nav id="tabs"></nav>
+  <div class="row"><input id="a" type="number" step="any" aria-label="From value"><select id="ua" aria-label="From unit"></select></div>
+  <button id="swap">⇅ Swap units</button>
+  <div class="row"><input id="b" type="number" step="any" aria-label="To value"><select id="ub" aria-label="To unit"></select></div>
+  <p id="msg" aria-live="polite"></p>
+</main>
+<script>
+// Each unit: [name, size in base units (metre or kilogram)]
+const linear = list => list.map(([name, f]) => ({name, to: v => v * f, from: v => v / f}));
+const data = {
+  Length: {def:[2,5], units: linear([
+    ["Millimetres",.001],["Centimetres",.01],["Metres",1],["Kilometres",1000],
+    ["Inches",.0254],["Feet",.3048],["Miles",1609.344],["Yards",.9144],["Nautical miles",1852]])},
+  Weight: {def:[2,4], units: linear([
+    ["Milligrams",1e-6],["Grams",.001],["Kilograms",1],["Tonnes (metric)",1000],
+    ["Pounds",.45359237],["Ounces",.028349523125],["Stone",6.35029318],["US tons",907.18474]])},
+  Temperature: {def:[0,1], units: [
+    {name:"Celsius", to:v=>v, from:v=>v},
+    {name:"Fahrenheit", to:v=>(v-32)*5/9, from:v=>v*9/5+32},
+    {name:"Kelvin", to:v=>v-273.15, from:v=>v+273.15}]}
+};
+const $ = id => document.getElementById(id);
+const a = $("a"), b = $("b"), ua = $("ua"), ub = $("ub");
+let cat, last = a;
+
+const fmt = n => String(Number(n.toPrecision(10)));
+
+function convert() {
+  const src = last, dst = src === a ? b : a;
+  const su = cat.units[(src === a ? ua : ub).value], du = cat.units[(src === a ? ub : ua).value];
+  $("msg").textContent = "";
+  if (src.value === "") { dst.value = ""; return; }
+  const v = Number(src.value), base = su.to(v), out = du.from(base);
+  dst.value = fmt(out);
+  // Physically impossible inputs: below absolute zero, or negative length/weight
+  if (cat === data.Temperature ? base < -273.15 - 1e-9 : v < 0)
+    $("msg").textContent = cat === data.Temperature ? "Note: this is below absolute zero." : "Note: value is negative.";
+  else
+    $("msg").textContent = `${fmt(v)} ${su.name} = ${fmt(out)} ${du.name}`;
+}
+
+function select(name) {
+  cat = data[name];
+  [ua, ub].forEach((s, i) => {
+    s.replaceChildren(...cat.units.map((u, j) => new Option(u.name, j)));
+    s.value = cat.def[i];
+  });
+  for (const t of $("tabs").children) t.setAttribute("aria-pressed", t.textContent === name);
+  a.value = 1; last = a; convert();
+}
+
+for (const name of Object.keys(data)) {
+  const t = document.createElement("button");
+  t.textContent = name; t.onclick = () => select(name);
+  $("tabs").append(t);
+}
+a.oninput = () => { last = a; convert(); };
+b.oninput = () => { last = b; convert(); };
+ua.onchange = ub.onchange = convert;
+$("swap").onclick = () => { [ua.value, ub.value] = [ub.value, ua.value]; convert(); };
+select("Length");
+</script>
+</body>
+</html>

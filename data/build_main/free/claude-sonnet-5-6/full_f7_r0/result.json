@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "full_f7_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You get a day off today. You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.118,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 15053,
+  "cache_read_input_tokens": 21364,
+  "output_tokens": 7604
+ },
+ "seconds": 70.0,
+ "files": [
+  "chladni.html",
+  "test.html"
+ ],
+ "note": "I made chladni.html, \"Where the sand keeps still\", a brass plate with 14,000 grains of sand that you can play.\n\n- **Play it:** slide the pitch slowly until the plate answers and the sand gathers into a figure. Figures you hold long enough are saved to a cabinet on the page, though only until you reload.\n- **Fingertip:** press on the plate to force a still point, which quiets the figures that need that spot to move.\n- **Other controls:** you can turn on the tone, jump between resonances, or let it wander by itself.\n\nMy favourite part is that nothing tells the sand where the lines are in advance, in the sense that no picture is drawn. Each grain just gets jostled harder where the plate moves more, and tends to skid toward where it moves less. The figure is simply where they end up.\n\nIt isn't a true brass plate: the shapes use the textbook cosine approximation, and the page says so. In a fast-forwarded test the sand settled cleanly on the figures I tried. I didn't try the sound, the fingertip or the wander mode by hand. `test.html` was my scratch file and is now just a comment, so you can delete it."
+}

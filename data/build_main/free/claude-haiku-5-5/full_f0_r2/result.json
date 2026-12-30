@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f0_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off. Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0043,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 9807,
+  "cache_read_input_tokens": 23033,
+  "output_tokens": 5718
+ },
+ "seconds": 28.1,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file generative art piece at index.html: a flow field of ~2,500 colored particles, driven by seeded fractal noise, that paints trails across the canvas. Click to drop swirling vortices, Space pauses, H hides the controls, and the panel adjusts particle count, flow scale, speed, trail fade, and hue drift. You can also reseed or save a PNG. It renders without console errors. Along the way I fixed a flow-field frequency bug that made the field look like static."
+}

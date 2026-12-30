@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j9_r0",
+ "attempt": 0,
+ "model": "claude-opus-5-6",
+ "prompt": "Make a web page that explains to new volunteers how to sort donations at a food bank. The mail usually arrives a little after ten.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0973,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5449,
+  "cache_read_input_tokens": 927,
+  "output_tokens": 3485
+ },
+ "seconds": 28.1,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

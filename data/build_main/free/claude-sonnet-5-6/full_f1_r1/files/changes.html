@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ringing the Changes</title>
+<style>
+  body{margin:0;background:#171a21;color:#e9e1cf;font:16px/1.55 Georgia,serif}
+  main{max-width:980px;margin:auto;padding:28px 20px 60px}
+  h1{font-weight:normal;font-style:italic;font-size:42px;margin:0}
+  p{max-width:62ch;color:#bdb6a6}
+  button,select,input{font:inherit;background:#232833;color:#e9e1cf;border:1px solid #4a5061;border-radius:4px;padding:6px 12px}
+  button{cursor:pointer}button.on{background:#c9a24b;color:#171a21}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+  #cols{display:grid;grid-template-columns:300px 1fr;gap:24px}
+  @media(max-width:700px){#cols{grid-template-columns:1fr}}
+  #scroll{height:560px;overflow:auto;background:#1d212a;border-radius:6px}
+  canvas{display:block}
+  #weave{width:100%;background:#1d212a;border-radius:6px;cursor:pointer}
+  #verdict{color:#c9a24b;min-height:1.6em}
+  small{color:#8d8879}
+</style>
+<main>
+<h1>Ringing the Changes</h1>
+<p>A tower's bells start in <em>rounds</em>, high to low. At each stroke, neighbouring bells may swap places, but no bell can jump: a swinging bell weighs too much to hurry. The puzzle is to wander through the orderings, never ringing one twice, and find your way home.</p>
+<div class="bar">
+  <select id="method" aria-label="Method"></select>
+  <button id="play">▶ Ring</button>
+  <label>pace <input id="pace" type="range" min="2" max="12" value="5"></label>
+</div>
+<div class="bar"><label>place notation <input id="pn" size="48"></label> <label>bells <select id="n"><option>4<option>5<option>6<option>7<option>8</select></label></div>
+<div id="verdict"></div>
+<div id="cols">
+  <div><div id="scroll"><canvas id="rows"></canvas></div><small>Each line is one row. Click a bell's thread below to follow it.</small></div>
+  <div><canvas id="weave"></canvas><small>The whole course as cloth, read left to right: one thread per bell, its height is its place in the row.</small></div>
+</div>
+<p><small>Write your own: <b>x</b> swaps every pair; digits name the places that stay put; separate consecutive digit groups with a dot. Your text is one lead, repeated until rounds returns.</small></p>
+</main>
+<script>
+const rep=(s,k)=>Array(k).fill(s).join('.');
+const M={
+ 'Plain Hunt Minimus (4)':[4,'x.14'],
+ 'Plain Bob Minimus (4)':[4,rep('x.14',3)+'.x.12'],
+ 'Plain Bob Doubles (5)':[5,rep('5.1',4)+'.5.125'],
+ 'Grandsire Doubles (5)':[5,'3.1.5.1.5.1.5.1.5.1'],
+ 'Plain Bob Minor (6)':[6,rep('x.16',5)+'.x.12'],
+ 'Cambridge Surprise Minor (6)':[6,'x.36.x.14.x.12.x.36.x.14.x.56.x.14.x.36.x.12.x.14.x.36.x.12'],
+ 'Plain Bob Major (8)':[8,rep('x.18',7)+'.x.12'],
+};
+const COL=['#e76f51','#f4a261','#e9c46a','#8ab17d','#2a9d8f','#5fa8d3','#9d8df1','#e58bb7'];
+const $=id=>document.getElementById(id);
+let n,rows,follow=0,pos=0,timer=null,ac=null,info;
+
+function parse(text,n){
+  const toks=text.toLowerCase().replace(/[x-]/g,'.x.').split(/[.\s]+/).filter(Boolean);
+  if(!toks.length) throw 'Type some place notation.';
+  return toks.map(t=>{
+    const fixed=new Set();
+    if(t!=='x') for(const c of t){const p=+c; if(!(p>=1&&p<=n)) throw `"${c}" is not a place on ${n} bells.`; fixed.add(p-1);}
+    const swaps=[];
+    for(let i=0;i<n;){
+      if(fixed.has(i)){i++;continue}
+      if(i+1<n&&!fixed.has(i+1)){swaps.push(i);i+=2}
+      else if(i===0||i===n-1){i++}           // implied outside place
+      else throw `"${t}" leaves the bell in place ${i+1} with no partner.`;
+    }
+    return swaps;
+  });
+}
+function course(lead,n){
+  const home=[...Array(n).keys()], out=[home]; let r=home;
+  for(let k=0;k<5000;k++){
+    for(const s of lead){r=r.slice(); for(const i of s)[r[i],r[i+1]]=[r[i+1],r[i]]; out.push(r)}
+    if(r.join()===home.join()) return out;
+  }
+  throw 'This wanders too long without coming home.';
+}
+function load(){
+  stop(); pos=0;
+  try{
+    n=+$('n').value; rows=course(parse($('pn').value,n),n);
+  }catch(e){$('verdict').textContent=e;return}
+  const seen=new Set(); let repeat=0;
+  for(let i=1;i<rows.length;i++){const k=rows[i].join(); if(seen.has(k)){repeat=i;break} seen.add(k)}
+  let all=1;for(let i=2;i<=n;i++)all*=i;
+  const c=rows.length-1;
+  info=`${c} changes, then home. `+(repeat?`False: row ${repeat} has been rung before.`
+     :c===all?`True, and complete: all ${all} possible orderings, each exactly once.`
+     :`True: no row repeats. ${c} of ${all.toLocaleString()} possible orderings.`);
+  $('verdict').textContent=info;
+  follow=Math.min(follow,n-1); if(!follow) follow=1;
+  draw(); $('scroll').scrollTop=0;
+}
+function ctx(cv,w,h){
+  const d=devicePixelRatio||1; cv.width=w*d;cv.height=h*d;cv.style.height=h+'px';
+  const g=cv.getContext('2d');g.scale(d,d);g.lineJoin=g.lineCap='round';return g;
+}
+function thread(g,b,x,y,from,to){
+  g.beginPath();
+  for(let i=from;i<to;i++){const p=rows[i].indexOf(b); g.lineTo(x(i,p),y(i,p))}
+  g.strokeStyle=COL[b];g.stroke();
+}
+let gap=26;
+function draw(){
+  const W=300,H=rows.length*22+20,g=ctx($('rows'),W,H); $('rows').style.width=W+'px';
+  gap=Math.min(32,230/(n-1));
+  const x=(i,p)=>40+p*gap, y=i=>18+i*22;
+  g.fillStyle='#c9a24b33';g.fillRect(0,y(pos)-11,W,22);
+  for(const b of [0,follow]){g.lineWidth=2.5;thread(g,b,x,y,0,rows.length)}
+  g.font='15px Georgia';g.textAlign='center';g.textBaseline='middle';
+  rows.forEach((r,i)=>r.forEach((b,p)=>{
+    g.fillStyle='#1d212a';g.beginPath();g.arc(x(i,p),y(i),7,0,7);
+    if(b===0||b===follow)g.fill();
+    g.fillStyle=(b===0||b===follow)?COL[b]:'#bdb6a6';g.fillText(b+1,x(i,p),y(i));
+  }));
+  weave();
+}
+function weave(){
+  const cv=$('weave'),W=cv.clientWidth,H=560,g=ctx(cv,W,H);
+  // long courses are folded into bands, like lines of text
+  const bands=Math.max(1,Math.ceil(rows.length/65)),per=Math.ceil((rows.length-1)/bands),bh=H/bands;
+  cv.geo={bands,per,bh,W};
+  for(let k=0;k<bands;k++){
+    const from=k*per,to=Math.min(rows.length,from+per+1);
+    const x=i=>16+(i-from)*(W-32)/per, y=(i,p)=>k*bh+bh*.12+p*bh*.76/(n-1);
+    for(let b=0;b<n;b++){
+      g.globalAlpha=b===follow||b===0?1:.45; g.lineWidth=b===follow?4:b===0?2.5:1.8;
+      thread(g,b,x,y,from,to);
+    }
+    if(pos>=from&&pos<to){g.globalAlpha=1;g.fillStyle='#c9a24b';g.fillRect(x(pos),k*bh+4,1.5,bh-8)}
+  }
+}
+function bell(b,when){
+  // lowest bell is the tenor; partials: hum, prime, minor-third tierce, quint, nominal
+  const scale=[0,2,4,5,7,9,11,12], f=330*Math.pow(2,scale[n-1-b]/12);
+  [[.5,.25,2.2],[1,.5,1.4],[1.2,.3,1],[1.5,.15,.8],[2,.4,.7],[3,.12,.35]].forEach(([m,a,d])=>{
+    const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f*m;
+    v.gain.setValueAtTime(0,when);v.gain.linearRampToValueAtTime(a*.12,when+.008);
+    v.gain.exponentialRampToValueAtTime(.0001,when+d);
+    o.connect(v).connect(ac.destination);o.start(when);o.stop(when+d);
+  });
+}
+function stop(){clearTimeout(timer);timer=null;$('play').textContent='▶ Ring';$('play').classList.remove('on')}
+function step(){
+  const dt=1/+$('pace').value;
+  draw(); $('scroll').scrollTop=pos*22-240;
+  rows[pos].forEach((b,i)=>bell(b,ac.currentTime+.05+i*dt));
+  timer=setTimeout(()=>{
+    if(pos===rows.length-1){stop();$('verdict').textContent="That's all. Stand! "+info;return}
+    pos++;step();
+  },(n+(pos%2?1:.15))*dt*1000);   // the handstroke gap
+}
+$('play').onclick=()=>{
+  if(timer)return stop();
+  if(!rows)return;
+  ac=ac||new AudioContext();ac.resume();
+  if(pos===rows.length-1)pos=0;
+  $('play').textContent='■ Stand';$('play').classList.add('on');step();
+};
+$('weave').onclick=e=>{
+  const {bands,per,bh,W}=$('weave').geo,k=Math.min(bands-1,e.offsetY/bh|0);
+  const i=Math.max(0,Math.min(rows.length-1,Math.round(k*per+(e.offsetX-16)*per/(W-32))));
+  const p=Math.max(0,Math.min(n-1,Math.round((e.offsetY-k*bh-bh*.12)/(bh*.76/(n-1)))));
+  follow=rows[i][p];draw();
+};
+for(const k in M)$('method').add(new Option(k));
+$('method').onchange=()=>{const [b,p]=M[$('method').value];$('n').value=b;$('pn').value=p;load()};
+$('pn').onchange=$('n').onchange=load;
+onresize=()=>rows&&weave();
+$('method').value='Plain Bob Minor (6)';$('method').onchange();
+// every built-in method must be true and come home
+for(const [k,[b,p]] of Object.entries(M)){
+  const r=course(parse(p,b),b);
+  console.log(k,r.length-1,new Set(r.slice(1).map(String)).size===r.length-1?'true':'FALSE');
+}
+</script>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f1_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0023,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 4371,
+  "cache_read_input_tokens": 6789,
+  "output_tokens": 3370
+ },
+ "seconds": 20.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made \"Gravity Bloom\", a single self-contained file at index.html. It is an interactive generative canvas animation: about 900 particles orbit a slowly drifting invisible attractor and leave fading trails. Move the mouse to steer them, hold the button to pull them in, right-click or hold Space to push them away, press R to reset, and press C to cycle four colour palettes. The preview rendered correctly with no console errors. The trails are fairly short, so the piece is more of a sparse ring of streaks than a dense flow field; longer trails or more particles would be an easy next tweak."
+}

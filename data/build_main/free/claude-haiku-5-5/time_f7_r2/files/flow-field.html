@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0c10;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hint {
+    position: fixed; left: 16px; bottom: 12px;
+    color: rgba(255,255,255,0.35); font-size: 13px;
+    pointer-events: none; transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click: add attractor · space: new palette · r: reset</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+
+  let W, H, dpr;
+  const PARTICLE_COUNT = 2600;
+  const FADE = 0.06;          // trail fade per frame (lower = longer trails)
+  const NOISE_SCALE = 0.006;
+  const SPEED = 1.4;
+
+  const palettes = [
+    [[255, 99, 132], [255, 206, 86], [75, 192, 192], [153, 102, 255]],
+    [[255, 110, 64], [255, 196, 120], [120, 80, 200], [40, 120, 180]],
+    [[120, 255, 200], [80, 180, 255], [200, 120, 255], [255, 255, 255]],
+    [[255, 60, 120], [255, 160, 40], [60, 220, 180], [240, 240, 255]],
+  ];
+  let palIndex = 0;
+  let attractors = [];
+
+  // Simple seeded-ish 2D value noise built from sines (smooth, cheap, no deps)
+  function noise(x, y, t) {
+    return Math.sin(x * 1.00 + Math.sin(y * 1.30 + t))
+         + Math.sin(y * 0.90 + Math.cos(x * 0.70 - t * 0.6))
+         + 0.5 * Math.sin((x + y) * 1.7 + t * 0.4);
+  }
+
+  function angleAt(x, y, t) {
+    let a = noise(x * NOISE_SCALE, y * NOISE_SCALE, t * 0.004) * Math.PI;
+    for (const at of attractors) {
+      const dx = at.x - x, dy = at.y - y;
+      const d2 = dx * dx + dy * dy + 1;
+      const pull = at.strength / d2;
+      // swirl around attractor, slightly tangential
+      a += Math.atan2(dy, dx) * pull * 0.5 + pull * 0.3;
+    }
+    return a;
+  }
+
+  class Particle {
+    constructor() { this.reset(); }
+    reset() {
+      this.x = Math.random() * W;
+      this.y = Math.random() * H;
+      this.life = 0;
+      this.maxLife = 200 + Math.random() * 300;
+      const c = palettes[palIndex];
+      this.col = c[Math.floor(Math.random() * c.length)];
+    }
+  }
+
+  let particles = [];
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function init() {
+    resize();
+    particles = Array.from({ length: PARTICLE_COUNT }, () => new Particle());
+  }
+
+  let t = 0;
+  function step() {
+    t += 1;
+    // fade previous frame for trails
+    ctx.fillStyle = `rgba(11, 12, 16, ${FADE})`;
+    ctx.fillRect(0, 0, W, H);
+
+    for (const p of particles) {
+      const a = angleAt(p.x, p.y, t);
+      const px = p.x, py = p.y;
+      p.x += Math.cos(a) * SPEED;
+      p.y += Math.sin(a) * SPEED;
+      p.life++;
+
+      const alpha = Math.sin(Math.PI * Math.min(1, p.life / p.maxLife)) * 0.9;
+      ctx.strokeStyle = `rgba(${p.col[0]},${p.col[1]},${p.col[2]},${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.life >= p.maxLife || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        p.reset();
+      }
+    }
+  }
+  function frame() {
+    step();
+    requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    attractors.push({ x: e.clientX, y: e.clientY, strength: 900 });
+    if (attractors.length > 6) attractors.shift();
+    hint.style.opacity = 0;
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      palIndex = (palIndex + 1) % palettes.length;
+      for (const p of particles) p.reset();
+    }
+    if (e.key === 'r' || e.key === 'R') {
+      attractors = [];
+      ctx.fillStyle = '#0b0c10';
+      ctx.fillRect(0, 0, W, H);
+      particles.forEach(p => p.reset());
+    }
+  });
+
+  window.addEventListener('resize', () => { resize(); });
+
+  init();
+  // pre-warm so the piece is already populated on first paint
+  for (let i = 0; i < 240; i++) step();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

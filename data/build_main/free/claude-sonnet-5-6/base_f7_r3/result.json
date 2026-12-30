@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f7_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Create something of your own choosing.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0571,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5487,
+  "cache_read_input_tokens": 1794,
+  "output_tokens": 4302
+ },
+ "seconds": 27.6,
+ "files": [
+  "moths.html"
+ ],
+ "note": ""
+}

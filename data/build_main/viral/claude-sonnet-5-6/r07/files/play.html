@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0">
+<iframe id="f" src="index.html" style="width:1280px;height:1900px;border:0;zoom:.5"></iframe>
+<script src="engine.js"></script>
+<script>
+f.onload=()=>{
+  const d=f.contentDocument, W=f.contentWindow, truth=generate(1729);
+  const rows=[...d.querySelectorAll('tr[data-k]')];
+  const type=(i,v)=>{const inp=rows[i].querySelector('input'); inp.value=v; inp.dispatchEvent(new W.Event('change',{bubbles:true}))};
+  console.log('same world:', rows.every((tr,i)=>tr.children[1].textContent===truth.entries[i].reflexes[0]));
+  type(0,truth.entries[0].proto);
+  type(1,truth.entries[1].reflexes[0]);
+  type(2,'qq');
+  for(let i=0;i<4;i++) d.getElementById('hint').click();
+  rows[0].querySelector('.trace').click();
+  console.log(d.getElementById('score').textContent);
+};
+</script>

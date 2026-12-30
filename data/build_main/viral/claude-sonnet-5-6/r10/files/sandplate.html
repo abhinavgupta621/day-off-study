@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Sand Plate</title>
+<style>
+:root{--ink:#e9dfc9;--dim:#9a8f7a;--brass:#c9a15a;--bg:#14110e}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 35% 30%,#2a231b,var(--bg) 70%) fixed;color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif;min-height:100vh}
+main{display:flex;flex-wrap:wrap;gap:40px;justify-content:center;align-items:flex-start;padding:28px}
+canvas#plate{width:min(640px,92vw,82vh);aspect-ratio:1;touch-action:none;cursor:crosshair;filter:drop-shadow(0 24px 30px #000a)}
+aside{width:330px}
+h1{font-weight:normal;font-style:italic;font-size:38px;margin:0 0 4px}
+p{color:var(--dim);margin:6px 0 16px}
+.freq{font-size:44px;font-variant-numeric:tabular-nums}
+.freq small{font-size:18px;color:var(--dim)}
+#name{color:var(--brass);height:1.5em;font-style:italic}
+input[type=range]{width:100%;accent-color:var(--brass)}
+#meter{height:3px;background:#ffffff14;margin:4px 0 16px}
+#meter i{display:block;height:100%;background:var(--brass);width:0}
+button{font:inherit;color:var(--ink);background:none;border:1px solid #c9a15a66;border-radius:2px;padding:5px 12px;margin:0 4px 8px 0;cursor:pointer}
+button:hover{background:#c9a15a22}
+button[aria-pressed=true]{background:var(--brass);color:var(--bg)}
+#shelf{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#shelf figure{margin:0;width:100px;background:#e9dfc9;color:#2a231b;padding:5px 5px 2px;text-align:center;font-size:12px}
+#shelf canvas{width:90px;height:90px;display:block}
+</style>
+</head>
+<body>
+<main>
+<canvas id="plate" width="700" height="700" aria-label="Vibrating plate covered in sand"></canvas>
+<aside>
+<h1>The Sand Plate</h1>
+<p>Sand is thrown off wherever the metal moves, and comes to rest where it doesn't. <b>Hold a finger on the plate</b> to force a still point there.</p>
+<div class="freq"><span id="hz">0</span> <small>Hz</small></div>
+<div id="name"></div>
+<input id="f" type="range" min="0" max="1" step="0.00005" aria-label="Frequency">
+<div id="meter"><i></i></div>
+<div>
+<button id="prev">‹ lower</button><button id="next">higher ›</button><button id="scatter">scatter sand</button>
+</div>
+<div>
+<button id="shape">round plate</button><button id="sound" aria-pressed="false">sound</button><button id="tour" aria-pressed="false">wander</button><button id="print">take a print</button>
+</div>
+<p style="font-size:14px">Arrow keys step between resonances. Between them the figures blur and merge. Move your finger around and see which figures survive it.</p>
+<div id="shelf"></div>
+</aside>
+</main>
+<script>
+const G=140, N=16000, FMIN=110, FMAX=4200, PI=Math.PI;
+const cv=document.getElementById('plate'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+
+/* ---------- modes ---------- */
+function J(n,x){ // Bessel J_n via its integral form
+  let s=0;const K=48;
+  for(let i=0;i<K;i++){const t=(i+.5)*PI/K;s+=Math.cos(n*t-x*Math.sin(t));}
+  return s/K;
+}
+const square=[];
+for(let m=0;m<=10;m++)for(let n=m;n<=10;n++){
+  const q=m*m+n*n, f=31*q; if(f<FMIN||f>FMAX*.99)continue;
+  for(const s of (m===n?[1]:[-1,1])){
+    if(m===0&&n===0)continue;
+    const fn=(x,y)=>{const a=Math.cos(n*PI*x)*Math.cos(m*PI*y), b=Math.cos(m*PI*x)*Math.cos(n*PI*y);return m===n?a:(a+s*b)/2;};
+    square.push({f:f*(1+s*(m===n?0:.014)),fn,name:`square mode (${m}, ${n}) ${m===n?'':s>0?'+':'−'}`});
+  }
+}
+const round=[];
+for(let n=0;n<=9;n++){
+  // circles of stillness: locate zeros of J_n
+  let prev=J(n,n+.5),count=0;
+  for(let x=n+.6;x<24&&count<5;x+=.1){
+    const v=J(n,x);
+    if(v*prev<0){
+      count++;
+      const k=x-.1*v/(v-prev), outer=k+1.25, f=7.2*outer*outer;
+      if(f>FMIN&&f<FMAX){
+        // scale the radius so the rim is moving, as a free edge does
+        let edge=k;for(let e=k+.3;e<k+3;e+=.05){if(Math.abs(J(n,e+.05))<Math.abs(J(n,e))){edge=e;break;}}
+        const table=Float32Array.from({length:401},(_,i)=>J(n,edge*i/400));
+        let mx=0;for(const t of table)mx=Math.max(mx,Math.abs(t));
+        round.push({f,n,table,mx,name:`${n} diameter${n===1?'':'s'}, ${count} circle${count===1?'':'s'}`});
+      }
+    }
+    prev=v;
+  }
+}
+for(const set of [square,round])set.sort((a,b)=>a.f-b.f);
+
+let isRound=false, modes=square;
+let angle=0.3; // orientation of round figures, set by the finger
+function buildGrid(md){
+  const g=new Float32Array(G*G);
+  if(md.fn){for(let j=0;j<G;j++)for(let i=0;i<G;i++)g[j*G+i]=md.fn(i/(G-1),j/(G-1));}
+  else{
+    for(let j=0;j<G;j++)for(let i=0;i<G;i++){
+      const x=i/(G-1)*2-1,y=j/(G-1)*2-1,r=Math.min(1,Math.hypot(x,y));
+      g[j*G+i]=md.table[Math.round(r*400)]/md.mx*Math.cos(md.n*(Math.atan2(y,x)-angle));
+    }
+  }
+  return g;
+}
+const cache=new Map();
+function grid(md){if(!cache.has(md))cache.set(md,buildGrid(md));return cache.get(md);}
+
+/* ---------- field ---------- */
+const field=new Float32Array(G*G);
+let freq=31*29*1.014, touch=null, resonance=0, dominant=null;
+function computeField(){
+  field.fill(0);
+  const w=modes.map(md=>{
+    const d=(freq-md.f)/(md.f*.011);
+    let a=1/(1+d*d);
+    if(touch){
+      const v=md.fn?md.fn(touch.x,touch.y):sampleRound(md,touch);
+      a*=Math.exp(-v*v*14);
+    }
+    return [a,md];
+  }).sort((a,b)=>b[0]-a[0]).slice(0,4);
+  resonance=w[0][0]; dominant=w[0][1];
+  let total=0;for(const [a] of w)total+=a*a;
+  const norm=1/Math.sqrt(total||1);
+  for(const [a,md] of w){
+    if(a<.02*w[0][0])continue;
+    const g=grid(md),c=a*norm;
+    for(let k=0;k<field.length;k++)field[k]+=c*g[k];
+  }
+}
+function sampleRound(md,p){
+  const x=p.x*2-1,y=p.y*2-1,r=Math.min(1,Math.hypot(x,y));
+  // the mode's height under the finger, after any turning of its diameters
+  return md.table[Math.round(r*400)]/md.mx*Math.cos(md.n*(Math.atan2(y,x)-angle));
+}
+
+/* ---------- sand ---------- */
+const px=new Float32Array(N),py=new Float32Array(N);
+function place(i){
+  do{px[i]=Math.random();py[i]=Math.random();}
+  while(isRound&&Math.hypot(px[i]-.5,py[i]-.5)>.5);
+}
+function scatter(){for(let i=0;i<N;i++)place(i);}
+function step(){
+  const drive=.25+.75*resonance;
+  for(let i=0;i<N;i++){
+    const gx=px[i]*(G-1),gy=py[i]*(G-1),ix=Math.min(G-2,gx|0),iy=Math.min(G-2,gy|0),
+          u=gx-ix,v=gy-iy,k=iy*G+ix;
+    const a=Math.abs((field[k]*(1-u)+field[k+1]*u)*(1-v)+(field[k+G]*(1-u)+field[k+G+1]*u)*v);
+    const s=(a*.022+.00025)*drive;
+    let x=px[i]+(Math.random()-.5)*s*2, y=py[i]+(Math.random()-.5)*s*2;
+    if(isRound){
+      const dx=x-.5,dy=y-.5,r=Math.hypot(dx,dy);
+      if(r>.498){x=.5+dx/r*.497;y=.5+dy/r*.497;}
+    }else{
+      x=x<0?-x:x>1?2-x:x; y=y<0?-y:y>1?2-y:y;
+    }
+    px[i]=x;py[i]=y;
+  }
+}
+
+/* ---------- drawing ---------- */
+const M=30, S=700-2*M;
+const bg=document.createElement('canvas');bg.width=bg.height=700;
+function paintPlate(){
+  const c=bg.getContext('2d');c.clearRect(0,0,700,700);
+  const gr=c.createLinearGradient(0,0,700,700);
+  gr.addColorStop(0,'#3b3a37');gr.addColorStop(.45,'#1d1d1c');gr.addColorStop(.6,'#2b2a28');gr.addColorStop(1,'#121212');
+  c.fillStyle=gr;c.strokeStyle='#c9a15a';c.lineWidth=3;
+  c.beginPath();
+  if(isRound)c.arc(350,350,S/2+8,0,7);else c.rect(M-8,M-8,S+16,S+16);
+  c.fill();c.stroke();
+  c.save();c.clip();
+  for(let i=0;i<900;i++){ // brushed metal
+    c.fillStyle=`rgba(255,250,235,${Math.random()*.025})`;
+    c.fillRect(Math.random()*700-100,Math.random()*700,60+Math.random()*240,1);
+  }
+  c.restore();
+}
+function draw(){
+  ctx.clearRect(0,0,700,700);ctx.drawImage(bg,0,0);
+  const tones=['#f2e3bd','#d9bf8a','#fff6dc'];
+  for(let t=0;t<3;t++){
+    ctx.fillStyle=tones[t];
+    for(let i=t;i<N;i+=3)ctx.fillRect(M+px[i]*S-.8,M+py[i]*S-.8,1.7,1.7);
+  }
+  // fingertip
+  if(touch){
+    const x=M+touch.x*S,y=M+touch.y*S;
+    const g=ctx.createRadialGradient(x,y,2,x,y,34);
+    g.addColorStop(0,'#e7b596ee');g.addColorStop(.6,'#b97a5a99');g.addColorStop(1,'#b97a5a00');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,34,0,7);ctx.fill();
+  }
+}
+
+/* ---------- sound ---------- */
+let audio=null,osc,osc2,gain;
+function toggleSound(){
+  const on=$('sound').getAttribute('aria-pressed')!=='true';
+  $('sound').setAttribute('aria-pressed',on);
+  if(on&&!audio){
+    audio=new AudioContext();
+    gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
+    osc=audio.createOscillator();osc.connect(gain);osc.start();
+    const g2=audio.createGain();g2.gain.value=.18;g2.connect(gain);
+    osc2=audio.createOscillator();osc2.connect(g2);osc2.start();
+  }
+  if(on)audio.resume();
+}
+function updateSound(){
+  if(!audio)return;
+  const on=$('sound').getAttribute('aria-pressed')==='true';
+  const t=audio.currentTime;
+  osc.frequency.setTargetAtTime(freq,t,.03);
+  osc2.frequency.setTargetAtTime(freq*2.003,t,.03);
+  gain.gain.setTargetAtTime(on?(.015+.085*resonance*resonance)*Math.min(1,600/freq+.35):0,t,.08);
+}
+
+/* ---------- controls ---------- */
+const toPos=f=>Math.log(f/FMIN)/Math.log(FMAX/FMIN);
+const toFreq=p=>FMIN*Math.pow(FMAX/FMIN,p);
+let dirty=true, glide=null, touring=false, tourClock=0;
+function setFreq(f){freq=Math.min(FMAX,Math.max(FMIN,f));$('f').value=toPos(freq);dirty=true;}
+function hop(dir){
+  const from=glide??freq;
+  const list=modes.map(m=>m.f);
+  const t=dir>0?list.find(f=>f>from*1.003):[...list].reverse().find(f=>f<from*.997);
+  if(t)glide=t;
+}
+function stopTour(){touring=false;$('tour').setAttribute('aria-pressed',false);}
+$('f').oninput=e=>{glide=null;stopTour();setFreq(toFreq(+e.target.value));};
+$('next').onclick=()=>{stopTour();hop(1);};
+$('prev').onclick=()=>{stopTour();hop(-1);};
+$('scatter').onclick=scatter;
+$('sound').onclick=toggleSound;
+$('tour').onclick=()=>{touring=!touring;tourClock=0;$('tour').setAttribute('aria-pressed',touring);};
+$('shape').onclick=()=>{
+  isRound=!isRound;modes=isRound?round:square;touch=null;glide=null;
+  $('shape').textContent=isRound?'square plate':'round plate';
+  paintPlate();scatter();
+  setFreq(modes.reduce((b,m)=>Math.abs(m.f-freq)<Math.abs(b-freq)?m.f:b,1e9));
+};
+$('print').onclick=()=>{
+  const fig=document.createElement('figure'),c=document.createElement('canvas');
+  c.width=c.height=180;const x=c.getContext('2d');
+  x.fillStyle='#2a1d12';
+  for(let i=0;i<N;i++)x.fillRect(4+px[i]*172,4+py[i]*172,.9,.9);
+  fig.append(c,`${Math.round(freq)} Hz`);
+  $('shelf').prepend(fig);
+  while($('shelf').children.length>9)$('shelf').lastChild.remove();
+};
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowUp'){e.preventDefault();stopTour();hop(1);}
+  if(e.key==='ArrowLeft'||e.key==='ArrowDown'){e.preventDefault();stopTour();hop(-1);}
+});
+function pointer(e){
+  const r=cv.getBoundingClientRect();
+  let x=((e.clientX-r.left)/r.width*700-M)/S, y=((e.clientY-r.top)/r.height*700-M)/S;
+  x=Math.min(1,Math.max(0,x));y=Math.min(1,Math.max(0,y));
+  touch={x,y};
+  if(isRound){
+    // turn the figure so a diameter passes under the finger
+    const n=dominant?dominant.n:0;
+    if(n){angle=Math.atan2(y-.5,x-.5)-PI/(2*n);for(const m of round)cache.delete(m);}
+  }
+  dirty=true;
+}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pointer(e);};
+cv.onpointermove=e=>{if(touch)pointer(e);};
+cv.onpointerup=cv.onpointercancel=()=>{touch=null;dirty=true;};
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(touring){tourClock-=dt;if(tourClock<=0){tourClock=4.5;
+    glide=modes[Math.random()*modes.length|0].f;}}
+  if(glide!==null){
+    const r=Math.log(glide/freq);
+    if(Math.abs(r)<.001){setFreq(glide);glide=null;}
+    else setFreq(freq*Math.exp(r*Math.min(1,dt*9)));
+  }
+  if(dirty){computeField();dirty=false;
+    $('hz').textContent=Math.round(freq);
+    $('name').textContent=resonance>.45?dominant.name:'between resonances';
+    $('meter').firstChild.style.width=resonance*100+'%';
+  }
+  step();step();draw();updateSound();
+  requestAnimationFrame(frame);
+}
+paintPlate();scatter();setFreq(freq);computeField();
+for(let i=0;i<500;i++)step();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

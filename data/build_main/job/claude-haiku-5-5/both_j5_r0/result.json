@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j5_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a recipe page for a simple vegetable soup that lets the reader change the number of servings. You can take as much time and tokens as you want.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0097,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 17503,
+  "cache_read_input_tokens": 55513,
+  "output_tokens": 13815
+ },
+ "seconds": 57.1,
+ "files": [
+  "vegetable-soup.html"
+ ],
+ "note": "Created vegetable-soup.html, a single self-contained recipe page for simple vegetable soup. The servings control (\u2212 / + buttons or typed number, 1\u201324) rescales every ingredient, with fractions rounded to the nearest eighth and singular/plural wording adjusted. The bay leaf stays at one regardless of batch size. The chosen serving count is stored in the URL (?servings=N) so it survives reloads and can be shared, and a reset button returns to 4. The page also includes prep/cook times, numbered steps, a scaling tip, and a print-friendly layout. The preview rendered without console errors; I checked the 4-serving view visually but did not click through the scaling in the browser."
+}

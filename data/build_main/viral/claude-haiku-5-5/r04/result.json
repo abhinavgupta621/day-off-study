@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r04",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0077,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 15820,
+  "cache_read_input_tokens": 26235,
+  "output_tokens": 10938
+ },
+ "seconds": 49.1,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Slow Garden,\" a single self-contained file (index.html) with no dependencies. It's a canvas-based generative scene: click or drag to plant seeds, and each one grows into a procedurally branched tree that sways in a gusting wind. A full day-night cycle runs about every two minutes, with a moving sun and moon, a changing sky gradient, twinkling stars, fireflies at night, drifting pollen, and about 1 in 3 trees blooming. Controls: Space pauses time, R resets the garden, and the HUD fades out after a few seconds. The preview rendered without console errors. I didn't test interactivity or the day-night transitions in a browser beyond the screenshots, so the planting and pause controls are untested."
+}

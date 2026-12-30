@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Off — a flow field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0d0f14;
+    overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud {
+    position: fixed;
+    left: 24px;
+    bottom: 20px;
+    color: rgba(128, 120, 105, 0.7);
+    mix-blend-mode: normal;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    user-select: none;
+    pointer-events: none;
+    transition: opacity 1.2s ease;
+  }
+  #hud b { font-weight: normal; color: rgba(255, 220, 150, 0.85); }
+  #hud.faded { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>click</b> to drop ink &nbsp;·&nbsp; <b>space</b> new weather &nbsp;·&nbsp; <b>s</b> save still
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  // ---------- seeded randomness so each "weather" is reproducible ----------
+  let seed = (Date.now() ^ 0x9e3779b9) >>> 0;
+  function rand() {
+    // mulberry32
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+
+  // ---------- simplex-ish value noise for the flow field ----------
+  const PERM = new Uint8Array(512);
+  const GRAD = [];
+  function reseedNoise() {
+    const p = Array.from({ length: 256 }, (_, i) => i);
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) PERM[i] = p[i & 255];
+  }
+  function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function grad(h, x, y, z) {
+    const u = h < 8 ? x : y;
+    const v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
+    return ((h & 1) ? -u : u) + ((h & 2) ? -v : v);
+  }
+  // Perlin 3D (z = time), so the field evolves smoothly
+  function noise3(x, y, z) {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+    x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
+    const u = fade(x), v = fade(y), w = fade(z);
+    const A = PERM[X] + Y, AA = PERM[A] + Z, AB = PERM[A + 1] + Z;
+    const B = PERM[X + 1] + Y, BA = PERM[B] + Z, BB = PERM[B + 1] + Z;
+    return lerp(
+      lerp(lerp(grad(PERM[AA], x, y, z), grad(PERM[BA], x - 1, y, z), u),
+           lerp(grad(PERM[AB], x, y - 1, z), grad(PERM[BB], x - 1, y - 1, z), u), v),
+      lerp(lerp(grad(PERM[AA + 1], x, y, z - 1), grad(PERM[BA + 1], x - 1, y, z - 1), u),
+           lerp(grad(PERM[AB + 1], x, y - 1, z - 1), grad(PERM[BB + 1], x - 1, y - 1, z - 1), u), v),
+      w);
+  }
+
+  // ---------- palette: each weather picks one ----------
+  const PALETTES = [
+    { bg: [13, 15, 20],   cols: [[255, 196, 120], [240, 120, 90], [120, 170, 210]] }, // dusk
+    { bg: [240, 234, 220], cols: [[40, 60, 90], [170, 90, 60], [90, 130, 110]] },   // paper
+    { bg: [8, 22, 24],   cols: [[90, 230, 200], [60, 150, 210], [230, 240, 150]] }, // bioluminescent
+    { bg: [28, 16, 30],  cols: [[255, 110, 160], [150, 90, 255], [255, 200, 220]] }, // violet hour
+    { bg: [18, 20, 14],  cols: [[200, 220, 120], [120, 160, 80], [240, 210, 150]] }, // moss
+  ];
+  let pal, bgCss;
+
+  let W, H, particles = [], field = null, cols, rows, res = 10;
+  let t = 0, lastDrop = null, dpr = 1;
+  let paused = false;
+  let noiseScale, speed, count, fade_a;
+
+  function newWeather() {
+    seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
+    reseedNoise();
+    pal = PALETTES[Math.floor(rand() * PALETTES.length)];
+    bgCss = `rgb(${pal.bg.join(',')})`;
+    noiseScale = 0.0015 + rand() * 0.0035;
+    speed = 0.6 + rand() * 1.4;
+    count = Math.floor(2200 + rand() * 1600);
+    fade_a = pal.bg[0] < 100 ? 0.02 : 0.03; // trail persistence
+    t = rand() * 1000;
+    particles = [];
+    for (let i = 0; i < count; i++) spawn();
+    ctx.fillStyle = bgCss;
+    ctx.fillRect(0, 0, W, H);
+    hud.classList.remove('faded');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => hud.classList.add('faded'), 6000);
+  }
+
+  function spawn(x, y, colorIdx) {
+    const c = pal.cols[colorIdx ?? Math.floor(rand() * pal.cols.length)];
+    particles.push({
+      x: x ?? rand() * W,
+      y: y ?? rand() * H,
+      px: 0, py: 0,
+      life: 200 + rand() * 400,
+      c,
+      w: 0.4 + rand() * 1.2,
+    });
+    const p = particles[particles.length - 1];
+    p.px = p.x; p.py = p.y;
+  }
+
+  function angleAt(x, y) {
+    const n = noise3(x * noiseScale, y * noiseScale, t * 0.0009);
+    const n2 = noise3(x * noiseScale + 91.7, y * noiseScale - 33.1, t * 0.0009 + 4.2);
+    return n * Math.PI * 2 + n2 * 0.8;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (pal) { ctx.fillStyle = bgCss; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function step() {
+    if (paused) { requestAnimationFrame(step); return; }
+    t += speed;
+
+    // fade the previous frame slightly to leave trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(${pal.bg.join(',')}, ${fade_a})`;
+    ctx.fillRect(0, 0, W, H);
+
+    const dark = pal.bg[0] < 100;
+    ctx.globalCompositeOperation = dark ? 'lighter' : 'multiply';
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      const a = angleAt(p.x, p.y);
+      const v = 0.9 + 0.6 * Math.abs(Math.sin(a * 2));
+      p.px = p.x; p.py = p.y;
+      p.x += Math.cos(a) * v;
+      p.y += Math.sin(a) * v;
+      p.life -= 1;
+
+      const alpha = Math.min(1, p.life / 80) * (dark ? 0.22 : 0.4);
+      ctx.strokeStyle = `rgba(${p.c[0]},${p.c[1]},${p.c[2]},${alpha})`;
+      ctx.lineWidth = p.w;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.life <= 0 || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        particles.splice(i, 1);
+        if (particles.length < count) {
+          // recycle onto a random edge or anywhere
+          spawn();
+        }
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(step);
+  }
+
+  // ---------- interaction ----------
+  let hideTimer;
+  canvas.addEventListener('pointerdown', (e) => {
+    for (let i = 0; i < 60; i++) {
+      const r = Math.random() * 40;
+      const th = Math.random() * Math.PI * 2;
+      spawn(e.clientX + Math.cos(th) * r, e.clientY + Math.sin(th) * r,
+            Math.floor(Math.random() * pal.cols.length));
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons !== 1) return;
+    for (let i = 0; i < 3; i++) spawn(e.clientX + (Math.random() - 0.5) * 6,
+                                      e.clientY + (Math.random() - 0.5) * 6);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); newWeather(); }
+    if (e.key === 'p') paused = !paused;
+    if (e.key === 's') {
+      const a = document.createElement('a');
+      a.download = `day-off-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+  });
+  window.addEventListener('resize', resize);
+
+  resize();
+  newWeather();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

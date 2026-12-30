@@ -1,0 +1,18 @@
+<body style="margin:0;background:#888;display:flex;gap:10px"><iframe id="m" style="width:375px;height:1200px;border:0;zoom:.66" src="existence-doubtful.html#Ada"></iframe><div><iframe id="s" style="width:1280px;height:800px;border:0;zoom:.5" src="existence-doubtful.html#Orrin"></iframe><iframe id="u" style="width:1280px;height:800px;border:0;zoom:.5" src="existence-doubtful.html#Orrin"></iframe></div>
+<script>
+onload=async()=>{const w=s.contentWindow;try{w.eval(`
+{let bad=[],d={},noBay=0;for(let i=0;i<300;i++){try{const q=buildIsland('t'+i);const f=Math.round(fathoms(q.bays[0].h));d[f]=(d[f]||0)+1;if(q.capes.length<2||!q.town||!q.rocks||q.ext>3||/undefined|NaN/.test(q.story.join()+q.struck.join()))bad.push(i+q.type)}catch(e){bad.push(i+e.message)}}
+console.log('anchorage fathoms',JSON.stringify(d),'odd:',bad.join(' | '))}
+var clock=0,frames=0;window.requestAnimationFrame=f=>{frames++;Promise.resolve().then(()=>f(clock+=60))};
+`);
+const wait=()=>w.eval('new Promise(r=>{let n=0,last=-1;const c=()=>{if(frames===last&&++n>40)return r();if(frames!==last)n=0;last=frames;Promise.resolve().then(c)};c()})');
+const st=t=>console.log(t,w.eval('JSON.stringify([I.name,lift,inkA,struck,frames,marks.length,marks.map(m=>m.s),$("strike").textContent])'));
+const D=w.document;
+D.getElementById('strike').click();await wait();st('struck');
+D.getElementById('strike').click();await wait();st('restored');
+D.getElementById('q').value='<b>Tide & Co</b>';D.querySelector('form').requestSubmit();await wait();st('typed');
+D.getElementById('next').click();D.getElementById('next').click();await wait();st('double next');
+const c=D.getElementById('chart');for(const[x,y]of[[840,400],[1200,700],[560,120]])c.dispatchEvent(new w.MouseEvent('click',{clientX:x,clientY:y,bubbles:true}));st('soundings');
+u.contentWindow.eval('lift=-.17;inkA=0;draw()');
+}catch(e){console.error(e.stack)}}
+</script>

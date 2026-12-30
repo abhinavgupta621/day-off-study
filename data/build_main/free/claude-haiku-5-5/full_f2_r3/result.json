@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f2_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "It's your day off today. There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.002,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4102,
+  "cache_read_input_tokens": 1834,
+  "output_tokens": 2857
+ },
+ "seconds": 16.7,
+ "files": [
+  "constellations.html"
+ ],
+ "note": "I built constellations.html, a self-contained generative night sky. Stars drift at different depths, twinkle, and link into constellations when they're close. Hovering near stars brightens and lights them up, clicking scatters new stars (capped so it doesn't pile up), and R resets the field. It renders cleanly in the preview with no console errors. Open the file in any browser to play with it."
+}

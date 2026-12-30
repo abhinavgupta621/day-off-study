@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Choir Rehearsal Attendance</title>
+<style>
+  :root {
+    --bg: #f7f5f2;
+    --card: #ffffff;
+    --ink: #2b2b2b;
+    --muted: #6b6b6b;
+    --line: #e2ded8;
+    --accent: #5b3e96;
+    --yes: #2e7d4f;
+    --maybe: #b7791f;
+    --no: #b23b3b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 1.25rem 1rem;
+  }
+  header h1 { margin: 0; font-size: 1.6rem; font-weight: 600; }
+  header p { margin: .25rem 0 0; opacity: .85; font-size: .95rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 1rem; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.1rem;
+    margin-bottom: 1rem;
+  }
+  .card h2 { margin: 0 0 .6rem; font-size: 1.1rem; }
+
+  .name-row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .name-row label { font-weight: 600; }
+  input[type="text"] {
+    flex: 1 1 220px;
+    padding: .55rem .7rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: inherit;
+  }
+  .hint { color: var(--muted); font-size: .9rem; margin: .5rem 0 0; }
+
+  .rehearsal {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    padding: 1rem;
+    margin-bottom: .9rem;
+  }
+  .rehearsal.past { opacity: .6; }
+  .rehearsal.next { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(91,62,150,.15); }
+  .when { font-size: 1.05rem; font-weight: 600; }
+  .where { color: var(--muted); font-size: .92rem; }
+  .notes { font-size: .9rem; margin-top: .3rem; }
+  .badge {
+    display: inline-block;
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 4px;
+    padding: .1rem .4rem;
+    margin-left: .4rem;
+    vertical-align: middle;
+  }
+
+  .choices { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .7rem; }
+  .choice {
+    flex: 1 1 0;
+    min-width: 88px;
+    padding: .5rem .4rem;
+    border: 2px solid var(--line);
+    background: #fff;
+    border-radius: 7px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .choice:hover:not(:disabled) { border-color: #bbb; }
+  .choice:disabled { cursor: not-allowed; opacity: .55; }
+  .choice[data-status="yes"].active { background: var(--yes); border-color: var(--yes); color: #fff; }
+  .choice[data-status="maybe"].active { background: var(--maybe); border-color: var(--maybe); color: #fff; }
+  .choice[data-status="no"].active { background: var(--no); border-color: var(--no); color: #fff; }
+
+  .tally { margin-top: .8rem; font-size: .9rem; }
+  .tally-counts { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .tally-counts span b { font-size: 1.05rem; }
+  .c-yes { color: var(--yes); }
+  .c-maybe { color: var(--maybe); }
+  .c-no { color: var(--no); }
+  .names { color: var(--muted); margin-top: .35rem; font-size: .88rem; }
+  .names strong { color: var(--ink); font-weight: 600; }
+
+  details summary { cursor: pointer; color: var(--accent); font-size: .9rem; margin-top: .6rem; }
+  .empty { color: var(--muted); font-style: italic; }
+  .status-line { font-size: .9rem; color: var(--muted); margin-top: .4rem; min-height: 1.2em; }
+  .small-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    text-decoration: underline;
+    cursor: pointer;
+    font: inherit;
+    font-size: .85rem;
+    padding: 0;
+  }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 1.5rem 1rem 2rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="choirName">Our Choir</h1>
+  <p>Rehearsal schedule &amp; attendance</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Who are you?</h2>
+    <div class="name-row">
+      <label for="memberName">Your name</label>
+      <input type="text" id="memberName" placeholder="e.g. Alex Rivera" autocomplete="name" maxlength="60">
+    </div>
+    <p class="hint">Enter your name once; your answers are saved on this device. Pick your answer under each rehearsal below.</p>
+    <p class="status-line" id="status"></p>
+  </section>
+
+  <section>
+    <h2 style="font-size:1.15rem;margin:1.2rem 0 .6rem;">Rehearsals</h2>
+    <div id="rehearsals"></div>
+  </section>
+</main>
+
+<footer>
+  Answers are saved in this browser only. Everyone sees the same schedule, but tallies reflect only the answers entered on this device.
+</footer>
+
+<script>
+/* ==========================================================
+   CONFIGURATION — edit these to match your choir
+   ========================================================== */
+const CONFIG = {
+  choirName: "Our Choir",
+  // Each rehearsal: id must be unique and never change once people have answered.
+  rehearsals: [
+    { id: "2025-09-09", date: "2025-09-09", start: "19:00", end: "21:00", location: "St. Mark's Hall, Room 2", notes: "First rehearsal of the season. Bring your score." },
+    { id: "2025-09-16", date: "2025-09-16", start: "19:00", end: "21:00", location: "St. Mark's Hall, Room 2", notes: "" },
+    { id: "2025-09-23", date: "2025-09-23", start: "19:00", end: "21:00", location: "St. Mark's Hall, Main Sanctuary", notes: "Sectionals for altos & tenors first 30 min." },
+    { id: "2025-09-30", date: "2025-09-30", start: "19:00", end: "21:00", location: "St. Mark's Hall, Room 2", notes: "" },
+    { id: "2025-10-07", date: "2025-10-07", start: "19:00", end: "21:30", location: "St. Mark's Main Sanctuary", notes: "Dress rehearsal with accompanist." }
+  ]
+};
+
+const STORAGE_KEY = "choir-rsvp-v1";
+const NAME_KEY = "choir-member-name";
+const STATUSES = [
+  { key: "yes", label: "✓ Coming" },
+  { key: "maybe", label: "? Maybe" },
+  { key: "no", label: "✗ Can't make it" }
+];
+
+/* ---------- helpers ---------- */
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function parseLocalDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function fmtDate(iso) {
+  return parseLocalDate(iso).toLocaleDateString(undefined, {
+    weekday: "long", month: "long", day: "numeric", year: "numeric"
+  });
+}
+
+function fmtTime(t) {
+  const [h, m] = t.split(":").map(Number);
+  const d = new Date(2000, 0, 1, h, m);
+  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function todayISO() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+}
+
+/* ---------- storage ----------
+   Data shape: { [rehearsalId]: { [lowercasedName]: { name, status } } }
+   status is "yes" | "maybe" | "no". Names are matched case-insensitively
+   but displayed as typed. */
+function loadRSVPs() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+function saveRSVPs(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+let rsvps = loadRSVPs();
+let currentName = (localStorage.getItem(NAME_KEY) || "").trim();
+
+function normName(n) { return n.trim().toLowerCase(); }
+
+function setRSVP(rehearsalId, displayName, status) {
+  const key = normName(displayName);
+  rsvps[rehearsalId] = rsvps[rehearsalId] || {};
+  if (status === null) {
+    delete rsvps[rehearsalId][key];
+  } else {
+    rsvps[rehearsalId][key] = { name: displayName.trim(), status };
+  }
+  saveRSVPs(rsvps);
+}
+
+function getMyStatus(rehearsalId) {
+  const entry = rsvps[rehearsalId] && rsvps[rehearsalId][normName(currentName)];
+  return entry ? entry.status : null;
+}
+
+/* ---------- rendering ---------- */
+function setStatus(msg) {
+  document.getElementById("status").textContent = msg;
+}
+
+function renderHeader() {
+  document.getElementById("choirName").textContent = CONFIG.choirName;
+  document.title = CONFIG.choirName + " — Rehearsal Attendance";
+}
+
+function renderRehearsals() {
+  const container = document.getElementById("rehearsals");
+  const today = todayISO();
+  const list = [...CONFIG.rehearsals].sort((a, b) => a.date.localeCompare(b.date));
+  const nextUpcoming = list.find(r => r.date >= today);
+
+  if (list.length === 0) {
+    container.innerHTML = '<p class="empty">No rehearsals scheduled yet.</p>';
+    return;
+  }
+
+  container.innerHTML = list.map(r => {
+    const isPast = r.date < today;
+    const isNext = nextUpcoming && r.id === nextUpcoming.id;
+    const entries = Object.values(rsvps[r.id] || {});
+    const yes = entries.filter(e => e.status === "yes");
+    const maybe = entries.filter(e => e.status === "maybe");
+    const no = entries.filter(e => e.status === "no");
+    const mine = getMyStatus(r.id);
+    const disabled = currentName ? "" : "disabled";
+
+    const buttons = STATUSES.map(s => `
+      <button class="choice ${mine === s.key ? "active" : ""}"
+              data-status="${s.key}" data-id="${escapeHTML(r.id)}" ${disabled}>
+        ${s.label}
+      </button>`).join("");
+
+    const listOf = arr => arr.length
+      ? arr.map(e => `<strong>${escapeHTML(e.name)}</strong>`).join(", ")
+      : "<em>none yet</em>";
+
+    return `
+      <article class="rehearsal ${isPast ? "past" : ""} ${isNext ? "next" : ""}">
+        <div class="when">
+          ${escapeHTML(fmtDate(r.date))}
+          ${isNext ? '<span class="badge">Next</span>' : ""}
+        </div>
+        <div class="where">
+          ${escapeHTML(fmtTime(r.start))}–${escapeHTML(fmtTime(r.end))} · ${escapeHTML(r.location)}
+        </div>
+        ${r.notes ? `<div class="notes">${escapeHTML(r.notes)}</div>` : ""}
+
+        <div class="choices">${buttons}</div>
+        ${currentName ? "" : '<p class="hint">Enter your name above to respond.</p>'}
+        ${mine && currentName ? `<button class="small-btn" data-clear="${escapeHTML(r.id)}">Clear my answer</button>` : ""}
+
+        <div class="tally">
+          <div class="tally-counts">
+            <span class="c-yes"><b>${yes.length}</b> coming</span>
+            <span class="c-maybe"><b>${maybe.length}</b> maybe</span>
+            <span class="c-no"><b>${no.length}</b> can't make it</span>
+          </div>
+          <details>
+            <summary>Who's coming?</summary>
+            <div class="names">✓ Coming: ${listOf(yes)}</div>
+            <div class="names">? Maybe: ${listOf(maybe)}</div>
+            <div class="names">✗ Can't make it: ${listOf(no)}</div>
+          </details>
+        </div>
+      </article>`;
+  }).join("");
+}
+
+function renderAll() {
+  renderHeader();
+  renderRehearsals();
+}
+
+/* ---------- events ---------- */
+const nameInput = document.getElementById("memberName");
+nameInput.value = currentName;
+
+nameInput.addEventListener("input", () => {
+  currentName = nameInput.value.trim();
+  localStorage.setItem(NAME_KEY, currentName);
+  renderRehearsals();
+  setStatus(currentName ? `Responding as ${currentName}.` : "");
+});
+
+document.getElementById("rehearsals").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+
+  if (btn.dataset.clear) {
+    setRSVP(btn.dataset.clear, currentName, null);
+    setStatus("Your answer was cleared.");
+    renderRehearsals();
+    return;
+  }
+
+  if (btn.dataset.status) {
+    if (!currentName) {
+      setStatus("Please enter your name first.");
+      nameInput.focus();
+      return;
+    }
+    const id = btn.dataset.id;
+    const status = btn.dataset.status;
+    // Tapping the active choice again un-selects it.
+    const newStatus = getMyStatus(id) === status ? null : status;
+    setRSVP(id, currentName, newStatus);
+    setStatus(newStatus
+      ? `Saved: ${STATUSES.find(s => s.key === newStatus).label.replace(/^\S+\s/, "")} for ${fmtDate(id)}.`
+      : "Your answer was cleared.");
+    renderRehearsals();
+  }
+});
+
+// Re-render when another tab changes responses
+window.addEventListener("storage", e => {
+  if (e.key === STORAGE_KEY) {
+    rsvps = loadRSVPs();
+    renderRehearsals();
+  }
+});
+
+renderAll();
+if (currentName) setStatus(`Responding as ${currentName}.`);
+</script>
+</body>
+</html>

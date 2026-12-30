@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letters from the Sky</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; color:#dbe7f5; background: radial-gradient(ellipse at 65% 30%, #142642, #050a14 75%) fixed;
+         font-family: "Iowan Old Style", Palatino, Georgia, serif; }
+  #sky { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; }
+  main { position:relative; display:grid; grid-template-columns: minmax(280px,360px) minmax(0,auto); gap:48px;
+         justify-content:center; padding:28px; }
+  h1 { font-weight:400; font-style:italic; font-size:36px; margin:8px 0 12px; }
+  p { line-height:1.55; color:#9db1cc; margin:0 0 16px; font-size:15px; }
+  textarea { width:100%; height:92px; resize:none; background:#eee8da; color:#22242c; border:0; border-radius:2px;
+             padding:14px 16px; font-family:inherit; font-style:italic; font-size:19px; line-height:1.5; box-shadow:0 10px 30px #0008; }
+  button { font:inherit; font-size:14px; background:transparent; color:#dbe7f5; border:1px solid #ffffff38; border-radius:2px;
+           padding:8px 14px; cursor:pointer; }
+  button:hover, button:focus-visible { background:#ffffff14; }
+  button.primary { background:#b9d6f5; color:#0a1528; border-color:#b9d6f5; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 22px; }
+  .stage { width:min(calc(100vh - 190px), calc(100vw - 480px), 820px); min-width:420px; }
+  #flake { width:100%; aspect-ratio:1; display:block; cursor:crosshair; touch-action:pan-y; }
+  #strip { display:flex; align-items:flex-end; justify-content:center; height:62px; margin-top:6px; }
+  .ch { flex:0 1 22px; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:default; opacity:.3; }
+  .ch.fallen { opacity:1; }
+  .ch i { display:block; width:60%; max-width:7px; background:#7fa6d3; border-radius:4px; }
+  .ch span { font-style:italic; font-size:15px; height:20px; white-space:pre; }
+  .ch.on i { background:#ffc46b; } .ch.on span { color:#ffc46b; }
+  #tip { text-align:center; font-size:13px; color:#8198b8; min-height:20px; margin-top:6px; }
+  #label { border:1px solid #ffffff22; padding:12px 16px; font-size:14px; line-height:1.6; color:#9db1cc; }
+  #label b { display:block; font-weight:400; font-size:19px; color:#eaf2fc; }
+  h2 { font-size:12px; font-weight:400; letter-spacing:.18em; text-transform:uppercase; color:#8198b8; margin:24px 0 8px; }
+  #drawer { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  #drawer div { position:relative; }
+  #drawer button.spec { padding:2px; width:100%; aspect-ratio:1; }
+  #drawer img { width:100%; display:block; }
+  #drawer .x { position:absolute; top:-5px; right:-5px; padding:0 5px; background:#101c33; font-size:11px; display:none; }
+  #drawer div:hover .x, #drawer .x:focus { display:block; }
+  @media (max-width:820px) {
+    main { grid-template-columns:1fr; gap:12px; padding:18px; }
+    .stage { width:100%; min-width:0; }
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+  <section>
+    <h1>Letters from the Sky</h1>
+    <p>Ukichiro Nakaya, who grew the first artificial snowflakes, called snow <em>a letter sent from heaven</em>: a crystal’s shape records the air it fell through.</p>
+    <p>So write one. Each character is a layer of weather, met in order, from the heart of the crystal to its tips. The same words always make the same snow.</p>
+    <textarea id="msg" maxlength="80" aria-label="Your letter" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="primary" id="send">Let it fall</button>
+      <button id="keep">Keep specimen</button>
+      <button id="save">Save image</button>
+      <button id="link">Copy link</button>
+    </div>
+    <div id="label" aria-live="polite"></div>
+    <h2>The cabinet</h2>
+    <div id="drawer"></div>
+  </section>
+  <section class="stage">
+    <canvas id="flake" width="900" height="900" role="img" aria-label="Snowflake"></canvas>
+    <div id="strip"></div>
+    <div id="tip"></div>
+  </section>
+</main>
+<script src="snow.js"></script>
+<script>
+const $ = q => document.querySelector(q);
+const flake = $('#flake'), msg = $('#msg');
+let crystal, frame, lit = -1;
+
+function setLabel() {
+  const l = $('#label');
+  if (!crystal.done) { l.innerHTML = '<b>Falling…</b>through ' + crystal.air.length + ' layers of air'; return; }
+  const d = describe(crystal);
+  let hash = 2166136261;
+  for (const c of crystal.text) hash = Math.imul(hash ^ c.codePointAt(0), 16777619) >>> 0;
+  l.innerHTML = `<b>${d.name}</b>Specimen ${String(hash % 100000).padStart(5,'0')} · ${Math.round(d.fill*100)}% of its disc is ice`;
+}
+
+function buildStrip() {
+  $('#strip').replaceChildren(...crystal.air.map((a, i) => {
+    const el = document.createElement('div');
+    el.className = 'ch';
+    el.innerHTML = '<i></i><span></span>';
+    el.firstChild.style.height = 4 + (a.beta - 0.3) * 60 + 'px';
+    if (crystal.air.length <= 48) el.lastChild.textContent = a.ch;
+    el.onpointerenter = () => highlight(i);
+    el.onpointerleave = () => highlight(-1);
+    return el;
+  }));
+}
+
+function highlight(i) {
+  lit = i;
+  [...$('#strip').children].forEach((el, n) => el.classList.toggle('on', n === i));
+  if (i < 0) $('#tip').textContent = 'Touch the crystal to find your words in it.';
+  else {
+    const a = crystal.air[i];
+    const wet = a.beta > 0.62 ? 'heavy air' : a.beta > 0.45 ? 'damp air' : 'thin air';
+    const stick = a.gamma > 0.002 ? 'quick to freeze' : a.gamma > 0.0004 ? 'steady frost' : 'slow, feathery frost';
+    $('#tip').textContent = `“${a.ch === ' ' ? '␣' : a.ch}” · ${wet}, ${stick}`;
+  }
+  draw(flake, crystal, lit);
+}
+
+function fall(text, instant) {
+  cancelAnimationFrame(frame);
+  text = text.replace(/\s+/g, ' ').trim() || 'first snow';
+  msg.value = text;
+  crystal = new Crystal(text);
+  buildStrip(); highlight(-1); setLabel();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tick = () => {
+    const t = performance.now(), from = crystal.reach;
+    do crystal.step();
+    while (!crystal.done && (instant || calm || (crystal.reach - from < 1 && performance.now() - t < 14)));
+    draw(flake, crystal, lit);
+    const now = crystal.letterAt(crystal.reach);
+    [...$('#strip').children].forEach((el, n) => el.classList.toggle('fallen', n <= now));
+    if (crystal.done) setLabel(); else frame = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+// ---- finding words in the ice ----
+function probe(e) {
+  const box = flake.getBoundingClientRect();
+  const x = Math.floor((e.clientX - box.left) / box.width * flake.width);
+  const y = Math.floor((e.clientY - box.top) / box.height * flake.height);
+  const { map, unit } = pixelMap(flake.width);
+  // search a small neighbourhood so fine branches are easy to touch
+  let found = -1;
+  for (let rad = 0; rad <= 12 && found < 0; rad += 3)
+    for (const [dx, dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]) {
+      const i = map[(y + dy*rad) * flake.width + x + dx*rad];
+      if (i >= 0 && crystal.born[i] >= 0) { found = crystal.born[i]; break; }
+    }
+  if (found !== lit) highlight(found);
+}
+flake.addEventListener('pointermove', probe);
+flake.addEventListener('pointerdown', probe);
+flake.addEventListener('pointerleave', () => highlight(-1));
+
+// ---- cabinet ----
+let kept = [];
+try { kept = JSON.parse(localStorage.getItem('sky-letters')) || []; } catch {}
+function store() { try { localStorage.setItem('sky-letters', JSON.stringify(kept)); } catch {} }
+function thumb(c) {
+  const t = document.createElement('canvas'); t.width = t.height = 150;
+  const big = document.createElement('canvas'); big.width = big.height = 600;
+  draw(big, c); t.getContext('2d').drawImage(big, 0, 0, 150, 150);
+  return t.toDataURL();
+}
+function showDrawer() {
+  const d = $('#drawer');
+  if (!kept.length) { d.innerHTML = '<p style="grid-column:1/-1">Empty so far. Snow you keep will wait here.</p>'; return; }
+  d.replaceChildren(...kept.map((k, n) => {
+    const w = document.createElement('div'), b = document.createElement('button'), x = document.createElement('button');
+    b.className = 'spec'; b.title = k.text; b.setAttribute('aria-label', k.text);
+    const img = new Image(); img.src = k.img; img.alt = ''; b.append(img);
+    b.onclick = () => fall(k.text);
+    x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Discard ' + k.text);
+    x.onclick = () => { kept.splice(n, 1); store(); showDrawer(); };
+    w.append(b, x); return w;
+  }));
+}
+
+function flash(btn, text) {
+  const old = btn.dataset.label || (btn.dataset.label = btn.textContent);
+  btn.textContent = text; setTimeout(() => btn.textContent = old, 1500);
+}
+$('#send').onclick = () => fall(msg.value);
+msg.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fall(msg.value); } };
+$('#keep').onclick = e => {
+  if (!crystal.done) return flash(e.target, 'Still falling…');
+  kept = [{ text: crystal.text, img: thumb(crystal) }, ...kept.filter(k => k.text !== crystal.text)].slice(0, 12);
+  store(); showDrawer(); flash(e.target, 'Kept');
+};
+$('#save').onclick = () => {
+  const out = document.createElement('canvas'), art = document.createElement('canvas');
+  out.width = 1000; out.height = 1100; art.width = art.height = 900;
+  draw(art, crystal);
+  const c = out.getContext('2d');
+  c.fillStyle = '#071022'; c.fillRect(0, 0, 1000, 1100);
+  c.drawImage(art, 50, 40);
+  c.fillStyle = '#b9cbe4'; c.textAlign = 'center'; c.font = 'italic 30px Georgia, serif';
+  c.fillText(crystal.text, 500, 1025, 940);
+  const a = document.createElement('a'); a.download = 'letter-from-the-sky.png'; a.href = out.toDataURL(); a.click();
+};
+$('#link').onclick = async e => {
+  location.hash = encodeURIComponent(crystal.text);
+  try { await navigator.clipboard.writeText(location.href); flash(e.target, 'Copied'); }
+  catch { flash(e.target, 'Copy the address bar'); }
+};
+
+// ---- a little weather of our own ----
+const sky = $('#sky'), sc = sky.getContext('2d');
+const motes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() }));
+function drift(t) {
+  if (sky.width !== innerWidth || sky.height !== innerHeight) { sky.width = innerWidth; sky.height = innerHeight; }
+  sc.clearRect(0, 0, sky.width, sky.height);
+  for (const m of motes) {
+    const y = (m.y + t * (0.000008 + m.z * 0.000016)) % 1;
+    const x = m.x * sky.width + Math.sin(t / 2000 + m.x * 40) * 14;
+    sc.fillStyle = `rgba(200,225,255,${0.1 + m.z * 0.3})`;
+    sc.beginPath(); sc.arc(x, y * sky.height, 0.6 + m.z * 1.4, 0, 7); sc.fill();
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(drift);
+}
+requestAnimationFrame(drift);
+
+function fromHash() {
+  try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; }
+}
+addEventListener('hashchange', () => { if (fromHash() && fromHash() !== crystal.text) fall(fromHash()); });
+showDrawer();
+// The first flake arrives already grown, so there is something to look at.
+fall(fromHash() || 'Snow is a letter sent from the sky.', true);
+</script>
+</body>
+</html>

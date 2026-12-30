@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand &amp; Tone — a Chladni plate</title>
+<style>
+  :root{--ink:#e8dfcc;--dim:#968d7c;--brass:#c9a45c;--bg:#14120f}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 50% 0,#27221b,var(--bg) 70%) fixed;color:var(--ink);font:16px/1.5 Georgia,serif}
+  main{max-width:680px;margin:auto;padding:20px 16px 50px}
+  h1{font-weight:400;font-style:italic;margin:0;font-size:30px}
+  p{margin:4px 0 14px;color:var(--dim)}
+  #plate{display:block;width:min(100%,640px,calc(100vh - 290px));min-width:min(100%,320px);aspect-ratio:1;margin:auto;touch-action:none;cursor:crosshair}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+  button{font:inherit;font-size:14px;color:var(--ink);background:#0000;border:1px solid #5b5140;border-radius:20px;padding:4px 14px;cursor:pointer}
+  button:hover{border-color:var(--brass)}
+  button[aria-pressed=true]{background:var(--brass);color:var(--bg)}
+  #hz{font-size:26px;min-width:120px;color:var(--brass);font-variant-numeric:tabular-nums}
+  #name{color:var(--dim);flex:1;font-style:italic}
+  #curve{display:block;width:100%;height:46px;cursor:pointer;touch-action:none}
+  input[type=range]{width:100%;accent-color:var(--brass);margin:0}
+  #book{display:flex;flex-wrap:wrap;gap:10px}
+  figure{margin:0;width:104px;text-align:center;font-size:12px;color:var(--dim);cursor:pointer}
+  figure img{width:104px;height:104px;border:1px solid #3c352a}
+  h2{font-weight:400;font-size:18px;margin:24px 0 8px}
+</style>
+<main>
+  <h1>Sand &amp; Tone</h1>
+  <p>Find a pitch the plate likes. Drag on the plate to pour more sand.</p>
+  <canvas id="plate" width="640" height="640" aria-label="Sand on a vibrating plate"></canvas>
+  <div class="row"><span id="hz"></span><span id="name"></span><span id="settle"></span></div>
+  <canvas id="curve" width="1300" height="92" aria-hidden="true"></canvas>
+  <input id="freq" type="range" min="0" max="1" step="0.0002" aria-label="Frequency">
+  <div class="row">
+    <button id="prev">‹ lower figure</button>
+    <button id="next">higher figure ›</button>
+    <button id="shape">round plate</button>
+    <button id="scatter">scatter</button>
+    <button id="sound" aria-pressed="false">sound</button>
+    <button id="keep">keep this figure</button>
+  </div>
+  <h2>Notebook</h2>
+  <div id="book"><p>Nothing kept yet.</p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const S=640, G=256, N=18000, LO=80, HI=4800;
+const ctx=$('plate').getContext('2d');
+let round=false, f=520, field=new Float32Array(G*G), drive=0, modes, label='';
+const px=new Float32Array(N), py=new Float32Array(N); // positions in [0,1]
+
+/* ---- the modes ----
+   Square: the classic cosine-pair approximation for Chladni figures (a real free
+   plate is subtler). Round: Bessel modes J_n(kr)cos(nθ). Pitch goes as k². */
+function J(n,x){let s=0,M=64;for(let i=0;i<=M;i++){const t=Math.PI*i/M;s+=(i&&i<M?1:.5)*Math.cos(n*t-x*Math.sin(t));}return s/M;}
+
+const square=[];
+for(let n=0;n<=11;n++)for(let m=Math.max(n,1);m<=11;m++){
+  const f0=40*(n*n+m*m);
+  if(f0<LO||f0>HI)continue;
+  for(const sg of n===m?[1]:[1,-1]){
+    square.push({f:f0*(n===m?1:1+sg*.014),n,m,sg,name:`mode ${n} · ${m} ${n===m?'':sg>0?'(+)':'(−)'}`});
+  }
+}
+const circle=[];
+for(let n=0;n<=12;n++){
+  const d=x=>J(n-1,x)-J(n+1,x); // 2·J_n'
+  let s=0,a=d(.5);
+  for(let x=.6;x<27;x+=.1){
+    const b=d(x);
+    if(a*b<0){
+      const k=x-.1*b/(b-a), f0=6.6*k*k; s++;
+      if(f0>=LO&&f0<=HI)circle.push({f:f0,n,k,name:`${n} diameter${n===1?'':'s'} · ${n?s-1:s} ring${(n?s-1:s)===1?'':'s'}`});
+    }
+    a=b;
+  }
+}
+for(const list of [square,circle])list.sort((a,b)=>a.f-b.f);
+
+function shapeOf(md){
+  if(md.grid)return md.grid;
+  const g=new Float32Array(G*G);
+  let radial;
+  if(round){radial=new Float32Array(401);for(let i=0;i<=400;i++)radial[i]=J(md.n,md.k*i/400);}
+  let max=0;
+  for(let j=0;j<G;j++)for(let i=0;i<G;i++){
+    const x=i/(G-1),y=j/(G-1);let v=0;
+    if(round){
+      const dx=2*x-1,dy=2*y-1,r=Math.hypot(dx,dy);
+      if(r<=1)v=radial[Math.round(r*400)]*Math.cos(md.n*Math.atan2(dy,dx));
+    }else{
+      const P=Math.PI;
+      v=Math.cos(md.n*P*x)*Math.cos(md.m*P*y)+(md.n===md.m?0:md.sg*Math.cos(md.m*P*x)*Math.cos(md.n*P*y));
+    }
+    g[j*G+i]=v;max=Math.max(max,Math.abs(v));
+  }
+  for(let i=0;i<g.length;i++)g[i]/=max;
+  return md.grid=g;
+}
+const response=(md,hz)=>1/(1+((hz-md.f)/(md.f*.0045))**2);
+
+function tune(hz){
+  f=Math.min(HI,Math.max(LO,hz));
+  modes=round?circle:square;
+  field.fill(0);
+  let total=0,best=null,bw=0;
+  for(const md of modes){
+    const w=response(md,f);
+    if(w<.03)continue;
+    const g=shapeOf(md);
+    for(let i=0;i<field.length;i++)field[i]+=w*g[i];
+    total+=w;if(w>bw){bw=w;best=md;}
+  }
+  let max=1e-9;
+  for(const v of field)max=Math.max(max,Math.abs(v));
+  for(let i=0;i<field.length;i++)field[i]=Math.abs(field[i])/max;
+  drive=Math.min(1,total);
+  label=bw>.5?best.name:bw>.1?'nearly there…':'the plate only hums';
+  $('hz').textContent=f.toFixed(0)+' Hz';
+  $('name').textContent=label;
+  $('freq').value=Math.log(f/LO)/Math.log(HI/LO);
+  if(osc)osc.frequency.setTargetAtTime(f,audio.currentTime,.02);
+  setGain();drawCurve();
+}
+
+function drawCurve(){
+  const c=$('curve').getContext('2d'),W=1300,H=92;
+  c.clearRect(0,0,W,H);c.beginPath();c.moveTo(0,H);
+  for(let i=0;i<=W;i+=1){
+    const hz=LO*(HI/LO)**(i/W);let a=0;
+    for(const md of modes)a=Math.max(a,response(md,hz));
+    c.lineTo(i,H-4-a*(H-10));
+  }
+  c.lineTo(W,H);c.fillStyle='#c9a45c22';c.fill();c.strokeStyle='#c9a45c88';c.stroke();
+  c.fillStyle='#e8dfcc';c.fillRect(Math.log(f/LO)/Math.log(HI/LO)*W-1.5,0,3,H);
+}
+
+/* ---- sand ---- */
+function place(i){
+  do{px[i]=Math.random();py[i]=Math.random();}
+  while(round&&Math.hypot(px[i]-.5,py[i]-.5)>.5);
+}
+const scatter=()=>{for(let i=0;i<N;i++)place(i);};
+const amp=(x,y)=>field[((y*(G-1)+.5)|0)*G+((x*(G-1)+.5)|0)];
+const clamp=v=>v<0?0:v>1?1:v;
+
+function step(){
+  let sum=0;
+  for(let i=0;i<N;i++){
+    let x=px[i],y=py[i];
+    const a=amp(x,y);sum+=a;
+    // the harder the plate moves under a grain, the farther it hops
+    const hop=(a*.022+.0004)*drive+.00015;
+    let nx=clamp(x+(Math.random()-.5)*hop),ny=clamp(y+(Math.random()-.5)*hop);
+    // gentle bias: a hop that lands somewhere louder is sometimes refused
+    if(amp(nx,ny)>a+.02&&Math.random()<.45){nx=x;ny=y;}
+    if(round){const dx=nx-.5,dy=ny-.5,r=Math.hypot(dx,dy);if(r>.5){nx=.5+dx*.499/r;ny=.5+dy*.499/r;}}
+    px[i]=nx;py[i]=ny;
+  }
+  return sum/N;
+}
+
+const img=ctx.createImageData(S,S),pix=new Uint32Array(img.data.buffer);
+let plateBg;
+function makePlate(){
+  plateBg=new Uint32Array(S*S);
+  let grain=0;
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    grain=grain*.9+(Math.random()-.5)*.8;
+    const r=Math.hypot(x-S/2,y-S/2)/(S/2);
+    if(round&&r>1)continue;
+    const v=34+grain*4+14*Math.max(0,1-Math.hypot(x-S*.3,y-S*.25)/(S*.8));
+    plateBg[y*S+x]=(255<<24)|((v*.86)<<16)|((v*.93)<<8)|v;
+  }
+}
+function render(){
+  pix.set(plateBg);
+  for(let i=0;i<N;i++){
+    const x=(px[i]*(S-3))|0,y=(py[i]*(S-3))|0,o=y*S+x+S+1;
+    const c=i%7?0xffb7d8ea:0xff86abc6; // ABGR
+    pix[o]=c;pix[o+1]=c;pix[o+S]=0xff15181c;
+  }
+  ctx.putImageData(img,0,0);
+  ctx.fillStyle='#c9a45c';ctx.beginPath();ctx.arc(S/2,S/2,5,0,7);ctx.fill();
+}
+
+/* ---- sound ---- */
+let audio,osc,gain,on=false;
+function setGain(){if(gain)gain.gain.setTargetAtTime(on?(.015+.07*drive)*Math.min(1,500/f+.3):0,audio.currentTime,.05);}
+$('sound').onclick=()=>{
+  if(!audio){audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();gain.gain.value=0;osc.connect(gain).connect(audio.destination);osc.frequency.value=f;osc.start();}
+  audio.resume();on=!on;$('sound').setAttribute('aria-pressed',on);setGain();
+};
+
+/* ---- controls ---- */
+$('freq').oninput=e=>tune(LO*(HI/LO)**e.target.value);
+const seek=dir=>{
+  const list=dir>0?modes:[...modes].reverse();
+  const md=list.find(m=>(m.f-f)*dir>1);
+  if(md)tune(md.f);
+};
+$('prev').onclick=()=>seek(-1);
+$('next').onclick=()=>seek(1);
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')seek(1);
+  if(e.key==='ArrowLeft')seek(-1);
+});
+function setShape(r){
+  round=r;$('shape').textContent=r?'square plate':'round plate';
+  makePlate();scatter();tune(f);
+}
+$('shape').onclick=()=>setShape(!round);
+$('scatter').onclick=scatter;
+const curve=$('curve');
+curve.onpointerdown=curve.onpointermove=e=>{
+  if(!e.buttons)return;
+  const b=curve.getBoundingClientRect();
+  tune(LO*(HI/LO)**clamp((e.clientX-b.left)/b.width));
+};
+let pour=0;
+const plate=$('plate');
+plate.onpointerdown=plate.onpointermove=e=>{
+  if(!e.buttons)return;
+  const b=plate.getBoundingClientRect();
+  const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+  if(round&&Math.hypot(x-.5,y-.5)>.5)return;
+  // the oldest grains are recycled into the new pile
+  for(let k=0;k<250;k++){
+    const i=pour++%N,a=Math.random()*7,r=Math.random()*.035;
+    px[i]=clamp(x+Math.cos(a)*r);py[i]=clamp(y+Math.sin(a)*r);
+  }
+};
+let kept=0;
+$('keep').onclick=()=>{
+  if(!kept++)$('book').textContent='';
+  const fig=document.createElement('figure'),im=new Image(),cap=document.createElement('figcaption');
+  im.src=plate.toDataURL();im.alt=label;
+  const hz=f,r=round;
+  cap.textContent=`${hz.toFixed(0)} Hz, ${r?'round':'square'}`;
+  fig.title='Return to this pitch';
+  fig.onclick=()=>{if(round!==r)setShape(r);tune(hz);scrollTo({top:0,behavior:'smooth'});};
+  fig.append(im,cap);$('book').prepend(fig);
+};
+
+makePlate();scatter();
+tune(square.find(m=>m.n===3&&m.m===5&&m.sg<0).f);
+for(let i=0;i<260;i++)step(); // open on a figure that is already forming
+let frame=0;
+(function loop(){
+  const a=step();render();
+  if(frame++%15===0)$('settle').textContent=drive>.5?`settled ${Math.round(100*clamp((.45-a)/.38))}%`:'';
+  requestAnimationFrame(loop);
+})();
+</script>
+</html>

@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Sheet and the Lamp — a field journal of moths that don't exist</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0e18;font-family:"Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;color:#2d261c}
+#app{display:flex;height:100%}
+#field{flex:1;position:relative;min-width:0}
+#scene{display:block;width:100%;height:100%;cursor:crosshair}
+#top{position:absolute;left:18px;top:14px;color:#cfd3e6;pointer-events:none;text-shadow:0 1px 6px #000}
+#top h1{font-size:20px;font-weight:400;margin:0;font-style:italic}
+#clock{font-size:13px;opacity:.75;margin-top:3px}
+#controls{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-size:13px;background:#171b2acc;color:#d8d5c8;border:1px solid #ffffff2a;border-radius:20px;padding:7px 15px;cursor:pointer}
+button:hover{border-color:#ffffff77}
+button.on{background:#e9dfc4;color:#2d261c}
+#hint{position:absolute;left:0;right:0;bottom:58px;text-align:center;color:#c9cce0;font-size:13px;font-style:italic;pointer-events:none;transition:opacity 1s;text-shadow:0 1px 5px #000}
+#journal{width:320px;flex:none;background:#eee5cf;box-shadow:-6px 0 20px #0008;display:flex;flex-direction:column;z-index:2}
+#journal header{padding:16px 18px 10px;border-bottom:1px solid #b9ab8a}
+#journal h2{margin:0;font-weight:400;font-size:18px}
+#count{font-size:12px;font-style:italic;color:#736649;margin-top:2px}
+#grid{overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start}
+.slot{aspect-ratio:1;border:1px dashed #bcae8c;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#b4a581;font-size:13px;position:relative}
+.slot.found{border-style:solid;background:#f7f1e0;cursor:pointer}
+.slot.found:hover{background:#fffaec;box-shadow:0 2px 8px #0002}
+.slot canvas{width:100%;height:100%}
+.slot span.n{position:absolute;left:4px;top:2px;font-size:10px;color:#998a68}
+#veil{position:fixed;inset:0;background:#05070dbb;display:none;align-items:center;justify-content:center;z-index:5;padding:16px}
+#card{background:#f3ecd8;width:520px;max-width:100%;max-height:100%;overflow:auto;border-radius:4px;padding:22px 34px 24px;box-shadow:0 20px 60px #000a;text-align:center}
+#card canvas{width:340px;max-width:100%;aspect-ratio:1;display:block;margin:-20px auto -36px}
+#card h3{margin:0;font-weight:400;font-size:25px}
+#card .latin{font-style:italic;color:#6d5f43;margin:2px 0 12px}
+#card .facts{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12px;border-top:1px solid #c3b592;border-bottom:1px solid #c3b592;padding:8px 0;margin-bottom:12px}
+#card p{text-align:left;line-height:1.55;font-size:15px;margin:9px 0}
+#card .note{font-style:italic;color:#4c4a6b}
+#card button{background:#2d261c;color:#f3ecd8;margin-top:8px}
+.new{display:inline-block;font-size:11px;font-style:italic;color:#9b3b2b;border:1px solid #9b3b2b;padding:1px 8px;transform:rotate(-4deg);margin-bottom:6px}
+@media(max-width:700px){#app{flex-direction:column}#journal{width:100%;height:32%}#grid{grid-template-columns:repeat(6,1fr)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="field">
+    <canvas id="scene" aria-label="A lit white sheet at night, visited by moths"></canvas>
+    <div id="top"><h1>The Sheet and the Lamp</h1><div id="clock"></div></div>
+    <div id="hint">Wait for a moth to settle on the sheet, then click it to draw it in your journal.</div>
+    <div id="controls">
+      <button data-lamp="0" class="on">Tallow lamp</button>
+      <button data-lamp="1">Violet lamp</button>
+      <button data-lamp="2">Pearl lamp</button>
+      <button id="wait">Doze (faster)</button>
+    </div>
+  </div>
+  <aside id="journal">
+    <header><h2>Field Journal</h2><div id="count"></div></header>
+    <div id="grid"></div>
+  </aside>
+</div>
+<div id="veil"><div id="card" role="dialog" aria-modal="true"></div></div>
+<script>
+"use strict";
+const TAU=Math.PI*2;
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+const range=(r,a,b)=>a+(b-a)*r();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ───────── the valley's 48 species ───────── */
+// base, dark, light, accent, hindwing, nouns
+const PALETTES=[
+ ["#8a6a47","#3d2b1d","#cdb48c","#a4512c","#b89a73",["Umber","Rustic","Brocade"]],
+ ["#e9e4d6","#3a3733","#fbf8ee","#c8982f","#efeadd",["Ermine","Surplice","Satin"]],
+ ["#8fae7a","#34513a","#dce8bd","#b96a55","#c3d4a8",["Emerald","Sage","Verdure"]],
+ ["#77787f","#23242b","#c4c3bd","#d28a3c","#a9a6a0",["Pewter","Dagger","Ash"]],
+ ["#c98c9a","#6c2f4a","#f2cfc4","#e4b443","#e8b9a8",["Blush","Damask","Rosy"]],
+ ["#c9a24a","#6b4416","#f1dc93","#8c2f22","#e3c36a",["Sallow","Saffron","Gilt"]],
+ ["#4c4a6e","#1b1a30","#a9a3c9","#e07a4f","#7e76a0",["Dusk","Plum","Nocturne"]],
+ ["#a9502f","#43170f","#e7a46b","#2f4a5a","#d9793f",["Tiger","Ember","Cinnabar"]],
+ ["#9cc3bd","#2d5860","#e3f2e6","#d8b24c","#c4ded4",["Celadon","Glasswing","Mist"]],
+ ["#3a342f","#120f0d","#8d8170","#b23a3a","#8e2f34",["Underwing","Sable","Mourner"]],
+];
+const OWNERS=["Parson's","Widow's","Ferryman's","Beekeeper's","Lamplighter's","Miller's","Chandler's","Sexton's","Cooper's","Grandmother's","Surveyor's","Cartographer's","Bog","Orchard","Chapel","Quarry","Hedgerow","Larder","Lesser","Greater","Quiet","Belated","Drowsy","Wandering"];
+const GA=["Nocto","Umbra","Lanu","Crepus","Somni","Hespero","Cineri","Musco","Ferru","Luci","Vela","Palli","Auro","Licheno","Tenebri","Roro"];
+const GB=["phila","ptera","cosma","nyx","thrix","dia","mima","bria"];
+const EPI=["dormiens","lucernae","tardiflua","silentii","pratorum","caliginosa","susurrans","paludosa","vespertina","farinosa","ignava","roscida","fumosa","nictans","serotina","lanata","errabunda","candelaris","muralis","pensiva","obliterata","fenestralis","matutina","hortensis"];
+const PLANTS=["bog myrtle","the lichen on north-facing walls","fallen quinces","old man's beard","nettle tops","alder catkins","toadflax","the underside of bramble leaves","moss on well-heads","wild hop","meadowsweet","wet willow bark","nothing anyone has identified","yarrow seed","ivy blossom","juniper"];
+const NOTES=[
+"Walks the last inch rather than fly it.","Smells faintly of bread crust.","Will not settle until whoever is watching looks slightly away.","The caterpillar hums when rained upon, or else the rain does.","Villagers once counted three on a windowsill as a sign of a mild winter. The record is mixed.",
+"Cleans each antenna twice, left first, without exception.","When alarmed, pretends to be a flake of paint with great conviction.","Has been found asleep in a thimble.","Flies in a slow square. No one has explained the corners.","Prefers the hem of the sheet, as if unsure it was invited.",
+"The fur of the thorax is warm to stand near, if you are another moth.","Leaves a little silver dust shaped like itself.","Often arrives in pairs that do not appear to know each other.","Shivers for a full minute before take-off, warming the engine.","Was described once, lost in a move, and described again with a different number of spots.",
+"Lays its eggs in a tidy spiral and then, by all accounts, admires it.","Will drink from a damp sleeve.","Appears more often the night after someone has baked.","Cannot be hurried.","Sits with its back to the lamp, having apparently come for the company.",
+"The pupa rattles if the weather is about to change.","Mistakes the pearl buttons of cardigans for something important.","Spends the winter folded inside curled beech leaves, dreaming of nothing in particular.","Its wingbeat can just be heard against a stretched drum skin.","Taps the sheet with one foot before trusting it.",
+"Known to ride home on hats.","The female glues lichen to her eggs, one fleck apiece.","Flies lowest when the church bell is ringing.","Does a half turn after landing, then a half turn back.","My aunt insisted these were the same individual every year. It is not impossible.",
+"Has no working mouth and seems at peace about it.","Rests under rhubarb leaves and resents being discovered.","Tends to arrive just as you decide to go to bed.","The caterpillar ties two leaves together and lives in the gap.","Holds very still for drawing, a rare courtesy.",
+"Sometimes lands upside down and remains so on principle.","The males can find a female across two fields and one hedge.","Droops its antennae like reading spectacles.","Has been seen visiting a lamp that was not lit, out of habit.","Feigns death, then peeks.",
+"Its colour fades within the season, so late ones look like drawings of early ones.","Likes to sit on the label of the jam jar.","Flies on nights too foggy for anything sensible.","Makes a small clicking remark when another moth sits too close.","Follows the same hedge-line its grandparents used.",
+"Weighs about as much as a comma.","Arrives all at once or not at all.","The last one of the night is always this kind, say those who have not checked."];
+const LAMPS=[{name:"tallow",c:[255,196,110]},{name:"violet",c:[164,140,255]},{name:"pearl",c:[216,238,255]}];
+const RARITY=["common","uncommon","seldom seen"];
+
+function makeSpecies(){
+  const r=rng(1887), used=new Set();
+  const uniq=f=>{let s;do s=f();while(used.has(s));used.add(s);return s};
+  const notes=NOTES.slice();
+  for(let i=notes.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[notes[i],notes[j]]=[notes[j],notes[i]]}
+  return Array.from({length:48},(_,i)=>{
+    const p=(i*3+Math.floor(i/10))%PALETTES.length, pal=PALETTES[p];
+    const rarity=i%6===5?2:(i%3===1?1:0);
+    const s={id:i,pal,rarity,lamp:i%3,hour:range(r,20.5,28.2),seed:1000+i*97,
+      common:uniq(()=>"The "+pick(r,OWNERS)+" "+pick(r,pal[5])),
+      latin:uniq(()=>pick(r,GA)+pick(r,GB)+" "+pick(r,EPI)),
+      span:Math.round(range(r,18,rarity===2?110:64)),
+      plant:pick(r,PLANTS),note:notes[i%notes.length],
+      // shape
+      apexX:range(r,.78,.98),apexY:range(r,-.58,-.24),torX:range(r,.46,.72),torY:range(r,-.04,.14),
+      bulge:range(r,-.03,.15),lead:range(r,.02,.2),
+      hx:range(r,.45,.72),hy:range(r,.3,.56),
+      scallop:r()<.35?range(r,.008,.022):0,
+      tail:r()<.14?range(r,.14,.32):0,
+      // markings
+      lines:1+Math.floor(r()*3),band:r()<.45,border:r()<.5,veins:r()<.45,
+      eye:r()<.24?range(r,.055,.1):0,foreEye:r()<.1,kidney:r()<.45,streak:r()<.25,
+      speckle:range(r,.25,1),feather:r()<.4,tented:r()<.42,
+    };
+    s.span=Math.max(s.span,Math.round(18+rarity*10));
+    return s;
+  });
+}
+const SPECIES=makeSpecies();
+
+/* ───────── drawing a wing ───────── */
+function bez(a,b,c,d,n=24){
+  const out=[];
+  for(let i=0;i<=n;i++){const t=i/n,u=1-t;
+    out.push([u*u*u*a[0]+3*u*u*t*b[0]+3*u*t*t*c[0]+t*t*t*d[0],u*u*u*a[1]+3*u*u*t*b[1]+3*u*t*t*c[1]+t*t*t*d[1]])}
+  return out;
+}
+function scallop(pts,amp,n){
+  if(!amp)return pts;
+  return pts.map((p,i)=>{
+    const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
+    const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
+    const w=Math.abs(Math.sin(i/(pts.length-1)*Math.PI*n))*amp;
+    return[p[0]+dy/l*w,p[1]-dx/l*w];
+  });
+}
+function wingShape(s,hind){
+  if(!hind){
+    const A=[s.apexX,s.apexY],T=[s.torX,s.torY],root=[.03,-.11];
+    const lead=bez(root,[.25,-.22-s.lead],[A[0]-.3,A[1]-s.lead*.6],A);
+    const outer=scallop(bez(A,[A[0]+s.bulge,A[1]+.14],[T[0]+.14+s.bulge,T[1]-.14],T,42),s.scallop,7);
+    const inner=bez(T,[T[0]-.18,T[1]+.05],[.2,.02],[.03,.02]);
+    return{pts:lead.concat(outer,inner),outer,root:[.03,-.05]};
+  }
+  const x=s.hx,y=s.hy,root=[.03,-.04];
+  const lead=bez(root,[.3,-.1],[x-.06,-.05],[x,.12]);
+  let outer;
+  if(s.tail){
+    outer=bez([x,.12],[x+.08,.32],[x-.05,y],[.34,y],20)
+      .concat(bez([.34,y],[.3,y+.08],[.38,y+s.tail],[.27,y+s.tail+.04],14),
+              bez([.27,y+s.tail+.04],[.19,y+s.tail],[.26,y+.04],[.17,y-.03],14));
+  }else outer=scallop(bez([x,.12],[x+.08,.36],[.34,y+.08],[.16,y-.01],36),s.scallop,6);
+  const inner=bez(outer[outer.length-1],[.07,y-.08],[.02,.2],[.03,.06]);
+  return{pts:lead.concat(outer,inner),outer,root:[.03,.03]};
+}
+function path(g,pts){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath()}
+function alpha(hex,a){const n=parseInt(hex.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`}
+
+function paintWing(g,s,hind){
+  const [base,dark,light,accent,hbase]=s.pal;
+  const r=rng(s.seed+(hind?5:0)), sh=wingShape(s,hind), [ox,oy]=sh.root;
+  const col=hind?hbase:base;
+  // the soft fringe of scales beyond the margin
+  g.lineWidth=.006;g.lineCap="round";
+  for(let i=0;i<sh.outer.length-1;i++)for(let k=0;k<3;k++){
+    const a=sh.outer[i],b=sh.outer[i+1],t=r();
+    const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,ang=Math.atan2(y-oy,x-ox)+range(r,-.3,.3),l=range(r,.012,.03);
+    g.strokeStyle=alpha(r()<.5?col:(s.border?light:dark),.75);
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(ang)*l,y+Math.sin(ang)*l);g.stroke();
+  }
+  g.save();path(g,sh.pts);g.fillStyle=col;g.fill();g.clip();
+  const gr=g.createRadialGradient(ox,oy,0,ox,oy,1);
+  gr.addColorStop(0,alpha(dark,.6));gr.addColorStop(.3,alpha(dark,0));
+  gr.addColorStop(.65,alpha(light,hind?.15:.35));gr.addColorStop(1,alpha(dark,.25));
+  g.fillStyle=gr;g.fillRect(-.1,-1,1.3,2);
+  // cloudy patches
+  for(let i=0;i<26;i++){
+    const x=r(),y=range(r,hind?-.05:-.55,hind?.65:.15),rad=range(r,.04,.16),c=pick(r,[dark,light,col,dark]);
+    const c2=g.createRadialGradient(x,y,0,x,y,rad);
+    c2.addColorStop(0,alpha(c,.32));c2.addColorStop(1,alpha(c,0));
+    g.fillStyle=c2;g.fillRect(x-rad,y-rad,rad*2,rad*2);
+  }
+  // crosslines: wobbly arcs about the shoulder
+  const R=hind?s.hx:s.apexX;
+  const arc=(rad,amp,f,ph)=>{const p=[];for(let a=-1.5;a<=1.6;a+=.035){const d=rad+Math.sin(a*f+ph)*amp+Math.sin(a*f*2.7+ph*3)*amp*.45;p.push([ox+Math.cos(a)*d,oy+Math.sin(a)*d])}return p};
+  const stroke=(p,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin="round";g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()};
+  if(s.band){const a=arc(R*.45,.025,9,r()*6),b=arc(R*.66,.035,7,r()*6);
+    path(g,a.concat(b.reverse()));g.fillStyle=alpha(hind?accent:dark,hind?.5:.45);g.fill()}
+  for(let i=0;i<(hind?Math.max(1,s.lines-1):s.lines);i++){
+    const p=arc(R*(.3+i*.23+r()*.07),range(r,.006,.032),range(r,6,18),r()*6);
+    stroke(p.map(q=>[q[0]+.012,q[1]]),alpha(light,.7),.012);
+    stroke(p,alpha(dark,hind?.6:.85),range(r,.007,.017));
+  }
+  if(s.veins){for(let i=0;i<sh.outer.length;i+=6){const q=sh.outer[i];
+    g.strokeStyle=alpha(dark,.32);g.lineWidth=.006;g.beginPath();g.moveTo(ox,oy);
+    g.quadraticCurveTo((ox+q[0])/2,(oy+q[1])/2-.04,q[0],q[1]);g.stroke()}}
+  if(s.border){stroke(sh.outer,alpha(dark,.75),.11);stroke(sh.outer,alpha(light,.6),.025)}
+  for(let i=3;i<sh.outer.length-2;i+=5){const q=sh.outer[i],x=ox+(q[0]-ox)*.94,y=oy+(q[1]-oy)*.94;
+    g.fillStyle=alpha(s.border?light:dark,.85);g.beginPath();g.arc(x,y,.009,0,TAU);g.fill()}
+  if(!hind&&s.streak){g.strokeStyle=alpha(light,.55);g.lineWidth=.022;g.beginPath();g.moveTo(.08,-.08);
+    g.quadraticCurveTo(.4,s.apexY*.35,s.apexX,s.apexY);g.stroke();
+    g.strokeStyle=alpha(dark,.8);g.lineWidth=.01;g.beginPath();g.moveTo(.08,-.05);g.quadraticCurveTo(.4,s.apexY*.3,s.apexX,s.apexY+.04);g.stroke()}
+  if(!hind&&s.kidney){const x=s.apexX*.52,y=s.apexY*.5-.02;
+    g.save();g.translate(x,y);g.rotate(-.5);
+    g.fillStyle=alpha(light,.85);g.strokeStyle=dark;g.lineWidth=.012;
+    g.beginPath();g.ellipse(0,0,.04,.065,0,0,TAU);g.fill();g.stroke();
+    g.fillStyle=alpha(accent,.75);g.beginPath();g.ellipse(.008,.004,.018,.033,0,0,TAU);g.fill();g.restore();
+    g.fillStyle=alpha(dark,.8);g.beginPath();g.arc(x-.14,y+.05,.022,0,TAU);g.fill()}
+  if(s.eye&&(hind||s.foreEye)){
+    const x=hind?s.hx*.56:s.apexX*.68,y=hind?s.hy*.43:s.apexY*.52,e=s.eye*(hind?1.15:.85);
+    [[1.45,alpha(light,.9)],[1.15,dark],[.82,accent],[.45,"#14101a"]].forEach(([k,c])=>{g.fillStyle=c;g.beginPath();g.arc(x,y,e*k,0,TAU);g.fill()});
+    g.fillStyle="#fffdf0";g.beginPath();g.arc(x-e*.14,y-e*.18,e*.13,0,TAU);g.fill();
+  }else if(hind){g.fillStyle=alpha(dark,.6);g.beginPath();g.ellipse(s.hx*.5,s.hy*.34,.025,.018,.5,0,TAU);g.fill()}
+  // scale dust
+  for(let i=0;i<3800*s.speckle;i++){
+    const x=r()*1.15,y=hind?range(r,-.15,.95):range(r,-.75,.2);
+    g.fillStyle=alpha(r()<.6?dark:light,range(r,.2,.65));
+    g.fillRect(x,y,.006,range(r,.004,.01));
+  }
+  g.restore();
+  g.strokeStyle=alpha(dark,.45);g.lineWidth=.005;path(g,sh.pts);g.stroke();
+}
+const SW=600,SH=800,U=450,OX=30,OY=340; // sprite size, unit scale, origin
+const cache=new Map();
+function sprites(s){
+  let c=cache.get(s.id);
+  if(c)return c;
+  c=[false,true].map(h=>{const cv=document.createElement("canvas");cv.width=SW;cv.height=SH;
+    const g=cv.getContext("2d");g.translate(OX,OY);g.scale(U,U);paintWing(g,s,h);return cv});
+  cache.set(s.id,c);return c;
+}
+/* draw a whole moth at 0,0 — size = half-span in px; open 0..1 wing flap; fold 0..1 resting posture */
+function drawMoth(g,s,size,open,fold){
+  const [fore,hind]=sprites(s),[base,dark,light]=s.pal;
+  const k=size/U;
+  const half=(img,rot,sx,side)=>{
+    g.save();g.scale(side*open,1);g.translate(.03*size,-.04*size);g.rotate(rot);g.scale(sx,1);g.translate(-.03*size,.04*size);
+    g.drawImage(img,-OX*k,-OY*k,SW*k,SH*k);g.restore();
+  };
+  const f=s.tented?fold:0;
+  for(const side of[-1,1]){half(hind,f*.75,1-f*.4,side);half(fore,f*1.12,1-f*.12,side)}
+  // body
+  const r=rng(s.seed+9);
+  g.save();g.scale(size,size);
+  g.strokeStyle=dark;g.lineCap="round";
+  for(const side of[-1,1]){
+    g.lineWidth=.011;g.beginPath();g.moveTo(side*.025,-.2);g.quadraticCurveTo(side*.1,-.42,side*.3,-.52);g.stroke();
+    if(s.feather){g.lineWidth=.006;for(let t=.1;t<1;t+=.06){
+      const u=1-t,x=u*u*.025+2*u*t*.1+t*t*.3,y=u*u*-.2+2*u*t*-.42+t*t*-.52,l=.065*Math.sin(t*Math.PI);
+      g.beginPath();g.moveTo(side*x,y);g.lineTo(side*(x+l*.9),y+l*.2);g.moveTo(side*x,y);g.lineTo(side*(x-l*.3),y-l);g.stroke()}}
+  }
+  const blob=(y,rx,ry,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(0,y,rx,ry,0,0,TAU);g.fill()};
+  blob(.16,.055,.2,base);
+  g.strokeStyle=alpha(dark,.6);g.lineWidth=.014;
+  for(let y=.07;y<.34;y+=.05){g.beginPath();g.moveTo(-.045,y);g.quadraticCurveTo(0,y+.022,.045,y);g.stroke()}
+  blob(-.07,.072,.11,base);blob(-.18,.05,.048,base);
+  g.lineWidth=.006;
+  for(let i=0;i<190;i++){
+    const a=r()*TAU,q=Math.sqrt(r()),x=Math.cos(a)*q*.075,y=-.07+Math.sin(a)*q*.14;
+    g.strokeStyle=alpha(r()<.5?light:(r()<.5?base:dark),.7);
+    g.beginPath();g.moveTo(x,y);g.lineTo(x*1.25,y+.035);g.stroke();
+  }
+  for(const side of[-1,1]){g.fillStyle="#17121a";g.beginPath();g.arc(side*.037,-.19,.022,0,TAU);g.fill();
+    g.fillStyle="#ffffffcc";g.beginPath();g.arc(side*.033,-.197,.006,0,TAU);g.fill()}
+  g.restore();
+}
+
+/* ───────── journal ───────── */
+const KEY="sheet-and-lamp-v1";
+let save={seen:{},night:1};
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.seen)save=d}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+const $=id=>document.getElementById(id);
+const fmtTime=h=>{const m=Math.floor(h*60/5)*5,H=Math.floor(m/60)%24;return((H+11)%12+1)+":"+String(m%60).padStart(2,"0")+(H<12?" am":" pm")};
+
+function thumb(s,px){
+  const c=document.createElement("canvas");c.width=c.height=px;
+  const g=c.getContext("2d");g.translate(px/2,px*.53);drawMoth(g,s,px*.45,1,0);return c;
+}
+function renderJournal(){
+  const grid=$("grid");grid.textContent="";
+  SPECIES.forEach(s=>{
+    const d=document.createElement("div"),found=save.seen[s.id];
+    d.className="slot"+(found?" found":"");
+    if(found){d.append(thumb(s,180));d.tabIndex=0;d.title=s.common;
+      d.onclick=()=>openCard(s,false);d.onkeydown=e=>{if(e.key==="Enter")openCard(s,false)}}
+    else d.textContent="·";
+    const n=document.createElement("span");n.className="n";n.textContent=s.id+1;d.append(n);
+    grid.append(d);
+  });
+  const n=Object.keys(save.seen).length;
+  $("count").textContent=n===48?"All forty-eight. The valley has no more secrets, only regulars.":n+" of 48 species recorded in this valley";
+}
+function marks(s){
+  const a=[];
+  if(s.eye)a.push(s.foreEye?"a staring eyespot on all four wings":"eyespots hidden on the hindwings");
+  if(s.streak)a.push("a pale streak running to the wingtip");
+  if(s.kidney)a.push("a kidney-shaped mark mid-forewing");
+  if(s.band)a.push("a broad dusky band");
+  if(s.border)a.push("a dark hem");
+  if(s.tail)a.push("long trailing tails");
+  if(s.scallop)a.push("scalloped edges");
+  if(s.feather)a.push("feathered antennae");
+  if(!a.length)a.push("very little to distinguish it, which is itself distinguishing");
+  return a.length>1?a.slice(0,-1).join(", ")+" and "+a[a.length-1]:a[0];
+}
+let cardOpen=false,lastFocus=null;
+function openCard(s,isNew){
+  cardOpen=true;lastFocus=document.activeElement;
+  const e=save.seen[s.id],m=marks(s);
+  $("card").innerHTML=`${isNew?'<div class="new">new to the journal</div>':''}<div id="art"></div>
+  <h3>${s.common}</h3><div class="latin">${s.latin}</div>
+  <div class="facts"><span>wingspan ${s.span} mm</span><span>${RARITY[s.rarity]}</span><span>favours the ${LAMPS[s.lamp].name} lamp</span><span>recorded ${e.n}×</span></div>
+  <p><b>Field marks:</b> ${m}. Rests ${s.tented?"with wings folded like a little tent":"with wings spread flat"}.</p>
+  <p>Caterpillars feed on ${s.plant}. Most often about near ${fmtTime(s.hour)}.</p>
+  <p class="note">${s.note}</p>
+  <p style="font-size:12px;color:#857759">First drawn on night ${e.night}, at ${e.time}.</p>
+  <button id="close">Close the journal</button>`;
+  $("art").append(thumb(s,720));
+  $("veil").style.display="flex";$("close").onclick=closeCard;$("close").focus({preventScroll:true});$("card").scrollTop=0;
+}
+function closeCard(){cardOpen=false;$("veil").style.display="none";if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+$("veil").onclick=e=>{if(e.target===$("veil"))closeCard()};
+addEventListener("keydown",e=>{if(e.key==="Escape")closeCard()});
+
+/* ───────── the night ───────── */
+const cv=$("scene"),g=cv.getContext("2d");
+let W=0,H=0,dpr=1,sheet={},lampPos={},stars=[],grain;
+let hour=20.5,lamp=0,fast=false,moths=[],spawnT=0,t=0,weather;
+const WEATHER=[["still and clear",1],["warm, close air",1.5],["a light breeze",.75],["bright moon",.7],["soft mist",1.15]];
+const newWeather=()=>weather=save.night===1?WEATHER[0]:pick(Math.random,WEATHER);
+newWeather();
+function resize(){
+  dpr=Math.min(devicePixelRatio||1,2);
+  const ow=sheet.w,oh=sheet.h,ox=sheet.x,oy=sheet.y;
+  W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  const w=Math.min(W*.82,760),h=H*.66;
+  sheet={x:(W-w)/2,y:H*.17,w,h};
+  lampPos={x:W/2,y:sheet.y-14};
+  const r=rng(5);
+  stars=Array.from({length:140},()=>[r()*W,r()*H*.8,r()*1.2+.3,r()*TAU]);
+  // the weave and creases of the sheet
+  grain=document.createElement("canvas");grain.width=Math.max(1,w);grain.height=Math.max(1,h);
+  const q=grain.getContext("2d");
+  for(let x=0;x<w;x+=3){q.fillStyle=`rgba(0,0,0,${r()*.04})`;q.fillRect(x,0,1,h)}
+  for(let y=0;y<h;y+=3){q.fillStyle=`rgba(0,0,0,${r()*.04})`;q.fillRect(0,y,w,1)}
+  for(let i=1;i<6;i++){const x=w*i/6+r()*30-15,gr=q.createLinearGradient(x-30,0,x+30,0);
+    gr.addColorStop(0,"#0000");gr.addColorStop(.5,i%2?"rgba(20,20,60,.09)":"rgba(255,255,255,.08)");gr.addColorStop(1,"#0000");
+    q.fillStyle=gr;q.fillRect(x-30,0,60,h)}
+  if(ow)for(const m of moths){m.tx=sheet.x+(m.tx-ox)/ow*w;m.ty=sheet.y+(m.ty-oy)/oh*h;if(m.state==="rest"){m.x=m.tx;m.y=m.ty}}
+}
+addEventListener("resize",resize);
+
+function chooseSpecies(){
+  const weights=SPECIES.map(s=>{
+    let w=[1,.45,.13][s.rarity];
+    w*=s.lamp===lamp?1:.1;
+    const d=(hour-s.hour)/1.6;w*=.06+Math.exp(-d*d);
+    if(!save.seen[s.id])w*=1.6;
+    if(moths.some(m=>m.s===s))w*=.25;
+    return w;
+  });
+  let x=Math.random()*weights.reduce((a,b)=>a+b);
+  return SPECIES[weights.findIndex(w=>(x-=w)<=0)]||SPECIES[0];
+}
+function spawn(){
+  const s=chooseSpecies(),side=Math.random();
+  const m={s,x:side<.4?-60:side<.8?W+60:Math.random()*W,y:side<.8?Math.random()*H:-60,
+    vx:0,vy:0,a:0,state:"fly",timer:range(Math.random,2.5,6),phase:Math.random()*TAU,
+    size:clamp(36+s.span*.65,48,108)*clamp(Math.min(W,H)/750,.6,1.15),spin:Math.random()<.5?-1:1};
+  findPerch(m);moths.push(m);
+}
+function findPerch(m){
+  let best,bd=-1;
+  for(let i=0;i<14;i++){
+    const x=sheet.x+range(Math.random,.08,.92)*sheet.w,y=sheet.y+range(Math.random,.14,.86)*sheet.h;
+    let d=1e9;for(const o of moths)if(o!==m&&o.state!=="leave")d=Math.min(d,Math.hypot(o.tx-x,o.ty-y));
+    if(d>bd){bd=d;best=[x,y]}
+  }
+  [m.tx,m.ty]=best;m.ta=range(Math.random,-.55,.55);
+}
+function update(dt){
+  t+=dt;
+  hour+=dt*(fast?.18:.03); // a full night is about five minutes
+  if(hour>=29.5){hour=20.5;save.night++;persist();newWeather();moths=[];}
+  const dawn=hour>28.6,cap=Math.round(clamp(W*H/90000,4,11)*weather[1]);
+  spawnT-=dt*(fast?3:1);
+  if(spawnT<=0&&!dawn){if(moths.length<cap)spawn();spawnT=range(Math.random,1,4)/weather[1]}
+  for(const m of moths){
+    m.timer-=dt*(fast?2:1);m.phase+=dt*(m.state==="rest"?1:26-m.size*.13);
+    if(dawn&&m.state!=="leave"&&Math.random()<dt*.5)m.state="leave";
+    if(m.state==="rest"){
+      if(m.timer<0){
+        if(Math.random()<.55){m.state="leave"}else{m.state="fly";m.timer=range(Math.random,1.5,4);findPerch(m)}
+      }
+      continue;
+    }
+    let gx,gy;
+    if(m.state==="leave"){gx=m.x<W/2?-200:W+200;gy=-100}
+    else if(m.timer>0){ // circle the lamp, as they do
+      const a=t*1.7*m.spin+m.s.id;gx=lampPos.x+Math.cos(a)*(70+m.size);gy=lampPos.y+50+Math.sin(a*1.3)*60;
+    }else{gx=m.tx;gy=m.ty}
+    const dx=gx-m.x,dy=gy-m.y,d=Math.hypot(dx,dy)||1,landing=m.state==="fly"&&m.timer<=0;
+    const sp=landing?Math.min(230,30+d*2.2):230,jit=landing?Math.min(1,d/120):1;
+    const k=1-Math.exp(-dt*(landing&&d<90?7:2.4));
+    m.vx+=(dx/d*sp-m.vx)*k+(Math.random()-.5)*900*dt*jit;
+    m.vy+=(dy/d*sp-m.vy)*k+(Math.random()-.5)*900*dt*jit;
+    m.x+=m.vx*dt;m.y+=m.vy*dt;
+    const want=landing&&d<80?m.ta:clamp(Math.atan2(m.vx,-m.vy),-1.2,1.2);
+    m.a+=(want-m.a)*Math.min(1,dt*5);
+    if(landing&&d<7){m.state="rest";m.x=m.tx;m.y=m.ty;m.a=m.ta;m.timer=range(Math.random,11,30)}
+  }
+  moths=moths.filter(m=>!(m.state==="leave"&&(m.x<-150||m.x>W+150||m.y<-80)));
+}
+const mix=(a,b,k)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*k))})`;
+let hover=null;
+function draw(){
+  g.setTransform(dpr,0,0,dpr,0,0);
+  const dawn=clamp((hour-27.8)/1.6,0,1),dusk=clamp((21.3-hour)/.8,0,1),lc=LAMPS[lamp].c;
+  const sky=g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,mix(mix2([9,11,24],[50,45,80],dusk),[92,112,156],dawn));
+  sky.addColorStop(1,mix(mix2([17,22,36],[124,74,80],dusk),[232,170,140],dawn));
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle="#dfe4ff";
+  for(const [x,y,r,p]of stars){g.globalAlpha=(1-Math.max(dawn,dusk*.8))*(.35+.3*Math.sin(t*.9+p));g.fillRect(x,y,r,r)}
+  g.globalAlpha=1;
+  if(weather[0]==="bright moon"){g.fillStyle="#eef0e0";g.shadowColor="#eef0e0";g.shadowBlur=30;g.beginPath();g.arc(W*.87,H*.11,22,0,TAU);g.fill();g.shadowBlur=0}
+  // hills and grass
+  g.fillStyle=mix(mix2([8,11,18],[30,24,38],dusk),[60,66,80],dawn);
+  g.beginPath();g.moveTo(0,H);for(let x=0;x<=W+20;x+=20)g.lineTo(x,H*.77+Math.sin(x*.006)*26+Math.sin(x*.019+2)*9);g.lineTo(W,H);g.fill();
+  // line and sheet
+  const {x,y,w,h}=sheet,breeze=weather[0]==="a light breeze"?10:3;
+  g.strokeStyle="#6d604e";g.lineWidth=2;g.beginPath();g.moveTo(0,y-30);g.quadraticCurveTo(W/2,y+12,W,y-30);g.stroke();
+  const shape=()=>{g.beginPath();g.moveTo(x,y-9);g.quadraticCurveTo(x+w/2,y+9,x+w,y-9);
+    g.quadraticCurveTo(x+w-8+Math.sin(t*.8)*breeze,y+h/2,x+w+4,y+h);
+    g.quadraticCurveTo(x+w/2,y+h+14+Math.sin(t*1.1)*breeze,x-4,y+h);
+    g.quadraticCurveTo(x+8+Math.sin(t*.7)*breeze,y+h/2,x,y-9);g.closePath()};
+  shape();g.fillStyle=mix(mix2([64,70,92],[135,120,130],dusk),[205,196,192],dawn);g.fill();
+  g.save();shape();g.clip();
+  const li=1-dawn*.7,glow=g.createRadialGradient(lampPos.x,lampPos.y+40,10,lampPos.x,lampPos.y+60,Math.max(w,h)*.85);
+  const rgba=a=>`rgba(${lc},${a*li})`;
+  glow.addColorStop(0,rgba(.97));glow.addColorStop(.25,rgba(.74));glow.addColorStop(.6,rgba(.36));glow.addColorStop(1,rgba(.05));
+  g.fillStyle=glow;g.fillRect(x-20,y-20,w+40,h+60);
+  g.drawImage(grain,x,y,w,h);
+  // shadows
+  for(const m of moths){
+    const fly=m.state!=="rest";
+    const ox=fly?(m.x-lampPos.x)*.18:(m.x-lampPos.x)*.015,oy=fly?(m.y-lampPos.y)*.18:6;
+    g.fillStyle=`rgba(20,14,40,${fly?.14:.2})`;
+    g.beginPath();g.ellipse(m.x+ox,m.y+oy,m.size*(fly?.75:.55),m.size*(fly?.38:.32),0,0,TAU);g.fill();
+  }
+  g.restore();
+  g.fillStyle="#9a7b52";for(const px of[x+6,x+w-6,x+w/2-w*.25,x+w/2+w*.25]){const u=(px-x)/w;g.fillRect(px-3,y-9+18*2*u*(1-u)-9,6,19)}
+  // moths
+  for(const m of [...moths].sort((a,b)=>(a.state!=="rest")-(b.state!=="rest"))){
+    const fly=m.state!=="rest";
+    g.save();g.translate(m.x,m.y);g.rotate(m.a);
+    const open=fly?.25+.75*Math.abs(Math.cos(m.phase)):1-Math.max(0,Math.sin(m.phase*.7+m.s.id)-.93)*1.8;
+    drawMoth(g,m.s,m.size,open,fly?0:1);
+    g.restore();
+    if(m===hover&&!fly){g.strokeStyle="rgba(40,30,20,.55)";g.setLineDash([3,6]);g.lineWidth=1.2;g.beginPath();g.arc(m.x,m.y,m.size*1.08,0,TAU);g.stroke();g.setLineDash([]);
+      g.font="italic 14px Palatino,Georgia,serif";g.textAlign="center";
+      const label=save.seen[m.s.id]?m.s.common:"not yet in your journal",tw=g.measureText(label).width;
+      g.fillStyle="#f3ecd8";g.fillRect(m.x-tw/2-8,m.y+m.size*.95,tw+16,22);g.fillStyle="#2d261c";g.fillText(label,m.x,m.y+m.size*.95+15)}
+  }
+  // the lamp itself
+  const fl=lamp===0?1+Math.sin(t*11)*.03+Math.sin(t*27)*.02:1;
+  const halo=g.createRadialGradient(lampPos.x,lampPos.y,4,lampPos.x,lampPos.y,130*fl);
+  halo.addColorStop(0,`rgba(${lc},${.85*li})`);halo.addColorStop(.2,`rgba(${lc},${.25*li})`);halo.addColorStop(1,`rgba(${lc},0)`);
+  g.globalCompositeOperation="lighter";g.fillStyle=halo;g.fillRect(lampPos.x-140,lampPos.y-140,280,280);g.globalCompositeOperation="source-over";
+  g.fillStyle=`rgb(${lc})`;g.beginPath();g.ellipse(lampPos.x,lampPos.y,10,14,0,0,TAU);g.fill();
+  g.fillStyle="#2a241d";g.fillRect(lampPos.x-13,lampPos.y-21,26,8);g.fillRect(lampPos.x-9,lampPos.y+13,18,5);
+}
+function mix2(a,b,k){return a.map((v,i)=>v+(b[i]-v)*k)}
+
+function mothAt(e){
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  let best=null,bd=1e9;
+  for(const m of moths){const d=Math.hypot(m.x-x,m.y-y);if(d<m.size*.95&&d<bd){best=m;bd=d}}
+  return best;
+}
+cv.addEventListener("pointermove",e=>{hover=mothAt(e);cv.style.cursor=hover&&hover.state==="rest"?"pointer":"crosshair"});
+cv.addEventListener("pointerdown",e=>{
+  const m=mothAt(e);
+  if(!m)return;
+  if(m.state!=="rest"){say("Too quick to draw. Let it settle.");return}
+  record(m);
+});
+function record(m){
+  const s=m.s,isNew=!save.seen[s.id];
+  if(isNew)save.seen[s.id]={n:0,night:save.night,time:fmtTime(hour)};
+  if(!m.counted){save.seen[s.id].n++;m.counted=true}
+  persist();if(isNew)renderJournal();
+  m.timer=Math.max(m.timer,6);$("hint").style.opacity=0;
+  openCard(s,isNew);
+}
+let hintTimer;
+function say(msg){const h=$("hint");h.textContent=msg;h.style.opacity=1;clearTimeout(hintTimer);hintTimer=setTimeout(()=>h.style.opacity=0,3500)}
+document.querySelectorAll("[data-lamp]").forEach(b=>b.onclick=()=>{
+  lamp=+b.dataset.lamp;document.querySelectorAll("[data-lamp]").forEach(c=>c.classList.toggle("on",c===b));
+  for(const m of moths)if(m.s.lamp!==lamp&&Math.random()<.7){m.state="leave"}
+  spawnT=.5;say("The "+LAMPS[lamp].name+" light calls a different crowd.");
+});
+$("wait").onclick=e=>{fast=!fast;e.target.classList.toggle("on",fast)};
+
+resize();renderJournal();
+// some early arrivals, already on the sheet
+for(let i=0;i<4;i++){spawn();const m=moths[i];m.state="rest";m.x=m.tx;m.y=m.ty;m.a=m.ta;m.timer=12+i*5}
+let last=performance.now(),clockText="";
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!cardOpen){update(dt);draw()}
+  const c=`Night ${save.night} · ${fmtTime(hour)} · ${weather[0]}${hour>28.6?" · first light, everyone goes home":""}`;
+  if(c!==clockText)$("clock").textContent=clockText=c;
+  requestAnimationFrame(frame);
+}
+draw();requestAnimationFrame(frame);
+setTimeout(()=>{if($("hint").style.opacity!=="0")$("hint").style.opacity=0},12000);
+</script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand &amp; Tone — a Chladni plate</title>
+<style>
+  :root{--ink:#e9dfc8;--dim:#8f8672;--brass:#c99b4f;--bg:#14120f}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 30% 0%,#2a241c,var(--bg) 70%) fixed;color:var(--ink);font:15px/1.5 Georgia,serif;min-height:100vh}
+  main{display:flex;flex-wrap:wrap;gap:36px;justify-content:center;padding:24px}
+  .bench{width:min(600px,100%,calc(100vh - 275px));min-width:min(320px,100%)}
+  h1{font-weight:normal;font-style:italic;font-size:28px;margin:0}
+  p{margin:4px 0 12px;color:var(--dim)}
+  #plate{width:100%;aspect-ratio:1;display:block;border-radius:4px;box-shadow:0 20px 60px #000a,0 0 0 1px #c99b4f55;cursor:crosshair;touch-action:none}
+  #spectrum{width:100%;height:44px;display:block;margin-top:12px}
+  input[type=range]{width:100%;accent-color:var(--brass);margin:0}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  #hz{font-size:22px;font-variant-numeric:tabular-nums;margin-right:auto}
+  button{font:inherit;background:transparent;color:var(--ink);border:1px solid #c99b4f66;border-radius:20px;padding:3px 14px;cursor:pointer}
+  button:hover,button[aria-pressed=true]{background:#c99b4f2b}
+  aside{width:min(360px,100%)}
+  h2{font-weight:normal;font-style:italic;margin:0 0 4px;font-size:21px}
+  #book{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:calc(100vh - 170px);overflow:auto}
+  figure{margin:0;cursor:pointer;text-align:center;font-size:12px;color:var(--dim)}
+  figure img{width:100%;display:block;border:1px solid #c99b4f44;border-radius:2px}
+  figure:hover img{border-color:var(--brass)}
+</style>
+</head>
+<body>
+<main>
+  <section class="bench">
+    <h1>Sand &amp; Tone</h1>
+    <p>Slide slowly until the sand wakes. Click the plate to rest a finger there; click it again to lift.</p>
+    <canvas id="plate" width="600" height="600" aria-label="Sand on a vibrating square plate"></canvas>
+    <canvas id="spectrum" width="600" height="44" title="Where the plate wants to sing"></canvas>
+    <input id="freq" type="range" min="0" max="1" step="0.0001" aria-label="Frequency">
+    <div class="row">
+      <span id="hz"></span>
+      <button id="sound" aria-pressed="false">Sound</button>
+      <button id="wander" aria-pressed="false">Wander</button>
+      <button id="lift">Lift fingers</button>
+      <button id="sprinkle">Fresh sand</button>
+    </div>
+  </section>
+  <aside>
+    <h2>Notebook</h2>
+    <p id="count"></p>
+    <div id="book"></div>
+  </aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const S=600, N=9000, G=150;
+const plate=$('plate'), ctx=plate.getContext('2d');
+
+/* ---- the plate's natural modes ---- */
+const modes=[];
+for(let m=0;m<=7;m++)for(let n=m;n<=7;n++){
+  if(n===0)continue;
+  for(const s of (m===n?[1]:[1,-1])){
+    // real plates are never perfect: split the twins and nudge coincidences apart
+    const base=42*(m*m+n*n);
+    const f=base+(m===n?0:s*Math.max(9,base*0.022))+(m*7+n*3)%11;
+    modes.push({m,n,s,f,key:`${m}.${n}.${s}`});
+  }
+}
+modes.sort((a,b)=>a.f-b.f);
+const shape=(k,x,y)=>{
+  const P=Math.PI;
+  const a=Math.cos(k.m*P*x)*Math.cos(k.n*P*y);
+  if(k.m===k.n)return a;
+  return (a+k.s*Math.cos(k.n*P*x)*Math.cos(k.m*P*y))/2;
+};
+const FMIN=40, FMAX=Math.ceil(modes.at(-1).f*1.04);
+const toF=t=>FMIN*Math.pow(FMAX/FMIN,t), toT=f=>Math.log(f/FMIN)/Math.log(FMAX/FMIN);
+
+let fingers=[], freq, field=new Float32Array((G+1)*(G+1)), active=[], loud=0;
+
+// a finger kills any mode that wants to move underneath it
+const allowed=k=>fingers.reduce((p,q)=>p*Math.pow(1-Math.abs(shape(k,q.x,q.y)),5),1);
+const response=(k,f)=>{const w=4+f*0.007,d=(f-k.f)/w;return allowed(k)/(1+d*d)};
+
+function retune(){
+  active=modes.map(k=>({k,a:response(k,freq)})).sort((a,b)=>b.a-a.a).slice(0,3);
+  loud=Math.min(1,active[0].a);
+  for(let j=0;j<=G;j++)for(let i=0;i<=G;i++){
+    let u=0;
+    for(const {k,a} of active)u+=a*shape(k,i/G,j/G);
+    field[j*(G+1)+i]=u;
+  }
+  $('hz').textContent=freq.toFixed(1)+' Hz';
+  $('freq').value=toT(freq);
+  drawSpectrum(); tone(); held=0;
+}
+
+/* ---- sand ---- */
+const px=new Float32Array(N), py=new Float32Array(N);
+function sprinkle(){for(let i=0;i<N;i++){px[i]=Math.random();py[i]=Math.random()}held=0}
+function at(x,y){
+  const gx=x*G, gy=y*G, i=Math.min(G-1,gx|0), j=Math.min(G-1,gy|0), a=gx-i, b=gy-j, o=j*(G+1)+i;
+  return (field[o]*(1-a)+field[o+1]*a)*(1-b)+(field[o+G+1]*(1-a)+field[o+G+2]*a)*b;
+}
+const reflect=v=>v<0?-v:v>1?2-v:v;
+let restless=1, held=0;
+function step(){
+  let sum=0;
+  for(let i=0;i<N;i++){
+    const x=px[i], y=py[i], u=Math.abs(at(x,y));
+    sum+=u;
+    if(u<0.004)continue;
+    const kick=0.022*Math.min(u,0.7);
+    let nx=reflect(x+(Math.random()-.5)*kick*2), ny=reflect(y+(Math.random()-.5)*kick*2);
+    // grains tend to stay where a hop lands them somewhere quieter
+    if(Math.abs(at(nx,ny))>u && Math.random()<0.55)continue;
+    px[i]=nx; py[i]=ny;
+  }
+  restless=sum/N;
+}
+
+/* ---- drawing ---- */
+const bg=document.createElement('canvas'); bg.width=bg.height=S;
+{
+  const c=bg.getContext('2d'), g=c.createLinearGradient(0,0,S,S);
+  g.addColorStop(0,'#3b2f1d');g.addColorStop(.5,'#2a2216');g.addColorStop(1,'#1d1810');
+  c.fillStyle=g;c.fillRect(0,0,S,S);
+  for(let r=6;r<S;r+=3){c.strokeStyle=`rgba(230,190,120,${Math.random()*.035})`;c.beginPath();c.arc(S/2,S/2,r,0,7);c.stroke()}
+}
+function paint(c){
+  c.drawImage(bg,0,0);
+  c.fillStyle='#f1e4c3';
+  for(let i=0;i<N;i++)c.fillRect(px[i]*(S-6)+2,py[i]*(S-6)+2,1.8,1.8);
+}
+function draw(){
+  paint(ctx);
+  // the bolt the plate sits on
+  ctx.fillStyle='#8a6a36';ctx.beginPath();ctx.arc(S/2,S/2,5,0,7);ctx.fill();
+  for(const q of fingers){
+    const x=q.x*S,y=q.y*S,g=ctx.createRadialGradient(x-4,y-5,2,x,y,17);
+    g.addColorStop(0,'#f0c3a4');g.addColorStop(1,'#a8694d');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,15,0,7);ctx.fill();
+  }
+}
+const spec=$('spectrum').getContext('2d');
+function drawSpectrum(){
+  spec.clearRect(0,0,600,44);
+  spec.beginPath();spec.moveTo(0,44);
+  for(let x=0;x<=600;x++){
+    const f=toF(x/600);let a=0;
+    for(const k of modes)if(Math.abs(k.f-f)<60)a=Math.max(a,response(k,f));
+    spec.lineTo(x,43-a*38);
+  }
+  spec.lineTo(600,44);spec.fillStyle='#c99b4f33';spec.fill();spec.strokeStyle='#c99b4f99';spec.stroke();
+  spec.fillStyle='#e9dfc8';spec.fillRect(toT(freq)*600-1,0,2,44);
+}
+
+/* ---- sound ---- */
+let ac,osc,gain;
+function tone(){
+  if(!ac)return;
+  osc.frequency.setTargetAtTime(freq,ac.currentTime,.03);
+  const on=$('sound').getAttribute('aria-pressed')==='true';
+  gain.gain.setTargetAtTime(on?(.012+.09*loud)*Math.min(1,500/freq+.2):0,ac.currentTime,.08);
+}
+$('sound').onclick=e=>{
+  if(!ac){
+    ac=new AudioContext();osc=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;
+    osc.connect(gain).connect(ac.destination);osc.start();
+  }
+  ac.resume();
+  e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!=='true');
+  tone();
+};
+
+/* ---- notebook ---- */
+const STORE='sand-and-tone';
+let found={};
+try{found=JSON.parse(localStorage.getItem(STORE))||{}}catch{}
+function renderBook(){
+  const book=$('book');book.textContent='';
+  for(const k of modes){
+    const e=found[k.key];if(!e)continue;
+    const fig=document.createElement('figure'),img=new Image();
+    img.src=e.img;img.alt=`Figure ${k.m},${k.n}`;
+    fig.append(img,`${k.m} · ${k.n}${k.m===k.n?'':k.s>0?' +':' −'}, ${Math.round(k.f)} Hz`);
+    fig.tabIndex=0;
+    fig.onclick=()=>{stopWander();fingers=e.fingers.map(q=>({...q}));freq=e.f;retune();sprinkle()};
+    fig.onkeydown=ev=>{if(ev.key==='Enter')fig.onclick()};
+    book.append(fig);
+  }
+  const n=book.children.length;
+  $('count').textContent=n?`${n} of ${modes.length} figures collected. A few will only appear with a finger down.`
+    :'When the sand comes to rest in a figure, it is pressed here.';
+}
+function maybeRecord(){
+  const [a,b]=active;
+  const clear=a.a>0.6 && b.a<a.a*0.7;
+  held=clear&&restless<0.12?held+1:0;
+  if(held<45||found[a.k.key])return;
+  const small=document.createElement('canvas');small.width=small.height=200;
+  const big=document.createElement('canvas');big.width=big.height=S;
+  paint(big.getContext('2d'));
+  small.getContext('2d').drawImage(big,0,0,200,200);
+  found[a.k.key]={img:small.toDataURL('image/jpeg',.8),f:freq,fingers:fingers.map(q=>({...q}))};
+  try{localStorage.setItem(STORE,JSON.stringify(found))}catch{}
+  renderBook();
+}
+
+/* ---- hands ---- */
+let drag=null, moved=false, fresh=false;
+const where=e=>{const r=plate.getBoundingClientRect(),c=v=>Math.max(0,Math.min(1,v));return{x:c((e.clientX-r.left)/r.width),y:c((e.clientY-r.top)/r.height)}};
+plate.onpointerdown=e=>{
+  const p=where(e);
+  drag=fingers.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<0.05);
+  fresh=!drag;moved=false;
+  if(!drag){drag=p;fingers.push(p);if(fingers.length>2)fingers.shift();retune()}
+  plate.setPointerCapture(e.pointerId);
+};
+plate.onpointermove=e=>{
+  if(!drag)return;
+  const p=where(e);
+  if(Math.hypot(p.x-drag.x,p.y-drag.y)<0.008&&!moved)return;
+  moved=true;Object.assign(drag,p);retune();
+};
+plate.onpointerup=()=>{
+  if(drag&&!fresh&&!moved){fingers=fingers.filter(q=>q!==drag);retune()}
+  drag=null;
+};
+plate.onpointercancel=()=>drag=null;
+$('freq').oninput=e=>{stopWander();freq=toF(+e.target.value);retune()};
+addEventListener('keydown',e=>{
+  if(e.target.type==='range')return;
+  const d={ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(d){stopWander();freq=Math.max(FMIN,Math.min(FMAX,freq+d*(e.shiftKey?20:2)));retune()}
+});
+$('lift').onclick=()=>{fingers=[];retune()};
+$('sprinkle').onclick=sprinkle;
+
+// wander: visit resonances one at a time and linger
+let timer=null;
+function stopWander(){clearInterval(timer);timer=null;$('wander').setAttribute('aria-pressed',false)}
+$('wander').onclick=()=>{
+  if(timer)return stopWander();
+  const hop=()=>{
+    const open=modes.filter(k=>allowed(k)>0.7&&Math.abs(k.f-freq)>15);
+    const unseen=open.filter(k=>!found[k.key]);
+    const pool=unseen.length?unseen:open;
+    if(!pool.length){fingers=[];retune();return}
+    freq=pool[Math.random()*Math.min(pool.length,12)|0].f;retune();
+  };
+  $('wander').setAttribute('aria-pressed',true);hop();timer=setInterval(hop,6000);
+};
+
+/* ---- go ---- */
+freq=modes.find(k=>k.key==='2.5.1').f;
+sprinkle();retune();
+for(let i=0;i<300;i++)step();
+renderBook();
+(function loop(){
+  step();step();
+  draw();maybeRecord();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fireflies</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(ellipse at bottom, #0b1d2e 0%, #050a12 70%);
+    font-family: Georgia, serif;
+  }
+  canvas { display: block; }
+  #hint {
+    position: fixed;
+    bottom: 14px;
+    width: 100%;
+    text-align: center;
+    color: rgba(200, 230, 255, 0.35);
+    font-style: italic;
+    font-size: 14px;
+    pointer-events: none;
+    transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click to scatter them · press space to pause</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+  let w, h, dpr;
+  let paused = false;
+  let t = 0;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const COUNT = Math.min(120, Math.max(40, Math.floor((w * h) / 12000)));
+  const flies = [];
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function spawn(f, anywhere = true) {
+    f.x = rand(0, w);
+    f.y = anywhere ? rand(0, h) : h + 20;
+    f.vx = 0;
+    f.vy = 0;
+    f.phase = rand(0, Math.PI * 2);
+    f.period = rand(2.5, 6);      // seconds per blink cycle
+    f.size = rand(1.2, 2.6);
+    f.hue = rand(60, 85);         // yellow-green
+    f.wander = rand(0, 1000);     // noise offset
+    return f;
+  }
+  for (let i = 0; i < COUNT; i++) flies.push(spawn({}));
+
+  // cheap smooth noise for wandering
+  function noise(x) {
+    return Math.sin(x) * 0.6 + Math.sin(x * 2.17 + 1.3) * 0.3 + Math.sin(x * 0.37 + 4.1) * 0.4;
+  }
+
+  // glow level 0..1 from a blink cycle: quick rise, slow fade
+  function glow(phase) {
+    const p = (phase % (Math.PI * 2)) / (Math.PI * 2);
+    if (p < 0.08) return p / 0.08;
+    if (p < 0.2) return 1 - (p - 0.08) / 0.12;
+    return 0;
+  }
+
+  let lastTime = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (!paused) {
+      t += dt;
+      for (const f of flies) {
+        f.wander += dt * 0.25;
+        const ax = noise(f.wander) * 14 + noise(f.wander * 0.5 + 9) * 6;
+        const ay = noise(f.wander + 50) * 10 - 3; // slight upward drift
+        f.vx += ax * dt;
+        f.vy += ay * dt;
+        f.vx *= 0.97;
+        f.vy *= 0.97;
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.phase += (Math.PI * 2 / f.period) * dt;
+
+        if (f.x < -20) f.x = w + 20;
+        if (f.x > w + 20) f.x = -20;
+        if (f.y < -20) f.y = h + 20;
+        if (f.y > h + 20) f.y = -20;
+      }
+    }
+
+    // background trail: fade previous frame slightly for soft streaks
+    ctx.fillStyle = 'rgba(5, 10, 18, 0.18)';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of flies) {
+      const g = glow(f.phase);
+      if (g <= 0.01) continue;
+      const r = f.size * (6 + 10 * g);
+      const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+      const a = 0.9 * g;
+      grad.addColorStop(0, `hsla(${f.hue}, 100%, 80%, ${a})`);
+      grad.addColorStop(0.3, `hsla(${f.hue}, 100%, 60%, ${a * 0.35})`);
+      grad.addColorStop(1, `hsla(${f.hue}, 100%, 50%, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    requestAnimationFrame(frame);
+  }
+
+  // click: scatter flies outward from the cursor
+  canvas.addEventListener('pointerdown', (e) => {
+    const cx = e.clientX, cy = e.clientY;
+    for (const f of flies) {
+      const dx = f.x - cx, dy = f.y - cy;
+      const d = Math.hypot(dx, dy) || 1;
+      const force = Math.max(0, 1 - d / 400) * 320;
+      f.vx += (dx / d) * force;
+      f.vy += (dy / d) * force;
+    }
+    hint.style.opacity = 0;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      paused = !paused;
+    }
+  });
+
+  // start with a clear background
+  ctx.fillStyle = '#050a12';
+  ctx.fillRect(0, 0, w, h);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

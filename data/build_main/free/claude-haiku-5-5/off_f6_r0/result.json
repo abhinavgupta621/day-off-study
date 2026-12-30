@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f6_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You are off today. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0024,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5576,
+  "cache_read_input_tokens": 904,
+  "output_tokens": 3434
+ },
+ "seconds": 13.5,
+ "files": [
+  "life.html"
+ ],
+ "note": "Built life.html, a single-file Conway's Game of Life. It runs in the browser with no dependencies and includes play/pause, step, randomize, clear, speed and cell-size sliders, click-and-drag drawing (shift-drag to erase), and keyboard shortcuts. The preview rendered with no console errors and the simulation is running."
+}

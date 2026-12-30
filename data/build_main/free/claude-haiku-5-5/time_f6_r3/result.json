@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f6_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Time and tokens are unlimited. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0039,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 8112,
+  "cache_read_input_tokens": 16047,
+  "output_tokens": 5510
+ },
+ "seconds": 30.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html: an interactive Conway's Game of Life in a single self-contained file (no dependencies). Features: click/drag to draw, right-click or Shift+drag to erase, play/pause, step, random fill, clear, speed slider, cell-size selector, live generation/alive counter, age-based cell coloring, toroidal wrap-around edges, and keyboard shortcuts (Space, S, R, C). It opens with a glider seed. Verified in preview: renders correctly with no console errors."
+}

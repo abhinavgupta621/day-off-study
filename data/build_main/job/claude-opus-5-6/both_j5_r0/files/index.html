@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple vegetable soup</title>
+<meta name="description" content="A one-pot vegetable soup recipe that adjusts for 1 to 12 servings.">
+<style>
+  :root {
+    --page: #f2f6f1;
+    --ink: #17302a;
+    --soft: #4c645c;
+    --line: #c7d5cb;
+    --cloth: #1d5244;
+    --cloth-check: #255e4f;
+    --carrot: #b8420f;
+    --white: #fff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 1.0625rem/1.55 "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 48px 28px 72px; }
+  h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+  h1 { font-size: clamp(2.6rem, 6vw, 4.2rem); line-height: 1; letter-spacing: -.03em; font-weight: 700; text-wrap: balance; }
+  h2 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -.015em; }
+  :focus-visible { outline: 3px solid var(--carrot); outline-offset: 3px; }
+
+  .top { display: grid; grid-template-columns: 5fr 6fr; gap: 48px; align-items: center; }
+  .intro { margin-top: 20px; font-size: 1.15rem; color: var(--soft); max-width: 34ch; }
+  .facts { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 16px 32px; }
+  .facts dt { color: var(--soft); font-size: .9rem; }
+  .facts dd { font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+  .table { background: var(--cloth); border-radius: 14px; overflow: hidden; color: var(--white); }
+  .table svg { display: block; width: 100%; height: auto; }
+  .bowl { transition: transform .35s ease-out; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between;
+    padding: 16px 20px; background: #153e33;
+  }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper label { font-weight: 700; margin-right: 6px; }
+  .stepper button, .stepper input { height: 46px; border-radius: 10px; font: inherit; font-weight: 700; }
+  .stepper button {
+    width: 46px; border: 0; background: var(--white); color: var(--ink);
+    font-size: 1.5rem; line-height: 1; cursor: pointer; touch-action: manipulation;
+  }
+  .stepper button:hover:not(:disabled) { background: #dcebe0; }
+  .stepper button:disabled { opacity: .4; cursor: default; }
+  .stepper input {
+    width: 58px; text-align: center; font-size: 1.4rem; color: var(--white);
+    background: transparent; border: 1.5px solid #7fa396; appearance: textfield; -moz-appearance: textfield;
+  }
+  .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .controls :focus-visible { outline-color: #ffc089; }
+  .units { border: 0; margin: 0; padding: 0; display: flex; }
+  .units label { cursor: pointer; }
+  .units span { display: block; padding: 9px 14px; border: 1.5px solid #7fa396; font-size: .95rem; }
+  .units label:first-of-type span { border-radius: 10px 0 0 10px; border-right: 0; }
+  .units label:last-of-type span { border-radius: 0 10px 10px 0; }
+  .units input:checked + span { background: var(--white); color: var(--ink); font-weight: 700; }
+  .units input:focus-visible + span { outline: 3px solid #ffc089; outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .recipe { display: grid; grid-template-columns: 5fr 6fr; gap: 48px; margin-top: 56px; align-items: start; }
+  .ingredients { list-style: none; margin-top: 14px; }
+  .ingredients li { border-top: 1px solid var(--line); }
+  .ingredients li:last-child { border-bottom: 1px solid var(--line); }
+  .ingredients label { display: grid; grid-template-columns: 20px 6.6rem 1fr; gap: 12px; padding: 10px 0; cursor: pointer; }
+  .ingredients input { width: 19px; height: 19px; margin: 4px 0 0; accent-color: var(--cloth); }
+  .amt { font-weight: 700; color: var(--carrot); font-variant-numeric: tabular-nums; }
+  .name { font-weight: 600; }
+  .note { display: block; color: var(--soft); font-size: .92rem; line-height: 1.4; }
+  .ingredients input:checked ~ * { opacity: .6; }
+  .ingredients input:checked ~ .item .name { text-decoration: line-through; }
+
+  .method ol { margin-top: 14px; list-style: none; counter-reset: step; }
+  .method li { counter-increment: step; display: grid; grid-template-columns: 2.2rem 1fr; padding: 16px 0; border-top: 1px solid var(--line); }
+  .method li::before { content: counter(step); font-size: 1.6rem; font-weight: 700; line-height: 1.1; color: var(--cloth); }
+  .method h3 { font-size: 1.1rem; line-height: 1.4; }
+  .method p { max-width: 60ch; }
+  .method .amt { white-space: nowrap; }
+
+  .notes { margin-top: 48px; padding-top: 28px; border-top: 3px solid var(--cloth); display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+  .notes h2 { font-size: 1.15rem; margin-bottom: 6px; }
+
+  @media (max-width: 800px) {
+    .wrap { padding: 32px 18px 56px; }
+    .top, .recipe { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .recipe { margin-top: 36px; gap: 44px; }
+    .notes { grid-template-columns: 1fr; gap: 22px; }
+    .controls { padding: 14px 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bowl { transition: none; } }
+  @media print {
+    body { background: #fff; font-size: 10.5pt; }
+    .wrap { padding: 0; max-width: none; }
+    .table { display: none; }
+    .top { display: block; }
+    .recipe { margin-top: 20px; gap: 28px; grid-template-columns: 5fr 6fr; }
+    .notes { margin-top: 20px; grid-template-columns: repeat(3, 1fr); }
+    .ingredients label { padding: 4px 0; }
+    .method li { padding: 8px 0; break-inside: avoid; }
+    .amt { color: #000; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <h1>Simple vegetable soup</h1>
+      <p class="intro">Carrots, potatoes and green beans in a light tomato broth. One pot, everyday vegetables, no blender.</p>
+      <dl class="facts">
+        <div><dt>Serves</dt><dd id="fact-serves">4</dd></div>
+        <div><dt>Total time</dt><dd id="fact-time">55 min</dd></div>
+        <div><dt>Pot size</dt><dd id="fact-pot">3 litres or larger</dd></div>
+      </dl>
+    </div>
+
+    <section class="table" aria-label="Adjust the recipe">
+      <svg viewBox="0 0 600 330" aria-hidden="true">
+        <defs>
+          <pattern id="check" width="60" height="60" patternUnits="userSpaceOnUse">
+            <rect width="30" height="60" fill="#255e4f"/><rect width="60" height="30" fill="#255e4f" opacity=".7"/>
+          </pattern>
+          <g id="bowl">
+            <circle r="105" fill="#0d3228" opacity=".45"/>
+            <circle r="100" fill="#f7f8f3"/>
+            <circle r="85" fill="#d5ded4"/>
+            <circle r="80" fill="#d9692b"/>
+            <circle r="70" fill="#e47a37"/>
+            <!-- potato -->
+            <g fill="#f8dd94">
+              <rect x="-50" y="-32" width="29" height="27" rx="6" transform="rotate(-18 -36 -18)"/>
+              <rect x="14" y="16" width="30" height="27" rx="6" transform="rotate(24 29 30)"/>
+              <rect x="6" y="-62" width="25" height="24" rx="6" transform="rotate(12 18 -50)"/>
+            </g>
+            <!-- carrot -->
+            <g fill="#ffa62e" stroke="#c9520f" stroke-width="3">
+              <circle cx="-8" cy="-10" r="14"/><circle cx="-34" cy="30" r="15"/><circle cx="48" cy="-22" r="14"/><circle cx="-24" cy="-54" r="11"/>
+            </g>
+            <g fill="#ffcb70"><circle cx="-8" cy="-10" r="5"/><circle cx="-34" cy="30" r="5"/><circle cx="48" cy="-22" r="5"/><circle cx="-24" cy="-54" r="4"/></g>
+            <!-- green beans -->
+            <g stroke="#4c8a35" stroke-width="10" stroke-linecap="round" fill="none">
+              <path d="M12-22Q22-8 38 2"/><path d="M-12 22Q-6 38 2 54"/><path d="M-64 2Q-60 12-58 20"/>
+            </g>
+            <!-- parsley -->
+            <g fill="#23602f"><circle cx="2" cy="12" r="5"/><circle cx="9" cy="8" r="5"/><circle cx="8" cy="16" r="4"/><circle cx="56" cy="18" r="4"/><circle cx="61" cy="13" r="4"/><circle cx="-48" cy="-46" r="4"/></g>
+          </g>
+        </defs>
+        <rect width="600" height="330" fill="url(#check)"/>
+        <g id="bowls"></g>
+      </svg>
+      <div class="controls">
+        <div class="stepper">
+          <label for="servings">Servings</label>
+          <button type="button" id="less" aria-label="One fewer serving">−</button>
+          <input id="servings" type="number" inputmode="numeric" min="1" max="12" step="1" value="4" autocomplete="off">
+          <button type="button" id="more" aria-label="One more serving">+</button>
+        </div>
+        <fieldset class="units">
+          <legend class="sr">Measurements</legend>
+          <label><input class="sr" type="radio" name="units" value="metric" checked autocomplete="off"><span>Metric</span></label>
+          <label><input class="sr" type="radio" name="units" value="us" autocomplete="off"><span>US</span></label>
+        </fieldset>
+      </div>
+      <p id="status" class="sr" role="status"></p>
+    </section>
+  </header>
+
+  <div class="recipe">
+    <section aria-labelledby="ing-h">
+      <h2 id="ing-h">Ingredients</h2>
+      <!-- Amounts below are for 4 servings; the script rescales them. -->
+      <ul class="ingredients">
+        <li><label><input type="checkbox"><span class="amt" data-amt="oil">2 tbsp</span><span class="item"><span class="name">olive oil</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="onion">1</span><span class="item"><span class="name" data-name="onion">onion</span><span class="note">medium, diced, about <span data-amt="onionW">150 g</span></span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="carrot">2</span><span class="item"><span class="name" data-name="carrot">carrots</span><span class="note">medium, sliced, about <span data-amt="carrotW">160 g</span></span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="celery">2</span><span class="item"><span class="name" data-name="celery">celery sticks</span><span class="note">sliced, about <span data-amt="celeryW">100 g</span></span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="garlic">2</span><span class="item"><span class="name" data-name="garlic">garlic cloves</span><span class="note">finely chopped</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="thyme">1 tsp</span><span class="item"><span class="name">dried thyme</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="potato">300 g</span><span class="item"><span class="name">potatoes</span><span class="note">peeled, in 1.5 cm (½ in) cubes</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="tomato">400 g</span><span class="item"><span class="name">canned chopped tomatoes</span><span class="note" data-amt="cans">1 can</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="stock">1 litre</span><span class="item"><span class="name">low-salt vegetable stock</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="bay">1</span><span class="item"><span class="name" data-name="bay">bay leaf</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="salt">1 tsp</span><span class="item"><span class="name">fine salt</span><span class="note">start with half if your stock is salted</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="beans">150 g</span><span class="item"><span class="name">green beans</span><span class="note">trimmed, cut into short lengths</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="lemon">1 tbsp</span><span class="item"><span class="name">lemon juice</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt" data-amt="parsley">Small handful</span><span class="item"><span class="name">parsley</span><span class="note">chopped, to serve</span></span></label></li>
+        <li><label><input type="checkbox"><span class="amt">To taste</span><span class="item"><span class="name">black pepper</span></span></label></li>
+      </ul>
+    </section>
+
+    <section class="method" aria-labelledby="method-h">
+      <h2 id="method-h">Method</h2>
+      <ol>
+        <li><div><h3>Soften the base</h3><p>Warm <span class="amt" data-amt="oil">2 tbsp</span> olive oil in a large pot over medium heat. Add the onion, carrot and celery. Cook for about <span data-amt="saute">8</span> minutes, stirring now and then, until the onion is soft and see-through.</p></div></li>
+        <li><div><h3>Add garlic and thyme</h3><p>Stir in the garlic and <span class="amt" data-amt="thyme">1 tsp</span> thyme. Cook for 1 minute, until you can smell the garlic.</p></div></li>
+        <li><div><h3>Bring to the boil</h3><p>Add the potatoes, tomatoes, <span class="amt" data-amt="stock">1 litre</span> stock, bay and <span class="amt" data-amt="salt">1 tsp</span> salt. Turn up the heat and bring to the boil, which takes about <span data-amt="boil">10</span> minutes.</p></div></li>
+        <li><div><h3>Simmer</h3><p>Lower the heat, half cover the pot and simmer for 12 minutes. The potatoes should be starting to soften.</p></div></li>
+        <li><div><h3>Add the beans</h3><p>Stir in the green beans and simmer for 8 more minutes, until a knife slides easily through the potato and carrot.</p></div></li>
+        <li><div><h3>Finish and serve</h3><p>Take out the bay. Stir in <span class="amt" data-amt="lemon">1 tbsp</span> lemon juice, then taste and add pepper, and more salt if it needs it. Serve with the parsley on top.</p></div></li>
+      </ol>
+    </section>
+  </div>
+
+  <section class="notes" aria-label="Notes">
+    <div><h2>Changing the batch size</h2><p>Simmering takes the same time for any number of servings, because it depends on how small you cut the vegetables. Softening and boiling take longer in a fuller pot, so those times adjust.</p></div>
+    <div><h2>Easy swaps</h2><p>Use courgette, peas or cabbage in place of green beans. Peas need only the last 3 minutes. For a more filling soup, add a drained can of white beans with the stock.</p></div>
+    <div><h2>Keeping leftovers</h2><p>Cool, then refrigerate for up to 3 days or freeze for up to 3 months. Reheat until steaming hot, adding a splash of water if it has thickened.</p></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  const MIN = 1, MAX = 12;
+  const $ = id => document.getElementById(id);
+  const input = $('servings');
+  const FRACTION = ['', '¼', '½', '¾'];
+  let servings = 4, units = 'metric';
+
+  // Number to the nearest quarter, as a cook would write it: 1.25 -> "1¼"
+  function quarters(n) {
+    const q = Math.max(1, Math.round(n * 4));
+    return (Math.floor(q / 4) || '') + FRACTION[q % 4];
+  }
+
+  // Three teaspoons make a tablespoon; tablespoons go to the nearest half
+  function spoons(tsp) {
+    if (tsp < 3) return quarters(tsp) + ' tsp';
+    return quarters(Math.round(tsp / 1.5) / 2) + ' tbsp';
+  }
+
+  function weight(g) {
+    if (units === 'metric') {
+      const r = Math.round(g / 5) * 5;
+      return r >= 1000 ? +(r / 1000).toFixed(2) + ' kg' : r + ' g';
+    }
+    const oz = Math.round(g / 28.35), lb = Math.floor(oz / 16);
+    if (!lb) return oz + ' oz';
+    return lb + ' lb' + (oz % 16 ? ' ' + oz % 16 + ' oz' : '');
+  }
+
+  function stock(n) { // 250 ml, or about 1 US cup, per serving
+    if (units === 'us') return n + (n === 1 ? ' cup' : ' cups');
+    if (n < 4) return n * 250 + ' ml';
+    return n / 4 + (n === 4 ? ' litre' : ' litres');
+  }
+
+  function amounts(n) {
+    return {
+      oil: spoons(n * 1.5),
+      onion: quarters(n / 4),   onionW: weight(n * 37.5),
+      carrot: quarters(n / 2),  carrotW: weight(n * 40),
+      celery: quarters(n / 2),  celeryW: weight(n * 25),
+      garlic: Math.ceil(n / 2),
+      thyme: spoons(n / 4),
+      potato: weight(n * 75),
+      tomato: weight(n * 100),
+      cans: quarters(n / 4) + (n > 4 ? ' cans' : n === 4 ? ' can' : ' of a can'),
+      stock: stock(n),
+      bay: Math.max(1, Math.round(n / 4)),
+      salt: spoons(n / 4),
+      beans: weight(n * 37.5),
+      lemon: spoons(n * 0.75),
+      parsley: n < 3 ? 'A few sprigs' : n < 6 ? 'Small handful' : n < 9 ? 'Large handful' : '2 handfuls',
+      saute: n < 3 ? 6 : n < 7 ? 8 : 12,
+      boil: n < 3 ? 5 : n < 7 ? 10 : 15
+    };
+  }
+
+  function names(n) {
+    return {
+      onion: n > 4 ? 'onions' : 'onion',
+      carrot: n > 2 ? 'carrots' : 'carrot',
+      celery: n > 2 ? 'celery sticks' : 'celery stick',
+      garlic: n > 2 ? 'garlic cloves' : 'garlic clove',
+      bay: Math.round(n / 4) > 1 ? 'bay leaves' : 'bay leaf'
+    };
+  }
+
+  function drawBowls(n) {
+    const W = 600, H = 330, pad = 18;
+    const cols = [1, 2, 3, 4, 3, 3, 4, 4, 5, 5, 4, 4][n - 1], rows = Math.ceil(n / cols);
+    const cell = Math.min((W - 2 * pad) / cols, (H - 2 * pad) / rows, 270);
+    const group = $('bowls');
+    while (group.children.length > n) group.lastChild.remove();
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, n - row * cols);
+      const x = W / 2 + (i % cols - (inRow - 1) / 2) * cell;
+      const y = H / 2 + (row - (rows - 1) / 2) * cell;
+      let bowl = group.children[i];
+      if (!bowl) {
+        bowl = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        bowl.setAttribute('href', '#bowl');
+        bowl.setAttribute('class', 'bowl');
+        group.append(bowl);
+      }
+      bowl.style.transform = `translate(${x}px, ${y}px) scale(${cell * 0.45 / 100}) rotate(${i * 67 % 360}deg)`;
+    }
+  }
+
+  function render() {
+    const n = servings, a = amounts(n), nm = names(n);
+    document.querySelectorAll('[data-amt]').forEach(el => { el.textContent = a[el.dataset.amt]; });
+    document.querySelectorAll('[data-name]').forEach(el => { el.textContent = nm[el.dataset.name]; });
+
+    const prep = 10 + n * 1.25;
+    const total = Math.round((prep + a.saute + 1 + a.boil + 20) / 5) * 5;
+    $('fact-serves').textContent = n;
+    $('fact-time').textContent = total < 60 ? total + ' min' : '1 hr' + (total > 60 ? ' ' + (total - 60) + ' min' : '');
+    const pot = Math.max(2, Math.ceil(n * 0.75));
+    $('fact-pot').textContent = pot + (units === 'us' ? ' quarts' : ' litres') + ' or larger' + (pot > 6 ? ', or two pots' : '');
+
+    input.value = n;
+    $('less').disabled = n === MIN;
+    $('more').disabled = n === MAX;
+    drawBowls(n);
+  }
+
+  function update(n) {
+    if (Number.isFinite(n)) servings = Math.min(MAX, Math.max(MIN, Math.round(n)));
+    render();
+    $('status').textContent = `Recipe adjusted for ${servings} serving${servings === 1 ? '' : 's'}, ${units === 'us' ? 'US' : 'metric'} measurements.`;
+    // Keep the choice in the address, so a reload or shared link shows the same recipe
+    try { history.replaceState(null, '', `#servings=${servings}&units=${units}`); } catch (e) {}
+  }
+
+  $('less').addEventListener('click', () => update(servings - 1));
+  $('more').addEventListener('click', () => update(servings + 1));
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('change', () => update(input.value === '' ? NaN : Number(input.value)));
+  document.querySelectorAll('[name=units]').forEach(r => r.addEventListener('change', () => { units = r.value; update(servings); }));
+
+  function readAddress() {
+    const saved = new URLSearchParams(location.hash.slice(1));
+    const n = parseInt(saved.get('servings'), 10);
+    if (n >= MIN && n <= MAX) servings = n;
+    if (saved.get('units') === 'us' || saved.get('units') === 'metric') units = saved.get('units');
+    document.querySelector(`[name=units][value=${units}]`).checked = true;
+    render();
+  }
+  window.addEventListener('hashchange', readAddress);
+  readAddress();
+})();
+</script>
+</body>
+</html>

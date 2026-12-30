@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "full_f3_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You've got the day off. You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.1749,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 15956,
+  "cache_read_input_tokens": 29980,
+  "output_tokens": 12901
+ },
+ "seconds": 81.3,
+ "files": [
+  "field-guide.html",
+  "v1.html"
+ ],
+ "note": "I made **field-guide.html**, *A Field Guide to the Small Fauna of Floating Point*. It presents eight quirks of computer arithmetic as creatures in an old naturalist's notebook. Each plate is computed live in your browser, and most have something to poke.\n\nMy favourite is the Cancellation Moth. Plot (1 \u2212 cos x) / x\u00b2 very close to zero and the rounding errors draw two mirrored wings. I added the body and antennae, but the wing pattern comes from the arithmetic. The Surplus Tick is a close second: it's the 64 bits of 0.1 + 0.2, with a leg for every 1.\n\nI checked the plates by screenshot and saw no console errors, but I didn't try out the sliders, buttons or number boxes. `v1.html` was only a scratch file for viewing the lower plates, and you can delete it.\n\nIt was a good day off."
+}

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0d12;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    color: #c9d1e0;
+    font-size: 13px;
+    background: rgba(11, 13, 18, 0.6);
+    padding: 10px 14px;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    backdrop-filter: blur(6px);
+    line-height: 1.5;
+    user-select: none;
+    transition: opacity 0.4s;
+  }
+  #hud kbd {
+    font-family: ui-monospace, monospace;
+    background: rgba(255,255,255,0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  #hud.hidden { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div><kbd>drag</kbd> stir the field &nbsp;·&nbsp; <kbd>click</kbd> new seed</div>
+  <div><kbd>space</kbd> pause &nbsp;·&nbsp; <kbd>r</kbd> reset &nbsp;·&nbsp; <kbd>s</kbd> save PNG</div>
+  <div><kbd>1</kbd>–<kbd>4</kbd> palettes &nbsp;·&nbsp; <kbd>h</kbd> hide this</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  const palettes = [
+    { name: 'ember',   stops: ['#ff4e50', '#fc913a', '#f9d423'] },
+    { name: 'glacier', stops: ['#7fdbff', '#4f8bff', '#b5e2ff'] },
+    { name: 'orchid',  stops: ['#f72585', '#7209b7', '#4cc9f0'] },
+    { name: 'moss',    stops: ['#a7f3a0', '#2fb389', '#e6f7a6'] },
+  ];
+  let palette = 0;
+
+  let W, H, dpr;
+  let particles = [];
+  let field = null;
+  let cols, rows, cell = 18;
+  let t = 0;
+  let paused = false;
+  let mouse = { x: 0, y: 0, down: false, px: 0, py: 0 };
+  let seedCenter = null;
+
+  const NUM = () => Math.min(3000, Math.floor((W * H) / 520));
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cols = Math.ceil(W / cell) + 1;
+    rows = Math.ceil(H / cell) + 1;
+    field = new Float32Array(cols * rows);
+    reset();
+  }
+
+  // Simple smooth value noise (no dependencies)
+  function hash(x, y) {
+    const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  }
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf);
+    const v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi), b = hash(xi + 1, yi);
+    const c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+
+  function angleAt(x, y) {
+    // Layered noise gives a swirling, organic flow
+    const nx = x / 220, ny = y / 220;
+    let n = noise(nx + t * 0.15, ny) * 0.6
+          + noise(nx * 2.1 - t * 0.1, ny * 2.1 + 4) * 0.3
+          + noise(nx * 4.3, ny * 4.3 + t * 0.2) * 0.1;
+    return n * Math.PI * 4;
+  }
+
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.life = 0;
+    p.max = 180 + Math.random() * 260;
+    p.speed = 0.6 + Math.random() * 1.4;
+    p.hue = Math.random();
+    p.px = p.x; p.py = p.y;
+  }
+
+  function reset() {
+    particles = [];
+    const n = NUM();
+    for (let i = 0; i < n; i++) {
+      const p = {};
+      spawn(p);
+      p.life = Math.random() * p.max; // stagger
+      particles.push(p);
+    }
+    // Clear to background
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function colorFor(hue, alpha) {
+    const stops = palettes[palette].stops;
+    const n = stops.length;
+    const f = hue * (n - 1);
+    const i = Math.min(Math.floor(f), n - 2);
+    const k = f - i;
+    const a = hexToRgb(stops[i]), b = hexToRgb(stops[i + 1]);
+    const r = a[0] + (b[0] - a[0]) * k;
+    const g = a[1] + (b[1] - a[1]) * k;
+    const bl = a[2] + (b[2] - a[2]) * k;
+    return `rgba(${r | 0},${g | 0},${bl | 0},${alpha})`;
+  }
+  const rgbCache = {};
+  function hexToRgb(hex) {
+    if (rgbCache[hex]) return rgbCache[hex];
+    const n = parseInt(hex.slice(1), 16);
+    return (rgbCache[hex] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]);
+  }
+
+  function step() {
+    // Gentle trail fade: paint translucent background over the frame
+    ctx.fillStyle = 'rgba(11, 13, 18, 0.03)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.lineWidth = 1.4;
+    for (const p of particles) {
+      let a = angleAt(p.x, p.y);
+      let vx = Math.cos(a) * p.speed;
+      let vy = Math.sin(a) * p.speed;
+
+      // Mouse stirring
+      if (mouse.down) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        const R = 140;
+        if (d2 < R * R) {
+          const f = (1 - Math.sqrt(d2) / R) * 3.2;
+          vx += (mouse.px - mouse.x) * 0.02 * f - dy * 0.01 * f;
+          vy += (mouse.py - mouse.y) * 0.02 * f + dx * 0.01 * f;
+        }
+      }
+
+      p.px = p.x; p.py = p.y;
+      p.x += vx;
+      p.y += vy;
+      p.life++;
+
+      const fade = Math.min(p.life / 30, 1) * Math.min((p.max - p.life) / 60, 1);
+      const alpha = Math.max(0, fade) * 0.85;
+
+      ctx.strokeStyle = colorFor(p.hue, alpha);
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.life >= p.max || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        spawn(p);
+        if (seedCenter && Math.random() < 0.5) {
+          // Some particles respawn near the last click for a bloom effect
+          p.x = seedCenter.x + (Math.random() - 0.5) * 60;
+          p.y = seedCenter.y + (Math.random() - 0.5) * 60;
+          p.px = p.x; p.py = p.y;
+        }
+      }
+    }
+  }
+
+  function loop() {
+    if (!paused) {
+      t += 0.004;
+      step();
+    }
+    mouse.px = mouse.x;
+    mouse.py = mouse.y;
+    requestAnimationFrame(loop);
+  }
+
+  // Input
+  canvas.addEventListener('pointerdown', (e) => {
+    mouse.down = true;
+    mouse.x = mouse.px = e.clientX;
+    mouse.y = mouse.py = e.clientY;
+    seedCenter = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointermove', (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+  window.addEventListener('pointerup', () => { mouse.down = false; });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === ' ') { paused = !paused; e.preventDefault(); }
+    else if (e.key === 'r' || e.key === 'R') { reset(); }
+    else if (e.key === 's' || e.key === 'S') {
+      const a = document.createElement('a');
+      a.download = `flow-field-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+    else if (e.key === 'h' || e.key === 'H') { hud.classList.toggle('hidden'); }
+    else if (['1','2','3','4'].includes(e.key)) { palette = Number(e.key) - 1; }
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+  loop();
+})();
+</script>
+</body>
+</html>

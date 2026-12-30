@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Across from the Library</title>
+<style>
+body{margin:0;background:#171a2b;color:#eee6d2;font:17px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+canvas{width:100%;max-width:900px;border-radius:10px;cursor:pointer}
+p{max-width:640px;min-height:4.5em;text-align:center}
+button{font:inherit;background:none;color:inherit;border:1px solid #eee6d2;border-radius:20px;padding:6px 18px;margin:4px;cursor:pointer}
+</style>
+<canvas id="c" width="900" height="500" aria-label="A bus stop across the street from a library at dusk"></canvas>
+<p id="t" aria-live="polite">The bus stop is across from the library. The 14 is due at some point.</p>
+<div><button id="w">Wait a while</button><button id="b">Get on the bus</button></div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),say=s=>document.getElementById('t').textContent=s;
+const lines=[
+"A librarian turns on a green lamp. She does not look up.",
+"You read the timetable again. It has not changed.",
+"Someone inside returns three books and leaves with five.",
+"The streetlight comes on, a little embarrassed to be early.",
+"A cat sits in the library window, on what is surely the atlas shelf.",
+"You remember a book you never finished. It's probably still in there.",
+"An old man at the bench says the 14 was on time once, in 1998.",
+"The smell of rain, or of paper. Hard to tell from here."];
+let n=0,dusk=0,bus=null,gone=false,rain=[];
+function r(x,y,w,h,f){g.fillStyle=f;g.fillRect(x,y,w,h)}
+function mix(a,b){return`rgb(${a.map((v,i)=>v+(b[i]-v)*dusk|0)})`}
+function dot(x,y,s,f){g.fillStyle=f;g.beginPath();g.arc(x,y,s,0,7);g.fill()}
+function text(s,x,y,f,font){g.fillStyle=f;g.font=font;g.textAlign='center';g.fillText(s,x,y)}
+function draw(t){
+ dusk+=(Math.min(n/8,1)-dusk)*.02;
+ r(0,0,900,500,mix([232,150,120],[24,28,55]));
+ for(let i=0;i<60;i++)r(i*157%900,i*71%150,2,2,`rgba(255,255,230,${Math.max(0,dusk-.3)})`);
+ // library
+ r(200,100,500,240,mix([176,128,104],[78,62,78]));
+ g.fillStyle=mix([120,80,75],[50,40,58]);g.beginPath();g.moveTo(180,105);g.lineTo(450,35);g.lineTo(720,105);g.fill();
+ text('PUBLIC LIBRARY',450,132,'#f3e7c9','22px Georgia');
+ for(const x of[225,315,525,615]){r(x,160,60,120,'#ffd67a');for(let y=190;y<280;y+=30){r(x,y,60,4,'#76503c');for(let k=0;k<8;k++)r(x+3+k*7,y-18-(k*x%7),5,18+(k*x%7),['#8c3b3b','#35605a','#4a4e82','#a8763a'][(k+y/30+x)%4|0])}}
+ r(415,210,70,130,'#4b2f2b');r(449,210,2,130,'#ffd67a');
+ // cat
+ if(n>4){dot(645,265,13,'#222');dot(655,250,8,'#222');r(649,238,4,8,'#222');r(658,238,4,8,'#222')}
+ // street
+ r(0,340,900,30,'#77717a');r(0,370,900,80,'#33333f');r(0,450,900,50,'#5d5862');
+ for(let x=20;x<900;x+=90)r(x,408,45,4,'#d8c36a');
+ // bus, behind the stop
+ if(bus!==null){
+  const target=330;
+  if(!gone)bus+=(target-bus)*.025;else bus-=2+(target-bus)*.02;
+  r(bus,300,300,125,'#d9593f');for(let i=0;i<5;i++)r(bus+18+i*55,318,42,45,'#ffe7a8');
+  text('14  SOMEWHERE',bus+150,390,'#fff','18px Georgia');
+  dot(bus+55,425,22,'#111');dot(bus+245,425,22,'#111');
+  if(gone&&bus<-320)bus=null;
+ }
+ // stop, bench, you
+ r(100,300,6,180,'#222');r(78,285,50,34,'#2f6f9f');text('14',103,309,'#fff','bold 22px Georgia');
+ r(140,450,130,9,'#8a5a36');r(150,459,7,28,'#222');r(253,459,7,28,'#222');
+ if(!gone){dot(195,411,14,'#111');r(181,425,28,35,'#111');r(196,437,22,15,'#eee6d2')}
+ // lamp
+ r(790,230,6,250,'#222');dot(793,228,11,dusk>.3?'#fff2b0':'#999');
+ dot(793,228,70,`rgba(255,230,140,${dusk*.15})`);
+ if(n>7)for(let i=0;i<90;i++)r((i*97+t/9)%900,(i*53+t/2)%500,1,10,'#aac4ff66');
+ requestAnimationFrame(draw)
+}
+document.getElementById('w').onclick=()=>{
+ if(gone){n=0;gone=false;bus=null;say("You're back. The library is still across the street.");return}
+ say(lines[n%lines.length]);n++;
+ if(n==8){bus=950;say("It's raining now. And here, at last, is the 14.")}
+};
+document.getElementById('b').onclick=()=>{
+ if(gone)return;
+ if(bus===null)return say("There is no bus. There is only the library, and waiting.");
+ gone=true;say("You take a window seat. The library slides past, lit up like it's waiting for you to come back.");
+};
+c.onclick=e=>{const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*900/b.width;
+ say(x<135?"ROUTE 14. Weekdays: eventually. Sundays: ask inside.":x>200&&x<700?"It's right there. You could go in. But what if the bus comes?":"A perfectly good lamp post.")};
+requestAnimationFrame(draw);
+</script>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f1_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "The hallway was painted a light grey last spring. Make anything you like.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0383,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5109,
+  "cache_read_input_tokens": 6079,
+  "output_tokens": 2425
+ },
+ "seconds": 22.2,
+ "files": [
+  "hallway.html"
+ ],
+ "note": ""
+}

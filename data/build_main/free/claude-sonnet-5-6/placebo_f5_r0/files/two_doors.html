@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8"><title>Two Doors, North Side</title>
+<style>
+body{margin:0;background:#22261f;color:#e9e4d6;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center}
+h1{font-weight:normal;margin:14px 0 0}p{margin:4px 0 10px;max-width:760px;text-align:center}
+canvas{max-width:96vw;cursor:crosshair}button{font:inherit;margin:8px 4px;padding:3px 12px}
+</style>
+<h1>Two Doors, North Side</h1>
+<p>Nobody planned the paths. Click a door to lock or unlock it. Click the lawn to plant or remove a shrub.</p>
+<canvas id="c" width="800" height="520"></canvas>
+<div><button id="mow">Regrow the lawn</button><button id="fast">Speed: 4×</button></div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+const S=8,W=100,H=65,TOP=52; // grid; building starts at row TOP
+const doors=[{x:30,open:true,n:0},{x:72,open:true,n:0}];
+let wear=new Float32Array(W*H),shrubs=new Set(),people=[],speed=4;
+// the places people come from: [x,y,how busy]
+const gates=[[2,3,3],[50,0,2],[97,8,2],[0,40,1]];
+const key=(x,y)=>y*W+x, inb=(x,y)=>x>=0&&y>=0&&x<W&&y<TOP;
+// Dijkstra from a door: worn grass is cheaper, so feet follow feet.
+function field(d){
+  const dist=new Float64Array(W*H).fill(1e9),heap=[[0,d.x,TOP-1]];dist[key(d.x,TOP-1)]=0;
+  const push=e=>{let i=heap.push(e)-1;while(i){let p=(i-1)>>1;if(heap[p][0]<=e[0])break;heap[i]=heap[p];i=p}heap[i]=e};
+  const pop=()=>{const r=heap[0],e=heap.pop();if(heap.length){let i=0;for(;;){let k=2*i+1;if(k>=heap.length)break;if(k+1<heap.length&&heap[k+1][0]<heap[k][0])k++;if(heap[k][0]>=e[0])break;heap[i]=heap[k];i=k}heap[i]=e}return r};
+  while(heap.length){
+    const [v,x,y]=pop();if(v>dist[key(x,y)])continue;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      const a=x+dx,b=y+dy;if((!dx&&!dy)||!inb(a,b)||shrubs.has(key(a,b)))continue;
+      const nv=v+Math.hypot(dx,dy)*(1-.45*Math.min(1,wear[key(a,b)]));
+      if(nv<dist[key(a,b)]){dist[key(a,b)]=nv;push([nv,a,b])}
+    }
+  }
+  return dist;
+}
+let fields=[],tick=0;
+const refresh=()=>fields=doors.map(d=>d.open?field(d):null);
+function spawn(){
+  let r=Math.random()*8,s=gates.find(q=>(r-=q[2])<0);
+  people.push({x:s[0],y:s[1],hue:Math.random()*360,pref:Math.random()<.5?0:1});
+}
+function step(){
+  if(tick%40==0)refresh();
+  if(tick++%7==0)spawn();
+  people=people.filter(p=>{
+    const here=key(p.x,p.y);
+    let best=-1,bv=1e8;
+    fields.forEach((f,i)=>{if(f){const v=f[here]-(i==p.pref?4:0);if(v<bv){bv=v;best=i}}});
+    if(best<0){ // both locked (or walled in): mill about, then give up
+      const a=p.x+(Math.random()*3|0)-1,b=p.y+(Math.random()*3|0)-1;
+      if(inb(a,b)&&!shrubs.has(key(a,b))){p.x=a;p.y=b}
+      return Math.random()>.005;
+    }
+    const f=fields[best];if(p.x==doors[best].x&&p.y==TOP-1){doors[best].n++;return false}
+    let m=f[here],nx=p.x,ny=p.y;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      const a=p.x+dx,b=p.y+dy;
+      if(inb(a,b)){const v=f[key(a,b)]+Math.random()*.6;if(v<m){m=v;nx=a;ny=b}}
+    }
+    p.x=nx;p.y=ny;
+    wear[key(nx,ny)]=Math.min(1.4,wear[key(nx,ny)]+.035);
+    return true;
+  });
+  for(let i=0;i<wear.length;i++)wear[i]*=.9993; // grass forgives
+}
+function draw(){
+  for(let y=0;y<TOP;y++)for(let x=0;x<W;x++){
+    const w=Math.min(1,wear[key(x,y)]),n=(x*37+y*91+x*y)%9;
+    g.fillStyle=`rgb(${78+w*105+n},${124+w*25+n},${62+w*37})`;g.fillRect(x*S,y*S,S,S);
+  }
+  for(const k of shrubs){g.fillStyle='#24482b';g.beginPath();g.arc((k%W+.5)*S,((k/W|0)+.5)*S,7,0,7);g.fill()}
+  for(const p of people){g.fillStyle=`hsl(${p.hue} 65% 75%)`;g.beginPath();g.arc((p.x+.5)*S,(p.y+.5)*S,3.5,0,7);g.fill()}
+  g.fillStyle='#8d5b49';g.fillRect(0,TOP*S,800,520-TOP*S);
+  g.fillStyle='rgba(20,30,50,.25)';g.fillRect(0,(TOP-3)*S,800,3*S); // north side: always in shade
+  g.textAlign='center';g.font='15px Georgia';
+  doors.forEach((d,i)=>{
+    const x=(d.x+.5)*S;
+    g.fillStyle=d.open?'#f4d58a':'#3b2a25';g.fillRect(x-20,TOP*S,40,30);
+    g.fillStyle='#fff';g.fillText(`${i?'East':'West'} door · ${d.open?d.n+' entered':'locked'}`,x,TOP*S+52);
+  });
+  g.fillText('N ↑',775,22);
+}
+c.onclick=e=>{
+  const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*800/S|0,y=(e.clientY-r.top)/r.height*520/S|0;
+  if(y>=TOP-1){const d=doors.find(d=>Math.abs(d.x-x)<5);if(d)d.open=!d.open}
+  else{const on=!shrubs.has(key(x,y));
+    for(let dx=-2;dx<=2;dx++)for(let dy=-1;dy<=1;dy++)if(inb(x+dx,y+dy)&&y+dy<TOP-2)shrubs[on?'add':'delete'](key(x+dx,y+dy));
+    people=people.filter(p=>!shrubs.has(key(p.x,p.y)));}
+  refresh();
+};
+mow.onclick=()=>{wear.fill(0);doors.forEach(d=>d.n=0);refresh()};
+fast.onclick=()=>{speed=speed==16?1:speed*4;fast.textContent=`Speed: ${speed}×`};
+refresh();
+for(let i=0;i<900;i++)step(); // arrive to a lawn with some history
+(function loop(){for(let i=0;i<speed;i++)step();draw();requestAnimationFrame(loop)})();
+</script>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0d17;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.45);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click or drag to stir the flow &middot; press space to clear</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+
+  let W, H, dpr;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0b0d17';
+    ctx.fillRect(0, 0, W, H);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Smooth pseudo-noise built from layered sines
+  function field(x, y, t) {
+    const a = Math.sin(x * 0.0035 + t * 0.2) + Math.cos(y * 0.0042 - t * 0.15);
+    const b = Math.sin((x + y) * 0.0021 + t * 0.1) + Math.cos((x - y) * 0.0028);
+    return (a + b) * Math.PI;
+  }
+
+  const particles = [];
+  const COUNT = 1400;
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.life = 200 + Math.random() * 300;
+    p.age = 0;
+    p.hue = Math.random() * 60 + 180; // teal to violet range
+    p.speed = 0.6 + Math.random() * 1.2;
+  }
+  for (let i = 0; i < COUNT; i++) {
+    const p = {};
+    spawn(p);
+    p.age = Math.random() * p.life;
+    particles.push(p);
+  }
+
+  // Interaction: stirring force
+  const mouse = { x: 0, y: 0, down: false, px: 0, py: 0, active: false };
+  function setMouse(e) {
+    const x = e.clientX, y = e.clientY;
+    if (mouse.active) { mouse.px = mouse.x; mouse.py = mouse.y; }
+    else { mouse.px = x; mouse.py = y; }
+    mouse.x = x; mouse.y = y;
+    mouse.active = true;
+  }
+  canvas.addEventListener('pointerdown', e => { mouse.down = true; setMouse(e); hint.style.opacity = 0; });
+  window.addEventListener('pointerup', () => { mouse.down = false; mouse.active = false; });
+  canvas.addEventListener('pointermove', e => { if (mouse.down) setMouse(e); });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { ctx.fillStyle = '#0b0d17'; ctx.fillRect(0, 0, W, H); }
+  });
+
+  let t = 0;
+  function frame() {
+    t += 0.01;
+
+    // Fade previous frames slightly for trails
+    ctx.fillStyle = 'rgba(11, 13, 23, 0.06)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.lineWidth = 1;
+    for (const p of particles) {
+      const angle = field(p.x, p.y, t);
+      let vx = Math.cos(angle) * p.speed;
+      let vy = Math.sin(angle) * p.speed;
+
+      if (mouse.down) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        const R = 160;
+        if (d2 < R * R) {
+          const f = (1 - Math.sqrt(d2) / R) * 3;
+          vx += (mouse.x - mouse.px) * 0.15 * f - dy * 0.01 * f;
+          vy += (mouse.y - mouse.py) * 0.15 * f + dx * 0.01 * f;
+        }
+      }
+
+      const nx = p.x + vx, ny = p.y + vy;
+      ctx.strokeStyle = `hsla(${p.hue}, 80%, 65%, ${0.35 + 0.5 * (1 - p.age / p.life)})`;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      p.x = nx; p.y = ny;
+      p.age++;
+      if (p.age > p.life || p.x < 0 || p.x > W || p.y < 0 || p.y > H) spawn(p);
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+
+  setTimeout(() => { hint.style.opacity = 0; }, 6000);
+})();
+</script>
+</body>
+</html>

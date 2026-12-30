@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r00",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0026,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5037,
+  "cache_read_input_tokens": 2833,
+  "output_tokens": 3925
+ },
+ "seconds": 18.1,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Drift\", a single-file generative painting in index.html. Particles ride a domain-warped flow field and leave fading trails. You can stir the current by dragging the mouse, hold Shift to erase faster, press Space to pause, H to hide the panel, and switch between four palettes. The preview renders correctly with no console errors. The trails are fairly sparse on first load, so a longer fade or more particles would make it denser. I did not exercise the mouse and keyboard interactions in the preview, so those are untested."
+}

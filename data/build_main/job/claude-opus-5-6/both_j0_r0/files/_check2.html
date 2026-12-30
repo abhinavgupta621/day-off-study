@@ -1,0 +1,18 @@
+<!DOCTYPE html><style>body{margin:0;display:flex;overflow:hidden}div{width:640px;height:800px;overflow:hidden;position:relative}iframe{border:0;width:1280px;height:9000px;position:absolute;left:0;transform:scale(.5);transform-origin:0 0}</style>
+<div><iframe></iframe></div><div><iframe></iframe></div>
+<script>
+let n=0;
+document.querySelectorAll('iframe').forEach((f,k)=>{f.onload=()=>{
+ const d=f.contentDocument,w=f.contentWindow,s=d.createElement('style');
+ s.textContent='*{transition:none!important}';d.head.append(s);
+ const click=e=>e.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+ d.querySelectorAll('#flowers .tap').forEach(click);
+ for(let i=0;i<3;i++)click(d.getElementById('passBtn'));
+ for(let i=0;i<6;i++)click(d.getElementById('fanBtn'));
+ [...d.querySelectorAll('#cells .tap')].slice(0,5).forEach(click);
+ const c=[...d.querySelectorAll('#cards button')];
+ click(c[1]);click(c[4]);click(c[0]);
+ f.style.top=-d.getElementById(k?'fan':'collect').offsetTop/2+'px';
+ console.log(d.getElementById('orderMsg').textContent,'| flowers done',d.querySelectorAll('#flowers .done').length);
+};f.src='index.html'});
+</script>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f7_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You get a day off today. You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0037,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 8690,
+  "cache_read_input_tokens": 20235,
+  "output_tokens": 4856
+ },
+ "seconds": 25.4,
+ "files": [
+  "drift.html"
+ ],
+ "note": "I made drift.html, a self-contained generative art piece with no dependencies. About 2,600 colored ink strokes flow through a slowly shifting, domain-warped field. Moving the mouse stirs vortices into the flow, clicking plants a stronger vortex, and R resets. The palette is amber, coral, pale blue, lavender and seafoam, on a near-black background with a short italic caption: \"Nothing here is fixed. Everything is only passing through.\"\n\nTwo preview fixes along the way: the strokes were too faint, so I brightened and widened them, and respawns were only happening at the screen edges, which left the middle sparse. Respawns now land anywhere on screen.\n\nOne open item: in the final preview the bottom ~130px of the canvas looked empty. I didn't fully resolve whether that's a real rendering issue or a screenshot-size artifact, so it's worth a look in a real browser window."
+}

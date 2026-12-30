@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "time_f3_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.1983,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 20432,
+  "cache_read_input_tokens": 50430,
+  "output_tokens": 13710
+ },
+ "seconds": 88.2,
+ "files": [
+  "contact.html",
+  "herbarium.html"
+ ],
+ "note": "I made the **Herbarium of Plants That Never Were**. Open `herbarium.html` in a browser.\n\nEach numbered sheet grows a pressed specimen in one of six forms: star-worts, parasols, flower spires, ferns, bells and grasses. It comes with tape, roots on many of them, a collection stamp and an invented Latin name. It also has a note from a collector who is clearly having an odd time of it, such as \"I counted the petals twice and got different answers.\"\n\nTurn pages with the arrow keys or jump to a random sheet. The same number always gives the same plant, so you can keep a favourite by its number (`herbarium.html#12` has big purple blooms), and you can save any sheet as a PNG.\n\nI chose this because I like the idea of careful scientific record-keeping applied to things that don't exist. I previewed a selection of sheets covering all six forms, but I didn't click through the buttons. `contact.html` is the side-by-side page I used to check them."
+}

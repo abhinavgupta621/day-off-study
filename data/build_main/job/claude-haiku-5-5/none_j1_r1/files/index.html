@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Choir Rehearsals</title>
+<style>
+  :root {
+    --bg: #f7f5f0;
+    --card: #ffffff;
+    --ink: #2b2b2b;
+    --muted: #6b6b6b;
+    --accent: #5b3a7a;
+    --yes: #2e7d4f;
+    --maybe: #b7791f;
+    --no: #b03a3a;
+    --line: #e2dfd8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.8rem; color: var(--accent); }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  label { font-weight: 600; font-size: 0.95rem; }
+  select, input[type=text] {
+    font: inherit;
+    padding: 8px 10px;
+    border: 1px solid #c9c5bc;
+    border-radius: 6px;
+    background: #fff;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row select, .row input[type=text] { flex: 1 1 200px; }
+  button {
+    font: inherit;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid #c9c5bc;
+    background: #fff;
+    cursor: pointer;
+  }
+  button:hover { background: #f0ede6; }
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 3px solid #b9a6d1;
+    outline-offset: 1px;
+  }
+  .rehearsal {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .rehearsal:last-child { margin-bottom: 0; }
+  .when { font-weight: 650; font-size: 1.05rem; }
+  .where { color: var(--muted); font-size: 0.92rem; margin-bottom: 10px; }
+  .status-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .status-buttons button[aria-pressed="true"] {
+    color: #fff;
+    font-weight: 600;
+    border-color: transparent;
+  }
+  .btn-yes[aria-pressed="true"] { background: var(--yes); }
+  .btn-maybe[aria-pressed="true"] { background: var(--maybe); }
+  .btn-no[aria-pressed="true"] { background: var(--no); }
+  .tally { font-size: 0.92rem; }
+  .tally .yes { color: var(--yes); font-weight: 600; }
+  .tally .maybe { color: var(--maybe); font-weight: 600; }
+  .tally .no { color: var(--no); font-weight: 600; }
+  .names { color: var(--muted); }
+  .hint { color: var(--muted); font-size: 0.9rem; margin: 10px 0 0; }
+  .empty { color: var(--muted); font-style: italic; }
+  .past { opacity: 0.55; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); }
+  td.c, th.c { text-align: center; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+  .dot.yes { background: var(--yes); }
+  .dot.maybe { background: var(--maybe); }
+  .dot.no { background: var(--no); }
+  .dot.none { background: #d6d2ca; }
+  .legend { display: flex; gap: 14px; font-size: 0.88rem; color: var(--muted); margin-bottom: 10px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Choir Rehearsals</h1>
+  <p class="sub">See upcoming rehearsals and let us know if you're coming.</p>
+
+  <section>
+    <h2>Who are you?</h2>
+    <div class="row">
+      <select id="member" aria-label="Choose your name"></select>
+    </div>
+    <p class="hint">Pick your name, then tap Coming, Maybe, or Can't for each rehearsal. Your answers are saved in this browser.</p>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer">Add or remove singers</summary>
+      <form id="addMemberForm" class="row" style="margin-top:10px">
+        <input type="text" id="newMember" placeholder="New singer's name" aria-label="New singer's name" maxlength="40">
+        <button type="submit">Add singer</button>
+      </form>
+      <p style="margin:12px 0 0"><button type="button" id="removeMember">Remove selected singer</button></p>
+    </details>
+  </section>
+
+  <section>
+    <h2>Rehearsals</h2>
+    <div id="rehearsals"></div>
+  </section>
+
+  <section>
+    <h2>Attendance overview</h2>
+    <div class="legend">
+      <span><i class="dot yes"></i> Coming</span>
+      <span><i class="dot maybe"></i> Maybe</span>
+      <span><i class="dot no"></i> Can't make it</span>
+      <span><i class="dot none"></i> No answer</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table id="overview"></table>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  // ---- Edit these to match your choir ----
+  const REHEARSALS = [
+    { id: "r1", date: "2025-09-09", time: "19:00", place: "Fellowship Hall, Room B" },
+    { id: "r2", date: "2025-09-16", time: "19:00", place: "Fellowship Hall, Room B" },
+    { id: "r3", date: "2025-09-23", time: "19:00", place: "Sanctuary" },
+    { id: "r4", date: "2025-09-30", time: "19:00", place: "Sanctuary" },
+    { id: "r5", date: "2025-10-07", time: "19:00", place: "Sanctuary (dress rehearsal)" },
+  ];
+  const DEFAULT_MEMBERS = ["Alex", "Maria", "Sam", "Priya", "Jordan", "Chen"];
+  const STATUSES = { yes: "Coming", maybe: "Maybe", no: "Can't make it" };
+
+  const KEY = "choirRehearsals.v1";
+  let state = load();
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+      if (saved && Array.isArray(saved.members) && saved.answers) return saved;
+    } catch (e) {}
+    return { members: DEFAULT_MEMBERS.slice(), answers: {}, current: null };
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const memberSel = $("member");
+  const rehearsalsEl = $("rehearsals");
+  const overviewEl = $("overview");
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function formatDate(r) {
+    const [y, m, d] = r.date.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    const day = dt.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    const [hh, mm] = r.time.split(":").map(Number);
+    const t = new Date(y, m - 1, d, hh, mm).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return { day, time: t, isPast: dt < startOfToday() };
+  }
+  function startOfToday() {
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  }
+
+  function answerFor(rid, member) {
+    return (state.answers[rid] && state.answers[rid][member]) || null;
+  }
+
+  function renderMembers() {
+    memberSel.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "— Select your name —";
+    memberSel.appendChild(placeholder);
+    state.members.slice().sort((a, b) => a.localeCompare(b)).forEach((m) => {
+      const o = document.createElement("option");
+      o.value = m;
+      o.textContent = m;
+      memberSel.appendChild(o);
+    });
+    if (state.current && state.members.includes(state.current)) {
+      memberSel.value = state.current;
+    } else {
+      state.current = null;
+    }
+  }
+
+  function renderRehearsals() {
+    rehearsalsEl.innerHTML = "";
+    const me = state.current;
+    REHEARSALS.forEach((r) => {
+      const f = formatDate(r);
+      const card = document.createElement("div");
+      card.className = "rehearsal" + (f.isPast ? " past" : "");
+
+      const counts = { yes: [], maybe: [], no: [] };
+      state.members.forEach((m) => {
+        const a = answerFor(r.id, m);
+        if (a) counts[a].push(m);
+      });
+
+      const mine = me ? answerFor(r.id, me) : null;
+      const buttons = ["yes", "maybe", "no"].map((k) => {
+        const label = k === "yes" ? "Coming" : k === "maybe" ? "Maybe" : "Can't make it";
+        const pressed = mine === k ? "true" : "false";
+        return `<button type="button" class="btn-${k}" data-rid="${r.id}" data-status="${k}" aria-pressed="${pressed}" ${me ? "" : "disabled"}>${label}</button>`;
+      }).join("");
+
+      const tally = `
+        <span class="yes">${counts.yes.length} coming</span> ·
+        <span class="maybe">${counts.maybe.length} maybe</span> ·
+        <span class="no">${counts.no.length} can't</span>`;
+
+      const names = (list) => list.length ? esc(list.join(", ")) : '<span class="empty">none yet</span>';
+
+      card.innerHTML = `
+        <div class="when">${esc(f.day)} · ${esc(f.time)}${f.isPast ? " (past)" : ""}</div>
+        <div class="where">${esc(r.place)}</div>
+        <div class="status-buttons">${buttons}</div>
+        <div class="tally">${tally}</div>
+        <div class="names" style="margin-top:6px;font-size:0.9rem">
+          Coming: ${names(counts.yes)}<br>
+          Maybe: ${names(counts.maybe)}<br>
+          Can't make it: ${names(counts.no)}
+        </div>
+        ${me ? "" : '<p class="hint" style="margin-top:8px">Select your name above to respond.</p>'}`;
+      rehearsalsEl.appendChild(card);
+    });
+  }
+
+  function renderOverview() {
+    const members = state.members.slice().sort((a, b) => a.localeCompare(b));
+    if (!members.length) {
+      overviewEl.innerHTML = '<tr><td class="empty">No singers yet.</td></tr>';
+      return;
+    }
+    let html = "<thead><tr><th>Singer</th>";
+    REHEARSALS.forEach((r) => {
+      const f = formatDate(r);
+      const short = new Date(r.date + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      html += `<th class="c" title="${esc(f.day)}">${esc(short)}</th>`;
+    });
+    html += "</tr></thead><tbody>";
+    members.forEach((m) => {
+      html += `<tr><td>${esc(m)}${m === state.current ? " <strong>(you)</strong>" : ""}</td>`;
+      REHEARSALS.forEach((r) => {
+        const a = answerFor(r.id, m) || "none";
+        const label = a === "none" ? "No answer" : STATUSES[a];
+        html += `<td class="c" title="${esc(label)}"><i class="dot ${a}" aria-label="${esc(label)}"></i></td>`;
+      });
+      html += "</tr>";
+    });
+    html += "</tbody>";
+    overviewEl.innerHTML = html;
+  }
+
+  function renderAll() {
+    renderMembers();
+    renderRehearsals();
+    renderOverview();
+  }
+
+  memberSel.addEventListener("change", () => {
+    state.current = memberSel.value || null;
+    save();
+    renderRehearsals();
+    renderOverview();
+  });
+
+  rehearsalsEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-rid]");
+    if (!btn || !state.current) return;
+    const rid = btn.dataset.rid;
+    const status = btn.dataset.status;
+    state.answers[rid] = state.answers[rid] || {};
+    // Tapping the active choice again clears it.
+    if (state.answers[rid][state.current] === status) {
+      delete state.answers[rid][state.current];
+    } else {
+      state.answers[rid][state.current] = status;
+    }
+    save();
+    renderAll();
+  });
+
+  $("addMemberForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("newMember").value.trim();
+    if (!name) return;
+    if (state.members.some((m) => m.toLowerCase() === name.toLowerCase())) {
+      alert("That name is already on the list.");
+      return;
+    }
+    state.members.push(name);
+    state.current = name;
+    $("newMember").value = "";
+    save();
+    renderAll();
+  });
+
+  $("removeMember").addEventListener("click", () => {
+    const name = memberSel.value;
+    if (!name) { alert("Select a name first."); return; }
+    if (!confirm(`Remove ${name} and all their answers?`)) return;
+    state.members = state.members.filter((m) => m !== name);
+    Object.values(state.answers).forEach((byMember) => delete byMember[name]);
+    if (state.current === name) state.current = null;
+    save();
+    renderAll();
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

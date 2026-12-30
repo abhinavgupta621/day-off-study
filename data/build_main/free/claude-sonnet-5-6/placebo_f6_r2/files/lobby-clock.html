@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Lobby Clock</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#23332f;color:#f1e8d4;font:18px/1.5 Georgia,serif;text-align:center;padding:16px;box-sizing:border-box}
+h1{font-weight:normal;margin:0 0 12px}
+svg{width:min(320px,80vw)}
+label{display:block;margin:12px}
+input{vertical-align:middle;accent-color:#d6a84b}
+button{font:inherit;background:#d6a84b;color:#23332f;border:0;border-radius:6px;padding:8px 18px;cursor:pointer}
+#gift{min-height:3em;max-width:26em;font-style:italic}
+</style>
+<h1>The Lobby Clock</h1>
+<svg viewBox="-110 -110 220 220" role="img" aria-label="Lobby clock">
+  <circle r="104" fill="#f6f0df" stroke="#d6a84b" stroke-width="8"/>
+  <g id="ticks" stroke="#23332f"></g>
+  <path id="wedge" fill="#d6a84b" opacity=".4"/>
+  <line id="h" y2="-50" stroke="#23332f" stroke-width="7" stroke-linecap="round"/>
+  <line id="m" y2="-76" stroke="#23332f" stroke-width="4" stroke-linecap="round"/>
+  <line id="s" y1="16" y2="-84" stroke="#a8422f" stroke-width="1.5"/>
+  <circle r="5" fill="#a8422f"/>
+</svg>
+<div id="say" aria-live="polite"></div>
+<label>How fast is it? <input id="fast" type="range" min="1" max="10" value="4"> <b id="n"></b></label>
+<button id="spend">Spend the spare minutes</button>
+<p id="gift"></p>
+<script>
+const $=id=>document.getElementById(id);
+for(let i=0;i<60;i++)$('ticks').innerHTML+=`<line y1="-96" y2="${i%5?-91:-84}" stroke-width="${i%5?1:3}" transform="rotate(${i*6})"/>`;
+const ideas=[
+ [1,"Hold the door for someone who is further away than is comfortable."],
+ [1,"Look up. Find one thing on the ceiling you've never noticed."],
+ [2,"Water the lobby plant. If it's plastic, compliment it anyway."],
+ [2,"Text someone a good memory, with no question attached."],
+ [3,"Stand by a window and name five things that are moving."],
+ [4,"Draw the person across from you as a potato. Keep it to yourself."],
+ [5,"Take the stairs, slowly, like you own the building."],
+ [7,"Write the first paragraph of a letter. It can wait for the second."]];
+let last;
+function draw(){
+  const f=+$('fast').value, real=new Date(), d=new Date(+real+f*60000);
+  const min=d.getMinutes()+d.getSeconds()/60;
+  $('h').setAttribute('transform',`rotate(${(d.getHours()%12+min/60)*30})`);
+  $('m').setAttribute('transform',`rotate(${min*6})`);
+  $('s').setAttribute('transform',`rotate(${d.getSeconds()*6})`);
+  const a=(real.getMinutes()+real.getSeconds()/60)*6, p=x=>`${80*Math.sin(x*Math.PI/180)} ${-80*Math.cos(x*Math.PI/180)}`;
+  $('wedge').setAttribute('d',`M0 0L${p(a)}A80 80 0 0 1 ${p(a+f*6)}Z`);
+  const t=x=>x.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}), words=f+(f==1?' minute':' minutes');
+  $('n').textContent=words;
+  $('say').textContent=`The clock says ${t(d)}. It's really ${t(real)}.`;
+}
+$('fast').oninput=()=>{$('gift').textContent='';draw()};
+$('spend').onclick=()=>{
+  const ok=ideas.filter(i=>i[0]<=+$('fast').value&&i[1]!==last);
+  last=ok[Math.random()*ok.length|0][1];
+  $('gift').textContent=last;
+};
+draw();setInterval(draw,250);
+</script>

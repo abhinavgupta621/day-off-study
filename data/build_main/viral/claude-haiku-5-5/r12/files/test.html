@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><body style="margin:0;background:#07080d">
+<canvas id="c" width="1280" height="800" style="display:block"></canvas>
+<script>
+const ctx = document.getElementById('c').getContext('2d');
+ctx.fillStyle = '#07080d'; ctx.fillRect(0,0,1280,800);
+const ps = [];
+for (let i = 0; i < 400; i++) ps.push({ x: Math.random()*1280, y: Math.random()*800, vx: 0, vy: 0, life: 0, max: 300, hue: '#48dbfb', w: 1.6 });
+function flowAng(x, y, t) { return (Math.sin(x*0.0029 + t*0.9) + Math.cos(y*0.0037 - t*0.6) + Math.sin((x+y)*0.0017 + t*0.4)) * Math.PI; }
+let t = 0;
+for (let f = 0; f < 300; f++) {
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(7,8,13,0.03)'; ctx.fillRect(0,0,1280,800);
+  ctx.globalCompositeOperation = 'lighter';
+  t += 0.008;
+  for (const p of ps) {
+    const a = flowAng(p.x, p.y, t);
+    p.vx = (p.vx + Math.cos(a)*0.3) * 0.92;
+    p.vy = (p.vy + Math.sin(a)*0.3) * 0.92;
+    const ox = p.x, oy = p.y; p.x += p.vx; p.y += p.vy; p.life++;
+    ctx.globalAlpha = 1; ctx.strokeStyle = p.hue; ctx.lineWidth = p.w;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(p.x, p.y); ctx.stroke();
+    if (p.life > p.max || p.x < -30 || p.x > 1310 || p.y < -30 || p.y > 830) { p.x = Math.random()*1280; p.y = Math.random()*800; p.vx = p.vy = 0; p.life = 0; }
+  }
+}
+ctx.globalCompositeOperation = 'source-over';
+</script></body></html>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ink in Water</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #05070d; font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px; color: #8a93a8;
+    font-size: 13px; letter-spacing: 0.02em; user-select: none;
+    opacity: 0.7; transition: opacity 0.6s;
+  }
+  #hud.faded { opacity: 0; }
+  #hud b { color: #cdd5e6; font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><b>Drag</b> to stir &nbsp;·&nbsp; <b>Click</b> to drop ink &nbsp;·&nbsp; <b>Space</b> to clear &nbsp;·&nbsp; <b>H</b> hide hint</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  let W, H, dpr;
+  const PARTICLE_COUNT = 9000;
+  const FADE_ALPHA = 0.025;      // trail persistence (lower = longer trails)
+  const NOISE_SCALE = 0.0022;
+  let time = 0;
+
+  // Mouse state
+  const mouse = { x: 0, y: 0, px: 0, py: 0, down: false, active: false };
+  let stirForce = [];   // transient disturbances from mouse drags
+
+  // ---- Simple value-noise based flow field ----
+  const perm = new Uint8Array(512);
+  const grads = new Float32Array(256);
+  (function seed() {
+    const p = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+    for (let i = 0; i < 256; i++) grads[i] = Math.random() * Math.PI * 2;
+  })();
+  function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const g = (ix, iy, dx, dy) => {
+      const a = grads[perm[perm[ix & 255] + (iy & 255)]];
+      return Math.cos(a) * dx + Math.sin(a) * dy;
+    };
+    const u = fade(xf), v = fade(yf);
+    const n00 = g(X, Y, xf, yf);
+    const n10 = g(X + 1, Y, xf - 1, yf);
+    const n01 = g(X, Y + 1, xf, yf - 1);
+    const n11 = g(X + 1, Y + 1, xf - 1, yf - 1);
+    const nx0 = n00 + u * (n10 - n00);
+    const nx1 = n01 + u * (n11 - n01);
+    return nx0 + v * (nx1 - nx0);
+  }
+
+  // ---- Palette: slow-cycling deep blues, teals, violets, a touch of coral ----
+  function colorFor(t, speed) {
+    // Hue drifts through teal → blue → violet, faster particles lean violet
+    const h = (190 + 45 * Math.sin(t * 0.0004) + 50 * speed) % 360;
+    const s = 70 + 20 * Math.sin(speed * 5);
+    const l = 55 + 15 * speed;
+    return `hsl(${h.toFixed(0)} ${s.toFixed(0)}% ${l.toFixed(0)}%)`;
+  }
+
+  // ---- Particles ----
+  const particles = [];
+  function spawn(p, x, y) {
+    p.x = x ?? Math.random() * W;
+    p.y = y ?? Math.random() * H;
+    p.px = p.x; p.py = p.y;
+    p.life = 200 + Math.random() * 400;
+    p.age = 0;
+  }
+  function makeParticles(n) {
+    particles.length = 0;
+    for (let i = 0; i < n; i++) {
+      const p = {};
+      spawn(p);
+      particles.push(p);
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#05070d';
+    ctx.fillRect(0, 0, W, H);
+    makeParticles(Math.min(PARTICLE_COUNT, Math.floor(W * H / 110)));
+  }
+
+  // ---- Interaction ----
+  function pointerPos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  canvas.addEventListener('pointerdown', e => {
+    const p = pointerPos(e);
+    mouse.x = mouse.px = p.x; mouse.y = mouse.py = p.y;
+    mouse.down = true; mouse.active = true;
+    dropInk(p.x, p.y, 60);
+  });
+  window.addEventListener('pointermove', e => {
+    const p = pointerPos(e);
+    mouse.px = mouse.x; mouse.py = mouse.y;
+    mouse.x = p.x; mouse.y = p.y;
+    if (mouse.down) {
+      stirForce.push({ x: mouse.x, y: mouse.y, vx: mouse.x - mouse.px, vy: mouse.y - mouse.py, r: 120, t: 1 });
+    }
+  });
+  window.addEventListener('pointerup', () => { mouse.down = false; });
+
+  function dropInk(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 40;
+      const p = particles[(Math.random() * particles.length) | 0];
+      p.x = x + Math.cos(a) * r;
+      p.y = y + Math.sin(a) * r;
+      p.px = p.x; p.py = p.y;
+      p.life = 500 + Math.random() * 300;
+      p.age = 0;
+      p.ink = true;
+    }
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      ctx.fillStyle = '#05070d';
+      ctx.fillRect(0, 0, W, H);
+    } else if (e.key === 'h' || e.key === 'H') {
+      hud.classList.toggle('faded');
+    }
+  });
+
+  // ---- Main loop ----
+  function step() {
+    time++;
+    // Fade previous frame slightly to produce trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(5, 7, 13, ${FADE_ALPHA})`;
+    ctx.fillRect(0, 0, W, H);
+
+    // Decay stir forces
+    for (const s of stirForce) s.t *= 0.94;
+    stirForce = stirForce.filter(s => s.t > 0.02);
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 1;
+
+    for (const p of particles) {
+      // Base flow from noise field, evolving over time
+      const angle = noise(p.x * NOISE_SCALE, p.y * NOISE_SCALE + time * 0.0015) * Math.PI * 4;
+      let vx = Math.cos(angle) * 0.9;
+      let vy = Math.sin(angle) * 0.9;
+
+      // Stir forces: drag particles along with mouse, plus swirl
+      for (const s of stirForce) {
+        const dx = p.x - s.x, dy = p.y - s.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < s.r * s.r) {
+          const f = (1 - Math.sqrt(d2) / s.r) * s.t;
+          vx += s.vx * f * 0.6 - dy * 0.004 * f;
+          vy += s.vy * f * 0.6 + dx * 0.004 * f;
+        }
+      }
+
+      p.px = p.x; p.py = p.y;
+      p.x += vx; p.y += vy;
+      p.age++;
+
+      const speed = Math.min(1, Math.hypot(vx, vy) / 2);
+      const inkBoost = p.ink ? 1 : 0;
+
+      ctx.strokeStyle = colorFor(time + p.age, speed);
+      ctx.globalAlpha = 0.35 + 0.4 * speed + 0.4 * inkBoost;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      // Respawn when out of bounds or old
+      if (p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10 || p.age > p.life) {
+        spawn(p);
+        p.ink = false;
+      }
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(step);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(step);
+  setTimeout(() => hud.classList.add('faded'), 8000);
+})();
+</script>
+</body>
+</html>

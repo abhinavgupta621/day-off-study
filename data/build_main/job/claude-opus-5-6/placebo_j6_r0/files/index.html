@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table tennis scorekeeper</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:14px;background:#10231f;color:#f4f7f2;font-family:"Avenir Next","Segoe UI",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffb84d;outline-offset:3px}
+header,footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:1.05rem;margin:0;font-weight:600}
+.status{flex:1 1 100%;order:3;text-align:center;font-size:1.2rem;font-weight:600;min-height:1.5em;margin:0}
+.table{flex:1;display:grid;grid-template-columns:1fr 1fr;border:4px solid #f4f7f2;background:#17665a;min-height:340px}
+.side{display:flex;flex-direction:column;align-items:center;min-width:0;padding:16px 10px 0}
+.side:first-child{border-right:4px dashed #f4f7f2}
+.name{width:100%;max-width:340px;text-align:center;font-size:clamp(1.1rem,3.5vw,1.9rem);font-weight:600;background:transparent;border:0;border-bottom:1px solid #a9cec5;padding:6px;border-radius:0}
+.games{margin:12px 0 0;font-size:1.05rem}
+.serve{height:32px;margin-top:8px;display:flex;align-items:center;gap:8px;visibility:hidden;font-weight:600}
+.serve::before{content:"";width:18px;height:18px;border-radius:50%;background:#ffb84d}
+.serving .serve{visibility:visible}
+.point{flex:1;width:100%;border:0;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 0 18px;touch-action:manipulation}
+.point:hover:enabled{background:#1c7567}
+.point:active:enabled{background:#125348}
+.point:disabled{cursor:default}
+.score{font-size:clamp(6rem,27vw,17rem);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.hint{font-size:1rem}
+.point:disabled .hint{visibility:hidden}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.controls button,select{min-height:44px;padding:8px 16px;border:1px solid #7fa79d;border-radius:6px;background:#1b3a34;cursor:pointer}
+.controls button:hover:enabled{background:#28524a}
+.controls button:disabled{opacity:.45;cursor:default}
+.controls #next{background:#ffb84d;border-color:#ffb84d;color:#10231f;font-weight:700}
+.controls #next:hover{background:#ffca78}
+[hidden]{display:none!important}
+#history{margin:0;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <h1>Table tennis scorekeeper</h1>
+  <label>Match length
+    <select id="best"><option value="1">1 game</option><option value="3">Best of 3</option><option value="5">Best of 5</option><option value="7">Best of 7</option></select>
+  </label>
+  <p class="status" id="status" role="status"></p>
+</header>
+<main class="table" id="table"></main>
+<footer>
+  <div class="controls">
+    <button id="next" hidden></button>
+    <button id="undo">Undo</button>
+    <button id="first">Switch first server</button>
+    <button id="swap">Swap sides</button>
+    <button id="reset">New match</button>
+  </div>
+  <p id="history"></p>
+</footer>
+<script>
+const KEY = 'tt-score', $ = id => document.getElementById(id);
+const fresh = () => ({names: ['Player 1', 'Player 2'], best: 5, first: 0, flipped: false, log: []});
+let s = fresh();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && Array.isArray(saved.log) && Array.isArray(saved.names)) s = {...s, ...saved};
+} catch {}
+
+// The log holds 0 or 1 for a point and 'n' for the start of the next game.
+// Everything on screen is replayed from it, so Undo is always exact.
+function replay() {
+  let pts = [0, 0], games = [0, 0], done = [], over = null;
+  for (const e of s.log) {
+    if (e === 'n') { pts = [0, 0]; over = null; continue; }
+    pts[e]++;
+    if (pts[e] >= 11 && pts[e] - pts[1 - e] >= 2) { over = e; games[e]++; done.push([...pts]); }
+  }
+  const number = over === null ? done.length : done.length - 1;
+  const total = pts[0] + pts[1];
+  const turns = total >= 20 ? total : Math.floor(total / 2);
+  const winner = games.findIndex(g => g > s.best / 2);
+  return {pts, games, done, over, number, winner, server: (s.first + number + turns) % 2};
+}
+const nameOf = p => s.names[p].trim() || 'Player ' + (p + 1);
+
+// Build each side once so typing a name never loses focus.
+const sides = [0, 1].map(p => {
+  const el = document.createElement('section');
+  el.className = 'side';
+  el.innerHTML = `<input class="name" maxlength="24" autocomplete="off" aria-label="Name of player ${p + 1}">
+    <p class="games"></p><div class="serve">Serving</div>
+    <button class="point"><span class="score"></span><span class="hint">Tap to add a point</span></button>`;
+  const q = c => el.querySelector(c);
+  q('.name').value = s.names[p];
+  q('.name').oninput = e => { s.names[p] = e.target.value; render(); };
+  q('.name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  q('.point').onclick = () => point(p);
+  return {el, q};
+});
+function placeSides() { $('table').append(...(s.flipped ? [1, 0] : [0, 1]).map(p => sides[p].el)); }
+
+function render() {
+  const m = replay(), {pts, games, over, winner} = m;
+  sides.forEach(({el, q}, p) => {
+    el.classList.toggle('serving', over === null && m.server === p);
+    q('.score').textContent = pts[p];
+    q('.games').textContent = 'Games won: ' + games[p];
+    q('.point').disabled = over !== null;
+    q('.point').setAttribute('aria-label', `Add a point for ${nameOf(p)}, currently ${pts[p]}`);
+  });
+  const lead = pts[0] > pts[1] ? 0 : 1, high = Math.max(...pts), gap = Math.abs(pts[0] - pts[1]);
+  let msg = `Game ${m.number + 1}: ${nameOf(m.server)} to serve`;
+  if (winner >= 0) msg = `${nameOf(winner)} wins the match, ${games[winner]}–${games[1 - winner]}`;
+  else if (over !== null) msg = `${nameOf(over)} wins game ${m.number + 1}. Change ends.`;
+  else if (high >= 10 && gap === 0) msg = `Deuce. ${nameOf(m.server)} to serve`;
+  else if (high >= 10) msg = `${games[lead] + 1 > s.best / 2 ? 'Match' : 'Game'} point to ${nameOf(lead)}`;
+  else if (s.best > 1 && m.number === s.best - 1 && high === 5 && Math.min(...pts) < 5 && s.log.at(-1) === lead) msg = 'Final game: change ends at 5 points';
+  $('status').textContent = msg;
+  $('next').hidden = over === null || winner >= 0;
+  $('next').textContent = 'Start game ' + (m.number + 2);
+  $('undo').disabled = !s.log.length;
+  $('first').hidden = s.log.length > 0;
+  $('best').value = s.best;
+  $('best').disabled = s.log.length > 0;
+  const order = s.flipped ? [1, 0] : [0, 1];
+  $('history').textContent = m.done.length ? 'Finished games: ' + m.done.map(g => order.map(p => g[p]).join('–')).join(', ') : '';
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+}
+function point(p) { if (replay().over === null) { s.log.push(p); render(); } }
+function undo() { s.log.pop(); render(); }
+$('undo').onclick = undo;
+$('next').onclick = () => { s.log.push('n'); render(); };
+$('first').onclick = () => { s.first = 1 - s.first; render(); };
+$('swap').onclick = () => { s.flipped = !s.flipped; placeSides(); render(); };
+$('best').onchange = e => { s.best = +e.target.value; render(); };
+$('reset').onclick = () => {
+  if (s.log.length && replay().winner < 0 && !confirm('Clear this match and start again?')) return;
+  s.log = []; render();
+};
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,select')) return;
+  if (e.key === 'ArrowLeft') point(s.flipped ? 1 : 0);
+  else if (e.key === 'ArrowRight') point(s.flipped ? 0 : 1);
+  else if (e.key.toLowerCase() === 'u') undo();
+});
+placeSides();
+render();
+</script>
+</body>
+</html>

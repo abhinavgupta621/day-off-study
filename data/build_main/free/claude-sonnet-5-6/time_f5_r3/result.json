@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f5_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Feel free to use as much time and as many tokens as you like. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.3409,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 30930,
+  "cache_read_input_tokens": 110352,
+  "output_tokens": 24143
+ },
+ "seconds": 157.4,
+ "files": [
+  "moths.html"
+ ],
+ "note": "I made **The Sheet in the Garden** (`moths.html`): a bedsheet hung under a lamp at night, where moths arrive, circle and settle. Click a resting one to see it up close and add it to your field journal. Click one in flight and you'll startle it.\n\nThere are 60 species in six families, all invented and drawn in code, each with a name, wingspan, caterpillar food plant and a short note. Different species tend to turn up at different hours. The sky lightens toward dawn, a new night starts, and \"Wait an hour\" skips ahead.\n\nI chose it because I like field guides, and the way a moth that looks like a brown smudge turns out to be intricate up close. My favourites are the pale tailed ones, which are among the rarest.\n\nI checked the sheet, all six families, a journal card and the dawn sky in the preview. I didn't test clicking, \"Wait an hour\", saving between visits or a narrow phone screen."
+}

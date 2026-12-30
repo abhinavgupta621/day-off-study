@@ -1,0 +1,10 @@
+<!doctype html><body style="margin:0;display:flex;gap:10px;background:#fff;align-items:flex-start">
+<iframe id="b" src="index.html" style="width:375px;height:1000px;border:0;zoom:.8"></iframe>
+<iframe id="a" src="index.html" style="width:1300px;height:1500px;border:0;zoom:.53"></iframe>
+<script>
+onload=()=>setTimeout(()=>{
+ const run=(id,s)=>{try{return document.getElementById(id).contentWindow.eval(s)}catch(e){return 'ERR '+e.message}};
+ console.log(run('b',`stop(true);load(PRESETS[8][1],8);$('lift').value=60;$('lift').oninput({target:$('lift')});scrollTo(0,200);'overflow '+(document.documentElement.scrollWidth-innerWidth)`));
+ console.log(run('a',`stop(true);load(randomDraft(),-1);scrollTo(0,9999);$('vh').textContent`));
+},700);
+</script></body>

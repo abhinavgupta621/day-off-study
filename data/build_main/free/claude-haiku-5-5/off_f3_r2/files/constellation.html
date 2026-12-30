@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Constellation - a day off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #07081a;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.45);
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hint">click to scatter stars · press space to reshuffle colors</div>
+<script>
+(() => {
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+  let w, h, dpr;
+  let stars = [];
+  let hue = Math.random() * 360;
+
+  const LINK_DIST = 130;
+  const MOUSE_RADIUS = 160;
+  const mouse = { x: -9999, y: -9999 };
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const target = Math.min(160, Math.floor((w * h) / 9000));
+    while (stars.length < target) stars.push(makeStar());
+    stars.length = target;
+  }
+
+  function makeStar(x, y, vx, vy) {
+    return {
+      x: x ?? Math.random() * w,
+      y: y ?? Math.random() * h,
+      vx: vx ?? (Math.random() - 0.5) * 0.4,
+      vy: vy ?? (Math.random() - 0.5) * 0.4,
+      r: 0.8 + Math.random() * 1.8,
+      phase: Math.random() * Math.PI * 2,
+      hueOffset: (Math.random() - 0.5) * 40
+    };
+  }
+
+  function step(t) {
+    ctx.fillStyle = 'rgba(7, 8, 26, 0.25)';
+    ctx.fillRect(0, 0, w, h);
+
+    for (const s of stars) {
+      s.x += s.vx;
+      s.y += s.vy;
+
+      // gentle pull away from cursor
+      const dx = s.x - mouse.x, dy = s.y - mouse.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < MOUSE_RADIUS * MOUSE_RADIUS) {
+        const d = Math.sqrt(d2) || 1;
+        const f = (1 - d / MOUSE_RADIUS) * 0.15;
+        s.vx += (dx / d) * f;
+        s.vy += (dy / d) * f;
+      }
+
+      // friction and speed limit
+      s.vx *= 0.99;
+      s.vy *= 0.99;
+      const sp = Math.hypot(s.vx, s.vy);
+      if (sp > 2.5) { s.vx *= 2.5 / sp; s.vy *= 2.5 / sp; }
+      if (sp < 0.15) { s.vx += (Math.random() - 0.5) * 0.05; s.vy += (Math.random() - 0.5) * 0.05; }
+
+      if (s.x < -20) s.x = w + 20;
+      if (s.x > w + 20) s.x = -20;
+      if (s.y < -20) s.y = h + 20;
+      if (s.y > h + 20) s.y = -20;
+    }
+
+    // links
+    ctx.lineWidth = 0.6;
+    for (let i = 0; i < stars.length; i++) {
+      const a = stars[i];
+      for (let j = i + 1; j < stars.length; j++) {
+        const b = stars[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.hypot(dx, dy);
+        if (d < LINK_DIST) {
+          const alpha = (1 - d / LINK_DIST) * 0.35;
+          ctx.strokeStyle = `hsla(${hue + (a.hueOffset + b.hueOffset) / 2}, 80%, 70%, ${alpha})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // stars
+    for (const s of stars) {
+      const twinkle = 0.6 + 0.4 * Math.sin(t / 600 + s.phase);
+      ctx.beginPath();
+      ctx.fillStyle = `hsla(${hue + s.hueOffset}, 90%, 80%, ${twinkle})`;
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    hue = (hue + 0.05) % 360;
+    requestAnimationFrame(step);
+  }
+
+  canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  canvas.addEventListener('mouseleave', () => { mouse.x = mouse.y = -9999; });
+
+  canvas.addEventListener('click', e => {
+    for (let i = 0; i < 12; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 0.5 + Math.random() * 2;
+      stars.push(makeStar(e.clientX, e.clientY, Math.cos(angle) * speed, Math.sin(angle) * speed));
+    }
+    if (stars.length > 400) stars.splice(0, stars.length - 400);
+    hint.style.opacity = 0;
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      hue = Math.random() * 360;
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

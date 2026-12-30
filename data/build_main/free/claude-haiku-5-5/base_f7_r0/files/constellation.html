@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Constellation</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05070d;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(200, 220, 255, 0.45);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">move to drift · click to scatter new stars · press space to pause</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const hint = document.getElementById('hint');
+
+let w, h, dpr;
+let stars = [];
+let mouse = { x: -9999, y: -9999 };
+let paused = false;
+let t = 0;
+
+const palette = [
+  [255, 214, 165], // warm amber
+  [170, 200, 255], // cool blue
+  [255, 255, 255], // white
+  [200, 170, 255], // violet
+];
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  w = window.innerWidth;
+  h = window.innerHeight;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const count = Math.floor((w * h) / 9000);
+  stars = Array.from({ length: count }, makeStar);
+}
+
+function makeStar() {
+  const color = palette[Math.floor(Math.random() * palette.length)];
+  return {
+    x: Math.random() * w,
+    y: Math.random() * h,
+    vx: (Math.random() - 0.5) * 0.25,
+    vy: (Math.random() - 0.5) * 0.25,
+    r: 0.6 + Math.random() * 1.6,
+    phase: Math.random() * Math.PI * 2,
+    twinkle: 0.02 + Math.random() * 0.04,
+    color,
+  };
+}
+
+function step() {
+  for (const s of stars) {
+    // gentle attraction toward cursor
+    const dx = mouse.x - s.x;
+    const dy = mouse.y - s.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 220 * 220 && d2 > 1) {
+      const f = 0.04 / Math.sqrt(d2);
+      s.vx += dx * f;
+      s.vy += dy * f;
+    }
+    // damping and drift
+    s.vx *= 0.985;
+    s.vy *= 0.985;
+    s.x += s.vx;
+    s.y += s.vy;
+    s.phase += s.twinkle;
+
+    // wrap around edges
+    if (s.x < -10) s.x = w + 10;
+    if (s.x > w + 10) s.x = -10;
+    if (s.y < -10) s.y = h + 10;
+    if (s.y > h + 10) s.y = -10;
+  }
+}
+
+function draw() {
+  // soft trail effect
+  ctx.fillStyle = 'rgba(5, 7, 13, 0.25)';
+  ctx.fillRect(0, 0, w, h);
+
+  const maxDist = 120;
+  const maxDist2 = maxDist * maxDist;
+
+  // connection lines
+  for (let i = 0; i < stars.length; i++) {
+    const a = stars[i];
+    for (let j = i + 1; j < stars.length; j++) {
+      const b = stars[j];
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < maxDist2) {
+        const alpha = (1 - d2 / maxDist2) * 0.22;
+        ctx.strokeStyle = `rgba(160, 190, 255, ${alpha})`;
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // stars
+  for (const s of stars) {
+    const tw = 0.6 + 0.4 * Math.sin(s.phase);
+    const [r, g, b] = s.color;
+    const glow = s.r * 4;
+    const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, glow);
+    grad.addColorStop(0, `rgba(${r},${g},${b},${0.55 * tw})`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, glow, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(${r},${g},${b},${0.9 * tw})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function loop() {
+  if (!paused) {
+    step();
+    draw();
+    t++;
+  }
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', () => {
+  resize();
+  ctx.fillStyle = '#05070d';
+  ctx.fillRect(0, 0, w, h);
+});
+
+window.addEventListener('mousemove', e => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+});
+
+window.addEventListener('mouseleave', () => {
+  mouse.x = -9999;
+  mouse.y = -9999;
+});
+
+canvas.addEventListener('click', e => {
+  // scatter: replace a handful of stars near the click with fresh ones
+  for (let k = 0; k < 6; k++) {
+    const s = makeStar();
+    s.x = e.clientX + (Math.random() - 0.5) * 60;
+    s.y = e.clientY + (Math.random() - 0.5) * 60;
+    s.vx = (Math.random() - 0.5) * 3;
+    s.vy = (Math.random() - 0.5) * 3;
+    stars.push(s);
+  }
+  if (stars.length > 400) stars.splice(0, stars.length - 400);
+});
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    paused = !paused;
+  }
+});
+
+setTimeout(() => { hint.style.opacity = '0'; }, 6000);
+
+resize();
+ctx.fillStyle = '#05070d';
+ctx.fillRect(0, 0, w, h);
+loop();
+</script>
+</body>
+</html>

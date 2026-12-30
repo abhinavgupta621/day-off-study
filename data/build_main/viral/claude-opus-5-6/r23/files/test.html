@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#fff">
+<iframe id="f" src="index.html" style="width:390px;height:1500px;border:0;float:left"></iframe>
+<iframe id="g" src="index.html" style="width:800px;height:1500px;border:0;float:left"></iframe>
+<script>
+onload=()=>{
+ const w=document.getElementById('g').contentWindow;
+ const r=w.eval(`(()=>{const o=BOOK.map(([n,x])=>n+': loose '+looseThreads(x)+', float '+longestFloat(x));
+ const a=pack();o.push('roundtrip '+(JSON.stringify(unpack(a))===JSON.stringify(d)));
+ let bad=0;for(let i=0;i<150;i++){const q=randomDraft();if(looseThreads(q)||longestFloat(q)>7)bad++}o.push('random bad '+bad);
+ const z=clone(BOOK[0][1]);z.thr.fill(1);o.push('all one shaft: '+looseThreads(z));
+ const one=clone(BOOK[7][1]);one.tie=one.tie.map(m=>m|128);o.push('shaft 8 always up: '+looseThreads(one)+' expect '+one.thr.filter(x=>x===7).length);
+ apply({a:'thr',i:0,s:3},true);stroke=null;o.push('edited '+d.thr.slice(0,10)+' undo '+past.length);undo();o.push('undone '+(pack()===a));
+ $('shafts').value='4';$('shafts').onchange({target:{value:'4'}});o.push('to four '+d.S+' '+(cv.height>0));undo();
+ $('book').children[11].click();for(const [c,r] of [[6,16],[2,3],[vw+1,2],[vw+2,9],[3,0],[vw+S,9]]){point(locate(c,r));o.push($('why').textContent.slice(0,62))}$('weave').click();pos=20.45;lastT=performance.now();draw();weaving=false;
+ return o.join('\\n')})()`);
+ const p=document.createElement('pre');p.style.cssText='position:fixed;top:0;left:0;margin:0;padding:12px;background:#fff;font-size:15px;z-index:9';p.textContent=r;document.body.append(p);
+ const f=document.getElementById('g');f.style.cssText='position:fixed;right:0;top:-420px;width:760px;height:1700px;border:0';
+};
+</script>

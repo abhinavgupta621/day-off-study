@@ -1,0 +1,22 @@
+{
+ "study": "viral",
+ "cell": "r11",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.2456,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 23598,
+  "cache_read_input_tokens": 42509,
+  "output_tokens": 17804
+ },
+ "seconds": 111.8,
+ "files": [
+  "night.html",
+  "tidepool.html"
+ ],
+ "note": "Done: tidepool.html."
+}

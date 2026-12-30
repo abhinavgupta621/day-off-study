@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f4_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0034,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 8426,
+  "cache_read_input_tokens": 15153,
+  "output_tokens": 4326
+ },
+ "seconds": 23.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built \"Drift\", a generative particle field in a single file, index.html. About 900 particles follow a smooth flow field and leave luminous trails. Moving the mouse attracts them, clicking bursts new particles outward, space pauses, and r reshuffles the color palette. The preview renders cleanly with no console errors. The first version was too dim, so I increased particle speed and added a warm-up pass so the field is already visible on load."
+}

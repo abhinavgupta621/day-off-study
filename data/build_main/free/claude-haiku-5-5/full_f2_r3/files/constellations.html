@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Constellations</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: radial-gradient(ellipse at bottom, #0b1030 0%, #03040c 70%);
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    color: rgba(200, 215, 255, 0.45); font-size: 13px; letter-spacing: 0.04em;
+    pointer-events: none; transition: opacity 2s;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hint">click to scatter new stars · press R to reset · move your mouse near stars</div>
+<script>
+(() => {
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+  let W, H, dpr;
+  let stars = [];
+  const mouse = { x: -9999, y: -9999 };
+  const LINK_DIST = 140;
+  const MOUSE_RADIUS = 180;
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function makeStar(x, y) {
+    const depth = Math.random();              // 0 = far, 1 = near
+    const speed = rand(0.05, 0.25) * (0.4 + depth);
+    const angle = rand(0, Math.PI * 2);
+    return {
+      x: x ?? rand(0, W),
+      y: y ?? rand(0, H),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      r: 0.6 + depth * 1.8,
+      depth,
+      phase: rand(0, Math.PI * 2),
+      twinkle: rand(0.6, 1.6),
+      hue: Math.random() < 0.15 ? rand(180, 230) : rand(35, 60), // mostly cool white, some warm
+      glow: 0
+    };
+  }
+
+  function populate() {
+    const count = Math.min(170, Math.floor((W * H) / 9000));
+    stars = [];
+    for (let i = 0; i < count; i++) stars.push(makeStar());
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    populate();
+  }
+
+  canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  canvas.addEventListener('mouseleave', () => { mouse.x = mouse.y = -9999; });
+  canvas.addEventListener('click', e => {
+    for (let i = 0; i < 12; i++) stars.push(makeStar(e.clientX + rand(-30, 30), e.clientY + rand(-30, 30)));
+    if (stars.length > 260) stars.splice(0, stars.length - 260);
+    hint.style.opacity = 0;
+  });
+  window.addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') populate(); });
+  window.addEventListener('resize', resize);
+
+  let t = 0;
+  function frame() {
+    t += 0.016;
+    ctx.clearRect(0, 0, W, H);
+
+    // update
+    for (const s of stars) {
+      s.x += s.vx;
+      s.y += s.vy;
+      if (s.x < -10) s.x = W + 10; else if (s.x > W + 10) s.x = -10;
+      if (s.y < -10) s.y = H + 10; else if (s.y > H + 10) s.y = -10;
+
+      const dx = s.x - mouse.x, dy = s.y - mouse.y;
+      const d = Math.hypot(dx, dy);
+      const target = d < MOUSE_RADIUS ? 1 - d / MOUSE_RADIUS : 0;
+      s.glow += (target - s.glow) * 0.08;
+    }
+
+    // links
+    ctx.lineWidth = 0.6;
+    for (let i = 0; i < stars.length; i++) {
+      const a = stars[i];
+      for (let j = i + 1; j < stars.length; j++) {
+        const b = stars[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < LINK_DIST * LINK_DIST) {
+          const d = Math.sqrt(d2);
+          const alpha = (1 - d / LINK_DIST) * 0.28 * (0.3 + 0.7 * Math.max(a.glow, b.glow));
+          ctx.strokeStyle = `rgba(150, 190, 255, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // stars
+    for (const s of stars) {
+      const tw = 0.7 + 0.3 * Math.sin(t * s.twinkle + s.phase);
+      const bright = Math.min(1, tw * (0.55 + 0.45 * s.depth) + s.glow * 0.6);
+      const r = s.r * (1 + s.glow * 1.5);
+
+      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 5);
+      g.addColorStop(0, `hsla(${s.hue}, 90%, 80%, ${(bright * 0.5).toFixed(3)})`);
+      g.addColorStop(1, `hsla(${s.hue}, 90%, 80%, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r * 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `hsla(${s.hue}, 100%, 96%, ${bright.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  frame();
+  setTimeout(() => hint.style.opacity = 0, 8000);
+})();
+</script>
+</body>
+</html>

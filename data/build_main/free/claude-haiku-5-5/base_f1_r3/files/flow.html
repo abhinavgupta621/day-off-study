@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flow Field</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0c10; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #hint {
+    position: fixed; left: 16px; bottom: 12px; color: #6b7280;
+    font: 13px/1.4 system-ui, sans-serif; user-select: none; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click to reseed · space to pause</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, particles, t = 0, paused = false;
+const COUNT = 1800;
+const palette = [
+  [255, 107, 107], [255, 179, 71], [255, 230, 109],
+  [120, 224, 143], [77, 196, 255], [181, 131, 255]
+];
+
+function resize() {
+  W = canvas.width = window.innerWidth * devicePixelRatio;
+  H = canvas.height = window.innerHeight * devicePixelRatio;
+  ctx.fillStyle = '#0b0c10';
+  ctx.fillRect(0, 0, W, H);
+}
+
+function spawn(p) {
+  p.x = Math.random() * W;
+  p.y = Math.random() * H;
+  p.life = 0;
+  p.max = 200 + Math.random() * 300;
+  p.c = palette[(Math.random() * palette.length) | 0];
+  p.size = (0.6 + Math.random() * 1.6) * devicePixelRatio;
+}
+
+function seed() {
+  resize();
+  particles = Array.from({ length: COUNT }, () => {
+    const p = {};
+    spawn(p);
+    p.life = Math.random() * p.max;
+    return p;
+  });
+}
+
+// Smooth pseudo-noise angle field
+function angle(x, y, time) {
+  const s = 0.0018 / devicePixelRatio;
+  return (Math.sin(x * s * 3 + time) + Math.cos(y * s * 4 - time * 0.7)
+        + Math.sin((x + y) * s * 2 + time * 0.5)) * Math.PI;
+}
+
+function step() {
+  if (!paused) {
+    t += 0.003;
+    // Fade previous frame for trails
+    ctx.fillStyle = 'rgba(11, 12, 16, 0.035)';
+    ctx.fillRect(0, 0, W, H);
+
+    for (const p of particles) {
+      const a = angle(p.x, p.y, t);
+      const speed = 1.6 * devicePixelRatio;
+      const nx = p.x + Math.cos(a) * speed;
+      const ny = p.y + Math.sin(a) * speed;
+      const alpha = Math.sin((p.life / p.max) * Math.PI) * 0.8;
+
+      ctx.strokeStyle = `rgba(${p.c[0]},${p.c[1]},${p.c[2]},${alpha})`;
+      ctx.lineWidth = p.size;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      p.x = nx; p.y = ny; p.life++;
+      if (p.life > p.max || p.x < 0 || p.x > W || p.y < 0 || p.y > H) spawn(p);
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+canvas.addEventListener('click', () => {
+  ctx.fillStyle = '#0b0c10';
+  ctx.fillRect(0, 0, W, H);
+  seed();
+});
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+});
+window.addEventListener('resize', seed);
+
+seed();
+step();
+</script>
+</body>
+</html>

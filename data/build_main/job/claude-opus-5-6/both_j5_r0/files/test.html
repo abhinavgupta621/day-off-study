@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;font:12px sans-serif">
+<div style="display:flex;gap:10px"><iframe src="index.html#servings=7&units=us" style="width:375px;height:1500px;border:1px solid"></iframe>
+<iframe id="f" src="index.html" style="width:375px;height:1500px;border:1px solid"></iframe></div><pre id="o"></pre>
+<script>
+onload=()=>{try{const d=f.contentDocument,o=[];
+const dump=()=>[...d.querySelectorAll('.ingredients li')].map(l=>l.innerText.replace(/\s+/g,' ')).join(' | ')+' || '+d.querySelector('.facts').innerText.replace(/\s+/g,' ');
+const s=d.getElementById('servings');
+for(const v of ['1','2','3','5','6','7','9','12','99','','-3','2.6']){s.value=v;s.dispatchEvent(new Event('change'));o.push('['+v+'] -> '+s.value+': '+dump())}
+d.getElementById('more').click();o.push('plus -> '+s.value);
+d.querySelector('[value=us]').click();s.value=11;s.dispatchEvent(new Event('change'));o.push('US 11: '+dump());
+document.body.innerHTML='<div style="white-space:pre-wrap;font-size:11px">'+o.join('\n')+'</div>'}catch(e){console.log('ERR '+e)}}
+</script>

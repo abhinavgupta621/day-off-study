@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mother Tongue: a reconstruction puzzle</title>
+<style>
+:root{--paper:#f3ecdc;--card:#fbf7ec;--ink:#2a251d;--soft:#776d5b;--line:#d5c9ac;--red:#a63d2a;--green:#3f6b46}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,'Times New Roman',serif}
+main{max-width:860px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:38px;margin:0;font-weight:normal;font-style:italic}
+h2{font-size:20px;font-weight:normal;font-style:italic;margin:34px 0 8px}
+p{margin:8px 0}
+.soft{color:var(--soft);font-size:14px}
+details{margin:12px 0}
+summary{cursor:pointer;color:var(--red)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 10px;border-top:1px solid var(--ink);padding-top:10px}
+.bar span{margin-right:auto}
+button{font:14px Georgia,serif;background:var(--card);color:var(--ink);border:1px solid var(--ink);border-radius:3px;padding:5px 12px;cursor:pointer}
+button:hover{background:var(--ink);color:var(--card)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line)}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:normal;font-style:italic;color:var(--soft)}
+th b{display:block;color:var(--ink);font-style:normal;font-size:18px}
+.f{font-size:21px;white-space:nowrap}
+input{font:21px Georgia,serif;width:7.5em;border:0;border-bottom:2px solid var(--ink);background:transparent;color:var(--ink);padding:0 2px;outline-color:var(--red)}
+.try{display:block;font-size:15px;white-space:nowrap}
+.ok{color:var(--green)} .no{color:var(--red)}
+.no s{text-decoration-thickness:1px}
+tr.done{background:#eef0df}
+tr.gave{background:#f4e5d8}
+tr.sub td{font-size:15px;background:var(--card)}
+.laws{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.laws div{background:var(--card);border:1px solid var(--line);padding:4px 16px}
+.laws ol{padding-left:18px}
+.link{border:0;background:none;padding:0;color:var(--red);text-decoration:underline;font-size:13px}
+.link:hover{background:none;color:var(--ink)}
+.msg{font-size:13px;display:block;max-width:14em}
+</style>
+<main>
+<h1>Mother Tongue</h1>
+<p>A language nobody wrote down split into three. Each daughter then changed its sounds by its own laws, without exceptions. You have eight words from each. <b>Recover what the mother said.</b></p>
+
+<details id="how">
+<summary>How to work it out</summary>
+<p>Type your guess at an ancestral word and press Enter. If it's wrong, you see what your word <em>would</em> have become in each daughter, so you can test ideas like a scientist. Read down a column to find a language's habits, and across a row to compare sisters.</p>
+<p><b>The mother's sounds:</b> p t k b d g s h m n l r w y, and the vowels a e i o u. Nothing else. Any other letter in a daughter (č, þ, ö, ts…) is something new.</p>
+<p><b>Word shape:</b> mostly consonant–vowel–consonant–vowel, sometimes with a final consonant, a third syllable, or a pair like <i>mp</i> or <i>st</i> in the middle.</p>
+<p><b>Old hands' advice:</b></p>
+<ul>
+<li>Majority rule is a good start, but two sisters can change the same way by coincidence.</li>
+<li>Some changes are common one way and rare the other. <i>k</i> often turns into <i>č</i> before <i>i</i> or <i>e</i>; <i>č</i> rarely turns into <i>k</i>.</li>
+<li>Where sisters disagree, look at the neighbours: vowels on both sides, start of word, end of word.</li>
+<li>Laws apply in order. A vowel can affect a sound and then vanish or change, leaving only its footprint.</li>
+<li>Spelling: <i>č</i> as in <u>ch</u>in, <i>j</i> as in <u>j</u>am, <i>š</i> "sh", <i>þ</i> "th" in thin, <i>ð</i> "th" in this, <i>x</i> as in lo<u>ch</u>, <i>ğ</i> its voiced partner.</li>
+</ul>
+</details>
+
+<div class="bar">
+  <span id="status"></span>
+  <button id="prev" aria-label="Previous puzzle">←</button>
+  <button id="next">Next puzzle →</button>
+</div>
+<div class="scroll"><table id="t"></table></div>
+<p class="soft">The asterisk is the linguist's mark for a word no one has ever seen written.</p>
+<div id="end"></div>
+</main>
+<script src="engine.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let seed, P, S;
+const key = () => 'mothertongue-' + seed;
+const save = () => { try { localStorage.setItem(key(), JSON.stringify(S)); } catch (e) {} };
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function load() {
+  seed = Math.max(1, parseInt(location.hash.slice(1), 10) || 1);
+  P = MT.generate(seed);
+  S = null;
+  try { S = JSON.parse(localStorage.getItem(key())); } catch (e) {}
+  if (!S || !S.w) S = { tests: 0, peek: false, w: P.words.map(() => ({ guess: '', state: '', open: false, msg: '' })) };
+  draw();
+}
+
+function check(i) {
+  const w = P.words[i], s = S.w[i];
+  const g = s.guess = s.guess.trim().toLowerCase().replace(/^\*/, '');
+  const odd = [...new Set(g.replace(/[ptkbdgshmnlrwyaeiou]/g, ''))];
+  s.msg = ''; s.tried = '';
+  if (!g) return draw(i);
+  if (odd.length) { s.msg = `The mother had no “${odd.join(' ')}”.`; return draw(i); }
+  S.tests++;
+  s.tried = g;
+  if (g === w.proto) { s.state = 'done'; s.msg = 'Exactly right.'; }
+  else if (P.langs.every((l, k) => MT.evolve(g, l.laws) === w.forms[k])) {
+    s.state = 'done';
+    s.msg = `Accepted! The original was *${w.proto}, but no evidence here can tell yours apart from it.`;
+  }
+  save();
+  draw(s.state ? nextOpen(i) : i);
+}
+const nextOpen = i => {
+  for (let n = 1; n <= 8; n++) if (!S.w[(i + n) % 8].state) return (i + n) % 8;
+};
+
+function history(w, l) {
+  let x = w.split(''), out = `*${w}`;
+  const why = [];
+  for (const r of l.laws) {
+    const y = MT.step(x, r);
+    if (y.join('') !== x.join('')) { out += ` → ${MT.spell(y)}`; why.push(r.text); }
+    x = y;
+  }
+  return `<b>${out}</b><br><span class="soft">${why.join('; then ') || 'no change'}</span>`;
+}
+
+function draw(focus) {
+  let h = '<tr><th>meaning</th>' + P.langs.map(l => `<th>daughter<b>${l.name}</b></th>`).join('') + '<th>mother<b>*?</b></th></tr>';
+  P.words.forEach((w, i) => {
+    const s = S.w[i];
+    const cells = P.langs.map((l, k) => {
+      let extra = '';
+      if (!s.state && s.tried) {
+        const mine = MT.evolve(s.tried, l.laws);
+        extra = mine === w.forms[k] ? '<span class="try ok">✓ matches</span>' : `<span class="try no">✗ yours: <s>${esc(mine)}</s></span>`;
+      }
+      return `<td><span class="f">${w.forms[k]}</span>${extra}</td>`;
+    }).join('');
+    const last = s.state
+      ? `<span class="f ${s.state === 'done' ? 'ok' : 'no'}">*${w.proto}</span><span class="msg">${esc(s.msg)}</span><button class="link" data-open="${i}">${s.open ? 'hide' : 'show'} its history</button>`
+      : `<span class="f">*<input data-i="${i}" value="${esc(s.guess)}" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ancestor of the word for ${w.gloss}"></span><span class="msg no">${esc(s.msg)}</span>${s.tried ? `<button class="link" data-give="${i}">give up on this one</button>` : ''}`;
+    h += `<tr class="${s.state}"><td><i>${w.gloss}</i></td>${cells}<td>${last}</td></tr>`;
+    if (s.state && s.open) h += `<tr class="sub"><td></td>${P.langs.map(l => `<td>${history(w.proto, l)}</td>`).join('')}<td></td></tr>`;
+  });
+  $('#t').innerHTML = h;
+
+  const solved = S.w.filter(s => s.state === 'done').length, over = S.w.every(s => s.state);
+  $('#status').textContent = `Puzzle ${seed} · ${solved} of 8 recovered · ${S.tests} test${S.tests === 1 ? '' : 's'}`;
+  $('#prev').disabled = seed === 1;
+
+  let end = '';
+  if (over) end += `<h2>${solved === 8 ? 'The mother speaks again.' : `You brought back ${solved} of 8.`}</h2>`;
+  if (over || S.peek) {
+    end += '<h2>The laws, in the order they struck</h2><div class="laws">' +
+      P.langs.map(l => `<div><h2 style="margin-top:8px">${l.name}</h2><ol>${l.laws.map(r => `<li>${r.text}</li>`).join('')}</ol></div>`).join('') + '</div>';
+  } else end += '<p><button class="link" id="peek">Stuck? Reveal the sound laws</button></p>';
+  $('#end').innerHTML = end;
+
+  if (focus !== undefined) { const el = $(`input[data-i="${focus}"]`); if (el) el.focus(); }
+}
+
+$('#t').addEventListener('input', e => { S.w[e.target.dataset.i].guess = e.target.value; save(); });
+$('#t').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.i) check(+e.target.dataset.i); });
+$('#t').addEventListener('click', e => {
+  const d = e.target.dataset;
+  if (d.open) { S.w[d.open].open = !S.w[d.open].open; save(); draw(); }
+  if (d.give) { Object.assign(S.w[d.give], { state: 'gave', open: true, msg: 'Revealed.' }); save(); draw(); }
+});
+$('#end').addEventListener('click', e => { if (e.target.id === 'peek') { S.peek = true; save(); draw(); } });
+$('#prev').onclick = () => { location.hash = seed - 1; };
+$('#next').onclick = () => { location.hash = seed + 1; };
+addEventListener('hashchange', load);
+load();
+</script>
+</html>

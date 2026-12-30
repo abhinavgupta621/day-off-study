@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r11",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 13,
+ "usd": 0.0125,
+ "usage": {
+  "input_tokens": 28,
+  "cache_creation_input_tokens": 28784,
+  "cache_read_input_tokens": 157635,
+  "output_tokens": 14575
+ },
+ "seconds": 87.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Drift\", a generative flow-field piece in a single self-contained file: /index.html (no dependencies). Thousands of particles trace a slowly evolving noise field, with colour drawn from palettes (ember, glacier, moss, nebula, mono) and trails that fade over time.\n\nControls: drag to stir the field, click to send a radial pulse, Space to cycle palettes, R to reseed, S to save a PNG, H to hide the HUD.\n\nThings I learned along the way: the first versions were almost black, because the per-frame fade rounded away on the 8-bit canvas and additive blending kept the image dim. Switching to source-over compositing with a 3% fade per frame fixed it. The file is finished and previewed; the look at full speed in a real browser may differ slightly from the screenshot."
+}

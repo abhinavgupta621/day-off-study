@@ -1,0 +1,10 @@
+<!doctype html><body style="margin:0;background:#0b1224;display:flex;flex-wrap:wrap;color:#fff;width:1280px">
+<script>
+['enjoy your day off','wish you were here','the kettle is on','first snow!','come home safe','all is well'].forEach(m=>{
+  const f=document.createElement('iframe');f.style='width:426px;height:400px;border:0';
+  f.onload=()=>{const w=f.contentWindow;w.eval(`msg.value=${JSON.stringify(m)};writeWeather(msg.value);reset();while(!done)step();draw();
+   document.querySelector('aside').style.display='none';document.querySelector('main').style.padding=0;document.querySelector('main').style.minHeight='400px';cv.style.width='390px';
+   document.title=steps`);console.log(m,w.eval('steps+" steps, tip "+tip'))};
+  f.src='snow.html';document.body.appendChild(f);
+});
+</script></body>

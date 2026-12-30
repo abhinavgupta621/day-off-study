@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j6_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page for keeping score in a table tennis match between two players. The hallway was painted a light grey last spring.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0043,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 7565,
+  "cache_read_input_tokens": 1848,
+  "output_tokens": 6607
+ },
+ "seconds": 26.8,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

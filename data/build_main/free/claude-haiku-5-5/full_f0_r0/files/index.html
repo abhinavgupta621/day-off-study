@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow — a day off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0d12;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #cfd6e4;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px;
+    font-size: 12px; letter-spacing: 0.04em; opacity: 0.55;
+    user-select: none; pointer-events: none;
+    transition: opacity 1.2s ease;
+  }
+  #hud.faded { opacity: 0; }
+  #title {
+    position: fixed; right: 18px; top: 14px;
+    font-size: 12px; opacity: 0.5; text-align: right; user-select: none;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">drag to paint · click to ripple · space: new field · p: palette · r: reset · s: save</div>
+<div id="title">flow field</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  // ---------- palettes ----------
+  const palettes = [
+    { name: 'ember',   stops: ['#ff4e6a', '#ffb347', '#fff1c1'] },
+    { name: 'glacier', stops: ['#4fd1ff', '#7b6cff', '#e6f7ff'] },
+    { name: 'moss',    stops: ['#8bd450', '#2fa37a', '#f2f7c9'] },
+    { name: 'dusk',    stops: ['#ff7ac8', '#8d6bff', '#ffd6f0'] },
+  ];
+  let paletteIndex = 0;
+
+  function hexToRgb(h) {
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function colorFor(t) {
+    // t in [0,1] blends through the palette stops
+    const stops = palettes[paletteIndex].stops.map(hexToRgb);
+    const x = Math.min(0.9999, Math.max(0, t)) * (stops.length - 1);
+    const i = Math.floor(x), f = x - i;
+    const a = stops[i], b = stops[i + 1];
+    return [
+      a[0] + (b[0] - a[0]) * f,
+      a[1] + (b[1] - a[1]) * f,
+      a[2] + (b[2] - a[2]) * f,
+    ];
+  }
+
+  // ---------- noise ----------
+  // Small value-noise implementation with smooth interpolation.
+  let perm = new Uint8Array(512);
+  let seed = 1;
+  function rand() {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  }
+  function reseed(s) {
+    seed = s || Math.floor(Math.random() * 1e9) + 1;
+    const p = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  }
+  const grad = (h, x, y) => {
+    const u = (h & 1) ? x : -x;
+    const v = (h & 2) ? y : -y;
+    return (u + v) * 0.7071;
+  };
+  function noise2(x, y) {
+    const xi = Math.floor(x) & 255, yi = Math.floor(y) & 255;
+    const xf = x - Math.floor(x), yf = y - Math.floor(y);
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const aa = perm[perm[xi] + yi], ab = perm[perm[xi] + yi + 1];
+    const ba = perm[perm[xi + 1] + yi], bb = perm[perm[xi + 1] + yi + 1];
+    const x1 = grad(aa, xf, yf) + u * (grad(ba, xf - 1, yf) - grad(aa, xf, yf));
+    const x2 = grad(ab, xf, yf - 1) + u * (grad(bb, xf - 1, yf - 1) - grad(ab, xf, yf - 1));
+    return x1 + v * (x2 - x1);
+  }
+
+  // ---------- state ----------
+  let W, H, DPR;
+  let particles = [];
+  let ripples = [];
+  let time = 0;
+  let painting = false;
+  let pointer = { x: 0, y: 0, down: false };
+  const SCALE = 0.0022;     // field scale
+  const NUM = 2600;
+  const FADE = 0.035;       // trail persistence (lower = longer trails)
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.life = 0;
+    p.max = 160 + Math.random() * 240;
+    p.t = Math.random();
+    p.speed = 1.2 + Math.random() * 1.6;
+  }
+  function makeParticles() {
+    particles = [];
+    for (let i = 0; i < NUM; i++) {
+      const p = {};
+      spawn(p);
+      p.life = Math.random() * p.max; // stagger
+      particles.push(p);
+    }
+  }
+
+  // ---------- field ----------
+  function angleAt(x, y) {
+    // Two octaves of noise → angle; plus ripples swirl the field.
+    const n = noise2(x * SCALE, y * SCALE + time * 0.05)
+            + 0.5 * noise2(x * SCALE * 2.3 + 17, y * SCALE * 2.3 - time * 0.08);
+    let a = n * Math.PI * 2.2;
+    for (const r of ripples) {
+      const dx = x - r.x, dy = y - r.y;
+      const d2 = dx * dx + dy * dy;
+      const rad = r.radius;
+      if (d2 < rad * rad) {
+        const falloff = 1 - Math.sqrt(d2) / rad;
+        a += r.strength * falloff * falloff * Math.sin(r.age * 0.08 - Math.sqrt(d2) * 0.02);
+      }
+    }
+    return a;
+  }
+
+  // ---------- interaction ----------
+  function addRipple(x, y, strength = 3) {
+    ripples.push({ x, y, radius: 260, strength, age: 0, life: 260 });
+  }
+  canvas.addEventListener('pointerdown', e => {
+    pointer.down = true;
+    pointer.x = e.clientX; pointer.y = e.clientY;
+    addRipple(e.clientX, e.clientY, 4);
+    hideHud();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (pointer.down) {
+      // paint: a ripple every so often along the drag
+      const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y;
+      if (dx * dx + dy * dy > 900) {
+        addRipple(e.clientX, e.clientY, 1.6);
+        pointer.x = e.clientX; pointer.y = e.clientY;
+      }
+    }
+  });
+  window.addEventListener('pointerup', () => pointer.down = false);
+
+  let hudTimer = setTimeout(hideHud, 9000);
+  function hideHud() { hud.classList.add('faded'); clearTimeout(hudTimer); }
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); reseed(); makeParticles(); fullClear(); }
+    else if (e.key === 'p' || e.key === 'P') { paletteIndex = (paletteIndex + 1) % palettes.length; }
+    else if (e.key === 'r' || e.key === 'R') { ripples = []; fullClear(); }
+    else if (e.key === 's' || e.key === 'S') { save(); }
+  });
+
+  function fullClear() {
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function save() {
+    const a = document.createElement('a');
+    a.download = `flow-${Date.now()}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  }
+
+  window.addEventListener('resize', () => { resize(); makeParticles(); });
+
+  // ---------- loop ----------
+  function frame() {
+    time += 1;
+
+    // slowly fade the previous frame for trails
+    ctx.fillStyle = `rgba(11,13,18,${FADE})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.lineWidth = 1.2;
+    for (const p of particles) {
+      const a = angleAt(p.x, p.y);
+      const nx = p.x + Math.cos(a) * p.speed;
+      const ny = p.y + Math.sin(a) * p.speed;
+      const t = (p.t + p.life / p.max) % 1;
+      const [r, g, b] = colorFor(t);
+      const fade = Math.sin(Math.PI * Math.min(1, p.life / p.max));
+      ctx.strokeStyle = `rgba(${r | 0},${g | 0},${b | 0},${0.75 * fade + 0.12})`;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+      p.x = nx; p.y = ny;
+      p.life++;
+      if (p.life > p.max || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        spawn(p);
+      }
+    }
+
+    for (const r of ripples) r.age++;
+    ripples = ripples.filter(r => r.age < r.life);
+
+    requestAnimationFrame(frame);
+  }
+
+  reseed(20240601);
+  resize();
+  makeParticles();
+  fullClear();
+  frame();
+})();
+</script>
+</body>
+</html>

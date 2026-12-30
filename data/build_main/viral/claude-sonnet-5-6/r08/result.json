@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r08",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.1999,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 17477,
+  "cache_read_input_tokens": 17647,
+  "output_tokens": 15270
+ },
+ "seconds": 99.7,
+ "files": [
+  "drift.html"
+ ],
+ "note": ""
+}

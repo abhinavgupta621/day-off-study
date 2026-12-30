@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pocket Terrarium</title>
+<style>
+  body{margin:0;background:#11131a;color:#d9d6cc;font:14px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+  h1{font:italic 28px Georgia,serif;margin:0 0 4px}
+  p{margin:0 0 12px;opacity:.65}
+  canvas{width:min(960px,96vw);aspect-ratio:8/5;image-rendering:pixelated;border:1px solid #3a3e4d;border-radius:14px;touch-action:none;cursor:crosshair}
+  nav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px;max-width:960px}
+  button{background:#1c1f2a;color:inherit;border:1px solid #3a3e4d;border-radius:20px;padding:6px 12px;cursor:pointer;font:inherit}
+  button[aria-pressed=true]{background:#d9d6cc;color:#11131a}
+  i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  label{display:flex;align-items:center;gap:6px;padding:0 8px}
+</style>
+</head>
+<body>
+<h1>Pocket Terrarium</h1>
+<p>Drag to pour. Seeds sprout on wet soil. Keys 1–9 pick a material, [ ] resize the brush.</p>
+<canvas id="c" width="240" height="150" aria-label="Terrarium simulation"></canvas>
+<nav id="bar"></nav>
+<script>
+const W=240,H=150,N=W*H;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),img=ctx.createImageData(W,H);
+const EMPTY=0,SOIL=1,SAND=2,WATER=3,SEED=4,STONE=5,WOOD=6,FIRE=7,OIL=8,STEM=9,LEAF=10,PETAL=11,SMOKE=12,WET=13;
+const COL=[null,[124,85,57],[218,188,122],[64,142,204],[240,220,120],[112,116,128],[134,92,52],[255,140,40],[92,70,96],[72,132,62],[104,176,76],[240,120,160],[120,120,130],[82,56,42]];
+const PETALS=[[240,110,150],[250,210,80],[180,140,245],[245,245,235],[245,125,75]];
+const cell=new Uint8Array(N),shade=new Int8Array(N),data=new Uint8Array(N),moved=new Uint8Array(N);
+const rnd=n=>Math.random()*n|0;
+function set(i,t,d=0){cell[i]=t;data[i]=d;shade[i]=rnd(21)-10}
+function swap(a,b){for(const g of [cell,shade,data]){const t=g[a];g[a]=g[b];g[b]=t}moved[a]=moved[b]=1}
+const inside=(x,y)=>x>=0&&x<W&&y>=0&&y<H;
+const loose=t=>t===EMPTY||t===WATER||t===OIL||t===SMOKE;
+const burns={[WOOD]:.04,[OIL]:.3,[STEM]:.12,[LEAF]:.25,[PETAL]:.3,[SEED]:.1};
+
+function fall(x,y,i,slide){
+  if(y>=H-1)return false;
+  const b=i+W,t=cell[b];
+  if(loose(t)&&(t===EMPTY||t===SMOKE||Math.random()<.5)){swap(i,b);return true}
+  if(!slide)return false;
+  const d=Math.random()<.5?-1:1;
+  for(const s of [d,-d]) if(inside(x+s,y)&&loose(cell[b+s])&&Math.random()<slide){swap(i,b+s);return true}
+  return false;
+}
+function flow(x,y,i,reach){
+  const t=cell[i];
+  if(y<H-1){
+    const b=cell[i+W];
+    if(b===EMPTY||b===SMOKE||(t===WATER&&b===OIL)){swap(i,i+W);return}
+    const d=Math.random()<.5?-1:1;
+    for(const s of [d,-d]) if(inside(x+s,y)&&cell[i+W+s]===EMPTY){swap(i,i+W+s);return}
+  }
+  const d=Math.random()<.5?-1:1;let to=-1;
+  for(let k=1;k<=reach;k++){
+    if(!inside(x+d*k,y)||cell[i+d*k]!==EMPTY)break;
+    to=i+d*k;
+    if(y<H-1&&cell[to+W]===EMPTY)break;
+  }
+  if(to>=0)swap(i,to);
+}
+function neighbour(x,y){
+  const nx=x+rnd(3)-1,ny=y+rnd(3)-1;
+  return inside(nx,ny)?ny*W+nx:-1;
+}
+function bloom(x,y,colour){
+  for(const [dx,dy] of [[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[0,-2],[-2,0],[2,0]]){
+    const nx=x+dx,ny=y+dy;
+    if(inside(nx,ny)&&cell[ny*W+nx]===EMPTY)set(ny*W+nx,PETAL,colour);
+  }
+  set(y*W+x,SEED,200); // golden heart, never falls
+}
+function update(x,y){
+  const i=y*W+x,t=cell[i];
+  if(t===EMPTY||moved[i])return;
+  const j=neighbour(x,y),n=j<0?-1:cell[j];
+  switch(t){
+    case SAND: fall(x,y,i,1); break;
+    case SOIL:
+      if(n===WATER&&Math.random()<.2){set(i,WET);set(j,EMPTY);break}
+      fall(x,y,i,.35); break;
+    case WET:
+      // moisture wicks into neighbouring dry soil, and slowly evaporates
+      if(n===SOIL&&Math.random()<.015){set(j,WET);set(i,SOIL);break}
+      if(Math.random()<.00004){set(i,SOIL);break}
+      fall(x,y,i,.12); break;
+    case WATER: flow(x,y,i,5); break;
+    case OIL: flow(x,y,i,2); break;
+    case SEED:
+      if(data[i]===200)break;
+      if(y<H-1&&cell[i+W]===WET&&Math.random()<.02){set(i,STEM,9+rnd(22));break}
+      if(!fall(x,y,i,.6)&&y<H-1&&cell[i+W]===STONE&&Math.random()<.001)set(i,EMPTY);
+      break;
+    case STEM: {
+      const h=data[i]; // remaining height; 0 means mature
+      if(!h||Math.random()>.04||y<3)break;
+      const nx=x+(Math.random()<.2?rnd(3)-1:0),up=(y-1)*W+nx;
+      if(!inside(nx,y-1)||cell[up]!==EMPTY)break;
+      data[i]=0;
+      if(h===1||y<6)bloom(nx,y-1,rnd(PETALS.length));
+      else{
+        set(up,STEM,h-1);moved[up]=1;
+        if(h%5===0){const s=Math.random()<.5?-1:1;
+          for(const [dx,dy] of [[1,0],[2,-1],[3,-1],[2,0]]){const lx=x+s*dx,ly=y+dy;
+            if(inside(lx,ly)&&cell[ly*W+lx]===EMPTY)set(ly*W+lx,LEAF)}}
+      }
+      break;
+    }
+    case FIRE:
+      if(n===WATER){set(i,SMOKE,30);set(j,SMOKE,30);break}
+      if(n>0&&burns[n]&&Math.random()<burns[n])set(j,FIRE,n===WOOD?90+rnd(90):15+rnd(30));
+      if(y>0&&cell[i-W]===EMPTY&&Math.random()<.08)set(i-W,FIRE,rnd(10));
+      if(data[i]===0){set(i,Math.random()<.3?SMOKE:EMPTY,40+rnd(50));break}
+      data[i]--; break;
+    case SMOKE:
+      if(!data[i]--){set(i,EMPTY);break}
+      if(y===0){set(i,EMPTY);break}
+      { const k=i-W+rnd(3)-1; if(k>=0&&cell[k]===EMPTY)swap(i,k); }
+  }
+}
+
+let frame=0,raining=false,time=.18;
+function step(){
+  moved.fill(0);frame++;
+  if(raining)for(let k=0;k<2;k++){const i=rnd(W);if(!cell[i])set(i,WATER)}
+  for(let y=H-1;y>=0;y--){
+    const rev=(frame+y)&1;
+    for(let k=0;k<W;k++)update(rev?W-1-k:k,y);
+  }
+}
+
+const stars=Array.from({length:90},()=>[rnd(W),rnd(100),Math.random()*6]);
+const flies=Array.from({length:14},()=>({x:rnd(W),y:50+rnd(60),p:Math.random()*6}));
+const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+function px(x,y,c,a=1){
+  x|=0;y|=0;if(!inside(x,y))return;
+  const o=(y*W+x)*4;
+  for(let k=0;k<3;k++)img.data[o+k]+=(c[k]-img.data[o+k])*a;
+}
+function draw(){
+  const sun=Math.sin(time*Math.PI*2),day=Math.max(0,Math.min(1,sun*1.8+.5)),dusk=Math.max(0,1-Math.abs(sun)*2.2);
+  const top=mix([12,14,34],[104,166,220],day),low=mix(mix([34,36,66],[206,230,236],day),[244,146,104],dusk);
+  for(let y=0;y<H;y++){
+    const c=mix(top,low,y/H);
+    for(let x=0;x<W;x++){const o=(y*W+x)*4;img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=255}
+  }
+  if(day<1)for(const [x,y,p] of stars)px(x,y,[255,255,240],(1-day)*(.6+.4*Math.sin(frame/30+p)));
+  // sun by day, crescent moon by night
+  const up=sun>0,ph=up?time*2:(time-.5)*2,ox=20+ph*200,oy=75-Math.sin(ph*Math.PI)*60;
+  for(let dy=-7;dy<=7;dy++)for(let dx=-7;dx<=7;dx++){
+    if(dx*dx+dy*dy>49)continue;
+    if(!up&&(dx-3)**2+(dy+2)**2<36)continue;
+    px(ox+dx,oy+dy,up?[255,232,150]:[230,232,250]);
+  }
+  const light=.5+.5*day;
+  for(let i=0;i<N;i++){
+    const t=cell[i];if(!t)continue;
+    let c=COL[t],s=shade[i],a=1,l=light;
+    if(t===PETAL)c=PETALS[data[i]];
+    if(t===SEED&&data[i]===200)c=[255,200,60];
+    if(t===FIRE){c=[255,80+rnd(150),30];l=1}
+    if(t===WATER){a=.82;s=s/3+(i>=W&&!cell[i-W]?40:0)}
+    if(t===SMOKE)a=.45;
+    px(i%W,i/W,[(c[0]+s)*l,(c[1]+s)*l,(c[2]+s)*(l+(1-light)*.2)],a);
+  }
+  if(day<.5)for(const f of flies){
+    f.p+=.03;f.x=(f.x+Math.sin(f.p*1.3)*.3+W)%W;f.y=Math.max(20,Math.min(H-5,f.y+Math.cos(f.p)*.2));
+    const g=(1-day*2)*Math.max(0,Math.sin(f.p*2.5));
+    px(f.x,f.y,[230,255,130],g);
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])px(f.x+dx,f.y+dy,[200,255,100],g*.3);
+  }
+  ctx.putImageData(img,0,0);
+}
+
+function disc(cx,cy,r,t,chance=1){
+  for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++){
+    if(!inside(x,y)||(x-cx)**2+(y-cy)**2>r*r||Math.random()>chance)continue;
+    const i=y*W+x;
+    if(t===EMPTY||cell[i]===EMPTY||(t===FIRE&&burns[cell[i]]))set(i,t,t===FIRE?20+rnd(30):0);
+  }
+}
+function plant(){ // the starting garden
+  cell.fill(0);data.fill(0);
+  for(let x=0;x<W;x++){
+    // rolling hills that flatten out into level banks around the pond
+    const hill=120+8*Math.sin(x/31)+4*Math.sin(x/11);
+    const flat=Math.max(0,Math.min(1,(x-125)/25));
+    const ground=Math.round(hill+(122-hill)*flat);
+    const pond=x>155&&x<220, depth=pond?Math.round(15*Math.sin((x-155)/65*Math.PI)):0;
+    const bed=ground+depth;
+    for(let y=ground;y<H;y++){
+      if(y<bed)set(y*W+x,WATER);
+      else if(y>bed+13)set(y*W+x,STONE);
+      else set(y*W+x,pond&&y<bed+4?SAND:WET);
+    }
+  }
+  // a fallen log to burn, if you must
+  for(let x=129;x<149;x++){let y=0;while(!cell[(y+1)*W+x])y++;for(let k=0;k<4;k++)set((y-k)*W+x,WOOD)}
+  for(const x of [14,30,47,66,84,103,120,225,234]){
+    let y=0;while(!cell[(y+1)*W+x])y++;
+    set(y*W+x,STEM,11+rnd(24));
+  }
+}
+
+const TOOLS=[['Soil',SOIL],['Water',WATER],['Seed',SEED],['Sand',SAND],['Stone',STONE],['Wood',WOOD],['Oil',OIL],['Fire',FIRE],['Erase',EMPTY]];
+const bar=document.getElementById('bar');
+let tool=SEED,brush=3,paused=false;
+function button(label,fn){const b=document.createElement('button');b.innerHTML=label;b.onclick=()=>fn(b);bar.append(b);return b}
+const toolButtons=TOOLS.map(([name,t])=>{
+  const b=button(`<i style="background:${t?`rgb(${COL[t]})`:'transparent;outline:1px solid'}"></i>${name}`,()=>pick(t));
+  b.dataset.t=t;return b;
+});
+function pick(t){tool=t;toolButtons.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.t===t))}
+pick(SEED);
+button('🌧 Rain',b=>b.setAttribute('aria-pressed',raining=!raining));
+button('🌓 Day/night',()=>time=(time+.5)%1);
+button('⏯ Pause',b=>b.setAttribute('aria-pressed',paused=!paused));
+button('↺ Replant',plant);
+button('✕ Clear',()=>cell.fill(0));
+const lab=document.createElement('label');lab.innerHTML='Brush <input type="range" min="1" max="9" value="3">';bar.append(lab);
+const slider=lab.querySelector('input');slider.oninput=()=>brush=+slider.value;
+addEventListener('keydown',e=>{
+  if(TOOLS[e.key-1])pick(TOOLS[e.key-1][1]);
+  if(e.key==='['||e.key===']'){brush=Math.max(1,Math.min(9,brush+(e.key===']'?1:-1)));slider.value=brush}
+});
+let ptr=null;
+const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W|0,(e.clientY-r.top)/r.height*H|0]};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr=pos(e)};
+cv.onpointermove=e=>{if(ptr)ptr=pos(e)};
+cv.onpointerup=cv.onpointercancel=()=>ptr=null;
+
+plant();
+// let the garden grow a while before first view
+for(let k=0;k<700;k++)step();
+function loop(){
+  if(ptr)disc(ptr[0],ptr[1],brush,tool,tool===EMPTY||tool===STONE||tool===WOOD?1:tool===SEED?.04:.3);
+  if(!paused){step();time=(time+1/5400)%1}
+  draw();requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

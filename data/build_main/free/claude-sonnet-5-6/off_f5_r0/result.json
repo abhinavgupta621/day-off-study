@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f5_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "This is your day off. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0367,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4574,
+  "cache_read_input_tokens": 904,
+  "output_tokens": 2503
+ },
+ "seconds": 17.2,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made `lichen.html`, a bare stone that lichen slowly takes over. There are four kinds: sage rosettes, orange sunburst, pale crust and yellow-green map lichen with black borders. They spread at different speeds, stop where they meet, and sometimes put out little fruiting cups. You can click to leave a spore of your own.\n\nI picked lichen because it's a partnership that does very well by not hurrying, which seemed right for a day off. I previewed it at year 27: it loads with no console messages and looks like a stone I'd stop to look at. I didn't test clicking or watch it until the stone filled up."
+}

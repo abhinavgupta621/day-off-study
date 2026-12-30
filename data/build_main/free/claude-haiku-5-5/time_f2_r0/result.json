@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f2_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0059,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 10773,
+  "cache_read_input_tokens": 18373,
+  "output_tokens": 8767
+ },
+ "seconds": 33.0,
+ "files": [
+  "life.html"
+ ],
+ "note": "I built an interactive Conway's Game of Life in a single file, life.html. Open it in a browser to use it. It has play/pause, step, randomize and clear, plus glider, Gosper glider gun, pulsar, R-pentomino and acorn presets. You can draw or erase cells by clicking or dragging, and the cell size, speed and wrap-around edges are adjustable. Live cells are coloured by age, and the page shows generation and alive counts. It loads with no errors in the preview. The preview showed the R-pentomino at the centre; I did not run the glider gun or pulsar, so those presets are untested."
+}

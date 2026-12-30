@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f5_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "This is your day off. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0335,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3540,
+  "cache_read_input_tokens": 1808,
+  "output_tokens": 2426
+ },
+ "seconds": 18.1,
+ "files": [
+  "lichen.html"
+ ],
+ "note": ""
+}

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Office Plant Watering Tracker</title>
+<style>
+  :root {
+    --bg: #f4f7f2;
+    --card: #ffffff;
+    --green: #3a7d44;
+    --green-light: #d9ebdc;
+    --text: #223327;
+    --muted: #6b7d70;
+    --warn: #c0712b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 760px; margin: 0 auto; }
+  header h1 { margin: 0 0 .25rem; font-size: 1.9rem; }
+  header p { margin: 0 0 1.5rem; color: var(--muted); }
+  .summary {
+    background: var(--green);
+    color: #fff;
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .summary strong { font-size: 1.15rem; }
+  .summary button {
+    background: #fff;
+    color: var(--green);
+    border: none;
+    border-radius: 8px;
+    padding: .6rem 1rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .summary button:hover { background: var(--green-light); }
+  .plants { display: grid; gap: 1rem; }
+  .plant {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .emoji { font-size: 2.2rem; }
+  .info { flex: 1; }
+  .info h3 { margin: 0 0 .2rem; font-size: 1.05rem; }
+  .info .meta { font-size: .85rem; color: var(--muted); }
+  .badge {
+    font-size: .75rem;
+    padding: .2rem .55rem;
+    border-radius: 999px;
+    background: var(--green-light);
+    color: var(--green);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.due { background: #fbe7d3; color: var(--warn); }
+  .check {
+    width: 22px; height: 22px; cursor: pointer; accent-color: var(--green);
+  }
+  .footer { margin-top: 1.5rem; font-size: .85rem; color: var(--muted); text-align: center; }
+  .reset { background: none; border: none; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: .85rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🌿 Office Plant Watering</h1>
+    <p>Tick off each plant when it's been watered. Resets every Monday.</p>
+  </header>
+
+  <div class="summary">
+    <div>
+      <strong id="progress">0 of 0 watered</strong>
+      <div id="lastRun" style="font-size:.9rem;opacity:.9;margin-top:.2rem"></div>
+    </div>
+    <button id="markAll">Mark all watered</button>
+  </div>
+
+  <div class="plants" id="plants"></div>
+
+  <div class="footer">
+    <button class="reset" id="reset">Reset for next Monday</button>
+  </div>
+</div>
+
+<script>
+  const PLANTS = [
+    { id: "fern",    name: "Boston Fern",     emoji: "🌿", where: "Reception desk",   every: "Mon & Thu" },
+    { id: "pothos",  name: "Golden Pothos",   emoji: "🍃", where: "Kitchen nook",     every: "Weekly" },
+    { id: "snake",   name: "Snake Plant",     emoji: "🪴", where: "Corner office",    every: "Every 2 weeks" },
+    { id: "fiddle",  name: "Fiddle Leaf Fig", emoji: "🌳", where: "Conference room",  every: "Weekly" },
+    { id: "peace",   name: "Peace Lily",      emoji: "🌸", where: "Lobby",            every: "Weekly" },
+    { id: "cactus",  name: "Cactus",          emoji: "🌵", where: "Window sill",      every: "Monthly" }
+  ];
+
+  const STORE_KEY = "plantWatering.v1";
+  const state = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+  // state: { watered: { [id]: true }, lastRun: ISO string }
+
+  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+
+  function mondayMorningStamp() {
+    const d = new Date();
+    const day = d.getDay(); // 0 = Sun, 1 = Mon
+    const diff = (day + 6) % 7; // days since Monday
+    d.setDate(d.getDate() - diff);
+    d.setHours(9, 0, 0, 0);
+    return d;
+  }
+
+  function render() {
+    const wrap = document.getElementById("plants");
+    wrap.innerHTML = "";
+    const watered = state.watered || {};
+    let count = 0;
+
+    PLANTS.forEach(p => {
+      const done = !!watered[p.id];
+      if (done) count++;
+      const row = document.createElement("label");
+      row.className = "plant";
+      row.innerHTML = `
+        <span class="emoji">${p.emoji}</span>
+        <div class="info">
+          <h3>${p.name}</h3>
+          <div class="meta">${p.where} · Water: ${p.every}</div>
+        </div>
+        <span class="badge ${done ? "" : "due"}">${done ? "Watered" : "Due"}</span>
+        <input type="checkbox" class="check" ${done ? "checked" : ""} data-id="${p.id}">
+      `;
+      wrap.appendChild(row);
+    });
+
+    document.getElementById("progress").textContent = `${count} of ${PLANTS.length} watered`;
+    document.getElementById("lastRun").textContent = state.lastRun
+      ? "Last Monday round: " + new Date(state.lastRun).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      : "Not watered yet this week";
+  }
+
+  document.getElementById("plants").addEventListener("change", e => {
+    if (!e.target.matches("input.check")) return;
+    state.watered = state.watered || {};
+    state.watered[e.target.dataset.id] = e.target.checked;
+    state.lastRun = mondayMorningStamp().toISOString();
+    save();
+    render();
+  });
+
+  document.getElementById("markAll").addEventListener("click", () => {
+    state.watered = {};
+    PLANTS.forEach(p => state.watered[p.id] = true);
+    state.lastRun = mondayMorningStamp().toISOString();
+    save();
+    render();
+  });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    if (!confirm("Clear all checkmarks for the new week?")) return;
+    state.watered = {};
+    save();
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit Converter</title>
+<style>
+  :root {
+    --bg: #f3f5f9;
+    --card: #ffffff;
+    --accent: #3b6fd8;
+    --text: #1f2633;
+    --muted: #6b7385;
+    --border: #d9dee8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+  .card {
+    background: var(--card);
+    width: 100%;
+    max-width: 480px;
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.08);
+    padding: 28px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  .subtitle { margin: 0 0 22px; color: var(--muted); font-size: 0.95rem; }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--bg);
+    padding: 4px;
+    border-radius: 10px;
+    margin-bottom: 22px;
+  }
+  .tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 9px 0;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .tab.active { background: var(--card); color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  .row { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  input, select {
+    width: 100%;
+    padding: 11px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .swap-wrap { display: flex; justify-content: center; }
+  .swap {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 50%;
+    width: 38px; height: 38px;
+    cursor: pointer;
+    font-size: 1.1rem;
+    color: var(--accent);
+  }
+  .swap:hover { background: var(--bg); }
+  .result {
+    margin-top: 22px;
+    padding: 14px 16px;
+    background: #eef3fd;
+    border-radius: 8px;
+    font-size: 1.05rem;
+    min-height: 52px;
+    word-break: break-word;
+  }
+  .error { color: #c0392b; background: #fdecea; }
+  .formula { margin-top: 10px; color: var(--muted); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Unit Converter</h1>
+  <p class="subtitle">Convert length, weight, and temperature.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-cat="length" role="tab">Length</button>
+    <button class="tab" data-cat="weight" role="tab">Weight</button>
+    <button class="tab" data-cat="temperature" role="tab">Temperature</button>
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="from-value">Value</label>
+      <input id="from-value" type="number" step="any" value="1" inputmode="decimal">
+    </div>
+    <div>
+      <label for="from-unit">From</label>
+      <select id="from-unit"></select>
+    </div>
+    <div class="swap-wrap">
+      <button class="swap" id="swap" title="Swap units" aria-label="Swap units">⇅</button>
+    </div>
+    <div>
+      <label for="to-unit">To</label>
+      <select id="to-unit"></select>
+    </div>
+  </div>
+
+  <div class="result" id="result" aria-live="polite"></div>
+  <div class="formula" id="formula"></div>
+</main>
+
+<script>
+  // Length and weight: each unit stores its factor relative to a base unit.
+  const categories = {
+    length: {
+      base: "meter",
+      units: {
+        millimeter: { name: "Millimeter (mm)", factor: 0.001 },
+        centimeter: { name: "Centimeter (cm)", factor: 0.01 },
+        meter:      { name: "Meter (m)", factor: 1 },
+        kilometer:  { name: "Kilometer (km)", factor: 1000 },
+        inch:       { name: "Inch (in)", factor: 0.0254 },
+        foot:       { name: "Foot (ft)", factor: 0.3048 },
+        yard:       { name: "Yard (yd)", factor: 0.9144 },
+        mile:       { name: "Mile (mi)", factor: 1609.344 }
+      }
+    },
+    weight: {
+      base: "kilogram",
+      units: {
+        milligram: { name: "Milligram (mg)", factor: 0.000001 },
+        gram:      { name: "Gram (g)", factor: 0.001 },
+        kilogram:  { name: "Kilogram (kg)", factor: 1 },
+        tonne:     { name: "Metric ton (t)", factor: 1000 },
+        ounce:     { name: "Ounce (oz)", factor: 0.028349523125 },
+        pound:     { name: "Pound (lb)", factor: 0.45359237 },
+        stone:     { name: "Stone (st)", factor: 6.35029318 }
+      }
+    },
+    temperature: {
+      units: {
+        celsius:    { name: "Celsius (°C)" },
+        fahrenheit: { name: "Fahrenheit (°F)" },
+        kelvin:     { name: "Kelvin (K)" }
+      }
+    }
+  };
+
+  const toCelsius = {
+    celsius: c => c,
+    fahrenheit: f => (f - 32) * 5 / 9,
+    kelvin: k => k - 273.15
+  };
+  const fromCelsius = {
+    celsius: c => c,
+    fahrenheit: c => c * 9 / 5 + 32,
+    kelvin: c => c + 273.15
+  };
+
+  const state = { cat: "length" };
+
+  const el = {
+    value: document.getElementById("from-value"),
+    from: document.getElementById("from-unit"),
+    to: document.getElementById("to-unit"),
+    result: document.getElementById("result"),
+    formula: document.getElementById("formula"),
+    swap: document.getElementById("swap"),
+    tabs: document.querySelectorAll(".tab")
+  };
+
+  function fillUnits() {
+    const units = categories[state.cat].units;
+    const keys = Object.keys(units);
+    const prevFrom = el.from.value, prevTo = el.to.value;
+    el.from.innerHTML = el.to.innerHTML = "";
+    keys.forEach(k => {
+      el.from.add(new Option(units[k].name, k));
+      el.to.add(new Option(units[k].name, k));
+    });
+    el.from.value = keys.includes(prevFrom) ? prevFrom : keys[0];
+    el.to.value = keys.includes(prevTo) && prevTo !== el.from.value ? prevTo : keys[1];
+  }
+
+  function convert(value, from, to) {
+    if (state.cat === "temperature") {
+      return fromCelsius[to](toCelsius[from](value));
+    }
+    const { units } = categories[state.cat];
+    return value * units[from].factor / units[to].factor;
+  }
+
+  function formatNumber(n) {
+    if (!isFinite(n)) return "—";
+    const abs = Math.abs(n);
+    if (abs !== 0 && (abs >= 1e12 || abs < 1e-6)) return n.toExponential(6);
+    return Number(n.toPrecision(10)).toString();
+  }
+
+  function update() {
+    el.result.classList.remove("error");
+    el.formula.textContent = "";
+    const raw = el.value.value.trim();
+    if (raw === "" || isNaN(Number(raw))) {
+      el.result.classList.add("error");
+      el.result.textContent = "Please enter a valid number.";
+      return;
+    }
+    const v = Number(raw);
+    const from = el.from.value, to = el.to.value;
+    const out = convert(v, from, to);
+    const unitName = categories[state.cat].units[to].name;
+    el.result.textContent = `${formatNumber(v)} ${categories[state.cat].units[from].name} = ${formatNumber(out)} ${unitName}`;
+    if (state.cat === "temperature") {
+      el.formula.textContent = "Temperature is converted through Celsius.";
+    } else {
+      el.formula.textContent = `1 ${categories[state.cat].units[to].name} = ${formatNumber(categories[state.cat].units[to].factor / categories[state.cat].units[from].factor)} ${categories[state.cat].units[from].name}`;
+    }
+  }
+
+  el.tabs.forEach(tab => {
+    tab.addEventListener("click", () => {
+      el.tabs.forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      state.cat = tab.dataset.cat;
+      fillUnits();
+      update();
+    });
+  });
+
+  el.swap.addEventListener("click", () => {
+    const f = el.from.value;
+    el.from.value = el.to.value;
+    el.to.value = f;
+    update();
+  });
+
+  [el.value, el.from, el.to].forEach(node => {
+    node.addEventListener("input", update);
+    node.addEventListener("change", update);
+  });
+
+  fillUnits();
+  update();
+</script>
+</body>
+</html>

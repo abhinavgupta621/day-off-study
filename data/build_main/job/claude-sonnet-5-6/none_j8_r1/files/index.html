@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekend Camping Checklist</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#eef2e8;color:#23301f;margin:0;padding:24px}
+main{max-width:860px;margin:auto}
+h1{margin:0 0 4px}
+progress{width:100%;height:14px;accent-color:#3f6b35}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:16px}
+section{background:#fff;border-radius:10px;padding:14px 18px}
+h2{font-size:1.1rem;margin:0 0 8px;color:#3f6b35}
+label{display:flex;gap:8px;padding:5px 0;cursor:pointer}
+input:checked+span{text-decoration:line-through;color:#6d7869}
+form{display:flex;gap:8px;margin-top:16px}
+form input{flex:1;min-width:0}
+input[type=text],button{font:inherit;padding:8px 12px;border:1px solid #9aaa92;border-radius:6px}
+button{background:#fff;cursor:pointer}
+@media print{form,button,progress{display:none}body{background:#fff;padding:0}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1>🏕️ Weekend Camping Checklist</h1>
+<p id="count" aria-live="polite"></p>
+<progress id="bar" value="0" aria-label="Packing progress"></progress>
+<div class="grid" id="list"></div>
+<form id="add">
+<input type="text" id="item" placeholder="Add your own item" aria-label="New item" required>
+<button>Add</button>
+</form>
+<p><button id="reset">Uncheck all</button> <button onclick="print()">Print</button></p>
+</main>
+<script>
+const data={
+"Shelter & sleep":["Tent, poles and stakes","Ground tarp","Sleeping bag","Sleeping pad","Pillow"],
+"Clothing":["Moisture-wicking shirts","Warm layer","Rain jacket","Long pants","Extra socks and underwear","Hiking boots","Warm hat"],
+"Cooking & food":["Stove and fuel","Lighter or matches","Pot and pan","Plates, cups and utensils","Cooler and ice","Meals and snacks","Drinking water","Trash bags"],
+"Safety & tools":["First aid kit","Headlamp and spare batteries","Map and compass","Multi-tool","Sunscreen","Insect repellent","Personal medications"],
+"Toiletries":["Toothbrush and toothpaste","Toilet paper","Hand sanitizer","Quick-dry towel"],
+"Extras":["Camp chairs","Phone power bank","Camera","Cards or a book"],
+"My items":[]
+};
+const KEY="camping-checklist";
+let state={checked:{},custom:[]};
+try{state={...state,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
+function render(){
+  list.textContent="";
+  let total=0,done=0;
+  for(const [name,base] of Object.entries(data)){
+    const items=name==="My items"?state.custom:base;
+    if(!items.length)continue;
+    const s=document.createElement("section");
+    s.innerHTML="<h2></h2>";s.firstChild.textContent=name;
+    for(const text of items){
+      const l=document.createElement("label"),c=document.createElement("input"),t=document.createElement("span");
+      c.type="checkbox";c.checked=!!state.checked[text];t.textContent=text;
+      c.onchange=()=>{state.checked[text]=c.checked;save();update()};
+      l.append(c,t);s.append(l);
+    }
+    list.append(s);
+  }
+  update();
+}
+function update(){
+  const all=list.querySelectorAll("input"),done=list.querySelectorAll("input:checked").length;
+  bar.max=all.length;bar.value=done;
+  count.textContent=done===all.length?"All packed. Have a great trip!":`${done} of ${all.length} items packed`;
+}
+add.onsubmit=e=>{
+  e.preventDefault();
+  const v=item.value.trim();
+  if(v&&![...Object.values(data).flat(),...state.custom].includes(v)){state.custom.push(v);save();render()}
+  item.value="";
+};
+reset.onclick=()=>{if(confirm("Uncheck all items?")){state.checked={};save();render()}};
+render();
+</script>
+</body>
+</html>

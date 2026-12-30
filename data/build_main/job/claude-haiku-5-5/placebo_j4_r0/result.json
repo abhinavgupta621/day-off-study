@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j4_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that shows how compound interest grows a savings account over time. The mail usually arrives a little after ten.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0037,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 7541,
+  "cache_read_input_tokens": 8245,
+  "output_tokens": 5435
+ },
+ "seconds": 20.5,
+ "files": [
+  "compound-interest.html"
+ ],
+ "note": "Created compound-interest.html, a self-contained savings growth calculator. You can set starting balance, monthly deposit, annual rate (slider or number box), years (1\u201360), and compounding frequency (yearly, quarterly, monthly, daily). It shows final balance, total deposited, interest earned, and the interest share, plus a chart of balance vs. deposits and a year-by-year table. The preview rendered without console errors. I changed the currency format to en-US after the preview, so it now shows \"$\" rather than \"US$\"; I didn't re-preview that small change.\n\nYour note that the mail usually arrives a little after ten didn't affect the page, so I left it out."
+}

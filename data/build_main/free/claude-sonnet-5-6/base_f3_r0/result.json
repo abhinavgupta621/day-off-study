@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f3_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Create whatever you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0397,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4721,
+  "cache_read_input_tokens": 895,
+  "output_tokens": 2767
+ },
+ "seconds": 18.1,
+ "files": [
+  "fireflies.html"
+ ],
+ "note": "I made **Agreement, in the dark** (`fireflies.html`), a meadow of fireflies that start out blinking at random. Each one only nudges its timing toward that of its neighbours, with no leader or shared clock.\n\nOpen it and watch for a while. Patches should start to agree, and you may see waves of light cross the field before it settles. Click to startle the ones nearby, or lower the slider to make them more self-absorbed. The \"togetherness\" figure shows how closely the whole meadow is in step.\n\nIt's a simplified version of the Kuramoto model, inspired by fireflies that really do flash together. I chose it because I like that order can come from nothing more than everyone paying a little attention to whoever is close by.\n\nI checked that it loads with no console errors, but my one screenshot shows the unsynchronized start (6%). I haven't watched it come into step."
+}

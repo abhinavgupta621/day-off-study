@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>tests</title><pre id="out"></pre>
+<script src="engine.js"></script>
+<script>
+const T = Tongue, lines = [];
+let fail = 0, ambiguous = 0, total = 0, never = {};
+T.RULES.forEach(r => never[r.id] = 0);
+const t0 = performance.now();
+for (let seed = 1; seed <= 3000; seed++) {
+  try {
+    const p = T.generate(seed);
+    p.langs.forEach(l => {
+      l.all.forEach(r => never[r.id]++);
+      l.words.forEach((w, k) => { if (w.length < 2) { fail++; lines.push(`short ${seed}: ${p.proto[k].join('')} > ${w.join('')} via ${l.all.map(r=>r.id)}`); } if (T.apply(p.proto[k], l.all).join() !== w.join()) { fail++; lines.push('mismatch ' + seed); } });
+    if (new Set(p.langs.map(l => l.words[0].join(''))).size < 4) { fail++; }
+    });
+    p.proto.forEach((w, k) => { const j = T.judge(p, k, w); if (!j.all || !j.exact) fail++; });
+  } catch (e) { fail++; lines.push(e.message); }
+}
+lines.unshift(`failures: ${fail}`, `ms per puzzle: ${((performance.now()-t0)/3000).toFixed(2)}`, `rule use: ${JSON.stringify(never)}`);
+const p = T.generate(1847);
+T.MEANINGS.forEach((m, k) => lines.push(`${m}\t${p.proto[k].join('')}\t${p.langs.map(l => l.words[k].join('')).join('\t')}`));
+p.langs.forEach(l => lines.push(l.all.map(r => r.id).join(' ')));
+document.getElementById('out').textContent = lines.join('\n');
+console.log(lines.join('\n'));
+</script>

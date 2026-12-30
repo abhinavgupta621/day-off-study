@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chladni: sand that draws sound</title>
+<style>
+:root{--bg:#12100e;--ink:#eadfca;--dim:#978a76;--brass:#d4a44c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Georgia,serif}
+main{display:flex;flex-wrap:wrap;gap:32px;justify-content:center;align-items:flex-start;padding:24px}
+#plate{width:min(92vw,84vh,640px);aspect-ratio:1;border-radius:4px;cursor:crosshair;touch-action:none;box-shadow:0 20px 60px #000,0 0 0 1px #4a4034}
+aside{width:320px}
+h1{font-weight:normal;font-size:34px;margin:0;letter-spacing:.04em}
+p{color:var(--dim);margin:6px 0 18px}
+#read{font-size:26px;color:var(--brass);font-variant-numeric:tabular-nums}
+#mode{color:var(--dim);height:1.5em}
+input[type=range]{width:100%;accent-color:var(--brass)}
+#meter{height:4px;background:#2a251f;margin:4px 0 16px}
+#meter i{display:block;height:100%;background:var(--brass)}
+button{font:inherit;color:var(--ink);background:#211d18;border:1px solid #4a4034;border-radius:3px;padding:5px 12px;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:var(--brass);color:var(--brass)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+#gallery{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-height:250px;overflow:auto}
+#gallery button{padding:2px;line-height:0}
+#gallery canvas{width:100%}
+small{display:block;color:var(--dim);margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<canvas id="plate" width="800" height="800" aria-label="Sand on a vibrating square plate"></canvas>
+<aside>
+<h1>Chladni</h1>
+<p>Sand flees where the plate shakes and settles where it is still. Turn the dial until it finds a figure.</p>
+<div id="read"></div>
+<div id="mode"></div>
+<input id="dial" type="range" min="4" max="86" step="0.05" value="10" aria-label="Frequency">
+<div id="meter"><i></i></div>
+<div class="row">
+<button id="sound" aria-pressed="false">Sound</button>
+<button id="tour" aria-pressed="false">Tour</button>
+<button id="scatter">Scatter</button>
+</div>
+<div id="gallery"></div>
+<small>Drag on the plate to pour more sand. Arrow keys jump between figures.<br>This is an idealised model: figures are sums of cosine waves, and pitches are scaled to be pleasant, not measured from a real plate.</small>
+</aside>
+</main>
+<script>
+const $=s=>document.querySelector(s), PI=Math.PI;
+// Each mode: (n,m,sign). Its resonance sits at k=n²+m², nudged so the ± twins separate.
+const modes=[];
+for(let n=1;n<=8;n++)for(let m=n+1;m<=9;m++){
+  const k=n*n+m*m; if(k>85)continue;
+  modes.push({n,m,s:-1,k:k-.35},{n,m,s:1,k:k+.35});
+}
+modes.sort((a,b)=>a.k-b.k);
+const shape=(o,x,y)=>Math.cos(o.n*PI*x)*Math.cos(o.m*PI*y)+o.s*Math.cos(o.m*PI*x)*Math.cos(o.n*PI*y);
+const hz=k=>55+k*11;
+
+const cv=$('#plate'),g=cv.getContext('2d'),S=cv.width;
+const MAX=22000; let count=14000,head=0;
+const P=new Float32Array(MAX*2);
+function scatter(){count=14000;for(let i=0;i<count*2;i++)P[i]=Math.random()}
+
+let k=10,active=[],strength=0;
+function tune(v){
+  k=Math.min(86,Math.max(4,v));$('#dial').value=k;
+  // Lorentzian response: only modes close to the driving frequency ring loudly.
+  active=modes.map(o=>({o,a:1/(1+((k-o.k)/.2)**2)})).filter(q=>q.a>.12);
+  const best=active.reduce((b,q)=>!b||q.a>b.a?q:b,null);
+  strength=best?best.a:0;
+  $('#read').textContent=hz(k).toFixed(0)+' Hz';
+  $('#mode').textContent=strength>.5?`resonance: figure ${best.o.n}·${best.o.m}${best.o.s>0?' +':' −'}`:'between resonances';
+  $('#meter i').style.width=(strength*100)+'%';
+  if(osc){osc.frequency.setTargetAtTime(hz(k),ac.currentTime,.03);gain.gain.setTargetAtTime(.015+.09*strength,ac.currentTime,.05)}
+}
+
+function step(){
+  let norm=0;for(const q of active)norm+=q.a;
+  for(let i=0;i<count;i++){
+    const x=P[2*i],y=P[2*i+1];let f=0;
+    for(const q of active)f+=q.a*shape(q.o,x,y);
+    // Off resonance the plate only trembles faintly, so an old figure lingers.
+    const amp=norm?Math.abs(f)/norm*strength:0;
+    const j=amp*.022+.0002;
+    let nx=x+(Math.random()-.5)*j,ny=y+(Math.random()-.5)*j;
+    if(nx<0)nx=-nx;if(nx>1)nx=2-nx;if(ny<0)ny=-ny;if(ny>1)ny=2-ny;
+    P[2*i]=nx;P[2*i+1]=ny;
+  }
+}
+const bg=g.createRadialGradient(S*.4,S*.35,0,S/2,S/2,S*.8);
+bg.addColorStop(0,'#2e2a25');bg.addColorStop(1,'#151311');
+function draw(){
+  g.fillStyle=bg;g.fillRect(0,0,S,S);
+  g.fillStyle='#ecd9ae';
+  for(let i=0;i<count;i++)g.fillRect(8+P[2*i]*(S-16),8+P[2*i+1]*(S-16),1.7,1.7);
+  // the bolt that drives the plate
+  g.beginPath();g.arc(S/2,S/2,7,0,7);g.fillStyle='#d4a44c';g.fill();
+}
+
+let ac,osc,gain,on=false,touring=false,timer=0;
+$('#sound').onclick=e=>{
+  on=!on;e.target.setAttribute('aria-pressed',on);
+  if(on){ac=ac||new AudioContext();ac.resume();osc=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;osc.connect(gain).connect(ac.destination);osc.start();tune(k)}
+  else{osc.stop();osc=null}
+};
+function setTour(v){touring=v;$('#tour').setAttribute('aria-pressed',v);timer=0}
+$('#tour').onclick=()=>setTour(!touring);
+$('#scatter').onclick=scatter;
+$('#dial').oninput=e=>{setTour(false);tune(+e.target.value)};
+function jump(d){
+  const next=d>0?modes.find(o=>o.k>k+.05):[...modes].reverse().find(o=>o.k<k-.05);
+  tune((next||modes[d>0?0:modes.length-1]).k);
+}
+addEventListener('keydown',e=>{
+  const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];
+  if(d){e.preventDefault();setTour(false);jump(d)}
+});
+function pour(e){
+  if(!(e.buttons&1))return;
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  for(let n=0;n<120;n++){
+    let i; if(count<MAX)i=count++;else i=head=(head+1)%MAX;
+    const a=Math.random()*7,d=Math.random()*.03;
+    P[2*i]=Math.min(1,Math.max(0,x+Math.cos(a)*d));P[2*i+1]=Math.min(1,Math.max(0,y+Math.sin(a)*d));
+  }
+}
+cv.onpointerdown=cv.onpointermove=pour;
+
+for(const o of modes){
+  const b=document.createElement('button'),c=document.createElement('canvas'),N=52;
+  c.width=c.height=N;const t=c.getContext('2d'),im=t.createImageData(N,N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const v=Math.max(0,1-Math.abs(shape(o,(x+.5)/N,(y+.5)/N))*4);
+    im.data.set([236,217,174,v*255],(y*N+x)*4);
+  }
+  t.putImageData(im,0,0);b.append(c);b.title=`${o.n}·${o.m} ${o.s>0?'+':'−'}`;
+  b.setAttribute('aria-label','Figure '+b.title);
+  b.onclick=()=>{setTour(false);tune(o.k)};
+  $('#gallery').append(b);
+}
+
+scatter();
+tune(modes.find(o=>o.n===3&&o.m===5).k);
+// settle a little before first paint so there is something to see at once
+for(let i=0;i<600;i++)step();
+let last=0;
+(function frame(t=0){
+  const dt=Math.min(.1,(t-last)/1000);last=t;
+  if(touring&&(timer-=dt)<=0){jump(1);timer=5}
+  step();step();draw();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

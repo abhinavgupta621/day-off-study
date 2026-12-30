@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>An Atlas of Places That Aren't</title>
+<style>
+  :root { --ink:#3a2a1a; --paper:#eadcb8; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#1d1712; color:var(--ink); font-family:"IM Fell English","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+         display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:18px; padding:18px; min-height:100vh; }
+  #mapwrap { position:relative; flex:1 1 640px; max-width:1200px; box-shadow:0 12px 50px #000a; }
+  canvas { display:block; width:100%; height:auto; }
+  #over { position:absolute; inset:0; cursor:crosshair; }
+  aside { flex:0 1 320px; background:var(--paper); padding:22px; box-shadow:0 12px 50px #000a; }
+  h1 { font-size:22px; font-weight:normal; font-style:italic; text-align:center; }
+  .rule { text-align:center; margin:6px 0 12px; letter-spacing:6px; }
+  .buttons { display:flex; gap:8px; margin-bottom:14px; }
+  button { flex:1; font:inherit; font-size:14px; background:transparent; border:1px solid var(--ink); color:var(--ink); padding:6px; cursor:pointer; }
+  button:hover, button:focus-visible { background:var(--ink); color:var(--paper); }
+  #about { font-size:14px; line-height:1.5; margin-bottom:14px; }
+  ol { list-style:none; }
+  li { padding:7px 6px; border-top:1px solid #3a2a1a44; font-size:13.5px; line-height:1.4; cursor:default; }
+  li b { font-size:16px; font-weight:normal; font-variant:small-caps; letter-spacing:1px; }
+  li.on { background:#8b2e1a22; }
+</style>
+</head>
+<body>
+<div id="mapwrap">
+  <canvas id="map" width="1400" height="1000" aria-label="Map of an imaginary island"></canvas>
+  <canvas id="over" width="1400" height="1000"></canvas>
+</div>
+<aside>
+  <h1>An Atlas of Places<br>That Aren't</h1>
+  <div class="rule">~ ❦ ~</div>
+  <div class="buttons">
+    <button id="next">Sail onward</button>
+    <button id="back">Go back</button>
+    <button id="save">Keep map</button>
+  </div>
+  <p id="about"></p>
+  <ol id="gaz"></ol>
+</aside>
+<script>
+"use strict";
+const W=1400,H=1000,C=4,GW=W/C+1,GH=H/C+1,N=GW*GH,SEA=0.36;
+const INK='#3a2a1a', RED='#8b2e1a', FONT='"IM Fell English","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
+const map=document.getElementById('map'), g=map.getContext('2d'),
+      over=document.getElementById('over'), og=over.getContext('2d');
+
+let R, seed, towns=[], boxes=[], ops=[], anim=0;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=(a,b)=>a+R()*(b-a), pick=a=>a[R()*a.length|0];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function noiseGen(){
+  const P=new Float32Array(65536).map(()=>R());
+  const at=(x,y)=>P[((y&255)<<8)|(x&255)];
+  const n=(x,y)=>{const X=Math.floor(x),Y=Math.floor(y),fx=x-X,fy=y-Y,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+    const a=at(X,Y),b=at(X+1,Y),c=at(X,Y+1),d=at(X+1,Y+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v};
+  return(x,y,o=5)=>{let s=0,a=1,t=0;for(let i=0;i<o;i++){s+=a*n(x,y);t+=a;a*=.52;x=x*2.03+17;y=y*2.03+31}return s/t};
+}
+
+/* ---------- names & lore ---------- */
+const ON=['Br','Th','V','M','S','Qu','H','L','Cr','W','F','Gl','P','Ob','Ell','Am','Is','Or','N','K'];
+const VO=['a','e','i','o','u','ae','ei','ou','y'];
+const MID=['l','r','n','m','rr','ll','th','v','s','nd'];
+const END=['mouth','wick','haven','ford','stead','by','holm','reach','fell','ness','cross','mere','gate','port'];
+function word(){return pick(ON)+pick(VO)+pick(MID)+(R()<.35?pick(VO)+pick(MID):'')}
+const LORE=[
+ 'where the church bell is rung only for good news, and is badly out of practice.',
+ 'whose people sell bottled fog to inlanders. Returns are not accepted.',
+ 'home of a clockmaker who has been nine minutes late since birth.',
+ 'where every cat is called Admiral, by ancient ordinance.',
+ 'which moved half a mile east one winter and declines to discuss it.',
+ 'famed for a soup that has not stopped simmering in two hundred years.',
+ 'where letters arrive a week before they are written.',
+ 'whose lighthouse keeper is afraid of the dark, hence its excellence.',
+ 'where it is considered rude to mention the second moon.',
+ 'where the baker and the miller have feuded so long both have forgotten why, and married.',
+ 'whose only export is a very particular shade of blue.',
+ 'where children learn to whistle before they speak, on account of the wind.',
+ 'with a library of books nobody finished, kept in case they return.',
+ 'where the tide comes in politely, and knocks.',
+ 'whose mayor is a goat, and by all accounts the best in living memory.',
+ 'where they plant spoons each spring. Nothing yet, but spirits are high.',
+ 'where no one has locked a door since the locksmith left in a huff.',
+ 'whose well echoes back slightly better advice than you gave it.'];
+const EPITHET=['the Patient','the Unhurried','the Twice-Found','the Murmuring','Lesser Sorrows','Small Mercies','the Drowsy Kings','Borrowed Weather','the Amber Geese','Forgotten Errands'];
+const CUSTOM=['The inhabitants measure distance in songs.','Surveyors disagree on its size, and have come to blows.','It is visible only to ships that were looking for something else.','Its rain is warm on Thursdays.','No two clocks here agree, which suits everyone.','The mapmaker stayed far longer than the work required.'];
+
+/* ---------- geometry ---------- */
+function contour(F,level){
+  const segs=[];
+  for(let y=0;y<GH-1;y++)for(let x=0;x<GW-1;x++){
+    const i=y*GW+x,v=[F[i],F[i+1],F[i+GW+1],F[i+GW]],P=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]],pts=[];
+    for(let k=0;k<4;k++){const a=v[k],b=v[(k+1)%4];if((a>level)!==(b>level)){
+      const t=(level-a)/(b-a),p=P[k],q=P[(k+1)%4];pts.push([(p[0]+(q[0]-p[0])*t)*C,(p[1]+(q[1]-p[1])*t)*C])}}
+    for(let k=0;k+1<pts.length;k+=2)segs.push([pts[k],pts[k+1]]);
+  }
+  // stitch into polylines
+  const key=p=>p[0].toFixed(2)+','+p[1].toFixed(2),ends=new Map(),used=new Set(),lines=[];
+  segs.forEach((s,i)=>s.forEach(p=>{const k=key(p);(ends.get(k)||ends.set(k,[]).get(k)).push(i)}));
+  segs.forEach((s,i)=>{
+    if(used.has(i))return;used.add(i);const line=[s[0],s[1]];
+    for(let dir=0;dir<2;dir++){
+      for(;;){const k=key(line[line.length-1]),j=(ends.get(k)||[]).find(j=>!used.has(j));
+        if(j===undefined)break;used.add(j);const t=segs[j];line.push(key(t[0])===k?t[1]:t[0])}
+      line.reverse();
+    }
+    lines.push(line);
+  });
+  return lines;
+}
+function distField(isSrc){
+  const d=new Float32Array(N);for(let i=0;i<N;i++)d[i]=isSrc(i)?0:1e9;
+  const relax=(x,y,dx,dy,c)=>{const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<GW&&Y<GH){const v=d[Y*GW+X]+c,i=y*GW+x;if(v<d[i])d[i]=v}};
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){relax(x,y,-1,0,C);relax(x,y,0,-1,C);relax(x,y,-1,-1,C*1.414);relax(x,y,1,-1,C*1.414)}
+  for(let y=GH-1;y>=0;y--)for(let x=GW-1;x>=0;x--){relax(x,y,1,0,C);relax(x,y,0,1,C);relax(x,y,1,1,C*1.414);relax(x,y,-1,1,C*1.414)}
+  return d;
+}
+class Heap{constructor(){this.a=[]}
+  push(k,v){const a=this.a;let i=a.length;a.push(null);while(i){const p=(i-1)>>1;if(a[p][0]<=k)break;a[i]=a[p];i=p}a[i]=[k,v]}
+  pop(){const a=this.a,top=a[0],l=a.pop();if(a.length){let i=0;for(;;){let c=2*i+1;if(c>=a.length)break;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[c][0]>=l[0])break;a[i]=a[c];i=c}a[i]=l}return top}
+}
+function neighbours(i,f){const x=i%GW,y=i/GW|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<GW&&Y<GH)f(Y*GW+X,dx&&dy?1.414:1)}}
+const xy=i=>[(i%GW)*C,(i/GW|0)*C];
+
+/* ---------- drawing primitives ---------- */
+function line(pts,w=1,col=INK,dash){g.beginPath();g.lineWidth=w;g.strokeStyle=col;g.setLineDash(dash||[]);g.lineJoin=g.lineCap='round';
+  pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();g.setLineDash([])}
+function smooth(p,n=2){for(;n--;){const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}q.push(p[p.length-1]);p=q}return p}
+function shape(pts,fill,w=1.2){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(w){g.lineWidth=w;g.strokeStyle=INK;g.stroke()}}
+function circle(x,y,r,fill,w=1.2){g.beginPath();g.arc(x,y,r,0,7);if(fill){g.fillStyle=fill;g.fill()}if(w){g.lineWidth=w;g.strokeStyle=INK;g.stroke()}}
+function text(s,x,y,size,style='',col=INK,halo=true){g.font=`${style} ${size}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';
+  if(halo){g.lineWidth=5;g.strokeStyle='#e8d9b4dd';g.lineJoin='round';g.strokeText(s,x,y)}g.fillStyle=col;g.fillText(s,x,y)}
+const hit=b=>boxes.some(a=>b[0]<a[2]&&b[2]>a[0]&&b[1]<a[3]&&b[3]>a[1]);
+
+function mountain(x,y,s){
+  const top=[x+rnd(-3,3),y-s],L=[x-s*.95,y],Rr=[x+s*.95,y];
+  shape([L,top,Rr],'#e6d5ac',0);
+  shape([top,Rr,[x+s*.12,y]],'#8a6f4a66',0);
+  line([L,[(L[0]+top[0])/2-2,(y+top[1])/2],top,[(Rr[0]+top[0])/2+2,(y+top[1])/2-1],Rr],1.5);
+  for(let i=1;i<6;i++){const t=i/6,px=top[0]+(Rr[0]-top[0])*t,py=top[1]+(y-top[1])*t;line([[px-1,py+1],[px-s*.28*t-2,py+s*.3*t+2]],.7)}
+}
+function tree(x,y,pine){
+  line([[x,y],[x,y-5]],1);
+  if(pine)shape([[x-4.5,y-4],[x,y-15],[x+4.5,y-4]],'#9c9a68',1);
+  else{circle(x,y-9,5,'#a8a270',1);g.beginPath();g.arc(x,y-9,3,0,1.6);g.stroke()}
+}
+function house(x,y,w,h){shape([[x,y],[x,y-h],[x+w,y-h],[x+w,y]],'#efe2c0',1);shape([[x-1.5,y-h],[x+w/2,y-h-6],[x+w+1.5,y-h]],RED,1)}
+function townIcon(t){
+  const {x,y}=t;
+  if(t.capital){
+    shape([[x-16,y+6],[x-16,y-4],[x+16,y-4],[x+16,y+6]],'#efe2c0');
+    for(let i=-16;i<14;i+=8)shape([[x+i,y-4],[x+i,y-8],[x+i+4,y-8],[x+i+4,y-4]],'#efe2c0',1);
+    shape([[x-5,y-4],[x-5,y-20],[x+5,y-20],[x+5,y-4]],'#efe2c0');shape([[x-7,y-20],[x,y-31],[x+7,y-20]],RED);
+    line([[x,y-31],[x,y-41]]);shape([[x,y-41],[x+11,y-38],[x,y-35]],RED,1);
+  }else{house(x-10,y+4,8,7);house(x+2,y+5,8,9);house(x-3,y-3,7,6)}
+}
+function compass(x,y,r){
+  circle(x,y,r*.62,null,1);circle(x,y,r*.55,null,.6);
+  for(let i=0;i<32;i++){const a=i*Math.PI/16;line([[x+Math.cos(a)*r*.55,y+Math.sin(a)*r*.55],[x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62]],.7)}
+  for(const [off,len,w] of [[Math.PI/4,.72,.12],[0,1,.16]])for(let i=0;i<4;i++){
+    const a=off+i*Math.PI/2-Math.PI/2,tip=[x+Math.cos(a)*r*len,y+Math.sin(a)*r*len];
+    for(const s of[-1,1]){const b=a+s*Math.PI/4;shape([[x,y],tip,[x+Math.cos(b)*r*w*1.4,y+Math.sin(b)*r*w*1.4]],s<0?INK:'#eadcb8',1)}
+  }
+  text('N',x,y-r-13,22,'',RED);
+}
+function serpent(x,y){
+  g.lineCap='round';
+  for(let i=0;i<3;i++){const cx=x-45+i*36,r=17-i*2;
+    for(const[w,c]of[[10,INK],[7,'#8f9a72']]){g.beginPath();g.arc(cx,y,r,Math.PI,0);g.lineWidth=w;g.strokeStyle=c;g.stroke()}
+    for(let a=3.5;a<6;a+=.4){g.beginPath();g.arc(cx+Math.cos(a)*r,y+Math.sin(a)*r,2.5,0,3);g.lineWidth=.7;g.strokeStyle=INK;g.stroke()}
+    line([[cx-r-9,y+3],[cx-r+8,y+4]],1);line([[cx+r-8,y+4],[cx+r+9,y+3]],1)}
+  const hx=x-74,hy=y-26;
+  for(const[w,c]of[[11,INK],[8,'#8f9a72']])line(smooth([[x-62,y+2],[x-66,y-20],[hx,hy]]),w,c);
+  shape([[hx+5,hy-7],[hx-10,hy-8],[hx-22,hy-1],[hx-11,hy+1],[hx-19,hy+7],[hx+2,hy+7]],'#8f9a72');
+  circle(hx-6,hy-3,1.8,INK,0);
+  line([[hx-20,hy+2],[hx-28,hy+4],[hx-33,hy+1]],1,RED);
+  line([[hx-28,hy+4],[hx-32,hy+8]],1,RED);
+  const tx=x+55;line(smooth([[tx-10,y],[tx+4,y-14],[tx+18,y-10]]),4);shape([[tx+15,y-11],[tx+27,y-18],[tx+23,y-4]],'#8f9a72');
+}
+function whale(x,y){
+  g.beginPath();g.moveTo(x-40,y);g.bezierCurveTo(x-40,y-34,x+20,y-30,x+38,y-4);g.lineTo(x+52,y-20);g.lineTo(x+55,y-6);g.lineTo(x+66,y-10);
+  g.bezierCurveTo(x+56,y+6,x+44,y+4,x+32,y+3);g.lineTo(x-40,y);g.closePath();g.fillStyle='#8c887d';g.fill();g.lineWidth=1.5;g.strokeStyle=INK;g.stroke();
+  circle(x-26,y-9,2,INK,0);line([[x-40,y-3],[x-25,y-1],[x-14,y-4]],1);
+  for(const s of[-1,1]){line(smooth([[x-15,y-24],[x-15+s*3,y-42],[x-15+s*15,y-44],[x-15+s*19,y-34]]),1.2)}
+  for(let i=0;i<4;i++)line([[x-52+i*30,y+8],[x-42+i*30,y+5],[x-32+i*30,y+8]],1);
+}
+function ship(x,y){
+  shape([[x-32,y],[x+32,y-3],[x+22,y+13],[x-22,y+13]],'#a98a5c',1.4);
+  line([[x-28,y+5],[x+27,y+4]],.8);
+  for(const[dx,h]of[[-12,42],[12,50]]){line([[x+dx,y],[x+dx,y-h]],1.6);
+    g.beginPath();g.moveTo(x+dx-12,y-h+7);g.quadraticCurveTo(x+dx+5,y-h+13,x+dx+12,y-h+7);g.quadraticCurveTo(x+dx+20,y-h/2,x+dx+12,y-9);g.quadraticCurveTo(x+dx,y-4,x+dx-12,y-9);g.quadraticCurveTo(x+dx-3,y-h/2,x+dx-12,y-h+7);
+    g.fillStyle='#efe4c6';g.fill();g.lineWidth=1.2;g.stroke();
+    shape([[x+dx,y-h],[x+dx+13,y-h-4],[x+dx,y-h-8]],RED,1)}
+  for(let i=0;i<3;i++)line([[x-40+i*30,y+18],[x-30+i*30,y+15],[x-20+i*30,y+18]],1);
+}
+function parchment(){
+  const img=g.createImageData(W,H),n=noiseGen(),d=img.data;
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4){
+    const e=Math.min(x,y,W-x,H-y),edge=Math.max(0,1-e/110);
+    const v=(n(x/170,y/170,4)-.5)*55+(R()-.5)*13-edge*edge*55;
+    d[i]=228+v;d[i+1]=212+v*1.05;d[i+2]=172+v*1.1;d[i+3]=255;
+  }
+  g.putImageData(img,0,0);
+  for(let i=0;i<260;i++){g.beginPath();g.arc(rnd(0,W),rnd(0,H),R()**3*3.2+.4,0,7);g.fillStyle='#7a4a1c30';g.fill()} // foxing
+}
+
+/* ---------- the world ---------- */
+function survey(){
+  const n=noiseGen(),warp=noiseGen(),wet=noiseGen();
+  const h=new Float32Array(N);
+  const blobs=[[.5+rnd(-.05,.05),.52+rnd(-.04,.04),rnd(.34,.42),rnd(.34,.42)]];
+  for(let i=0;i<3;i++)blobs.push([rnd(.22,.78),rnd(.28,.72),rnd(.1,.23),rnd(.12,.24)]);
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
+    const u=x/GW,v=y/GH,wu=u+(warp(u*5,v*4)-.5)*.22,wv=v+(warp(u*5+40,v*4+9)-.5)*.22;
+    let m=0;for(const[cx,cy,rx,ry]of blobs)m=Math.max(m,1-Math.hypot((wu-cx)/rx,(wv-cy)/ry));
+    const border=Math.min(1,Math.min(u,v,1-u,1-v)/.09);
+    h[y*GW+x]=(m*.55+(n(u*9,v*6.5)-.5)*.95+.22)*Math.min(1,m*4+.35)*border;
+  }
+  return{h,wet};
+}
+
+function chart(){
+  R=mulberry(seed);towns=[];boxes=[];ops=[];
+  const{h,wet}=survey();
+  const land=i=>h[i]>SEA;
+  const dSea=distField(land), dShore=distField(i=>!land(i));
+  parchment();
+  const op=f=>ops.push(f);
+
+  // priority flood: every land cell gets a downhill path to sea
+  const parent=new Int32Array(N).fill(-1),seen=new Uint8Array(N),heap=new Heap();
+  for(let i=0;i<N;i++)if(!land(i)){seen[i]=1;neighbours(i,j=>{if(land(j)&&!seen[j]){seen[j]=1;parent[j]=i;heap.push(h[j],j)}})}
+  while(heap.a.length){const[k,i]=heap.pop();neighbours(i,j=>{if(!seen[j]){seen[j]=1;parent[j]=i;heap.push(Math.max(k,h[j])+R()*.004,j)}})}
+
+  // coastline
+  const coast=contour(h,SEA).map(l=>smooth(l,1));
+  op(()=>{ // wash land
+    g.beginPath();for(const l of coast){l.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()}
+    g.fillStyle='#d9b46a30';g.fill('evenodd');
+  });
+  op(()=>{for(const l of coast)line(l,9,'#7d9b8a38')});
+  coast.forEach(l=>{for(let i=0;i<l.length-1;i+=60){const part=l.slice(i,i+61);op(()=>line(part,2.1))}});
+  [[7,.55],[16,.34],[29,.2]].forEach(([d,a])=>{const ls=contour(dSea,d);op(()=>{g.globalAlpha=a;ls.forEach(l=>line(smooth(l),1));g.globalAlpha=1})});
+
+  // rivers
+  const riverCells=new Set(),rivers=[];
+  // longest courses first
+  const downhill=s=>{const path=[];let i=s;while(i>=0){path.push(i);if(!land(i)||riverCells.has(i))break;i=parent[i]}return path};
+  const sources=[];for(let i=0;i<N;i++)if(h[i]>SEA+.08&&dShore[i]>30)sources.push({s:i,len:downhill(i).length+R()*14});
+  sources.sort((a,b)=>b.len-a.len);
+  const srcUsed=[];
+  for(const{s}of sources){
+    if(rivers.length>=6)break;
+    const p=xy(s);if(srcUsed.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<130))continue;
+    const path=downhill(s);
+    if(path.length<18)continue;
+    srcUsed.push(p);path.forEach(c=>riverCells.add(c));
+    let pts=path.filter((_,k)=>k%3==0||k==path.length-1).map(c=>{const q=xy(c);return[q[0]+rnd(-3.5,3.5),q[1]+rnd(-3.5,3.5)]});
+    pts=smooth(pts,3);rivers.push({pts,path});
+  }
+  rivers.forEach(r=>{for(let i=0;i<r.pts.length-1;i+=12){const t=i/r.pts.length;op(()=>line(r.pts.slice(i,i+13),.7+t*3.2,'#3f5a5c'))}});
+
+  const nearRiver=distField(i=>riverCells.has(i));
+
+  // towns
+  const cand=[];for(let i=0;i<N;i++){const[x,y]=xy(i);if(land(i)&&dShore[i]>8&&h[i]<SEA+.2&&x>90&&x<W-90&&y>90&&y<H-90)cand.push(i)}
+  shuffle(cand);
+  const score=new Map(cand.map(i=>[i,(dShore[i]<20?2:0)+(nearRiver[i]<14?2:0)+R()*2]));
+  cand.sort((a,b)=>score.get(b)-score.get(a));
+  const used=new Set(),lore=shuffle(LORE.slice()),target=7+(R()*4|0);
+  for(const i of cand){
+    if(towns.length>=target)break;
+    const[x,y]=xy(i);if(towns.some(t=>Math.hypot(t.x-x,t.y-y)<125))continue;
+    let name;do{name=word()+(R()<.75?pick(END):'')}while(used.has(name)||name.length>13);used.add(name);
+    towns.push({i,x,y,name,lore:lore.pop(),capital:!towns.length});
+  }
+
+  // title & compass claim the emptiest corners
+  const islandName=word()+pick(['a','ia','ey','or','is','und']);
+  const sub=R()<.5?'the Isle of '+pick(EPITHET):'being the Land of '+pick(EPITHET);
+  const room=(cx,cy,w,ht)=>{let c=0;for(let y=cy-ht/2;y<cy+ht/2;y+=12)for(let x=cx-w/2;x<cx+w/2;x+=12){const i=(y/C|0)*GW+(x/C|0);if(land(i))c++}return c};
+  const corners=[[235,120],[W-235,120],[235,H-120],[W-235,H-120]].map(([x,y])=>({x,y,c:room(x,y,380,150)})).sort((a,b)=>a.c-b.c);
+  const title=corners[0];boxes.push([title.x-195,title.y-75,title.x+195,title.y+75]);
+  const cc=corners.slice(1).map(c=>({x:c.x<W/2?125:W-125,y:c.y<H/2?140:H-140})).map(c=>({...c,c:room(c.x,c.y,180,180)})).sort((a,b)=>a.c-b.c)[0];
+  boxes.push([cc.x-85,cc.y-105,cc.x+85,cc.y+85]);
+  for(const t of towns)boxes.push([t.x-18,t.y-(t.capital?42:18),t.x+18,t.y+8]);
+
+  // place labels
+  for(const t of towns){
+    const size=t.capital?25:19;g.font=`${size}px ${FONT}`;const w=g.measureText(t.name).width+8;
+    const opts=[[0,20],[w/2+20,-4],[-w/2-20,-4],[0,t.capital?-52:-27],[w/2+10,19],[-w/2-10,19],[0,38]];
+    const fit=opts.find(([dx,dy])=>!hit([t.x+dx-w/2,t.y+dy-size/2,t.x+dx+w/2,t.y+dy+size/2]))||opts[0];
+    t.lx=t.x+fit[0];t.ly=t.y+fit[1];t.size=size;boxes.push([t.lx-w/2,t.ly-size/2,t.lx+w/2,t.ly+size/2]);
+  }
+
+  // roads: connect each town to the network, preferring flat ground and old roads
+  const road=new Set(),connected=[towns[0]].filter(Boolean),waiting=towns.slice(1);
+  while(waiting.length){
+    let best=null;for(const a of connected)for(const b of waiting){const d=Math.hypot(a.x-b.x,a.y-b.y);if(!best||d<best.d)best={a,b,d}}
+    waiting.splice(waiting.indexOf(best.b),1);connected.push(best.b);
+    const goal=best.a.i,cost=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),q=new Heap();
+    cost[best.b.i]=0;q.push(0,best.b.i);
+    while(q.a.length){const[k,i]=q.pop();if(i===goal)break;if(k>cost[i])continue;
+      neighbours(i,(j,d)=>{if(!land(j))return;let c=d*(1+Math.abs(h[j]-h[i])*120+Math.max(0,h[j]-SEA-.17)*60+(riverCells.has(j)?3:0));if(road.has(j))c*=.35;
+        if(k+c<cost[j]){cost[j]=k+c;from[j]=i;q.push(k+c,j)}})}
+    if(from[goal]<0)continue; // different island: no road, only boats
+    let path=[],i=goal;while(i>=0){path.push(i);i=from[i]}
+    let seg=[];const flush=()=>{if(seg.length>2){const p=smooth(seg.filter((_,k)=>k%3==0||k==seg.length-1),2);op(()=>line(p,1.6,RED,[6,5]))}seg=[]};
+    for(const c of path){if(road.has(c)){seg.push(xy(c));flush()}else seg.push(xy(c))}
+    flush();path.forEach(c=>road.add(c));
+  }
+
+  // terrain glyphs
+  const nearRoad=distField(i=>road.has(i)),glyphs=[],placed=[];
+  const free=(x,y,m)=>!boxes.some(b=>x>b[0]-m&&x<b[2]+m&&y>b[1]-m&&y<b[3]+m);
+  const heights=h.filter(v=>v>SEA).sort(),high=heights[heights.length*.8|0]||1;
+  const peaks=[];for(let i=0;i<N;i++)if(h[i]>high&&dShore[i]>22&&nearRiver[i]>13&&nearRoad[i]>11)peaks.push(i);
+  shuffle(peaks).sort((a,b)=>h[b]-h[a]);
+  for(const i of peaks){
+    if(placed.length>90)break;
+    const[x,y]=xy(i),s=Math.min(34,14+(h[i]-high)*170);
+    if(!free(x,y-s/2,s*.7)||placed.some(p=>Math.hypot(p[0]-x,(p[1]-y)*1.4)<(p[2]+s)*.85))continue;
+    placed.push([x,y,s]);glyphs.push({y,f:()=>mountain(x,y,s)});
+  }
+  for(let y=20;y<H-20;y+=11)for(let x=20;x<W-20;x+=10){
+    const px=x+rnd(-3,3)+((y/11|0)%2)*5,py=y+rnd(-3,3),i=(py/C|0)*GW+(px/C|0);
+    if(!land(i)||dShore[i]<12||nearRiver[i]<9||nearRoad[i]<9||!free(px,py-8,6))continue;
+    if(placed.some(p=>Math.abs(p[0]-px)<p[2]+3&&py>p[1]-p[2]&&py<p[1]+9))continue;
+    const m=wet(px/150,py/150,4);
+    if(m>.55){const pine=h[i]>(SEA+high)/2;glyphs.push({y:py,f:()=>tree(px,py,pine)})}
+    else if(m<.44&&R()<.12)glyphs.push({y:py,f:()=>{line([[px-4,py],[px-2,py-4]],.8);line([[px,py],[px,py-5]],.8);line([[px+4,py],[px+2,py-4]],.8)}});
+  }
+  glyphs.sort((a,b)=>a.y-b.y);
+  for(let i=0;i<glyphs.length;i+=8){const part=glyphs.slice(i,i+8);op(()=>part.forEach(q=>q.f()))}
+
+  // sea creatures
+  const beasts=shuffle([serpent,whale,ship]);let done=0;
+  for(let tries=0;tries<4000&&done<3;tries++){
+    const x=rnd(130,W-130),y=rnd(100,H-90),i=(y/C|0)*GW+(x/C|0),box=[x-105,y-65,x+90,y+35];
+    if(dSea[i]<(tries<2500?100:70)||hit(box))continue;
+    let dry=false;for(let a=box[0];a<box[2];a+=15)for(let b=box[1];b<box[3];b+=15)if(dSea[(b/C|0)*GW+(a/C|0)]<34)dry=true;
+    if(dry)continue;
+    const f=beasts[done++];boxes.push(box);op(()=>f(x,y));
+  }
+  // waves
+  const waves=[];for(let k=0;k<900&&waves.length<70;k++){const x=rnd(60,W-60),y=rnd(60,H-60),i=(y/C|0)*GW+(x/C|0);
+    if(dSea[i]>48&&free(x,y,22)&&!waves.some(w=>Math.hypot(w[0]-x,w[1]-y)<75))waves.push([x,y])}
+  op(()=>{g.globalAlpha=.5;for(const[x,y]of waves)line(smooth([[x-12,y+3],[x-6,y-2],[x,y+3],[x+6,y-2],[x+12,y+3]]),1);g.globalAlpha=1});
+
+  op(()=>compass(cc.x,cc.y,72));
+  towns.forEach(t=>{op(()=>townIcon(t));op(()=>text(t.name,t.lx,t.ly,t.size,t.capital?'bold':'',INK))});
+
+  // cartouche
+  op(()=>{const{x,y}=title;
+    shape([[x-180,y-58],[x+180,y-58],[x+192,y],[x+180,y+58],[x-180,y+58],[x-192,y]],'#ecdfbcee',2);
+    shape([[x-172,y-50],[x+172,y-50],[x+182,y],[x+172,y+50],[x-172,y+50],[x-182,y]],null,.8);
+    let s=52;g.font=`${s}px ${FONT}`;while(g.measureText(islandName.toUpperCase()).width>320){s-=2;g.font=`${s}px ${FONT}`}
+    text(islandName.toUpperCase(),x,y-12,s,'',INK,false);text(sub,x,y+29,19,'italic',RED,false)});
+
+  // frame
+  op(()=>{g.lineWidth=2.5;g.strokeStyle=INK;g.strokeRect(18,18,W-36,H-36);g.lineWidth=.8;g.strokeRect(30,30,W-60,H-60);
+    g.fillStyle=INK;for(let x=30;x<W-30;x+=80){g.fillRect(x,18,Math.min(40,W-30-x),12);g.fillRect(x,H-30,Math.min(40,W-30-x),12)}
+    for(let y=30;y<H-30;y+=80){g.fillRect(18,y,12,Math.min(40,H-30-y));g.fillRect(W-30,y,12,Math.min(40,H-30-y))}
+    text(`Chart No. ${seed}`,W/2,H-48,15,'italic')});
+
+  // gazetteer
+  let area=0;for(let i=0;i<N;i++)if(land(i))area++;
+  document.getElementById('about').textContent=
+    `${islandName}, ${sub.replace(/^being /,'')}: some ${Math.round(area/28)} square leagues, ${rivers.length===1?'one river':rivers.length+' rivers'}, ${towns.length} settlements. ${pick(CUSTOM)}`;
+  const ol=document.getElementById('gaz');ol.innerHTML='';
+  towns.forEach((t,k)=>{const li=document.createElement('li');li.innerHTML=`<b></b>, `;
+    li.firstChild.textContent=t.name;li.append((t.capital?'the capital, ':'')+t.lore);
+    li.onmouseenter=()=>mark(k);li.onmouseleave=()=>mark(-1);t.li=li;ol.append(li)});
+  document.title=`${islandName} — An Atlas of Places That Aren't`;
+}
+
+function mark(k){
+  og.clearRect(0,0,W,H);
+  towns.forEach((t,i)=>t.li.classList.toggle('on',i===k));
+  if(k<0)return;const t=towns[k];
+  og.strokeStyle=RED;og.lineWidth=3.5;og.beginPath();og.arc(t.x,t.y-6,34,0,7);og.stroke();
+  og.lineWidth=1.2;og.beginPath();og.arc(t.x,t.y-6,41,0,7);og.stroke();
+}
+over.onmousemove=e=>{const r=over.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
+  mark(towns.findIndex(t=>Math.hypot(t.x-x,t.y-y)<28))};
+over.onmouseleave=()=>mark(-1);
+
+function show(s){
+  cancelAnimationFrame(anim);seed=s;history.replaceState(null,'','#'+s);
+  og.clearRect(0,0,W,H);chart();
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const per=still?ops.length:Math.max(1,Math.ceil(ops.length/150));let i=0;
+  (function step(){for(let k=0;k<per&&i<ops.length;k++)ops[i++]();if(i<ops.length)anim=requestAnimationFrame(step)})();
+}
+const trail=[];
+const fresh=()=>1+Math.floor(Math.random()*99999);
+document.getElementById('next').onclick=()=>{trail.push(seed);show(fresh())};
+document.getElementById('back').onclick=()=>{if(trail.length)show(trail.pop())};
+document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.download=`chart-${seed}.png`;a.href=map.toDataURL();a.click()};
+addEventListener('hashchange',()=>{const s=parseInt(location.hash.slice(1));if(s&&s!==seed)show(s)});
+show(parseInt(location.hash.slice(1))||1847);
+</script>
+</body>
+</html>

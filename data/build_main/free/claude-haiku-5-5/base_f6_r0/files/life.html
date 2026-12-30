@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game of Life</title>
+<style>
+  :root { --bg: #0d1117; --panel: #161b22; --accent: #39d98a; --text: #c9d1d9; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0; font-weight: 600; letter-spacing: 0.04em; font-size: 1.6rem; }
+  canvas {
+    background: #000; border-radius: 8px; cursor: crosshair;
+    box-shadow: 0 0 0 1px #30363d, 0 10px 40px rgba(0,0,0,.5);
+    max-width: 96vw; height: auto;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  button {
+    background: var(--panel); color: var(--text); border: 1px solid #30363d;
+    padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.9rem;
+  }
+  button:hover { border-color: var(--accent); }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  label { font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+  input[type=range] { accent-color: var(--accent); }
+  #stats { font-variant-numeric: tabular-nums; font-size: 0.85rem; opacity: .7; }
+  p.hint { margin: 0; font-size: 0.8rem; opacity: .55; }
+</style>
+</head>
+<body>
+  <h1>Conway's Game of Life</h1>
+  <canvas id="board" width="800" height="500"></canvas>
+  <div class="controls">
+    <button id="play">Play</button>
+    <button id="step">Step</button>
+    <button id="random">Randomize</button>
+    <button id="clear">Clear</button>
+    <label>Speed <input id="speed" type="range" min="1" max="30" value="10"></label>
+    <label>Cell size <input id="cell" type="range" min="4" max="20" value="10"></label>
+  </div>
+  <div id="stats">Generation 0 · Alive 0</div>
+  <p class="hint">Click or drag to draw. Space = play/pause, S = step, R = randomize, C = clear.</p>
+
+<script>
+(() => {
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const playBtn = document.getElementById('play');
+  const stats = document.getElementById('stats');
+  const speedEl = document.getElementById('speed');
+  const cellEl = document.getElementById('cell');
+
+  let cell = +cellEl.value;
+  let cols, rows, grid, next, age;
+  let gen = 0, running = false, lastTick = 0, drawing = null;
+
+  function resize() {
+    cols = Math.floor(canvas.width / cell);
+    rows = Math.floor(canvas.height / cell);
+    grid = new Uint8Array(cols * rows);
+    next = new Uint8Array(cols * rows);
+    age = new Uint16Array(cols * rows);
+  }
+
+  function randomize() {
+    for (let i = 0; i < grid.length; i++) {
+      grid[i] = Math.random() < 0.25 ? 1 : 0;
+      age[i] = grid[i] ? 1 : 0;
+    }
+    gen = 0; draw();
+  }
+
+  function clearAll() {
+    grid.fill(0); age.fill(0); gen = 0; draw();
+  }
+
+  function stepOnce() {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const xx = (x + dx + cols) % cols;
+            const yy = (y + dy + rows) % rows;
+            n += grid[yy * cols + xx];
+          }
+        }
+        const i = y * cols + x;
+        const alive = grid[i];
+        const live = (alive && (n === 2 || n === 3)) || (!alive && n === 3);
+        next[i] = live ? 1 : 0;
+        age[i] = live ? (alive ? Math.min(age[i] + 1, 65535) : 1) : 0;
+      }
+    }
+    [grid, next] = [next, grid];
+    gen++;
+    draw();
+  }
+
+  function colorFor(a) {
+    // young cells bright green, older cells shift toward blue
+    const t = Math.min(a / 30, 1);
+    const r = Math.round(57 * (1 - t) + 56 * t);
+    const g = Math.round(217 * (1 - t) + 139 * t);
+    const b = Math.round(138 * (1 - t) + 253 * t);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    let alive = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        if (!grid[i]) continue;
+        alive++;
+        ctx.fillStyle = colorFor(age[i]);
+        ctx.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2);
+      }
+    }
+    stats.textContent = `Generation ${gen} · Alive ${alive}`;
+  }
+
+  function setRunning(v) {
+    running = v;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+    playBtn.classList.toggle('on', running);
+  }
+
+  function cellAt(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) * (canvas.width / r.width) / cell);
+    const y = Math.floor((e.clientY - r.top) * (canvas.height / r.height) / cell);
+    return [x, y];
+  }
+
+  function paint(e, value) {
+    const [x, y] = cellAt(e);
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    const i = y * cols + x;
+    if (grid[i] !== value) {
+      grid[i] = value;
+      age[i] = value ? 1 : 0;
+      draw();
+    }
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    const [x, y] = cellAt(e);
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    drawing = grid[y * cols + x] ? 0 : 1;
+    canvas.setPointerCapture(e.pointerId);
+    paint(e, drawing);
+  });
+  canvas.addEventListener('pointermove', e => { if (drawing !== null) paint(e, drawing); });
+  canvas.addEventListener('pointerup', () => drawing = null);
+  canvas.addEventListener('pointercancel', () => drawing = null);
+
+  playBtn.addEventListener('click', () => setRunning(!running));
+  document.getElementById('step').addEventListener('click', () => { setRunning(false); stepOnce(); });
+  document.getElementById('random').addEventListener('click', randomize);
+  document.getElementById('clear').addEventListener('click', clearAll);
+
+  cellEl.addEventListener('input', () => {
+    cell = +cellEl.value;
+    resize();
+    randomize();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') { e.preventDefault(); setRunning(!running); }
+    else if (e.key === 's' || e.key === 'S') { setRunning(false); stepOnce(); }
+    else if (e.key === 'r' || e.key === 'R') randomize();
+    else if (e.key === 'c' || e.key === 'C') clearAll();
+  });
+
+  function loop(ts) {
+    const interval = 1000 / +speedEl.value;
+    if (running && ts - lastTick >= interval) {
+      lastTick = ts;
+      stepOnce();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  randomize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

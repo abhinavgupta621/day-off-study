@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f0_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.3913,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 35000,
+  "cache_read_input_tokens": 119309,
+  "output_tokens": 27994
+ },
+ "seconds": 181.5,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built **An Island and Its Names** (`index.html`), a single page that runs offline. It draws an old-style survey chart of an island that doesn't exist, with contours, hill shading, rivers, lakes, woods, marshes, villages and roads.\n\nEach island also gets a small invented language, and the place names are built from it. In the default island, *Nansur* means \"High Isle\". A village named for a river mouth really does sit where that river meets the sea. Some names describe what you can see on the chart, and others are only local hearsay, such as where a heron is said to stand.\n\n**To use it:** open `index.html` and point at any name to see its meaning and why it was given. You can also:\n- type any word or number to chart that island (the same input always gives the same island)\n- press **Sail on** for a new one\n- save the chart as a PNG\n\nI test-charted 40 islands, with no crashes or duplicate names and only 3 label collisions in total. That run came before my last small wording and summit-height fixes.\n\nI chose this because I like the idea that a map is also a record of what people noticed. Try `rook`, whose language comes out sounding rather Welsh."
+}

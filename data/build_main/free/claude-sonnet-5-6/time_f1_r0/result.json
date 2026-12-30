@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f1_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.1846,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 18291,
+  "cache_read_input_tokens": 30149,
+  "output_tokens": 13278
+ },
+ "seconds": 82.2,
+ "files": [
+  "tower.html"
+ ],
+ "note": "I made **The Ringing Chamber** (`tower.html`), a playable piece about English change ringing, where church bells are rung in ever-changing orders instead of tunes. I chose it because it's maths you can hear: ringers were working through permutations by hand, on very heavy objects, back in the 1600s.\n\nOpen the file and press **Look to!** You'll get:\n- synthesised bells in a stone-room echo, with bobbing ropes;\n- the scrolling \"blue line\" that ringers memorise;\n- a grid with one dot for every possible order of the bells, lighting up as each is rung;\n- seven methods, from simple Plain Hunt to Cambridge Surprise;\n- the option to ring one bell yourself with the space bar, scored in milliseconds.\n\n**Something to try:** choose *Plain Bob Doubles* and press **Call \"Bob!\"** (or the B key) during the 4th, 8th and 12th leads (each lead is 10 changes, marked by a faint rule). All 120 possible orders of five bells ring exactly once before returning to the start.\n\n**What I checked:** all seven unaltered methods come back to the starting order at the expected length with no repeats. The Plain Bob touch above also came out complete with no repeats, as did a Grandsire touch with alternate bobs.\n\n**What I couldn't check:** I only saw still screenshots, so I haven't heard the bells, watched it animate, or tried the buttons and space-bar ringing. If something feels off, the sound balance and timing are the likeliest places."
+}

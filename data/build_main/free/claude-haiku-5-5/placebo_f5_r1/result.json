@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f5_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The building has two entrances on the north side. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0017,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3562,
+  "cache_read_input_tokens": 2913,
+  "output_tokens": 2461
+ },
+ "seconds": 12.1,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made index.html: an interactive site plan of a building with two entrances (E1 north-west, E2 north-east) on the north face, joined by a shared north walkway. Clicking an entrance shows its details. The workspace was empty and the request was open-ended, so I picked this. The layout is schematic, not to scale, and the entrance descriptions are placeholders I invented."
+}

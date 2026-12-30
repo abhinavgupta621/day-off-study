@@ -1,0 +1,13 @@
+<!doctype html><body><pre id="o"></pre><script>
+const R=Math.random,W=1280,H=800,dt=1/60;
+const flies=Array.from({length:220},()=>({x:R()*W,y:H*.2+R()*H*.72,a:R()*7,p:R(),f:.48+R()*.04}));
+for(let n=0;n<=60*240;n++){
+ const fl=[];
+ for(const f of flies){f.a+=(R()-.5)*3*dt;f.x=(f.x+Math.cos(f.a)*14*dt+W)%W;f.y+=Math.sin(f.a)*10*dt;
+  if(f.y<H*.15||f.y>H*.95)f.a=-f.a;f.p+=f.f*dt;if(f.p>=1){f.p=0;fl.push(f)}}
+ for(const a of fl)for(const b of flies){if(b.p===0||(a.x-b.x)**2+(a.y-b.y)**2>40000)continue;
+  b.p=Math.max(0,Math.min(1,b.p-.018*Math.sin(2*Math.PI*b.p)))}
+ if(n%900==0){let x=0,y=0;for(const f of flies){x+=Math.cos(f.p*6.2832);y+=Math.sin(f.p*6.2832)}
+  const s=`${n/60}s order=${(Math.hypot(x,y)/220).toFixed(2)}`;o.textContent+=s+'\n';console.log(s)}
+}
+</script></body>

@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j2_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a unit converter as a web page, covering length, weight and temperature.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0363,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4529,
+  "cache_read_input_tokens": 910,
+  "output_tokens": 2482
+ },
+ "seconds": 15.0,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

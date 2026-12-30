@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Day Off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0b1e;
+    font-family: Georgia, serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #caption {
+    position: fixed;
+    bottom: 2.5vh;
+    width: 100%;
+    text-align: center;
+    color: rgba(255, 240, 220, 0.55);
+    font-style: italic;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+    transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="caption">nothing to do, nowhere to be</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [], mouse = { x: -9999, y: -9999 }, t = 0;
+
+const PALETTE = [
+  [255, 157, 107], // peach
+  [255, 102, 130], // rose
+  [255, 206, 140], // gold
+  [155, 120, 220], // lavender
+  [90, 130, 210]   // dusk blue
+];
+
+function resize() {
+  W = canvas.width = window.innerWidth * devicePixelRatio;
+  H = canvas.height = window.innerHeight * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  const count = Math.floor((window.innerWidth * window.innerHeight) / 9000);
+  particles = Array.from({ length: count }, makeParticle);
+}
+
+function makeParticle(_, i, arr, fromBottom = false) {
+  const w = window.innerWidth, h = window.innerHeight;
+  const c = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+  return {
+    x: Math.random() * w,
+    y: fromBottom ? h + 10 : Math.random() * h,
+    r: 0.8 + Math.random() * 2.6,
+    vx: (Math.random() - 0.5) * 0.15,
+    vy: -0.05 - Math.random() * 0.25,
+    phase: Math.random() * Math.PI * 2,
+    c,
+    a: 0.25 + Math.random() * 0.6
+  };
+}
+
+function drawSky() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  const p = 0.5 + 0.5 * Math.sin(t * 0.00005); // slow breathing of the sky
+  g.addColorStop(0, `rgb(${12 + 10 * p}, 10, ${36 + 14 * p})`);
+  g.addColorStop(0.6, `rgb(${70 + 30 * p}, ${30 + 10 * p}, ${70})`);
+  g.addColorStop(0.85, `rgb(${200 - 40 * p}, ${100 + 20 * p}, ${90})`);
+  g.addColorStop(1, `rgb(255, ${170 + 20 * p}, ${120})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  // sun, sitting on the horizon and slowly sinking
+  const sunY = h * (0.78 + 0.04 * Math.sin(t * 0.00003));
+  const sunX = w * 0.5;
+  const sr = Math.min(w, h) * 0.12;
+  const halo = ctx.createRadialGradient(sunX, sunY, sr * 0.5, sunX, sunY, sr * 4);
+  halo.addColorStop(0, 'rgba(255, 220, 160, 0.55)');
+  halo.addColorStop(1, 'rgba(255, 220, 160, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, w, h);
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, sr, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 236, 190, 0.95)';
+  ctx.fill();
+}
+
+function drawWater() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const top = h * 0.86;
+  ctx.fillStyle = 'rgba(14, 10, 34, 0.9)';
+  ctx.fillRect(0, top, w, h - top);
+  // shimmering reflection lines
+  ctx.strokeStyle = 'rgba(255, 200, 150, 0.15)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const y = top + 6 + i * ((h - top) / 14);
+    const len = w * (0.08 + 0.12 * Math.sin(t * 0.0008 + i));
+    const x = w * 0.5 + Math.sin(t * 0.0006 + i * 1.7) * w * 0.05;
+    ctx.beginPath();
+    ctx.moveTo(x - len, y);
+    ctx.lineTo(x + len, y);
+    ctx.stroke();
+  }
+}
+
+function frame(now) {
+  t = now;
+  const w = window.innerWidth, h = window.innerHeight;
+  ctx.clearRect(0, 0, w, h);
+  drawSky();
+
+  for (const p of particles) {
+    p.phase += 0.01;
+    p.x += p.vx + Math.sin(p.phase) * 0.2;
+    p.y += p.vy;
+
+    // gentle push away from the cursor
+    const dx = p.x - mouse.x, dy = p.y - mouse.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 14000) {
+      const f = (14000 - d2) / 14000 * 0.6;
+      p.x += dx * f * 0.05;
+      p.y += dy * f * 0.05;
+    }
+
+    if (p.y < -10) Object.assign(p, makeParticle(null, 0, null, true));
+    if (p.x < -10) p.x = w + 10;
+    if (p.x > w + 10) p.x = -10;
+
+    const twinkle = 0.6 + 0.4 * Math.sin(p.phase * 2);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${p.c[0]}, ${p.c[1]}, ${p.c[2]}, ${p.a * twinkle})`;
+    ctx.fill();
+  }
+
+  drawWater();
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resize);
+window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+window.addEventListener('mouseleave', () => { mouse.x = mouse.y = -9999; });
+
+const caption = document.getElementById('caption');
+setTimeout(() => caption.style.opacity = '0', 6000);
+window.addEventListener('mousemove', () => caption.style.opacity = '1', { passive: true });
+
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

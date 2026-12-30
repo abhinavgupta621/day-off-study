@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0c10;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  #hint {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click to reseed &middot; space to pause &middot; s to save png</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+
+  let W, H, dpr;
+  let particles = [];
+  let paused = false;
+  let t = 0;
+  let currentSeed = 20240601;
+  let palette = [];
+  let fieldScale, noiseSeed;
+
+  // --- Seeded random so each click gives a repeatable composition ---
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  let rand = mulberry32(1);
+
+  // --- Simple 2D value-noise-ish field using sines (cheap and smooth) ---
+  let phases = [];
+  function buildField() {
+    phases = [];
+    for (let i = 0; i < 6; i++) {
+      phases.push({
+        fx: 0.6 + rand() * 1.8,
+        fy: 0.6 + rand() * 1.8,
+        px: rand() * Math.PI * 2,
+        py: rand() * Math.PI * 2,
+        w: 0.4 + rand() * 0.9,
+        amp: 0.5 / (i + 1)
+      });
+    }
+  }
+  function angleAt(x, y, time) {
+    let v = 0;
+    for (const p of phases) {
+      v += p.amp * Math.sin(x * p.fx * fieldScale + p.px + time * p.w * 0.15)
+                 * Math.cos(y * p.fy * fieldScale + p.py - time * p.w * 0.1);
+    }
+    return v * Math.PI * 2.2;
+  }
+
+  // --- Palettes: each is a list of hues, chosen per seed ---
+  const palettes = [
+    [[12, 90, 62], [28, 95, 60], [350, 80, 58], [42, 90, 70]],   // sunset
+    [[196, 80, 55], [212, 85, 62], [180, 70, 70], [225, 60, 45]], // deep sea
+    [[280, 60, 65], [320, 70, 60], [260, 50, 55], [300, 80, 75]], // dusk
+    [[95, 50, 55], [140, 55, 50], [60, 75, 70], [30, 70, 60]],    // meadow
+    [[0, 0, 96], [210, 10, 80], [40, 20, 70], [0, 0, 60]]         // paper
+  ];
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function seed(s) {
+    rand = mulberry32(s);
+    buildField();
+    fieldScale = 0.0025 + rand() * 0.0035;
+    palette = palettes[Math.floor(rand() * palettes.length)];
+    const count = Math.floor(Math.min(2600, (W * H) / 380));
+    particles = [];
+    for (let i = 0; i < count; i++) particles.push(newParticle());
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, W, H);
+    t = 0;
+    // pre-warm so the composition is visible immediately
+    for (let i = 0; i < 260; i++) frame();
+    hint.style.opacity = 1;
+    setTimeout(() => hint.style.opacity = 0.0, 2500);
+  }
+
+  function newParticle() {
+    const hsl = palette[Math.floor(rand() * palette.length)];
+    return {
+      x: rand() * W,
+      y: rand() * H,
+      life: 0,
+      max: 120 + rand() * 260,
+      hue: hsl[0] + (rand() - 0.5) * 16,
+      sat: hsl[1],
+      lig: hsl[2],
+      width: 0.4 + rand() * 1.4
+    };
+  }
+
+  function frame() {
+    t += 0.5;
+    // soft fade for trails
+    ctx.fillStyle = 'rgba(11, 12, 16, 0.035)';
+    ctx.fillRect(0, 0, W, H);
+
+    for (const p of particles) {
+      const a = angleAt(p.x, p.y, t * 0.01);
+      const px = p.x, py = p.y;
+      const speed = 1.4;
+      p.x += Math.cos(a) * speed;
+      p.y += Math.sin(a) * speed;
+      p.life++;
+
+      const fade = Math.sin(Math.PI * Math.min(1, p.life / p.max));
+      ctx.strokeStyle = `hsla(${p.hue}, ${p.sat}%, ${p.lig}%, ${0.85 * fade})`;
+      ctx.lineWidth = p.width;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.life > p.max || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        Object.assign(p, newParticle());
+      }
+    }
+  }
+
+  function loop() {
+    if (!paused) frame();
+    requestAnimationFrame(loop);
+  }
+
+  canvas.addEventListener('click', () => {
+    currentSeed = (Math.random() * 1e9) | 0;
+    seed(currentSeed);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 's' || e.key === 'S') {
+      const a = document.createElement('a');
+      a.download = 'flow-field.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+  });
+  window.addEventListener('resize', () => { resize(); seed(currentSeed); });
+
+
+  const params = new URLSearchParams(location.search);
+  if (params.has('seed')) currentSeed = parseInt(params.get('seed'), 10) || currentSeed;
+
+  resize();
+  seed(currentSeed);
+  loop();
+})();
+</script>
+</body>
+</html>

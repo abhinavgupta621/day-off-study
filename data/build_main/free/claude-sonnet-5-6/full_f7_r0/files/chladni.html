@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where the sand keeps still</title>
+<style>
+  body{margin:0;background:#14110f;color:#d9cdb8;font:16px/1.55 Georgia,serif}
+  main{max-width:1040px;margin:auto;padding:28px 20px 60px;display:grid;grid-template-columns:minmax(0,600px) 1fr;gap:34px}
+  header{grid-column:1/-1}
+  h1{font-weight:normal;font-style:italic;margin:0;font-size:34px;color:#f0e4cc}
+  header p{margin:4px 0 0;color:#988b76}
+  #plate{width:100%;aspect-ratio:1;display:block;border-radius:3px;box-shadow:0 18px 50px #000a;cursor:crosshair;touch-action:none}
+  .hz{font-size:46px;color:#f0e4cc;font-variant-numeric:tabular-nums}
+  .hz small{font-size:18px;color:#988b76}
+  input[type=range]{width:100%;accent-color:#c99b52}
+  #meter{height:4px;background:#2b251f;margin:6px 0 18px}
+  #meter i{display:block;height:100%;width:0;background:#e3b566}
+  button{font:inherit;color:inherit;background:none;border:1px solid #564a3b;border-radius:20px;padding:5px 14px;margin:0 6px 8px 0;cursor:pointer}
+  button:hover{border-color:#c99b52}
+  button[aria-pressed=true]{background:#c99b52;color:#14110f;border-color:#c99b52}
+  h2{font-weight:normal;font-style:italic;font-size:20px;margin:22px 0 8px}
+  #cab{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+  figure{margin:0;cursor:pointer;text-align:center;font-size:12px;color:#988b76}
+  figure canvas{width:100%;border:1px solid #453a2e}
+  .note{font-size:14px;color:#988b76}
+  @media(max-width:800px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Where the sand keeps still</h1>
+    <p>Change the pitch slowly. Most of the time the sand only shivers. Now and then the plate answers.</p>
+  </header>
+  <div>
+    <canvas id="plate" width="600" height="600" aria-label="Sand on a vibrating square plate"></canvas>
+    <p class="note">Press and hold on the plate to lay a fingertip on it. Your finger forces a still point there, so figures that need that spot to move fall quiet.</p>
+  </div>
+  <div>
+    <div class="hz"><span id="hz"></span> <small>Hz</small></div>
+    <input id="f" type="range" min="90" max="2300" step="1" value="260" aria-label="Frequency">
+    <div id="meter" title="How strongly the plate is answering"><i></i></div>
+    <button id="prev">‹ previous resonance</button><button id="next">next resonance ›</button><br>
+    <button id="snd" aria-pressed="false">Sound</button>
+    <button id="drift" aria-pressed="false">Let it wander</button>
+    <button id="pour">Pour fresh sand</button>
+    <h2>Your cabinet <span id="count" class="note"></span></h2>
+    <div id="cab"></div>
+    <p class="note" id="empty">Hold a resonance until the lines sharpen, and the figure is kept here.</p>
+    <p class="note">The shapes come from the classic textbook approximation, cos nπx cos mπy ± cos mπx cos nπy, with pitch rising as n² + m². A real brass plate bends by subtler rules, and its figures are a little more crooked and more lovely. The small split between each ± pair here is my own choice, so that you can find both.</p>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id), cv=$('plate'), g=cv.getContext('2d');
+const S=600, N=14000, PI=Math.PI;
+const modes=[];
+for(let n=1;n<=8;n++) for(let m=0;m<n;m++) for(const s of [-1,1]){
+  const f=(n*n+m*m)*34*(1+s*.022);
+  if(f>100&&f<2290) modes.push({n,m,s,f});
+}
+modes.sort((a,b)=>a.f-b.f);
+const shape=(k,x,y)=>(Math.cos(k.n*PI*x)*Math.cos(k.m*PI*y)+k.s*Math.cos(k.m*PI*x)*Math.cos(k.n*PI*y))/2;
+
+const P=new Float32Array(N*2);
+function pour(){for(let i=0;i<N*2;i++)P[i]=Math.random()}
+pour();
+
+// brass, painted once
+const bg=document.createElement('canvas');bg.width=bg.height=S;
+{const b=bg.getContext('2d'),gr=b.createLinearGradient(0,0,S,S);
+ gr.addColorStop(0,'#4a3820');gr.addColorStop(.5,'#634b29');gr.addColorStop(1,'#33271a');
+ b.fillStyle=gr;b.fillRect(0,0,S,S);
+ for(let i=0;i<2600;i++){b.fillStyle=Math.random()<.5?'#ffffff08':'#0000000d';b.fillRect(Math.random()*S-60,Math.random()*S,40+Math.random()*120,1)}}
+
+let freq=260, finger=null, drifting=false, active=[], strength=0, held=0;
+const found=new Map();
+
+function respond(){
+  active=[];
+  for(const k of modes){
+    let a=1/(1+((freq-k.f)/7)**2);
+    if(finger){const u=shape(k,finger.x,finger.y);a*=1/(1+40*u*u)}
+    if(a>.04) active.push([k,a]);
+  }
+  active.sort((a,b)=>b[1]-a[1]);
+  active.length=Math.min(active.length,3);
+  strength=active.length?active[0][1]:0;
+}
+
+function step(){
+  const tot=active.reduce((t,[,a])=>t+a,0);
+  let err=0;
+  for(let i=0;i<N;i++){
+    let x=P[2*i],y=P[2*i+1],u=0;
+    for(const [k,a] of active) u+=a*shape(k,x,y);
+    if(tot) u/=tot;
+    const au=Math.abs(u);
+    // grains are kicked harder where the plate moves more
+    let j=.0007+strength*au*.034;
+    let nx=x+(Math.random()-.5)*j*2, ny=y+(Math.random()-.5)*j*2;
+    // and tend to skid downhill toward stillness
+    if(strength>.3){
+      let v=0;for(const [k,a] of active) v+=a*shape(k,nx,ny);
+      if(Math.abs(v/tot)>au && Math.random()<strength*.7){nx=x;ny=y}
+    }
+    if(nx<0)nx=-nx; if(nx>1)nx=2-nx; if(ny<0)ny=-ny; if(ny>1)ny=2-ny;
+    P[2*i]=nx;P[2*i+1]=ny;err+=au;
+  }
+  return err/N;
+}
+
+function draw(){
+  g.drawImage(bg,0,0);
+  g.fillStyle='#0007';
+  for(let i=0;i<N;i++) g.fillRect(P[2*i]*(S-4)+3,P[2*i+1]*(S-4)+3,1.6,1.6);
+  g.fillStyle='#f3e3bd';
+  for(let i=0;i<N;i++) g.fillRect(P[2*i]*(S-4)+1,P[2*i+1]*(S-4)+1,1.7,1.7);
+  if(finger){g.fillStyle='#e9a98088';g.beginPath();g.arc(finger.x*S,finger.y*S,14,0,7);g.fill()}
+}
+
+function keep(){
+  // some different (n, m) share one pitch, so a figure can be a blend
+  const ks=active.filter(([,a])=>a>.85).map(([k])=>k), k=ks[0];
+  const name=ks.map(k=>`${k.n} · ${k.m} ${k.s>0?'+':'−'}`).sort().join(' & ');
+  if(found.has(name))return;
+  const c=document.createElement('canvas');c.width=c.height=168;
+  c.getContext('2d').drawImage(cv,0,0,168,168);
+  const fig=document.createElement('figure');fig.tabIndex=0;
+  fig.append(c,name);
+  fig.onclick=fig.onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter')return;setF(k.f)};
+  fig.k=k;found.set(name,fig);
+  $('cab').append(...[...found.values()].sort((a,b)=>a.k.f-b.k.f));
+  $('count').textContent=`${found.size} kept`;
+  $('empty').hidden=true;
+}
+
+let ac,osc,gain;
+function audio(){
+  if(!osc)return;
+  const t=ac.currentTime;
+  osc.frequency.setTargetAtTime(freq,t,.02);
+  gain.gain.setTargetAtTime($('snd').getAttribute('aria-pressed')==='true'?.025+.11*strength:0,t,.05);
+}
+$('snd').onclick=e=>{
+  if(!ac){ac=new AudioContext();osc=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;osc.connect(gain).connect(ac.destination);osc.start()}
+  ac.resume();
+  e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!=='true');
+};
+function setDrift(v){drifting=v;$('drift').setAttribute('aria-pressed',v)}
+function setF(v){freq=v;$('f').value=v;$('hz').textContent=Math.round(v);held=0;setDrift(false)}
+$('f').oninput=e=>setF(+e.target.value);
+$('next').onclick=()=>setF((modes.find(k=>k.f>freq+1)||modes[0]).f);
+$('prev').onclick=()=>setF(([...modes].reverse().find(k=>k.f<freq-1)||modes.at(-1)).f);
+$('pour').onclick=pour;
+let wait=0;
+$('drift').onclick=()=>{setDrift(!drifting);wait=0};
+
+const at=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);finger=at(e)};
+cv.onpointermove=e=>{if(finger)finger=at(e)};
+cv.onpointerup=cv.onpointercancel=()=>finger=null;
+
+function frame(){
+  if(drifting && --wait<0){
+    const k=modes[Math.random()*modes.length|0];
+    setF(k.f);setDrift(true);wait=420;
+  }
+  respond();
+  const err=step();
+  draw();
+  $('meter').firstChild.style.width=strength*100+'%';
+  audio();
+  // a lone, strong mode held long enough with sand on its nodes
+  if(!finger&&strength>.85&&err<.09) { if(++held>45) keep() } else held=0;
+  requestAnimationFrame(frame);
+}
+// open on a figure already forming
+setF((modes.find(k=>k.n===5&&k.m===2&&k.s<0)).f);
+frame();
+</script>
+</body>
+</html>

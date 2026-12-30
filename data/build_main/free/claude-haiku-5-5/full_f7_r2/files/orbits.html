@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbits</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060a;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #cfd6e4;
+  }
+  canvas { display: block; cursor: crosshair; }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    font-size: 13px;
+    line-height: 1.6;
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
+    transition: opacity 0.6s;
+  }
+  #hud.faded { opacity: 0; }
+  kbd {
+    font-family: inherit;
+    border: 1px solid #3a4256;
+    border-radius: 4px;
+    padding: 0 5px;
+    margin-right: 4px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div><kbd>click</kbd> add a well &nbsp; <kbd>right-click</kbd> remove nearest</div>
+  <div><kbd>space</kbd> pause &nbsp; <kbd>p</kbd> palette &nbsp; <kbd>c</kbd> clear wells &nbsp; <kbd>r</kbd> reset particles &nbsp; <kbd>h</kbd> hide hints</div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  const palettes = [
+    { name: 'ember',  hue: [10, 60],   bg: 'rgba(5,6,10,0.08)' },
+    { name: 'glacier', hue: [180, 220], bg: 'rgba(3,8,14,0.08)' },
+    { name: 'aurora', hue: [120, 300], bg: 'rgba(4,4,12,0.07)' },
+    { name: 'mono',   hue: [0, 0],     bg: 'rgba(0,0,0,0.09)' },
+  ];
+  let paletteIndex = 0;
+
+  let W, H, dpr;
+  const wells = [];      // {x, y, m, sign}
+  let particles = [];
+  const PARTICLE_COUNT = 1400;
+  let paused = false;
+  let time = 0;
+  let mouse = { x: -9999, y: -9999, down: false };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function makeParticle() {
+    const edge = Math.random();
+    let x, y;
+    if (edge < 0.5) { x = Math.random() * W; y = Math.random() < 0.5 ? -5 : H + 5; }
+    else { x = Math.random() < 0.5 ? -5 : W + 5; y = Math.random() * H; }
+    const sp = 0.8 + Math.random() * 1.2;
+    const ang = Math.random() * Math.PI * 2;
+    return {
+      x, y,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp,
+      life: 400 + Math.random() * 600,
+      age: 0,
+      h: Math.random(),
+      s: Math.random(),
+    };
+  }
+
+  function reset() {
+    particles = [];
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const p = makeParticle();
+      p.x = Math.random() * W;
+      p.y = Math.random() * H;
+      particles.push(p);
+    }
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function colorFor(p) {
+    const [a, b] = palettes[paletteIndex].hue;
+    const t = p.h;
+    if (paletteIndex === 3) {
+      const l = 40 + p.s * 50;
+      return `hsla(0, 0%, ${l}%, ${fade(p)})`;
+    }
+    const hue = a + (b - a) * t;
+    return `hsla(${hue}, 85%, ${55 + p.s * 20}%, ${fade(p)})`;
+  }
+
+  function fade(p) {
+    const k = p.age / p.life;
+    return Math.max(0, Math.min(1, 1.2 - k)) * 0.9;
+  }
+
+  function step() {
+    const G = 2600;
+    const drag = 0.995;
+    for (const p of particles) {
+      let ax = 0, ay = 0;
+      for (const w of wells) {
+        const dx = w.x - p.x;
+        const dy = w.y - p.y;
+        const d2 = dx * dx + dy * dy + 180; // softening
+        const inv = w.sign * G * w.m / (d2 * Math.sqrt(d2));
+        ax += dx * inv;
+        ay += dy * inv;
+      }
+      // gentle swirl field so empty screens still move
+      const nx = Math.sin(p.y * 0.004 + time * 0.0007);
+      const ny = Math.cos(p.x * 0.004 - time * 0.0006);
+      ax += nx * 0.012;
+      ay += ny * 0.012;
+
+      if (mouse.down && mouse.x > -999) {
+        const dx = mouse.x - p.x, dy = mouse.y - p.y;
+        const d2 = dx * dx + dy * dy + 400;
+        const inv = 2600 / (d2 * Math.sqrt(d2));
+        ax += dx * inv;
+        ay += dy * inv;
+      }
+
+      p.vx = (p.vx + ax) * drag;
+      p.vy = (p.vy + ay) * drag;
+      const sp = Math.hypot(p.vx, p.vy);
+      const maxSp = 6;
+      if (sp > maxSp) { p.vx *= maxSp / sp; p.vy *= maxSp / sp; }
+
+      const ox = p.x, oy = p.y;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.age++;
+
+      if (p.age > p.life || p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) {
+        Object.assign(p, makeParticle());
+        continue;
+      }
+
+      ctx.strokeStyle = colorFor(p);
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+  }
+
+  function drawWells() {
+    for (const w of wells) {
+      const r = 6 + w.m * 4;
+      const g = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, r * 4);
+      const col = w.sign > 0 ? '255,200,120' : '120,180,255';
+      g.addColorStop(0, `rgba(${col},0.35)`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, r * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(${col},0.9)`;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function frame() {
+    if (!paused) {
+      time++;
+      // fade trails
+      ctx.fillStyle = palettes[paletteIndex].bg;
+      ctx.fillRect(0, 0, W, H);
+      step();
+    }
+    drawWells();
+    requestAnimationFrame(frame);
+  }
+
+  // Input
+  canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  canvas.addEventListener('mouseleave', () => { mouse.x = mouse.y = -9999; });
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 2) return;
+    mouse.down = true;
+  });
+  window.addEventListener('mouseup', () => { mouse.down = false; });
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (!wells.length) return;
+    let best = -1, bd = Infinity;
+    wells.forEach((w, i) => {
+      const d = Math.hypot(w.x - e.clientX, w.y - e.clientY);
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best >= 0 && bd < 120) wells.splice(best, 1);
+  });
+  canvas.addEventListener('click', e => {
+    if (e.shiftKey) {
+      wells.push({ x: e.clientX, y: e.clientY, m: 1.2, sign: -1 });
+    } else {
+      wells.push({ x: e.clientX, y: e.clientY, m: 1, sign: 1 });
+    }
+  });
+  canvas.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    wells.push({ x: t.clientX, y: t.clientY, m: 1, sign: 1 });
+    e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    else if (e.key === 'p') paletteIndex = (paletteIndex + 1) % palettes.length;
+    else if (e.key === 'c') wells.length = 0;
+    else if (e.key === 'r') reset();
+    else if (e.key === 'h') hud.classList.toggle('faded');
+  });
+
+  window.addEventListener('resize', () => { resize(); reset(); });
+
+  resize();
+  wells.push({ x: W * 0.33, y: H * 0.5, m: 1.4, sign: 1 });
+  wells.push({ x: W * 0.68, y: H * 0.42, m: 1.1, sign: -1 });
+  reset();
+  setTimeout(() => hud.classList.add('faded'), 9000);
+  frame();
+})();
+</script>
+</body>
+</html>

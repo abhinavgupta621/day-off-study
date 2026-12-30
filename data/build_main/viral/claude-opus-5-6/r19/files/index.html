@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ringing the changes</title>
+<style>
+:root {
+  --baize: #143c33;
+  --baize-deep: #0e2d26;
+  --baize-lift: #1f5145;
+  --chalk: #eef3ea;
+  --chalk-soft: #b4cabf;
+  --brass: #f1bd4a;
+  --edge: 28px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--baize); scroll-padding: 24px 0 130px; }
+body {
+  margin: 0; color: var(--chalk);
+  font: 17px/1.5 "Gill Sans", "Gill Sans Nova", "Gill Sans MT", Candara, Calibri, "Trebuchet MS", sans-serif;
+}
+main { max-width: 1240px; margin: 0 auto; padding: 44px 32px 72px; }
+h1 { font-size: clamp(2.3rem, 5.4vw, 4.1rem); line-height: 1.02; font-weight: 400; margin: 0; letter-spacing: -.015em; text-wrap: balance; }
+h2 { font-size: 1.5rem; line-height: 1.2; font-weight: 400; margin: 0 0 .5rem; }
+p { margin: 0 0 .9rem; max-width: 62ch; text-wrap: pretty; }
+header { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px 48px; align-items: end; margin-bottom: 34px; }
+header p { margin: 0; color: var(--chalk-soft); }
+
+button, select, input { font: inherit; color: inherit; }
+button, select {
+  background: var(--baize-lift); border: 1px solid transparent; border-radius: 5px;
+  min-height: 40px; padding: 6px 14px; cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled), select:hover { background: #2a6456; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+.bar { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }
+.group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.group > span, .group > label { color: var(--chalk-soft); }
+.note { margin: 14px 0 0; min-height: 3em; }
+.bell {
+  width: 40px; padding: 0; background: transparent; border-color: var(--baize-lift);
+  color: var(--c); font-size: 1.15rem; font-variant-numeric: tabular-nums;
+}
+.bell[aria-pressed="true"] { background: var(--c); color: var(--baize-deep); }
+.bell[aria-pressed="true"]:hover { background: var(--c); }
+
+#stage { position: relative; margin: 14px calc(var(--edge) * -1) 0; cursor: pointer; }
+#stage canvas { display: block; position: absolute; inset: 0; }
+.call {
+  position: absolute; min-height: 28px; height: 28px; padding: 0 8px; font-size: .92rem; line-height: 1;
+  transform: translateX(-100%); background: transparent; color: var(--chalk-soft); border-color: #2e6557;
+}
+.call:active:not(:disabled) { transform: translateX(-100%) translateY(1px); }
+.call[data-call="B"] { background: var(--brass); color: var(--baize-deep); border-color: var(--brass); }
+.call[data-call="S"] { background: var(--chalk); color: var(--baize-deep); border-color: var(--chalk); }
+.bead {
+  position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px; border-radius: 50%;
+  background: var(--c); box-shadow: 0 0 0 3px var(--baize-deep), 0 0 0 5px var(--chalk);
+  opacity: 0; pointer-events: none;
+}
+
+#verdict { margin: 26px 0 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 6px 48px; align-items: baseline; }
+#verdict strong { font-weight: 400; font-size: clamp(1.7rem, 3.4vw, 2.5rem); line-height: 1.1; }
+#verdict p { margin: 0; }
+.about { margin-top: 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 48px; }
+.about p { color: var(--chalk-soft); }
+
+#transport {
+  position: sticky; bottom: 0; z-index: 3; background: var(--baize-deep);
+}
+#transport .bar { max-width: 1240px; margin: 0 auto; padding: 12px 32px; justify-content: space-between; }
+#play { background: var(--brass); color: var(--baize-deep); min-width: 92px; min-height: 44px; }
+#play:hover { background: #ffd06a; }
+#row { display: flex; gap: .3em; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+#row span { width: .75em; text-align: center; color: var(--c); opacity: .38; }
+#row span.struck { opacity: 1; }
+#count { min-width: 9.5em; color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--brass); width: 130px; min-height: 32px; }
+input[type=checkbox] { accent-color: var(--brass); width: 18px; height: 18px; }
+.check { display: flex; gap: 8px; align-items: center; min-height: 40px; }
+
+@media (max-width: 1000px) {
+  #transport .bar { gap: 8px 16px; }
+  #transport input[type=range] { width: 90px; }
+  #count { min-width: 8.2em; }
+}
+@media (max-width: 760px) {
+  main { padding: 28px 28px 48px; }
+  header, #verdict, .about { grid-template-columns: minmax(0, 1fr); }
+  #transport .bar { padding: 10px 16px; gap: 6px 16px; }
+  #row { font-size: 1.6rem; }
+  #count { min-width: 0; }
+  .wide { display: none; }
+  #transport .group { flex-wrap: nowrap; }
+  #transport .bar { gap: 2px 12px; }
+  #transport input[type=range] { width: 84px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Ringing the changes</h1>
+    <p>English church bells swing full circle, too heavy to play a tune. So ringers play permutations. Every row sounds each bell once, no bell shifts more than one place at a time, and no row may be repeated. Here each bell is a strand, and the ringing is the rope they make.</p>
+  </header>
+
+  <div class="bar">
+    <div class="group"><label for="method">Method</label><select id="method"></select></div>
+    <div class="group" role="group" aria-label="Follow one bell"><span>Follow</span><div class="group" id="bells"></div></div>
+    <div class="group"><button id="extent">Ring every row</button><button id="clear">Clear calls</button></div>
+  </div>
+  <p class="note" id="note"></p>
+
+  <div id="stage"></div>
+
+  <section id="verdict" aria-live="polite"><strong></strong><p></p></section>
+
+  <section class="about">
+    <div>
+      <h2>Be the conductor</h2>
+      <p>Left alone, a method soon returns to where it began. To go further, a conductor shouts “Bob!” or “Single!” and a few bells swap roles. Press the labels above the rope to place your own calls, and try to ring as many rows as you can before the bells come home.</p>
+      <p>If a row turns up twice, the ringing is false and it is underlined. Ringers would have to start again.</p>
+    </div>
+    <div>
+      <h2>Reading the rope</h2>
+      <p>Time runs left to right, line after line. The top edge is the first bell to strike in each row and the bottom edge is the last. The numbers at each end give the order. Bell 1, the treble, is the lightest and highest.</p>
+      <p>Press anywhere on the rope to ring from that point.</p>
+    </div>
+  </section>
+</main>
+
+<div id="transport">
+  <div class="bar">
+    <button id="play">Ring</button>
+    <div id="row" aria-hidden="true"></div>
+    <div id="count"><span class="wide">Change </span><span id="at"></span></div>
+    <div class="group"><label for="speed">Speed</label><input id="speed" type="range" min="20" max="180" value="48"></div>
+    <label class="check"><input id="sound" type="checkbox" checked>Sound</label>
+  </div>
+</div>
+
+<script src="changes.js"></script>
+<script>
+'use strict';
+const { METHODS, ring, findExtent } = Changes;
+const $ = id => document.getElementById(id);
+const COLOURS = ['#ff705c', '#f4f1e4', '#f1bd4a', '#74c0f0', '#f3a3c4', '#a9d65c', '#b9a4f5', '#f58f3c'];
+const BAIZE = '#143c33';
+const EDGE = 28, PITCH = 18, THREAD = 9, HEAD = 40, FOOT = 26;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+const state = { method: METHODS[0], calls: [], touch: null, follow: 0, pos: 0, playing: false };
+let layout = null;
+
+function mix(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const x = p(a), y = p(b);
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')})`;
+}
+
+/* ---------- the rope ---------- */
+function measure() {
+  const { method, touch } = state;
+  const stage = $('stage');
+  const width = stage.clientWidth;
+  const inner = width - EDGE * 2;
+  const L = method.lead.length;
+  const leads = Math.ceil(touch.changes / L);
+  const most = Math.max(1, Math.floor(inner / (L * 12)));
+  const perLine = Math.ceil(leads / Math.ceil(leads / most));
+  const step = Math.min(40, inner / (perLine * L));
+  const band = (method.n - 1) * PITCH;
+  const lineH = HEAD + THREAD + band + FOOT;
+  const span = perLine * L;
+  const lines = Math.ceil(touch.changes / span);
+  layout = { width, step, band, lineH, span, lines, L, height: lines * lineH };
+}
+const yOf = (line, place) => line * layout.lineH + HEAD + THREAD / 2 + place * PITCH;
+// A row on a line boundary belongs to the end of the earlier line.
+const lineOf = r => Math.max(0, Math.ceil(r / layout.span) - 1);
+const xOf = (r, line) => EDGE + (r - line * layout.span) * layout.step;
+
+function paint(canvas, faded) {
+  const { method, touch, follow } = state;
+  const { step, span, lines, width, height, L } = layout;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+  const g = canvas.getContext('2d');
+  g.scale(dpr, dpr);
+  g.fillStyle = BAIZE;
+  g.fillRect(0, 0, width, height);
+
+  const colour = COLOURS.map((c, i) => {
+    if (follow && follow !== i + 1) return mix(c, BAIZE, 0.8);
+    return faded ? mix(c, BAIZE, 0.72) : c;
+  });
+  const twist = COLOURS.map((c, i) => mix(colour[i][0] === '#' ? colour[i] : hex(colour[i]), BAIZE, 0.34));
+  function hex(rgb) { return '#' + rgb.match(/\d+/g).map(v => (+v).toString(16).padStart(2, '0')).join(''); }
+
+  const path = (x, y0, y1) => {
+    const m = step / 2;
+    g.beginPath();
+    g.moveTo(x - 0.4, y0);
+    g.lineTo(x, y0);
+    g.bezierCurveTo(x + m, y0, x + m, y1, x + step, y1);
+    g.lineTo(x + step + 0.4, y1);
+  };
+  const strand = (bell, x, y0, y1, over) => {
+    path(x, y0, y1);
+    if (over) { g.strokeStyle = BAIZE; g.lineWidth = THREAD + 5; g.stroke(); }
+    g.strokeStyle = colour[bell - 1]; g.lineWidth = THREAD; g.stroke();
+    g.setLineDash([1.6, 4.4]);
+    g.strokeStyle = twist[bell - 1]; g.stroke();
+    g.setLineDash([]);
+  };
+
+  // lead ends
+  g.strokeStyle = '#2e6557'; g.lineWidth = 1;
+  for (let r = L; r <= touch.changes; r += L) {
+    const line = lineOf(r), x = xOf(r, line);
+    g.beginPath(); g.moveTo(x, yOf(line, 0) - 10); g.lineTo(x, yOf(line, method.n - 1) + 10); g.stroke();
+  }
+
+  // Each strand alternates over and under, as in a braid.
+  const wasOver = new Array(method.n + 1).fill(false);
+  for (let s = 0; s < touch.changes; s++) {
+    const line = Math.floor(s / span), x = xOf(s, line);
+    const from = touch.rows[s], to = touch.rows[s + 1];
+    const later = [];
+    for (let p = 0; p < method.n; p++) {
+      const bell = from[p];
+      if (to[p] === bell) { strand(bell, x, yOf(line, p), yOf(line, p), false); continue; }
+      if (to[p + 1] !== bell) continue;             // handled with its partner
+      const other = from[p + 1];
+      let top = wasOver[bell] && !wasOver[other] ? other : bell;
+      if (follow === bell || follow === other) top = follow;
+      const under = top === bell ? other : bell;
+      wasOver[top] = true; wasOver[under] = false;
+      const ends = b => (b === bell ? [yOf(line, p), yOf(line, p + 1)] : [yOf(line, p + 1), yOf(line, p)]);
+      strand(under, x, ...ends(under), false);
+      later.push(() => strand(top, x, ...ends(top), true));
+    }
+    later.forEach(f => f());
+  }
+
+  // order of the bells at both ends of each line
+  g.font = '15px "Gill Sans", "Gill Sans Nova", "Gill Sans MT", Candara, Calibri, "Trebuchet MS", sans-serif';
+  g.textBaseline = 'middle';
+  for (let line = 0; line < lines; line++) {
+    const a = line * span, b = Math.min(touch.changes, a + span);
+    touch.rows[a].forEach((bell, p) => {
+      g.textAlign = 'right'; g.fillStyle = colour[bell - 1];
+      g.fillText(bell, EDGE - 9, yOf(line, p) + 1);
+    });
+    touch.rows[b].forEach((bell, p) => {
+      g.textAlign = 'left'; g.fillStyle = colour[bell - 1];
+      g.fillText(bell, xOf(b, line) + 9, yOf(line, p) + 1);
+    });
+  }
+
+  // repeated rows
+  g.fillStyle = '#f4f1e4';
+  for (const { at } of touch.repeats) {
+    const line = lineOf(at);
+    g.fillRect(xOf(at, line) - step / 2, yOf(line, method.n - 1) + 14, step + 0.5, 4);
+  }
+}
+
+let pale, full, beads = [];
+function weave() {
+  measure();
+  const stage = $('stage');
+  const focused = document.activeElement?.dataset?.lead;
+  stage.replaceChildren();
+  stage.style.height = layout.height + 'px';
+  pale = document.createElement('canvas');
+  full = document.createElement('canvas');
+  full.setAttribute('role', 'img');
+  full.setAttribute('aria-label', `${state.method.name}, ${state.touch.changes} changes, drawn as ${state.method.n} woven strands`);
+  pale.setAttribute('aria-hidden', 'true');
+  stage.append(pale, full);
+  paint(pale, true);
+  paint(full, false);
+
+  if (state.method.calls) {
+    const leads = Math.floor(state.touch.changes / layout.L);
+    for (let i = 0; i < leads; i++) {
+      const r = (i + 1) * layout.L, line = lineOf(r);
+      const call = state.calls[i] || 'P';
+      const word = { P: 'plain', B: 'Bob', S: 'Single' }[call];
+      const b = document.createElement('button');
+      b.className = 'call'; b.dataset.lead = i; b.dataset.call = call;
+      b.textContent = word;
+      b.setAttribute('aria-label', `Lead ${i + 1}: ${word}. Press to change the call.`);
+      b.style.left = xOf(r, line) + 'px';
+      b.style.top = line * layout.lineH + 'px';
+      stage.append(b);
+    }
+    if (focused !== undefined) stage.querySelector(`[data-lead="${focused}"]`)?.focus({ preventScroll: true });
+  }
+  beads = state.touch.rows[0].map((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'bead';
+    d.style.setProperty('--c', COLOURS[i]);
+    stage.append(d);
+    return d;
+  });
+  reveal();
+}
+
+// Show the rope as rung up to the current moment.
+function reveal(fraction = 0) {
+  if (!state.playing && state.pos === 0) { full.style.clipPath = 'none'; return; }
+  const at = Math.max(0, state.pos - 1 + fraction);
+  const line = Math.min(layout.lines - 1, Math.floor(at / layout.span));
+  const x = xOf(at, line), y0 = line * layout.lineH, y1 = y0 + layout.lineH, w = layout.width;
+  full.style.clipPath = `polygon(0 0, ${w}px 0, ${w}px ${y0}px, ${x}px ${y0}px, ${x}px ${y1}px, 0 ${y1}px)`;
+}
+
+/* ---------- words ---------- */
+function duration() {
+  const t = state.touch, secs = t.rows.length * 60 / +$('speed').value;
+  if (secs < 90) return `${Math.round(secs)} seconds`;
+  const halves = Math.round(secs / 30);
+  return halves < 20 ? `${halves >> 1}${halves % 2 ? '½' : ''} minutes` : `${Math.round(secs / 60)} minutes`;
+}
+function verdict() {
+  const { method, touch } = state;
+  const head = $('verdict').querySelector('strong'), body = $('verdict').querySelector('p');
+  const n = touch.changes.toLocaleString('en-GB'), all = touch.extent.toLocaleString('en-GB');
+  if (!touch.round) {
+    head.textContent = 'Not home yet';
+    body.textContent = `After the last call the bells circle without ever reaching ${touch.rows[0].join('')}. Add another call to bring them round.`;
+  } else if (touch.repeats.length) {
+    const r = touch.repeats[0], k = touch.repeats.length;
+    head.textContent = `${n} changes, false`;
+    body.textContent = `Row ${r.key} is rung at change ${r.first} and again at ${r.at}. ${k === 1 ? 'That is the only repeat.' : `${k} rows in all are repeats.`}`;
+  } else if (touch.changes === touch.extent) {
+    head.textContent = `${n} changes, the extent`;
+    body.textContent = `Every possible order of ${method.n} bells, each rung exactly once. At this speed it takes about ${duration()}.`;
+  } else {
+    head.textContent = `${n} changes, true`;
+    body.textContent = `No row is repeated, and ${(touch.extent - touch.changes).toLocaleString('en-GB')} of the ${all} possible rows are left unrung. At this speed it takes about ${duration()}.`;
+  }
+}
+function showRow(struck) {
+  const row = state.touch.rows[state.pos];
+  const box = $('row');
+  if (box.children.length !== row.length) box.replaceChildren(...row.map(() => document.createElement('span')));
+  row.forEach((bell, p) => {
+    const s = box.children[p];
+    s.textContent = bell;
+    s.style.setProperty('--c', COLOURS[bell - 1]);
+    s.classList.toggle('struck', p < struck);
+  });
+  $('at').textContent = `${state.pos} of ${state.touch.changes}`;
+}
+
+/* ---------- the bells ---------- */
+let audio = null, out = null, voices = {};
+function wakeAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !$('sound').checked) return;
+  if (!audio) {
+    audio = new AC();
+    out = audio.createDynamicsCompressor();
+    out.threshold.value = -14;
+    out.connect(audio.destination);
+  }
+  audio.resume();
+  Changes.rounds(state.method.n).forEach(voice);          // cast the bells before ringing them
+}
+function voice(bell) {
+  const n = state.method.n, key = n + '/' + bell;
+  if (voices[key]) return voices[key];
+  const scale = [1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2];
+  const f = { 5: 370, 6: 349, 8: 294 }[n] * scale[n - bell];
+  // Hum, prime, minor-third tierce, quint, nominal and the upper partials.
+  // The tierce is what makes a bell sound like a bell.
+  const partials = [[.5, .32, 1.5], [1, .5, .85], [1.2, .42, .8], [1.5, .12, .5], [2, .6, .45], [2.51, .16, .25], [3.01, .26, .2], [4.17, .15, .12], [5.43, .08, .07]];
+  const rate = audio.sampleRate, len = Math.floor(rate * 3.6);
+  const buffer = audio.createBuffer(1, len, rate), d = buffer.getChannelData(0);
+  for (const [ratio, gain, decay] of partials) {
+    // A decaying sine as a two-term recurrence: far cheaper than sin and exp.
+    const w = 2 * Math.PI * f * ratio / rate, r = Math.exp(-1 / (decay * rate));
+    const a = 2 * r * Math.cos(w), b = r * r;
+    let y0 = 0, y1 = gain * r * Math.sin(w);
+    for (let i = 0; i < len; i++) { d[i] += y0; const y2 = a * y1 - b * y0; y0 = y1; y1 = y2; }
+  }
+  for (let i = 0; i < 90; i++) d[i] *= i / 90;                    // soften the click
+  for (let i = 0; i < 3000; i++) d[len - 1 - i] *= i / 3000;
+  return (voices[key] = buffer);
+}
+function strike(bell, when) {
+  if (!audio || !$('sound').checked) return;
+  const src = audio.createBufferSource(), gain = audio.createGain();
+  src.buffer = voice(bell);
+  gain.gain.value = 0.2;
+  src.connect(gain).connect(out);
+  src.start(audio.currentTime + Math.max(0, when - performance.now() / 1000));
+}
+
+/* ---------- playing ---------- */
+let queue = [], next = null, timer = 0, frame = 0, lastLine = -1;
+const beat = () => 60 / (+$('speed').value * (state.method.n + 0.5));
+
+function schedule() {
+  const now = performance.now() / 1000;
+  const ahead = document.hidden ? 1.4 : 0.15;
+  if (next.time < now - 0.5) next.time = now;             // woke from sleep
+  while (next && !next.done && next.time < now + ahead) {
+    const row = state.touch.rows[next.row], bell = row[next.place], b = beat();
+    strike(bell, next.time);
+    queue.push({ time: next.time, row: next.row, place: next.place, bell, beat: b });
+    next.time += b;
+    if (++next.place === row.length) {
+      next.place = 0;
+      if (next.row % 2) next.time += b;                   // the open handstroke lead
+      if (++next.row > state.touch.changes) { next.done = true; queue.push({ time: next.time + 0.9, end: true }); }
+    }
+  }
+}
+function tick() {
+  const now = performance.now() / 1000;
+  let hit = null;
+  while (queue.length && queue[0].time <= now) {
+    const e = queue.shift();
+    if (e.end) { stop(true); return; }
+    hit = e; land(e);
+  }
+  if (hit) tick.last = hit;
+  if (tick.last) reveal(Math.min(1, (tick.last.place + Math.min(1, (now - tick.last.time) / tick.last.beat)) / state.method.n));
+  frame = requestAnimationFrame(tick);
+}
+function land({ row, place, bell }) {
+  state.pos = row;
+  showRow(place + 1);
+  const line = lineOf(row), bead = beads[bell - 1];
+  bead.style.transform = `translate(${xOf(row, line)}px, ${yOf(line, place)}px)`;
+  if (calm.matches) bead.style.opacity = 1;
+  else bead.animate([{ opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0 }], { duration: 60000 / +$('speed').value * 1.1 });
+  if (line !== lastLine) {
+    const box = $('stage').getBoundingClientRect();
+    const top = box.top + line * layout.lineH, floor = innerHeight - $('transport').offsetHeight;
+    // Keep up with the ringing only if the reader was already watching it.
+    const wasTop = box.top + lastLine * layout.lineH;
+    const watching = lastLine < 0 || (wasTop < floor && wasTop + layout.lineH > 0);
+    if (watching && (top < 0 || top + layout.lineH > floor)) {
+      scrollBy({ top: top + layout.lineH / 2 - floor / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+    }
+    lastLine = line;
+  }
+}
+function start(from = state.pos) {
+  stop();
+  wakeAudio();
+  if (from >= state.touch.changes) from = 0;
+  state.pos = from; state.playing = true;
+  lastLine = -1; tick.last = null; queue = [];
+  next = { time: performance.now() / 1000 + 0.12, row: from, place: 0 };
+  $('play').textContent = 'Stand';
+  showRow(0); reveal();
+  schedule();
+  timer = setInterval(schedule, 40);
+  frame = requestAnimationFrame(tick);
+}
+function stop(finished) {
+  clearInterval(timer); cancelAnimationFrame(frame);
+  state.playing = false; queue = [];
+  beads.forEach(b => { b.style.opacity = ''; b.getAnimations().forEach(a => a.cancel()); });
+  $('play').textContent = 'Ring';
+  if (finished) state.pos = 0;
+  if (full) { reveal(1); showRow(finished || !state.pos ? state.method.n : 0); }
+}
+
+/* ---------- controls ---------- */
+function rebuild() {
+  stop(true);
+  state.touch = ring(state.method, state.calls);
+  weave(); verdict(); showRow(state.method.n);
+  $('clear').disabled = !state.calls.some(c => c && c !== 'P');
+  const hash = '#' + state.method.id + '/' + Array.from(state.calls, c => c || 'P').join('').replace(/P+$/, '');
+  try { history.replaceState(null, '', hash); } catch { /* some viewers forbid it */ }
+}
+function drawBells() {
+  $('bells').replaceChildren(...Changes.rounds(state.method.n).map(bell => {
+    const b = document.createElement('button');
+    b.className = 'bell'; b.textContent = bell;
+    b.style.setProperty('--c', COLOURS[bell - 1]);
+    b.setAttribute('aria-label', `Follow bell ${bell}`);
+    b.setAttribute('aria-pressed', state.follow === bell);
+    b.onclick = () => {
+      state.follow = state.follow === bell ? 0 : bell;
+      [...$('bells').children].forEach((c, i) => c.setAttribute('aria-pressed', state.follow === i + 1));
+      paint(pale, true); paint(full, false);
+    };
+    return b;
+  }));
+}
+function choose(id, calls) {
+  state.method = METHODS.find(m => m.id === id) || METHODS[0];
+  state.calls = calls || [];
+  state.follow = 0;
+  $('method').value = state.method.id;
+  $('note').textContent = state.method.note + (state.method.calls ? '' : ' Its calls work differently, so here it rings plain.');
+  $('extent').disabled = !state.method.calls || state.method.n > 6;
+  drawBells(); rebuild();
+}
+
+METHODS.forEach(m => $('method').add(new Option(m.name, m.id)));
+$('method').onchange = e => choose(e.target.value);
+$('extent').onclick = () => { const found = findExtent(state.method); if (found) { state.calls = found; rebuild(); } };
+$('clear').onclick = () => { state.calls = []; rebuild(); };
+$('play').onclick = () => (state.playing ? stop() : start());
+$('speed').oninput = verdict;
+$('sound').onchange = () => { if (state.playing) wakeAudio(); };
+$('stage').onclick = e => {
+  const b = e.target.closest('.call');
+  if (b) {
+    const i = +b.dataset.lead;
+    state.calls[i] = { P: 'B', B: 'S', S: 'P' }[state.calls[i] || 'P'];
+    rebuild();
+    return;
+  }
+  const box = $('stage').getBoundingClientRect();
+  const line = Math.min(layout.lines - 1, Math.max(0, Math.floor((e.clientY - box.top) / layout.lineH)));
+  const s = Math.min(layout.span - 1, Math.max(0, Math.round((e.clientX - box.left - EDGE) / layout.step)));
+  start(Math.min(state.touch.changes - 1, line * layout.span + s));
+};
+let seenWidth = 0;
+new ResizeObserver(() => {
+  const w = $('stage').clientWidth;
+  if (w === seenWidth) return;
+  const first = !seenWidth;
+  seenWidth = w;
+  if (!first) weave();
+}).observe($('stage'));
+
+const [id, letters] = location.hash.slice(1).split('/');
+if (METHODS.some(m => m.id === id)) choose(id, (letters || '').split('').filter(c => 'PBS'.includes(c)));
+else choose('plain-bob-doubles', findExtent(METHODS[0]));
+</script>
+</body>
+</html>

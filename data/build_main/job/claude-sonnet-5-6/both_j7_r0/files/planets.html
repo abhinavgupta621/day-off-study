@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn the Planets in Order</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1028;color:#eef0ff;font:17px/1.5 system-ui,sans-serif}
+  main{max-width:860px;margin:auto;padding:24px 16px 48px}
+  h1{margin:0 0 4px;font-size:2rem}
+  h2{margin:0 0 8px;font-size:1.25rem}
+  p{margin:6px 0 12px}
+  section{background:#181c3f;border-radius:14px;padding:18px;margin-top:18px}
+  button{font:inherit;color:inherit;background:#2b3170;border:2px solid #4b53a8;border-radius:10px;padding:8px 14px;cursor:pointer}
+  button:hover:not(:disabled){background:#3a4290}
+  button:focus-visible{outline:3px solid #ffd45a;outline-offset:2px}
+  button:disabled{opacity:.3;cursor:default}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  .orbits{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+  .orbits button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 2px;font-size:.9rem;min-width:0}
+  .orbits button[aria-pressed=true]{border-color:#ffd45a}
+  .ball{display:block;border-radius:50%;margin:auto}
+  .art{height:58px;display:flex;align-items:center}
+  .sun{color:#ffd45a;margin-bottom:8px}
+  .phrase{font-size:1.15rem}
+  .phrase b{color:#ffd45a;font-size:1.35em}
+  .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;padding:0;list-style:none}
+  .slots li{border:2px dashed #6a72c4;border-radius:10px;padding:8px;text-align:center;min-height:46px}
+  .slots li.full{border-style:solid;border-color:#69d69a}
+  .slots li.helped{border-color:#ffb457}
+  #msg{min-height:1.5em;font-weight:600}
+  @media(max-width:600px){.orbits{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Learn the Planets in Order</h1>
+  <p>Eight planets go around the Sun. Look, remember, then test yourself.</p>
+
+  <section>
+    <h2>1. Meet them</h2>
+    <div class="sun">☀ Sun — closest is first (sizes not to scale)</div>
+    <div class="orbits" id="orbits"></div>
+    <p id="fact" aria-live="polite">Tap a planet to learn about it.</p>
+  </section>
+
+  <section>
+    <h2>2. Use a memory sentence</h2>
+    <p class="phrase"><b>M</b>y <b>V</b>ery <b>E</b>ducated <b>M</b>other <b>J</b>ust <b>S</b>erved <b>U</b>s <b>N</b>oodles</p>
+    <p>Each first letter is a planet, in order. Say it aloud a few times. Watch the two M's: <strong>Mercury</strong> comes before <strong>Mars</strong>.</p>
+    <button id="peek">Show what each word stands for</button>
+    <p id="key" hidden></p>
+  </section>
+
+  <section>
+    <h2>3. Test yourself</h2>
+    <p>Pick the planets in order, starting nearest the Sun.</p>
+    <p><label><input type="checkbox" id="cover"> Hide steps 1 and 2 so I can't peek</label></p>
+    <ol class="slots" id="slots"></ol>
+    <div class="row" id="choices"></div>
+    <p id="msg" aria-live="polite"></p>
+    <div class="row">
+      <button id="hint">Give me a hint</button>
+      <button id="reset">Start over</button>
+    </div>
+  </section>
+</main>
+<script>
+const planets = [
+ ["Mercury","#a9a29a",16,"My","The smallest planet. A year there is only 88 Earth days."],
+ ["Venus","#e8c078",27,"Very","The hottest planet, wrapped in thick clouds."],
+ ["Earth","#4a9be8",29,"Educated","Our home, with liquid oceans on its surface."],
+ ["Mars","#d8603c",21,"Mother","The red planet, coloured by rusty dust."],
+ ["Jupiter","#d6a77a",56,"Just","The biggest planet. Its Great Red Spot is a giant storm."],
+ ["Saturn","#e6d08f",46,"Served","Famous for its bright rings of ice and rock."],
+ ["Uranus","#8fdbe0",37,"Us","It spins tipped over on its side."],
+ ["Neptune","#4f6fe0",36,"Noodles","The farthest planet, with very fast winds."]
+];
+const ordinals = ["1st","2nd","3rd","4th","5th","6th","7th","8th"];
+const $ = id => document.getElementById(id);
+
+planets.forEach(([name,color,size,,fact],i) => {
+  const b = document.createElement("button");
+  const art = name === "Saturn"
+    ? `<svg width="60" height="46" viewBox="0 0 60 46" aria-hidden="true"><circle cx="30" cy="23" r="17" fill="${color}"/><ellipse cx="30" cy="23" rx="28" ry="7" fill="none" stroke="#b99f62" stroke-width="3" transform="rotate(-18 30 23)"/></svg>`
+    : `<span class="ball" style="width:${size}px;height:${size}px;background:${color}"></span>`;
+  b.innerHTML = `<span class="art">${art}</span><span>${i+1}</span><span>${name}</span>`;
+  b.setAttribute("aria-pressed","false");
+  b.onclick = () => {
+    [...$("orbits").children].forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("fact").textContent = `${name} is ${ordinals[i]} from the Sun. ${fact}`;
+  };
+  $("orbits").append(b);
+});
+
+$("key").textContent = planets.map(p => `${p[3]} = ${p[0]}`).join(" · ");
+$("peek").onclick = () => {
+  $("key").hidden = !$("key").hidden;
+  $("peek").textContent = $("key").hidden ? "Show what each word stands for" : "Hide the answers";
+};
+
+let next, mistakes, hints;
+function start(){
+  next = mistakes = hints = 0;
+  $("slots").innerHTML = planets.map((_,i) => `<li>${ordinals[i]}</li>`).join("");
+  $("choices").innerHTML = "";
+  const shuffled = planets.map(p => p[0]);
+  for(let i = shuffled.length-1; i > 0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [shuffled[i],shuffled[j]] = [shuffled[j],shuffled[i]];
+  }
+  shuffled.forEach(name => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => guess(name,b);
+    $("choices").append(b);
+  });
+  $("msg").textContent = "";
+  $("hint").disabled = false;
+}
+let helped = false;
+function guess(name,button){
+  if(name !== planets[next][0]){
+    mistakes++;
+    $("msg").textContent = `Not ${name} yet. Try again for the ${ordinals[next]} planet.`;
+    return;
+  }
+  const slot = $("slots").children[next];
+  slot.textContent = `${next+1}. ${name}`;
+  slot.className = helped ? "full helped" : "full";
+  helped = false;
+  button.disabled = true;
+  next++;
+  if(next < planets.length){
+    $("msg").textContent = `Yes, ${name}! What comes next?`;
+  } else {
+    $("hint").disabled = true;
+    $("msg").textContent = mistakes + hints === 0
+      ? "Perfect! All eight with no mistakes or hints. Try again tomorrow to make it stick."
+      : `You got all eight, with ${mistakes} wrong ${mistakes===1?"guess":"guesses"} and ${hints} ${hints===1?"hint":"hints"}. Start over and try to beat it.`;
+  }
+}
+$("hint").onclick = () => {
+  if(!helped){ hints++; helped = true; }
+  $("msg").textContent = `The ${ordinals[next]} word is "${planets[next][3]}", so the planet starts with ${planets[next][0][0]}.`;
+};
+$("reset").onclick = () => { helped = false; start(); };
+$("cover").onchange = () => {
+  const box = $("cover");
+  document.querySelectorAll("section").forEach((s,i) => { if(i < 2) s.hidden = box.checked; });
+  box.scrollIntoView({block:"center"});
+};
+start();
+</script>
+</body>
+</html>

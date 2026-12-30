@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weekend Camping Packing Checklist</title>
+  <style>
+    :root {
+      --forest: #2d5a3d;
+      --forest-light: #e8f1ea;
+      --sand: #f7f3e9;
+      --ember: #d9822b;
+      --ink: #2b2b2b;
+      --muted: #6b6b6b;
+      --border: #d8d2c2;
+      --card: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--sand);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--forest);
+      color: #fff;
+      padding: 2rem 1rem 1.5rem;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 0.25rem; font-size: 1.9rem; }
+    header p { margin: 0; opacity: 0.85; }
+
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    .progress-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .progress-text {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .progress-bar {
+      height: 12px;
+      background: var(--forest-light);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--forest), var(--ember));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .progress-msg {
+      margin-top: 0.5rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 1.25rem 0;
+      align-items: center;
+    }
+    .search {
+      flex: 1 1 200px;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      background: #fff;
+    }
+    button {
+      font: inherit;
+      padding: 0.55rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--forest);
+      background: var(--forest);
+      color: #fff;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.08); }
+    button.secondary {
+      background: #fff;
+      color: var(--forest);
+    }
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--ember);
+      outline-offset: 2px;
+    }
+
+    .add-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .add-form input,
+    .add-form select {
+      font: inherit;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .add-form input { flex: 1 1 220px; }
+
+    section.category {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 1rem;
+      overflow: hidden;
+    }
+    section.category h2 {
+      margin: 0;
+      padding: 0.85rem 1.1rem;
+      font-size: 1.05rem;
+      background: var(--forest-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .cat-count {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .cat-icon { margin-right: 0.4rem; }
+
+    ul.items {
+      list-style: none;
+      margin: 0;
+      padding: 0.25rem 0;
+    }
+    ul.items li {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.45rem 1.1rem;
+      border-top: 1px solid #f0ece0;
+    }
+    ul.items li:first-child { border-top: none; }
+    ul.items li:hover { background: #fbfaf6; }
+    ul.items input[type="checkbox"] {
+      width: 1.15rem;
+      height: 1.15rem;
+      accent-color: var(--forest);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    ul.items label {
+      flex: 1;
+      cursor: pointer;
+      user-select: none;
+    }
+    ul.items li.done label {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    ul.items li.custom::after {
+      content: "custom";
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ember);
+      border: 1px solid var(--ember);
+      border-radius: 4px;
+      padding: 0 0.3rem;
+    }
+    .remove-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 0.2rem 0.4rem;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+    .remove-btn:hover { color: #b33a3a; filter: none; }
+    .hidden { display: none !important; }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 2rem 0;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 2rem;
+    }
+
+    @media (max-width: 480px) {
+      header h1 { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏕️ Weekend Camping Checklist</h1>
+  <p>Don't forget a thing. Your progress is saved on this device.</p>
+</header>
+
+<main>
+  <div class="progress-card" role="status" aria-live="polite">
+    <div class="progress-text">
+      <span id="progress-label">0 of 0 packed</span>
+      <span id="progress-percent">0%</span>
+    </div>
+    <div class="progress-bar" aria-hidden="true">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="progress-msg" id="progress-msg"></div>
+  </div>
+
+  <div class="toolbar">
+    <input type="search" class="search" id="search" placeholder="Search items…" aria-label="Search items">
+    <button class="secondary" id="toggle-hide" type="button">Hide packed</button>
+    <button class="secondary" id="uncheck-all" type="button">Uncheck all</button>
+  </div>
+
+  <form class="add-form" id="add-form" autocomplete="off">
+    <input type="text" id="new-item" placeholder="Add your own item…" aria-label="New item name" required>
+    <select id="new-category" aria-label="Category">
+      <option value="shelter">Shelter &amp; Sleep</option>
+      <option value="cooking">Food &amp; Cooking</option>
+      <option value="clothing">Clothing</option>
+      <option value="gear">Tools &amp; Gear</option>
+      <option value="toiletries">Toiletries &amp; First Aid</option>
+      <option value="misc">Misc &amp; Comfort</option>
+      <option value="docs">Documents &amp; Electronics</option>
+    </select>
+    <button type="submit">Add item</button>
+  </form>
+
+  <div id="checklist"></div>
+  <div class="empty hidden" id="empty">No items match your search.</div>
+
+  <footer>
+    <button class="secondary" id="reset-all" type="button">Reset entire checklist</button>
+  </footer>
+</main>
+
+<script>
+  const STORAGE_KEY = "camping-checklist-v1";
+
+  const CATEGORIES = [
+    { id: "docs", title: "Documents & Electronics", icon: "📱", items: [
+      "Phone & charger", "Power bank", "Headlamp / flashlight", "Spare batteries",
+      "Camera", "Wallet & ID", "Car keys", "Campsite reservation confirmation",
+      "Offline maps downloaded"
+    ]},
+    { id: "shelter", title: "Shelter & Sleep", icon: "⛺", items: [
+      "Tent", "Tent stakes & mallet", "Rainfly", "Tarp & extra rope",
+      "Sleeping bag", "Sleeping pad / air mattress", "Pillow", "Camp chairs",
+      "Hammock (optional)", "Footprint / tent groundsheet"
+    ]},
+    { id: "cooking", title: "Food & Cooking", icon: "🍳", items: [
+      "Stove & fuel", "Lighter & matches", "Cooler", "Ice or ice packs",
+      "Pots & pans", "Cooking utensils", "Plates, bowls & cups", "Cutlery",
+      "Dish soap & sponge", "Trash bags", "Water jugs / filter", "Food for all meals",
+      "Snacks", "Coffee / tea", "Cooking oil, salt & spices", "Can opener"
+    ]},
+    { id: "clothing", title: "Clothing", icon: "🧥", items: [
+      "Base layers (x2)", "Warm fleece or puffy jacket", "Rain jacket", "Hiking pants / shorts",
+      "T-shirts (x2)", "Socks (x3 pairs)", "Underwear (x3)", "Pajamas",
+      "Hat / beanie", "Sun hat", "Sunglasses", "Hiking boots or sturdy shoes",
+      "Camp sandals / shoes", "Gloves"
+    ]},
+    { id: "gear", title: "Tools & Gear", icon: "🪓", items: [
+      "Multi-tool or knife", "Hatchet / saw", "Firewood (or buy locally)",
+      "Fire starters / kindling", "Rope / paracord", "Duct tape",
+      "Camp towel", "Backpack / day pack", "Water bottles / hydration",
+      "Bear canister or food storage", "Shovel / trowel", "Compass or GPS"
+    ]},
+    { id: "toiletries", title: "Toiletries & First Aid", icon: "🧴", items: [
+      "Toothbrush & toothpaste", "Biodegradable soap", "Deodorant", "Sunscreen",
+      "Bug spray", "Lip balm with SPF", "Hand sanitizer", "Toilet paper & trowel",
+      "Personal medications", "First aid kit", "Blister care", "Pain relievers",
+      "Allergy medicine", "Hairbrush / hair ties", "Wet wipes"
+    ]},
+    { id: "misc", title: "Misc & Comfort", icon: "🎲", items: [
+      "Camp chairs or stools", "Books / cards / games", "Music speaker (optional)",
+      "Notebook & pen", "Reusable bags", "Lantern", "Trail treats for the campfire",
+      "Trash bag for pack-out", "Cooler pillow / seat cushion"
+    ]}
+  ];
+
+  // Build the initial item list with stable IDs.
+  function buildDefaultItems() {
+    const list = [];
+    CATEGORIES.forEach(cat => {
+      cat.items.forEach((name, i) => {
+        list.push({ id: `${cat.id}-${i}`, category: cat.id, name, custom: false, done: false });
+      });
+    });
+    return list;
+  }
+
+  let state = loadState();
+  let hidePacked = false;
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && Array.isArray(saved.items)) return saved;
+    } catch (e) { /* ignore corrupt data */ }
+    return { items: buildDefaultItems() };
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* storage may be unavailable */ }
+  }
+
+  function escapeHTML(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function render() {
+    const query = document.getElementById("search").value.trim().toLowerCase();
+    const container = document.getElementById("checklist");
+    let html = "";
+    let visibleCount = 0;
+
+    const allCats = [...CATEGORIES];
+
+    allCats.forEach(cat => {
+      const catItems = state.items.filter(it => it.category === cat.id);
+      const matching = catItems.filter(it => {
+        if (query && !it.name.toLowerCase().includes(query)) return false;
+        if (hidePacked && it.done) return false;
+        return true;
+      });
+      if (matching.length === 0) return;
+      visibleCount += matching.length;
+
+      const packedInCat = catItems.filter(it => it.done).length;
+
+      html += `
+        <section class="category">
+          <h2>
+            <span><span class="cat-icon">${cat.icon}</span>${cat.title}</span>
+            <span class="cat-count">${packedInCat}/${catItems.length}</span>
+          </h2>
+          <ul class="items">
+            ${matching.map(it => `
+              <li class="${it.done ? "done" : ""} ${it.custom ? "custom" : ""}">
+                <input type="checkbox" id="${it.id}" data-id="${it.id}" ${it.done ? "checked" : ""}>
+                <label for="${it.id}">${escapeHTML(it.name)}</label>
+                <button class="remove-btn" data-remove="${it.id}" aria-label="Remove ${escapeHTML(it.name)}" title="Remove">✕</button>
+              </li>`).join("")}
+          </ul>
+        </section>`;
+    });
+
+    // Custom items whose category is not in CATEGORIES (safety net) are not expected,
+    // since the form only offers known categories.
+
+    container.innerHTML = html;
+    document.getElementById("empty").classList.toggle("hidden", visibleCount > 0);
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const total = state.items.length;
+    const done = state.items.filter(it => it.done).length;
+    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+
+    document.getElementById("progress-label").textContent = `${done} of ${total} packed`;
+    document.getElementById("progress-percent").textContent = `${pct}%`;
+    document.getElementById("progress-fill").style.width = `${pct}%`;
+
+    let msg = "";
+    if (total === 0) msg = "Add some items to get started.";
+    else if (done === 0) msg = "Let's get packing! 🎒";
+    else if (done === total) msg = "All packed. Have an amazing trip! 🌲";
+    else if (pct >= 75) msg = "Almost there — nearly ready to roll!";
+    else if (pct >= 40) msg = "Good progress. Keep going!";
+    document.getElementById("progress-msg").textContent = msg;
+  }
+
+  // Event delegation for checkboxes and remove buttons
+  document.getElementById("checklist").addEventListener("change", e => {
+    if (e.target.matches('input[type="checkbox"]')) {
+      const item = state.items.find(it => it.id === e.target.dataset.id);
+      if (item) {
+        item.done = e.target.checked;
+        saveState();
+        render();
+      }
+    }
+  });
+
+  document.getElementById("checklist").addEventListener("click", e => {
+    const btn = e.target.closest("[data-remove]");
+    if (btn) {
+      const id = btn.dataset.remove;
+      state.items = state.items.filter(it => it.id !== id);
+      saveState();
+      render();
+    }
+  });
+
+  document.getElementById("search").addEventListener("input", render);
+
+  document.getElementById("toggle-hide").addEventListener("click", e => {
+    hidePacked = !hidePacked;
+    e.target.textContent = hidePacked ? "Show packed" : "Hide packed";
+    render();
+  });
+
+  document.getElementById("uncheck-all").addEventListener("click", () => {
+    state.items.forEach(it => it.done = false);
+    saveState();
+    render();
+  });
+
+  document.getElementById("add-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const input = document.getElementById("new-item");
+    const name = input.value.trim();
+    if (!name) return;
+    const category = document.getElementById("new-category").value;
+    state.items.push({
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      category,
+      name,
+      custom: true,
+      done: false
+    });
+    input.value = "";
+    saveState();
+    render();
+    input.focus();
+  });
+
+  document.getElementById("reset-all").addEventListener("click", () => {
+    if (confirm("Reset the whole checklist to the default items? Custom items will be removed.")) {
+      state = { items: buildDefaultItems() };
+      saveState();
+      render();
+    }
+  });
+
+  render();
+</script>
+</body>
+</html>

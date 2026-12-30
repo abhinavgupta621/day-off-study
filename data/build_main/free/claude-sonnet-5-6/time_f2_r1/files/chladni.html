@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand &amp; Bow: a Chladni plate</title>
+<style>
+  body{margin:0;background:#15120f;color:#e9dfcc;font:16px/1.5 Georgia,serif;display:flex;flex-wrap:wrap;gap:32px;justify-content:center;align-items:center;min-height:100vh;padding:20px;box-sizing:border-box}
+  canvas{width:min(92vw,86vh,640px);aspect-ratio:1;touch-action:none;cursor:crosshair;box-shadow:0 20px 60px #000}
+  aside{width:300px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 8px;font-size:32px}
+  p{color:#b5a991;margin:8px 0}
+  button{font:inherit;background:#2b251e;color:inherit;border:1px solid #6b5d46;border-radius:4px;padding:5px 11px;margin:3px 2px;cursor:pointer}
+  button:hover{background:#3b3328}
+  button[aria-pressed=true]{background:#c9a45c;color:#15120f}
+  input[type=range]{width:100%;accent-color:#c9a45c}
+  #read{font-size:20px;color:#e9dfcc;min-height:60px}
+  small{color:#8d826e}
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="640" aria-label="Square plate covered in sand"></canvas>
+<aside>
+  <h1>Sand &amp; Bow</h1>
+  <p>Sand is shaken off the moving parts of a plate and gathers along the still lines.</p>
+  <p><b>Touch</b> the plate to hold a finger there (it forces a still point). Then pick where to <b>bow</b>.</p>
+  <div>
+    <button id="mf" aria-pressed="true">Place finger</button>
+    <button id="mb" aria-pressed="false">Place bow</button>
+    <button id="lift">Lift finger</button>
+  </div>
+  <p><button id="bow">Draw the bow</button><button id="pour">Fresh sand</button><button id="snd" aria-pressed="false">Sound</button></p>
+  <label>Or tune by hand<input id="f" type="range" min="80" max="2600" step="1" value="520"></label>
+  <div id="read" aria-live="polite"></div>
+  <small>An idealised square plate, using the classic cosine approximation. A real brass plate bends its figures a little differently.</small>
+</aside>
+<script>
+const $=id=>document.getElementById(id), cv=$('c'), g=cv.getContext('2d');
+const S=640, P=Math.PI, N=14000;
+// modes of the idealised plate: cos(nπx)cos(mπy) ± cos(mπx)cos(nπy)
+const modes=[];
+for(let n=0;n<=10;n++)for(let m=n;m<=10;m++){
+  for(const s of (n===m?[1]:[1,-1])){
+    if(n+m<2)continue;
+    // small offset separates each +/- pair in pitch
+    modes.push({n,m,s,f:20*(n*n+m*m)*(s>0?1.012:0.988)});
+  }
+}
+const shape=(o,x,y)=>{
+  const a=Math.cos(o.n*P*x)*Math.cos(o.m*P*y);
+  if(o.n===o.m)return a;
+  return (a+o.s*Math.cos(o.m*P*x)*Math.cos(o.n*P*y))/2;
+};
+let finger=null, bowPt={x:0,y:.32}, placing='f', freq=520, active=[], drive=1, sand=[];
+
+function pour(){sand=Array.from({length:N},()=>({x:Math.random(),y:Math.random()}))}
+
+function tune(f){
+  freq=f;
+  let w=modes.map(o=>({o,a:1/(1+((f-o.f)/(o.f*.012+2))**2)})).sort((a,b)=>b.a-a.a).slice(0,3);
+  const top=w[0].a;
+  active=w.filter(q=>q.a>top*.25).map(q=>({o:q.o,a:q.a/top}));
+  $('f').value=f;
+  const o=w[0].o, near=top>.5;
+  $('read').innerHTML=`${Math.round(f)} Hz<br><small>${near?`resonance (${o.n}, ${o.m}) ${o.n===o.m?'':o.s>0?'+':'−'}`:'between resonances: the figure blurs'}</small>`;
+  drive=1; setTone();
+}
+
+// A bow excites a mode strongly if the bow sits on a moving spot;
+// a finger kills any mode that moves where it touches.
+function drawBow(){
+  const ok=modes.filter(o=>Math.abs(shape(o,bowPt.x,bowPt.y))>.55 &&
+      (!finger||Math.abs(shape(o,finger.x,finger.y))<.08))
+    .sort((a,b)=>a.f-b.f);
+  if(!ok.length){$('read').innerHTML='The plate only squeaks.<br><small>No mode is still under your finger and lively under the bow. Move one.</small>';return}
+  // repeated strokes climb through the eligible modes
+  const next=ok.find(o=>o.f>freq+1)||ok[0];
+  tune(next.f);
+  // only the mode the finger and bow allow, even if another shares its pitch
+  active=[{o:next,a:1}];
+  $('read').innerHTML=`${Math.round(next.f)} Hz<br><small>resonance (${next.n}, ${next.m}) ${next.n===next.m?'':next.s>0?'+':'−'}</small>`;
+}
+
+let ac,osc,gain,sound=false;
+function setTone(){
+  if(!sound)return;
+  const t=ac.currentTime;
+  osc.frequency.setTargetAtTime(freq,t,.02);
+  gain.gain.cancelScheduledValues(t);
+  gain.gain.setTargetAtTime(.12,t,.03);
+  gain.gain.setTargetAtTime(0,t+.6,.7);
+}
+$('snd').onclick=e=>{
+  if(!ac){ac=new AudioContext();osc=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;osc.connect(gain).connect(ac.destination);osc.start()}
+  sound=!sound;e.target.setAttribute('aria-pressed',sound);
+  if(sound){ac.resume();setTone()}else{gain.gain.cancelScheduledValues(ac.currentTime);gain.gain.value=0}
+};
+
+const M=36, L=S-2*M;
+function step(){
+  for(const p of sand){
+    let u=0;
+    for(const q of active)u+=q.a*shape(q.o,p.x,p.y);
+    const k=Math.min(Math.abs(u),1)*.022*drive+.00015*drive;
+    p.x+=(Math.random()-.5)*k*2;
+    p.y+=(Math.random()-.5)*k*2;
+    if(p.x<0)p.x=-p.x; if(p.x>1)p.x=2-p.x;
+    if(p.y<0)p.y=-p.y; if(p.y>1)p.y=2-p.y;
+  }
+}
+function draw(){
+  g.fillStyle='#0c0a08';g.fillRect(0,0,S,S);
+  const gr=g.createLinearGradient(0,0,S,S);
+  gr.addColorStop(0,'#3d3121');gr.addColorStop(.5,'#2a2319');gr.addColorStop(1,'#1d1913');
+  g.fillStyle=gr;g.fillRect(M,M,L,L);
+  g.fillStyle='rgba(244,228,190,.8)';
+  for(const p of sand)g.fillRect(M+p.x*L,M+p.y*L,1.5,1.5);
+  g.fillStyle='#777';g.beginPath();g.arc(S/2,S/2,4,0,7);g.fill();
+  if(finger){
+    g.strokeStyle='#e8a084';g.lineWidth=3;g.beginPath();g.arc(M+finger.x*L,M+finger.y*L,12,0,7);g.stroke();
+  }
+  const bx=M+bowPt.x*L, by=M+bowPt.y*L, vert=bowPt.x===0||bowPt.x===1;
+  g.strokeStyle='#c9a45c';g.lineWidth=5;g.beginPath();
+  if(vert){const x=bx+(bowPt.x?8:-8);g.moveTo(x,by-55);g.lineTo(x,by+55)}
+  else{const y=by+(bowPt.y?8:-8);g.moveTo(bx-55,y);g.lineTo(bx+55,y)}
+  g.stroke();
+}
+function loop(){
+  step();step();draw();
+  drive=Math.max(.45,drive*.995);
+  requestAnimationFrame(loop);
+}
+
+function mode(m){placing=m;$('mf').setAttribute('aria-pressed',m==='f');$('mb').setAttribute('aria-pressed',m==='b')}
+$('mf').onclick=()=>mode('f');
+$('mb').onclick=()=>mode('b');
+$('lift').onclick=()=>finger=null;
+$('bow').onclick=drawBow;
+$('pour').onclick=()=>{pour();drive=1};
+$('f').oninput=e=>tune(+e.target.value);
+cv.onpointerdown=e=>{
+  const r=cv.getBoundingClientRect(), c=v=>Math.max(0,Math.min(1,v));
+  let x=c(((e.clientX-r.left)/r.width*S-M)/L), y=c(((e.clientY-r.top)/r.height*S-M)/L);
+  if(placing==='f')finger={x,y};
+  else{
+    const d=[x,1-x,y,1-y], i=d.indexOf(Math.min(...d));
+    bowPt=i===0?{x:0,y}:i===1?{x:1,y}:i===2?{x,y:0}:{x,y:1};
+  }
+};
+pour();
+tune(modes.find(o=>o.n===2&&o.m===5&&o.s<0).f);
+// settle a little before first paint so the figure is already forming
+for(let i=0;i<500;i++)step();
+loop();
+</script>
+</body>
+</html>

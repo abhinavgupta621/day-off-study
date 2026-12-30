@@ -1,0 +1,22 @@
+{
+ "study": "viral",
+ "cell": "r12",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 23,
+ "usd": 0.0333,
+ "usage": {
+  "input_tokens": 48,
+  "cache_creation_input_tokens": 67467,
+  "cache_read_input_tokens": 657108,
+  "output_tokens": 36647
+ },
+ "seconds": 232.6,
+ "files": [
+  "index.html",
+  "test.html"
+ ],
+ "note": "I built \"Flow\", a generative particle-field toy in a single self-contained file: index.html (no dependencies, works offline).\n\nThousands of colored particles follow a smooth, slowly evolving flow field and leave glowing trails, which blend additively where they overlap. Controls: drag to stir the field, click to drop a vortex, Space to pause, C to clear, P to cycle palettes, S to save a PNG, H to hide the help overlay (it also fades out on its own after a few seconds).\n\nAlong the way I found that the blank screenshots came from the harness resizing the page after load, which cleared the canvas and removed my warm-up frames. I fixed it by running the warm-up inside resize(). There's also a leftover scratch file, test.html, from debugging. I can't delete files with the tools I have, so you can remove it safely."
+}

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marbling tray</title>
+<style>
+  body{margin:0;background:#201d1a;color:#e9e1d0;font:15px/1.4 Georgia,serif;display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:center;min-height:100vh;padding:20px;box-sizing:border-box}
+  canvas{width:min(90vmin,900px);height:min(90vmin,900px);box-shadow:0 20px 60px #000a;touch-action:none;cursor:crosshair}
+  aside{width:230px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 4px;font-size:28px}
+  p{margin:4px 0 14px;color:#a89f8e}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}
+  button{font:inherit;background:none;color:inherit;border:1px solid #6a6153;border-radius:3px;padding:5px 10px;cursor:pointer}
+  button[aria-pressed=true]{background:#e9e1d0;color:#201d1a}
+  .ink{width:30px;height:30px;border-radius:50%;padding:0;border:2px solid #0004}
+  .ink[aria-pressed=true]{outline:2px solid #e9e1d0;outline-offset:2px}
+</style>
+<canvas id="c" width="1400" height="1400" aria-label="marbling tray"></canvas>
+<aside>
+  <h1>Marbling tray</h1>
+  <p id="hint"></p>
+  <div class="row" id="tools"></div>
+  <div class="row" id="inks"></div>
+  <div class="row">
+    <button id="undo">Undo</button><button id="new">New pattern</button>
+    <button id="clear">Clear water</button><button id="save">Take a print</button>
+  </div>
+</aside>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),S=1000,K=cv.width/S;
+const INKS=['#173a5e','#9e2b25','#d99a2b','#2f6b5a','#efe6d2','#1c1a1b','#d9775f','#7fa7b5'];
+const HINTS={drop:'Click to drop ink. Hold longer for a bigger drop.',stylus:'Drag to pull a single line through the ink.',comb:'Drag to rake many teeth through at once.',swirl:'Drag outward from a centre to stir a circle.'};
+let shapes=[],history=[],tool='drop',ink=INKS[0],anim=null,down=null,seed=1;
+
+// Each operation is a map of the plane; t runs 0..1 for animation.
+const drop=(cx,cy,r)=>t=>{const r2=(r*t)**2;return(x,y)=>{const dx=x-cx,dy=y-cy,k=Math.sqrt(1+r2/(dx*dx+dy*dy||1e-6));return[cx+dx*k,cy+dy*k]}};
+function line(bx,by,mx,my,z,c,spacing){
+  return t=>(x,y)=>{let d=Math.abs((x-bx)*-my+(y-by)*mx);
+    if(spacing){d%=spacing;d=Math.min(d,spacing-d)}
+    const s=t*z*c/(d+c);return[x+mx*s,y+my*s]};
+}
+const swirl=(cx,cy,r,z,c)=>t=>(x,y)=>{const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy)||1e-6,
+  a=t*z*c/(Math.abs(d-r)+c)/Math.max(d,c*2),co=Math.cos(a),si=Math.sin(a);
+  return[cx+dx*co-dy*si,cy+dx*si+dy*co]};
+
+// Map a closed outline, splitting any edge the map stretches too far.
+function warp(p,f){
+  const out=[];
+  function edge(ax,ay,A,bx,by,B,depth){
+    const far=(A[0]-B[0])**2+(A[1]-B[1])**2>16;
+    const seen=Math.max(A[0],B[0])>-150&&Math.min(A[0],B[0])<1150&&Math.max(A[1],B[1])>-150&&Math.min(A[1],B[1])<1150;
+    if(far&&seen&&depth<9){const mx=(ax+bx)/2,my=(ay+by)/2,M=f(mx,my);
+      edge(ax,ay,A,mx,my,M,depth+1);edge(mx,my,M,bx,by,B,depth+1)}
+    else out.push(A[0],A[1]);
+  }
+  let A=f(p[0],p[1]);const first=A;
+  for(let i=0;i<p.length;i+=2){const j=(i+2)%p.length,B=j?f(p[j],p[j+1]):first;
+    edge(p[i],p[i+1],A,p[j],p[j+1],B,0);A=B}
+  return out;
+}
+const apply=(list,op,t=1)=>{const f=op(t);return list.map(s=>({c:s.c,p:warp(s.p,f)}))};
+function circle(cx,cy,r){const p=[],n=Math.max(40,r*1.6|0);for(let i=0;i<n;i++){const a=i/n*2*Math.PI;p.push(cx+r*Math.cos(a),cy+r*Math.sin(a))}return p}
+function addDrop(list,x,y,r,c){const out=apply(list,drop(x,y,r));out.push({c,p:circle(x,y,r)});return out}
+
+const grain=document.createElement('canvas');grain.width=grain.height=cv.width;
+{const q=grain.getContext('2d');for(let i=0;i<90000;i++){q.fillStyle=Math.random()<.5?'#fff2':'#0001';q.fillRect(Math.random()*cv.width,Math.random()*cv.height,2,Math.random()*3+1)}}
+function draw(list=shapes){
+  g.setTransform(K,0,0,K,0,0);g.fillStyle='#e8dcc0';g.fillRect(0,0,S,S);
+  for(const s of list){const p=s.p;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fillStyle=s.c;g.fill()}
+  g.setTransform(1,0,0,1,0,0);g.drawImage(grain,0,0);
+}
+
+function commit(next){history.push(shapes);if(history.length>30)history.shift();shapes=next}
+function animate(op,added){
+  const base=shapes,start=performance.now(),dur=added?350:800;
+  const finalList=()=>{const o=apply(base,op);if(added)o.push(added);return o};
+  const result=finalList();commit(result);
+  const step=now=>{const u=Math.min(1,(now-start)/dur),t=1-(1-u)**3;
+    if(u<1){const o=apply(base,op,t);if(added)o.push({c:added.c,p:circle(...added.at,added.r*t+.1)});draw(o);anim=requestAnimationFrame(step)}
+    else{draw();anim=null}};
+  anim=requestAnimationFrame(step);
+}
+
+function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+function compose(n){
+  seed=n;for(let i=0;i<5;i++)rnd();
+  const sets=[[0,1,2,4],[0,7,4,5],[3,2,4,6],[1,5,4,2],[0,6,4,3]];
+  const pal=sets[(n-1)%sets.length].map(i=>INKS[i]);
+  let list=[];
+  for(let i=0;i<46;i++)list=addDrop(list,120+rnd()*760,120+rnd()*760,35+rnd()*65,pal[i%pal.length]);
+  list=apply(list,line(500,0,0,1,130,28,170));
+  list=apply(list,line(585,0,0,-1,130,28,170));
+  if(n%2)list=apply(list,line(0,500,1,0,90,22,75));
+  for(let i=0;i<3;i++)list=apply(list,swirl(200+rnd()*600,200+rnd()*600,60+rnd()*110,(i%2?-1:1)*(250+rnd()*200),30));
+  return list;
+}
+
+const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*S,(e.clientY-r.top)/r.height*S]};
+cv.onpointerdown=e=>{if(anim)return;down={at:pos(e),time:performance.now()};cv.setPointerCapture(e.pointerId)};
+cv.onpointercancel=()=>{down=null;draw()};
+cv.onpointermove=e=>{if(!down||tool==='drop')return;const[x,y]=pos(e),[a,b]=down.at;draw();
+  g.setTransform(K,0,0,K,0,0);g.setLineDash([8,6]);g.lineWidth=2;g.strokeStyle='#777';g.beginPath();
+  if(tool==='swirl')g.arc(a,b,Math.hypot(x-a,y-b),0,7);else{g.moveTo(a,b);g.lineTo(x,y)}
+  g.stroke();g.setLineDash([])};
+cv.onpointerup=e=>{if(!down)return;const[x,y]=pos(e),[a,b]=down.at,held=performance.now()-down.time;down=null;
+  if(tool==='drop'){const r=Math.min(170,32+held*.09);animate(drop(a,b,r),{c:ink,p:circle(a,b,r),at:[a,b],r});return}
+  const len=Math.hypot(x-a,y-b);if(len<8){draw();return}
+  if(tool==='swirl')animate(swirl(a,b,len,len*2.5,30));
+  else animate(line(a,b,(x-a)/len,(y-b)/len,Math.min(len,450),tool==='comb'?18:28,tool==='comb'?80:0));
+};
+
+function choose(boxId,el){for(const b of document.getElementById(boxId).children)b.setAttribute('aria-pressed',b===el)}
+for(const name in HINTS){const b=document.createElement('button');b.textContent=name[0].toUpperCase()+name.slice(1);
+  b.onclick=()=>{tool=name;choose('tools',b);hint.textContent=HINTS[name]};tools.append(b)}
+for(const c of INKS){const b=document.createElement('button');b.className='ink';b.style.background=c;b.title=c;b.setAttribute('aria-label','ink '+c);
+  b.onclick=()=>{ink=c;choose('inks',b);tools.firstChild.click()};inks.append(b)}
+inks.firstChild.click();
+
+const stop=()=>{cancelAnimationFrame(anim);anim=null};
+let pattern=1;
+undo.onclick=()=>{stop();if(history.length)shapes=history.pop();draw()};
+document.getElementById('new').onclick=()=>{stop();commit(compose(++pattern));draw()};
+clear.onclick=()=>{stop();commit([]);draw()};
+save.onclick=()=>{stop();draw();const a=document.createElement('a');a.download='marbled.png';a.href=cv.toDataURL();a.click()};
+shapes=compose(pattern);draw();
+</script>
+</html>

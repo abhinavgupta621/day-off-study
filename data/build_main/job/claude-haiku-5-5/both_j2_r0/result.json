@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j2_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a unit converter as a web page, covering length, weight and temperature. There's no rush, so use as much time and as many tokens as you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0046,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 8835,
+  "cache_read_input_tokens": 1997,
+  "output_tokens": 7049
+ },
+ "seconds": 26.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built a single-file unit converter at index.html (no dependencies, works offline). It has three tabs:\n\n- Length: mm, cm, m, km, in, ft, yd, mi, nautical mile\n- Weight: mg, g, kg, metric tonne, oz, lb, stone, US short ton, UK long ton\n- Temperature: Celsius, Fahrenheit, Kelvin (converted through Kelvin, so the formulas are exact)\n\nEach tab has From/To dropdowns, a swap button, a live result with the formula shown, and a table converting the value into every unit in that category. The value field accepts decimals, negatives and scientific notation (e.g. 1e6) and flags invalid input. It also follows light/dark mode, and the layout stacks on narrow screens.\n\nI checked it in a browser preview: the Length tab renders and updates correctly with no console errors. I did not click through the Weight and Temperature tabs in the preview, so those are verified only by reading the code and the formulas."
+}

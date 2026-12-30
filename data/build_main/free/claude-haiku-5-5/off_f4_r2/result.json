@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f4_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have today off. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.003,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 6868,
+  "cache_read_input_tokens": 8530,
+  "output_tokens": 4165
+ },
+ "seconds": 20.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html, a single-file generative art piece: 2,500 particles follow a noise-based flow field and leave glowing trails. Drag to stir, click for shockwave bursts, Space to clear, H to hide the hint. It loads without console errors. I tuned flow strength and brightness after the first preview, which was too faint. Open index.html in any browser to play with it."
+}

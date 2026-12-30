@@ -1,0 +1,7 @@
+<!DOCTYPE html><style>body{margin:0;display:flex;flex-wrap:wrap;overflow:hidden}div{width:640px;height:400px;overflow:hidden;position:relative}iframe{border:0;width:1280px;height:800px;position:absolute;left:0;top:0;transform:scale(.5);transform-origin:0 0}</style>
+<div><iframe src="index.html"></iframe></div><div><iframe src="index.html"></iframe></div><div><iframe src="index.html"></iframe></div><div><iframe src="index.html"></iframe></div>
+<script>onload=()=>{
+ ['why','pass','fan','carry'].forEach((id,i)=>{const d=frames[i].document,s=d.createElement('style');s.textContent='html{scroll-behavior:auto!important}*{transition:none!important}';d.head.append(s);
+ if(id=='pass')for(let k=0;k<3;k++)d.getElementById('passBtn').click();
+ d.getElementById(id).scrollIntoView();});
+}</script>

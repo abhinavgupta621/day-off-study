@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Example choir: editor, tablet and phone name picker</title>
+<style>body{margin:0;display:flex;gap:10px;align-items:flex-start;background:#777;zoom:.6}iframe{border:0;flex:none}</style>
+<iframe id="editor" src="../index.html#example" width="1000" height="1330"></iframe>
+<iframe src="../index.html#example" width="700" height="1330"></iframe>
+<iframe id="picker" src="../index.html#example" width="390" height="1330"></iframe>
+<script>
+addEventListener('load', () => setTimeout(() => {
+  const doc = id => document.getElementById(id).contentWindow.document;
+  doc('editor').getElementById('edit').click();
+  doc('editor').defaultView.scrollTo(0, 640);
+  doc('picker').getElementById('change').click();
+}, 300));
+</script>
+</html>

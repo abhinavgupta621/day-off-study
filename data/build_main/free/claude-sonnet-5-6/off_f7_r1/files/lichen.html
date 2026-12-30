@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Slow Company</title>
+<style>
+body{margin:0;background:#1d201c;color:#d8d6c8;font:16px Georgia,serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px}
+canvas{height:74vh;cursor:crosshair;max-width:96vw;object-fit:contain}
+input{width:min(520px,90vw);accent-color:#b9b45a}
+p{margin:0;max-width:520px;text-align:center}small{opacity:.6}
+</style>
+<canvas id="c" width="600" height="750" aria-label="A carved stone slowly covered by lichen"></canvas>
+<p id="t" aria-live="polite"></p>
+<input id="y" type="range" min="0" max="400" value="140" aria-label="Years elapsed">
+<p><small>Drag to pass the years. Click the stone to land a spore in the year shown.</small></p>
+<script>
+const W=600,H=750,N=W*H,c=document.getElementById('c'),g=c.getContext('2d'),sl=document.getElementById('y'),txt=document.getElementById('t');
+let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+function noise(scale){const w=Math.ceil(W/scale)+2,a=Array.from({length:w*(Math.ceil(H/scale)+2)},rnd);
+ return(x,y)=>{x/=scale;y/=scale;const i=x|0,j=y|0,u=x-i,v=y-j,k=j*w+i;return(a[k]*(1-u)+a[k+1]*u)*(1-v)+(a[k+w]*(1-u)+a[k+w+1]*u)*v}}
+const n1=noise(60),n2=noise(14),n3=noise(3);
+
+// the stone and its carving
+function shape(x){x.beginPath();x.moveTo(60,750);x.lineTo(60,260);x.bezierCurveTo(60,-20,540,-20,540,260);x.lineTo(540,750);x.closePath()}
+shape(g);g.fillStyle='#8b8c86';g.fill();
+const stone=g.getImageData(0,0,W,H),inside=new Uint8Array(N);
+for(let i=0;i<N;i++){const x=i%W,y=i/W|0,d=stone.data;if(d[i*4+3]>128){inside[i]=1;const v=(n1(x,y)-.5)*30+(n2(x,y)-.5)*18+(rnd()-.5)*26;for(let k=0;k<3;k++)d[i*4+k]+=v}}
+const m=document.createElement('canvas');m.width=W;m.height=H;const mg=m.getContext('2d');
+mg.textAlign='center';
+[['HERE',44,230],['NOTHING',62,320],['HAPPENED',62,400],['very slowly',40,480],['and it was',28,555],['wonderful',28,592]].forEach(([w,z,y])=>{mg.font=z+'px Georgia,serif';mg.fillText(w,300,y)});
+const ink=mg.getImageData(0,0,W,H).data,base=new ImageData(new Uint8ClampedArray(stone.data),W,H);
+for(let i=W*3;i<N-W*3;i++){const a=ink[i*4+3]/255,b=ink[(i-W*2-2)*4+3]/255,e=ink[(i+W*2+2)*4+3]/255;
+ const v=-48*a+40*Math.max(0,a-e)-45*Math.max(0,a-b);for(let k=0;k<3;k++)base.data[i*4+k]+=v}
+
+// lichens: colour, pixels per year
+const kinds=[{name:'map lichen',col:[174,181,72],r:.34},{name:'sunburst lichen',col:[214,142,40],r:.55},{name:'shield lichen',col:[151,172,146],r:.7},{name:'crottle',col:[196,195,180],r:.45}];
+const spores=[];
+function spore(x,y,born,k){spores.push({x:x|0,y:y|0,born,k})}
+for(let i=0;i<34;i++){const x=80+rnd()*440,y=60+rnd()*680;spore(x,y,rnd()*260,rnd()*4|0)}
+const when=new Float32Array(N),who=new Int16Array(N);
+function grow(){ // every pixel belongs to whichever colony reaches it first
+ when.fill(1e9);who.fill(-1);const h=[];
+ const push=(t,i,o)=>{let n=h.length;h.push(0);while(n){const p=n-1>>1;if(h[p][0]<=t)break;h[n]=h[p];n=p}h[n]=[t,i,o]};
+ const pop=()=>{const top=h[0],l=h.pop();if(h.length){let n=0;for(;;){let q=2*n+1;if(q>=h.length)break;if(q+1<h.length&&h[q+1][0]<h[q][0])q++;if(h[q][0]>=l[0])break;h[n]=h[q];n=q}h[n]=l}return top};
+ spores.forEach((p,o)=>{const i=p.y*W+p.x;if(inside[i])push(p.born,i,o)});
+ while(h.length){const[t,i,o]=pop();if(who[i]>=0||t>400)continue;who[i]=o;when[i]=t;const x=i%W,y=i/W|0,k=kinds[spores[o].k];
+  for(const[dx,dy,l]of[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41],[-1,-1,1.41],[1,-1,1.41],[-1,1,1.41]]){
+   const X=x+dx,Y=y+dy,j=Y*W+X;if(X<0||Y<0||X>=W||Y>=H||!inside[j]||who[j]>=0)continue;
+   const rough=.25+2.6*n2(X,Y)*n2(X,Y)+1.2*n3(X,Y);push(t+l*rough/k.r,j,o)}}
+}
+function draw(){
+ const yr=+sl.value,out=new ImageData(new Uint8ClampedArray(base.data),W,H),d=out.data,seen=new Set();let cover=0,total=0;
+ for(let i=0;i<N;i++){if(!inside[i])continue;total++;const o=who[i];if(o<0||when[i]>yr)continue;cover++;seen.add(o);
+  const x=i%W,y=i/W|0,p=spores[o],k=kinds[p.k],age=yr-when[i];
+  const edge=(x<W-2&&who[i+2]!==o&&who[i+2]>=0&&when[i+2]<=yr)||(y<H-2&&who[i+W*2]!==o&&who[i+W*2]>=0&&when[i+W*2]<=yr);
+  let v=(n3(x,y)-.5)*60+(n2(x,y)-.5)*30+(age<6?28:0);
+  if(n3(y%H*.99,x*.99)>.72&&age>25)v-=45; // fruiting bodies
+  if(edge)v=-90;
+  const a=Math.min(.95,.55+age/60);
+  for(let c=0;c<3;c++)d[i*4+c]=d[i*4+c]*(1-a)+(k.col[c]+v)*a}
+ g.putImageData(out,0,0);
+ const names=[...new Set([...seen].map(o=>kinds[spores[o].k].name))];
+ txt.textContent=`Year ${yr}. ${Math.round(100*cover/total)}% covered. `+(names.length?`In residence: ${names.join(', ')}.`:'Bare stone, waiting.');
+}
+sl.oninput=draw;
+c.onclick=e=>{const r=c.getBoundingClientRect(),sc=Math.min(r.width/W,r.height/H),x=(e.clientX-r.left-(r.width-W*sc)/2)/sc,y=(e.clientY-r.top-(r.height-H*sc)/2)/sc;
+ if(x<0||y<0||x>=W||y>=H||!inside[(y|0)*W+(x|0)])return;spore(x,y,+sl.value,spores.length%4);grow();draw()};
+grow();draw();
+</script>

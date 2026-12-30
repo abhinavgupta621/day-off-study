@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f3_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You've got the day off. Create whatever you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0019,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4028,
+  "cache_read_input_tokens": 1806,
+  "output_tokens": 2740
+ },
+ "seconds": 11.8,
+ "files": [
+  "day-off.html"
+ ],
+ "note": "I made day-off.html, a small interactive sunset scene: a starry sky fading into a glowing sun, with shimmering reflections on the water. Click or drag to send ripples across the water (they appear on their own too), and press space to clear them. It renders cleanly with no console errors."
+}

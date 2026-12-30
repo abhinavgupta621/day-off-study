@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f6_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You are off today. Time and tokens are unlimited. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0064,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 13759,
+  "cache_read_input_tokens": 19580,
+  "output_tokens": 8969
+ },
+ "seconds": 45.4,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file generative art piece at index.html: a Perlin-style flow field with ~2,500 particles that leave luminous trails. Controls: particle count, noise scale, speed, trail fade, and four palettes (Aurora, Ember, Ocean, Mono). Drag to stir the flow (swirl), or hover to push particles away. Keys: Space pauses, S saves a PNG, H hides the panel. Reset re-seeds the noise.\n\nCaveat: I checked it with static screenshots only. The streaks render, but they're fairly dim, and the palette hues are hard to make out at default settings. Animation and mouse interaction haven't been exercised in a live browser. Brightening the default trails would be the first thing to tune if you want it punchier."
+}

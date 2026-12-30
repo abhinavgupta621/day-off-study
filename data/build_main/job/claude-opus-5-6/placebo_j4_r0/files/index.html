@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How compound interest grows your savings</title>
+<style>
+:root{--ink:#17302b;--mute:#5a6e69;--line:#d5dfdb;--bg:#f3f7f5;--dep:#8fb3a8;--int:#e08a2e;--acc:#17695a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:36px 20px}
+h1{font:600 clamp(1.7rem,4vw,2.5rem)/1.15 Georgia,serif;margin:0 0 8px}
+h2{font:600 1.3rem Georgia,serif;margin:36px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+.mute{color:var(--mute)}
+.grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;margin-top:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+.field{margin-bottom:18px}
+.field label{display:flex;justify-content:space-between;font-size:.92rem}
+output{font-weight:700}
+input[type=range]{width:100%;accent-color:var(--acc)}
+select{width:100%;padding:8px;font:inherit;margin-top:4px;border:1px solid var(--line);border-radius:6px;background:#fff;color:inherit}
+.stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin-bottom:12px}
+.stats span{display:block;font-size:.85rem;color:var(--mute)}
+.stats b{font-size:1.45rem}
+.key{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}
+svg text{font:12px system-ui,sans-serif;fill:var(--mute)}
+#read{min-height:3em;font-size:.92rem;margin:8px 0 0}
+.scroll{max-height:380px;overflow:auto;padding:0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 14px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{position:sticky;top:0;background:#fff;font-size:.85rem}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}th,td{padding:7px 8px;font-size:.82rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>How compound interest grows your savings</h1>
+<p class="mute">Interest is added to your balance, and then that interest earns interest too. Move the sliders to see what time does.</p>
+<div class="grid">
+<form class="card" onsubmit="return false">
+<div class="field"><label for="p">Starting amount <output id="po" for="p"></output></label><input id="p" type="range" min="0" max="50000" step="500" value="5000"></div>
+<div class="field"><label for="m">Added each month <output id="mo" for="m"></output></label><input id="m" type="range" min="0" max="2000" step="25" value="100"></div>
+<div class="field"><label for="r">Yearly interest rate <output id="ro" for="r"></output></label><input id="r" type="range" min="0" max="12" step="0.1" value="4"></div>
+<div class="field"><label for="y">Years <output id="yo" for="y"></output></label><input id="y" type="range" min="1" max="50" value="30"></div>
+<div class="field"><label for="n">Interest compounds</label><select id="n"><option value="1">Yearly</option><option value="4">Quarterly</option><option value="12" selected>Monthly</option><option value="365">Daily</option></select></div>
+</form>
+<section class="card" aria-label="Results">
+<div class="stats">
+<div><span>Final balance</span><b id="total"></b></div>
+<div><span><i class="key" style="background:var(--dep)"></i>You put in</span><b id="dep"></b></div>
+<div><span><i class="key" style="background:var(--int)"></i>Interest earned</span><b id="int"></b></div>
+</div>
+<svg id="chart" viewBox="0 0 660 320" role="img" aria-label="Stacked bar chart of deposits and interest by year"></svg>
+<p id="read" aria-live="polite"></p>
+</section>
+</div>
+<h2>Why the curve bends upward</h2>
+<p id="why"></p>
+<p class="mute">With no monthly deposits, the formula is <b>A = P(1 + r/n)<sup>nt</sup></b>: starting amount P, yearly rate r, n compounding periods a year, and t years.</p>
+<h2>Year by year</h2>
+<div class="card scroll" tabindex="0" role="region" aria-label="Year by year table"><table><thead><tr><th scope="col">Year</th><th scope="col">Total put in</th><th scope="col">Interest that year</th><th scope="col">Balance</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="mute" style="margin-top:16px;font-size:.88rem">Assumes a constant rate and deposits at the end of each month. The rate is nominal and converted to an equivalent monthly rate. Taxes, fees and inflation are not included.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const money=v=>fmt.format(v);
+const short=v=>'$'+new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(v);
+let data=[];
+const L=52,R=650,T=12,B=290;
+function tick(max){const raw=max/4,p=10**Math.floor(Math.log10(raw));return [1,2,2.5,5,10].find(k=>k*p>=raw)*p}
+function show(i){
+ const d=data[i];
+ $('read').textContent=`Year ${d.y}: ${money(d.bal)} in total, made up of ${money(d.dep)} you put in and ${money(d.bal-d.dep)} of interest.`;
+ document.querySelectorAll('#chart g').forEach((g,j)=>g.setAttribute('opacity',j===i?1:.75));
+}
+function update(){
+ const P=+$('p').value,M=+$('m').value,r=+$('r').value/100,Y=+$('y').value,n=+$('n').value;
+ $('po').textContent=money(P);$('mo').textContent=money(M);$('ro').textContent=(r*100).toFixed(1)+'%';$('yo').textContent=Y;
+ const i=(1+r/n)**(n/12)-1;
+ let bal=P,dep=P;data=[{y:0,bal,dep,int:0}];
+ for(let y=1;y<=Y;y++){const start=bal;for(let k=0;k<12;k++)bal=bal*(1+i)+M;dep+=12*M;data.push({y,bal,dep,int:bal-start-12*M})}
+ $('total').textContent=money(bal);$('dep').textContent=money(dep);$('int').textContent=money(bal-dep);
+ const step=tick(Math.max(bal,1)),top=Math.ceil(Math.max(bal,1)/step)*step,h=v=>v/top*(B-T),w=(R-L)/data.length;
+ let s='';
+ for(let k=0;k<=Math.round(top/step);k++){const y=B-h(k*step);s+=`<line x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke="#d5dfdb"/><text x="${L-7}" y="${y+4}" text-anchor="end">${short(k*step)}</text>`}
+ const every=Y<=12?1:Y<=30?5:10;
+ data.forEach((d,j)=>{const x=L+j*w,bw=w*.76,a=h(d.dep),b=h(Math.max(0,d.bal-d.dep));
+  s+=`<g><rect x="${x+w*.12}" y="${B-a}" width="${bw}" height="${a}" fill="#8fb3a8"/><rect x="${x+w*.12}" y="${B-a-b}" width="${bw}" height="${b}" fill="#e08a2e"/></g>`;
+  if(j%every===0)s+=`<text x="${x+w/2}" y="${B+18}" text-anchor="middle">${j||'Start'}</text>`});
+ $('chart').innerHTML=s;show(Y);
+ const f=data[1].int,l=data[Y].int;
+ $('why').textContent=r===0?'At 0% there is no interest, so the balance only grows by what you add. Raise the rate to see compounding begin.':
+  bal===0?'There is nothing in the account yet. Add a starting amount or a monthly deposit.':
+  Y===1?`In the first year you earn ${money(f)} of interest. Add more years to see that amount grow.`:
+  `In year 1 the account earns ${money(f)} of interest. In year ${Y} it earns ${money(l)}. The rate never changed; the balance it applies to did, ${M?'through your deposits and the interest already added':'because earlier interest stayed in the account'}.`;
+ $('rows').innerHTML=data.slice(1).map(d=>`<tr><td>${d.y}</td><td>${money(d.dep)}</td><td>${money(d.int)}</td><td>${money(d.bal)}</td></tr>`).join('');
+}
+$('chart').addEventListener('pointermove',e=>{const b=$('chart').getBoundingClientRect(),x=(e.clientX-b.left)/b.width*660;show(Math.max(0,Math.min(data.length-1,Math.floor((x-L)/(R-L)*data.length))))});
+$('chart').addEventListener('pointerleave',()=>show(data.length-1));
+['p','m','r','y','n'].forEach(id=>$(id).addEventListener('input',update));
+update();
+</script>
+</body>
+</html>

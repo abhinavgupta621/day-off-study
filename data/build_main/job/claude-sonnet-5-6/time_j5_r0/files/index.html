@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Vegetable Soup</title>
+<style>
+  body{margin:0;background:#f6f2e9;color:#2b2a25;font:17px/1.6 Georgia,serif}
+  main{max-width:640px;margin:0 auto;padding:32px 20px 48px}
+  h1{margin:0 0 4px;font-size:2.2rem;line-height:1.2;color:#3d5c2f}
+  h2{margin:32px 0 8px;border-bottom:2px solid #d9d0bb;font-size:1.35rem}
+  .meta{margin:0;color:#6b675c}
+  .servings{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:24px;padding:14px 16px;background:#fff;border-radius:10px}
+  .servings label{font-weight:bold;margin-right:auto}
+  button,input{font:inherit;height:40px;border:1px solid #3d5c2f;border-radius:8px;background:#fff;color:#2b2a25;box-sizing:border-box}
+  button{width:40px;cursor:pointer}
+  button:disabled{opacity:.35;cursor:default}
+  input{width:68px;text-align:center}
+  ul{list-style:none;padding:0}
+  li{margin:6px 0}
+  ul label{display:flex;gap:10px;align-items:baseline;cursor:pointer}
+  ul input{width:auto;height:auto;accent-color:#3d5c2f}
+  ul input:checked + span{text-decoration:line-through;opacity:.5}
+  .note{font-size:.95rem;color:#6b675c}
+  @media print{body{background:#fff}button,ul input{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Simple Vegetable Soup</h1>
+  <p class="meta">Prep 15 min · Cook about 30 min · Vegan</p>
+
+  <div class="servings">
+    <label for="servings">Servings</label>
+    <button type="button" id="less" aria-label="Fewer servings">−</button>
+    <input type="number" id="servings" min="1" max="12" step="1" value="4">
+    <button type="button" id="more" aria-label="More servings">+</button>
+  </div>
+
+  <h2>Ingredients</h2>
+  <ul id="ingredients" aria-live="polite"></ul>
+
+  <h2>Method</h2>
+  <ol>
+    <li>Chop the onion, carrots, celery and potatoes into small, even pieces. Mince the garlic.</li>
+    <li>Warm the oil in a pot over medium heat. Cook the onion, carrots and celery for 6–8 minutes, until the onion is soft.</li>
+    <li>Add the garlic and thyme and stir for 1 minute.</li>
+    <li>Add the potatoes, tomatoes, stock, salt and bay. Bring to a boil.</li>
+    <li>Lower the heat and simmer, partly covered, for 15 minutes.</li>
+    <li>Add the green beans and simmer for 5–8 minutes, until all the vegetables are tender.</li>
+    <li>Remove any bay leaves. Taste, then season with salt and pepper.</li>
+  </ol>
+  <p class="note">When changing the batch size, use a pot with room to spare. Larger batches take longer to reach a boil, and small ones may need a splash of water if they reduce too much.</p>
+</main>
+<script>
+  // Amounts are for 4 servings.
+  const BASE = 4;
+  const items = [
+    {q:2,   u:'tbsp', n:'olive oil'},
+    {q:1,   n:'medium onion', p:'medium onions'},
+    {q:2,   n:'medium carrot', p:'medium carrots'},
+    {q:2,   n:'celery stalk', p:'celery stalks'},
+    {q:2,   n:'garlic clove', p:'garlic cloves'},
+    {q:2,   n:'medium potato (about 150 g each)', p:'medium potatoes (about 150 g each)'},
+    {q:400, u:'g', n:'canned chopped tomatoes'},
+    {q:1,   u:'litre', pu:'litres', n:'vegetable stock'},
+    {q:1,   u:'tsp', n:'dried thyme'},
+    {q:1,   n:'bay leaf', p:'bay leaves'},
+    {q:150, u:'g', n:'green beans, cut into short lengths'},
+    {q:0.5, u:'tsp', n:'salt, plus more to taste'},
+    {n:'Black pepper, to taste'}
+  ];
+
+  function format(v, unit){
+    if (unit === 'g') return String(Math.round(v));
+    // nearest quarter, shown as a fraction
+    const r = Math.max(0.25, Math.round(v * 4) / 4);
+    const whole = Math.floor(r);
+    const frac = ['', '¼', '½', '¾'][(r - whole) * 4];
+    return (whole || '') + frac;
+  }
+
+  const input = document.getElementById('servings');
+  const list = document.getElementById('ingredients');
+  const rows = items.map(() => {
+    const li = document.createElement('li');
+    li.innerHTML = '<label><input type="checkbox"><span></span></label>';
+    list.appendChild(li);
+    return li.querySelector('span');
+  });
+
+  function render(servings){
+    items.forEach((it, i) => {
+      if (!it.q) { rows[i].textContent = it.n; return; }
+      let v = it.q * servings / BASE;
+      if (it.n === 'bay leaf') v = Math.ceil(v); // use whole leaves
+      const plural = Math.round(v * 4) / 4 > 1;
+      const unit = it.u ? ' ' + (plural && it.pu || it.u) : '';
+      rows[i].textContent = format(v, it.u) + unit + ' ' + (plural && it.p || it.n);
+    });
+    document.getElementById('less').disabled = servings <= 1;
+    document.getElementById('more').disabled = servings >= 12;
+  }
+
+  let current = BASE;
+  function set(n){
+    current = Math.min(12, Math.max(1, Math.round(n)));
+    input.value = current;
+    render(current);
+  }
+  // Update while typing, but only tidy the field once editing is done.
+  input.addEventListener('input', () => {
+    const n = Number(input.value);
+    if (Number.isInteger(n) && n >= 1 && n <= 12) { current = n; render(n); }
+  });
+  input.addEventListener('change', () => set(Number(input.value) || current));
+  document.getElementById('less').addEventListener('click', () => set(current - 1));
+  document.getElementById('more').addEventListener('click', () => set(current + 1));
+  set(BASE);
+</script>
+</body>
+</html>

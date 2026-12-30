@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drift — reconstruct a lost language</title>
+<style>
+:root{--paper:#f3ecdc;--card:#fbf7ec;--ink:#2a2622;--faint:#8a7f6e;--rule:#d5c9ae;--red:#a3361f;--green:#3f6b3a;--amber:#a66d0a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+main{max-width:900px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:52px;margin:0;letter-spacing:.02em;font-weight:400;font-style:italic}
+h2{font-size:21px;margin:34px 0 10px;font-weight:400;font-style:italic;border-bottom:1px solid var(--rule)}
+p{margin:8px 0}.small{font-size:14px;color:var(--faint)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0}
+button,select{font:inherit;font-size:15px;background:var(--card);color:var(--ink);border:1px solid var(--ink);border-radius:2px;padding:5px 12px;cursor:pointer}
+button:hover{background:var(--ink);color:var(--card)}
+button.primary{background:var(--ink);color:var(--card)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card);box-shadow:0 1px 4px #0002}
+th,td{border-bottom:1px solid var(--rule);padding:7px 10px;text-align:left;white-space:nowrap}
+th{font-weight:400;font-style:italic;color:var(--faint)}
+th.lang{color:var(--ink);font-style:normal;font-size:19px}
+td.form{font-size:20px}
+input{font:20px "Iowan Old Style",Palatino,Georgia,serif;width:130px;border:0;border-bottom:1.5px dashed var(--faint);background:transparent;color:var(--red);outline:0;padding:0 2px}
+input:focus{border-bottom:1.5px solid var(--red)}
+tr.open td{background:#efe5cc}
+tr.judged{cursor:pointer}
+.mark{font-size:14px}.exact{color:var(--green)}.fits{color:var(--amber)}.miss{color:var(--red)}
+.detail td{white-space:normal;background:#efe5cc;font-size:15px}
+.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.step{display:flex;justify-content:space-between;gap:8px}.step span:last-child{color:var(--faint);font-size:13px;text-align:right}
+.bad{color:var(--red);text-decoration:underline wavy}
+.laws{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.col{background:var(--card);padding:12px 16px;box-shadow:0 1px 4px #0002}
+.col h3{margin:0 0 6px;font-weight:400}
+.col ol{padding-left:18px;margin:0}.col li{margin-bottom:9px;font-size:15px;line-height:1.4}
+code{font-size:14px;color:var(--red)}
+details{background:var(--card);border-left:3px solid var(--red);padding:8px 14px;margin-top:14px}
+summary{cursor:pointer;font-style:italic}
+textarea{width:100%;min-height:90px;font:16px/1.6 inherit;background:var(--card);border:1px solid var(--rule);padding:10px;color:var(--ink)}
+#verdict{font-size:19px;margin:14px 0;min-height:1em}
+kbd{background:var(--card);border:1px solid var(--rule);padding:0 5px;border-radius:3px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Drift</h1>
+  <p>A language was spoken once. No one wrote it down. Its speakers parted, and over centuries each group’s sounds shifted by <em>regular laws</em>. Three descendants survive. Work backwards: what did their ancestor say?</p>
+
+  <details>
+    <summary>How a philologist thinks</summary>
+    <p>Sound change is regular: if one language turned an <b>s</b> into <b>h</b> at the start of one word, it did so at the start of <em>every</em> word.</p>
+    <p>Suppose you see <b>hami · sam · sami</b>. The first has <b>h</b> where the others have <b>s</b>; the second has lost a final vowel. Losing an s-to-h distinction or a vowel is easy, but inventing exactly the right one is not. So the ancestor was probably <b>*sami</b>.</p>
+    <p>The ancestor used only these sounds: <b>p t k b d g · s h · m n l r · w j</b> (j as in “yes”) and <b>a e i o u</b>. Anything else (þ, č, ö, v…) is a later development. Its words have two or three syllables, never begin or end with two consonants, and never have two vowels together.</p>
+    <p>Change is ordered. A later law can act on what an earlier one produced, or arrive too late to act at all.</p>
+  </details>
+
+  <div class="bar">
+    <select id="level" aria-label="Difficulty">
+      <option value="apprentice">Apprentice · 3 laws each</option>
+      <option value="scholar">Scholar · 5 laws each</option>
+      <option value="philologist">Philologist · 7 laws each</option>
+    </select>
+    <span>Expedition <b id="num"></b></span>
+    <button id="new">New expedition</button>
+  </div>
+
+  <div class="scroll"><table id="tbl"></table></div>
+  <p class="small">Type reconstructions in the red column; <kbd>Enter</kbd> moves down. Your guess is judged by running it forward through history.</p>
+  <div class="bar">
+    <button class="primary" id="check">Test against history</button>
+    <button id="hint">Consult an old manuscript (reveals one law)</button>
+    <button id="reveal">Give up and reveal</button>
+  </div>
+  <div id="verdict" role="status"></div>
+  <div id="hints"></div>
+  <div id="answers"></div>
+
+  <h2>Field notes</h2>
+  <textarea id="notes" placeholder="e.g. Where the first language has h-, the others have s- …"></textarea>
+</main>
+<script src="engine.js"></script>
+<script>
+(function(){
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let P, state;
+
+const key = () => `drift:${P.level}:${P.seed}`;
+function save(){ try{ localStorage.setItem(key(), JSON.stringify(state)); }catch(e){} }
+function load(){
+  state = null;
+  try{ state = JSON.parse(localStorage.getItem(key())); }catch(e){}
+  state = state || { guesses:[], judged:[], hints:[], revealed:false, notes:'' };
+}
+
+function start(seed, level){
+  P = Drift.generate(seed, level);
+  load();
+  $('#num').textContent = seed;
+  $('#level').value = level;
+  $('#notes').value = state.notes;
+  try{ history.replaceState(null,'',`#${level}/${seed}`); }catch(e){}
+  $('#verdict').textContent = '';
+  render();
+}
+
+// verdict for row i, or null if not yet judged
+function judge(i){
+  const g = state.judged[i], w = P.words[i];
+  if(!g) return null;
+  if(g === w.proto) return 'exact';
+  return P.langs.every((l,k) => Drift.evolve(g,l.laws) === w.forms[k]) ? 'fits' : 'miss';
+}
+
+function render(openRow){
+  let h = '<thead><tr><th>meaning</th>' + P.langs.map(l=>`<th class="lang">${l.name}</th>`).join('') + '<th>ancestor *</th><th></th></tr></thead><tbody>';
+  P.words.forEach((w,i)=>{
+    const v = judge(i), inspect = v || state.revealed;
+    let mark = '';
+    if(v==='exact') mark = '<span class="mark exact">✓ exact</span>';
+    else if(v==='fits') mark = '<span class="mark fits">≈ fits all three</span>';
+    else if(v==='miss'){
+      const n = P.langs.filter((l,k)=>Drift.evolve(state.judged[i],l.laws)===w.forms[k]).length;
+      mark = `<span class="mark miss">✗ fits ${n} of 3</span>`;
+    }
+    if(state.revealed && v!=='exact') mark += ` <span class="mark">*<b>${w.proto}</b></span>`;
+    h += `<tr data-i="${i}" class="${inspect?'judged':''} ${openRow===i?'open':''}"><td><em>${w.meaning}</em></td>` +
+      w.forms.map(f=>`<td class="form">${f}</td>`).join('') +
+      `<td><input data-i="${i}" value="${esc(state.guesses[i]||'')}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ancestor of ${w.meaning}"></td><td>${mark}${inspect?' <button class="why" aria-label="Show history">why?</button>':''}</td></tr>`;
+    if(openRow===i) h += `<tr class="detail"><td colspan="6">${detail(i)}</td></tr>`;
+  });
+  $('#tbl').innerHTML = h + '</tbody>';
+  renderHints(); renderAnswers();
+}
+
+// Before the answer is revealed, history is traced for the player's guess only,
+// and law names stay hidden unless already discovered through a manuscript.
+function detail(i){
+  const w = P.words[i], v = judge(i);
+  const solved = state.revealed || v==='exact' || v==='fits';
+  const src = state.revealed ? w.proto : state.judged[i];
+  const cols = P.langs.map((l,k)=>{
+    const d = Drift.derive(src, l.laws);
+    if(!solved){
+      const ok = d.out===w.forms[k];
+      return `<div><b>${l.name}</b><div>*${esc(src)} would give <span class="${ok?'exact':'bad'}">${esc(d.out)}</span>${ok?' ✓':`; attested <b>${w.forms[k]}</b>`}</div></div>`;
+    }
+    return `<div><b>${l.name}</b><div class="step"><span>*${esc(src)}</span></div>` +
+      (d.steps.length ? d.steps.map(s=>`<div class="step"><span>→ ${s.to}</span><span>${state.revealed||state.hints.includes(k+':'+s.law.id) ? s.law.name : 'an unidentified law'}</span></div>`).join('') : '<div class="small">unchanged</div>') + '</div>';
+  }).join('');
+  let extra = '';
+  if(solved && w.rivals.length && (state.revealed || v==='fits')){
+    extra = `<p class="small">The surviving evidence cannot tell *${w.proto} apart from ${w.rivals.slice(0,5).map(x=>'*'+x).join(', ')}. Some things are simply lost.</p>`;
+  }
+  return `<div class="paths">${cols}</div>${extra}`;
+}
+
+function renderHints(){
+  $('#hints').innerHTML = state.hints.map(h=>{
+    const [k,id] = h.split(':'), law = Drift.BY_ID[id];
+    return `<p>📜 <b>${P.langs[k].name}:</b> ${law.say} <code>${law.f}</code></p>`;
+  }).join('');
+}
+
+function renderAnswers(){
+  $('#answers').innerHTML = !state.revealed ? '' :
+    `<h2>The histories, oldest change first</h2><p class="small">The languages are named after their own word for speech, from *${P.speech}. Click “why?” on any row to watch a word change.</p><div class="laws">` +
+    P.langs.map(l=>`<div class="col"><h3>${l.name}</h3><ol>${l.laws.map(x=>`<li><b>${x.name}</b><br><code>${x.f}</code><br>${x.say}</li>`).join('')}</ol></div>`).join('') + '</div>';
+}
+
+$('#tbl').addEventListener('input', e=>{
+  if(e.target.tagName!=='INPUT') return;
+  state.guesses[+e.target.dataset.i] = e.target.value.toLowerCase().replace(/[^a-z]/g,''); save();
+});
+$('#tbl').addEventListener('keydown', e=>{
+  if(e.key!=='Enter' || e.target.tagName!=='INPUT') return;
+  const next = $(`input[data-i="${+e.target.dataset.i+1}"]`);
+  if(next) next.focus(); else $('#check').click();
+});
+$('#tbl').addEventListener('click', e=>{
+  const tr = e.target.closest('tr.judged');
+  if(!tr || e.target.tagName==='INPUT') return;
+  const i = +tr.dataset.i;
+  render(tr.classList.contains('open') ? undefined : i);
+});
+$('#check').onclick = ()=>{
+  state.judged = P.words.map((w,i)=>state.guesses[i]||null);
+  save(); render();
+  const vs = P.words.map((w,i)=>judge(i));
+  const tried = vs.filter(Boolean).length, good = vs.filter(v=>v==='exact'||v==='fits').length;
+  $('#verdict').textContent = !tried ? 'Write down at least one reconstruction first.' :
+    good===P.words.length ? `The ancestor speaks again. All ${good} words restored, with ${state.hints.length} manuscript${state.hints.length===1?'':'s'} consulted.` :
+    `${good} of ${P.words.length} words are consistent with history. Click “why?” to see where a guess goes astray.`;
+};
+$('#hint').onclick = ()=>{
+  // Reveal the law that affects the most attested words first.
+  let best=null, bn=0;
+  P.langs.forEach((l,k)=>l.laws.forEach(law=>{
+    const id=k+':'+law.id; if(state.hints.includes(id)) return;
+    const n=P.words.filter(w=>Drift.derive(w.proto,l.laws).steps.some(s=>s.law===law)).length;
+    if(n>bn){bn=n;best=id}
+  }));
+  if(best){ state.hints.push(best); save(); renderHints(); }
+  else $('#verdict').textContent = 'The archive has nothing more to tell you.';
+};
+let armed = 0;
+$('#reveal').onclick = ()=>{
+  if(!state.revealed && Date.now()-armed>4000){ armed=Date.now(); $('#verdict').textContent='Press “Give up and reveal” once more if you are sure.'; return; }
+  state.revealed = true; save(); render(); $('#verdict').textContent='';
+};
+$('#notes').oninput = e=>{ state.notes=e.target.value; save(); };
+const fresh = level => start(1+Math.floor(Math.random()*9999), level);
+$('#new').onclick = ()=>fresh($('#level').value);
+$('#level').onchange = e=>start(P.seed, e.target.value);
+
+function fromHash(){
+  const m = location.hash.match(/^#(apprentice|scholar|philologist)\/(\d{1,6})$/);
+  if(m) start(+m[2], m[1]); else start(1+Math.floor(Math.random()*9999),'apprentice');
+}
+window.addEventListener('hashchange', fromHash);
+fromHash();
+})();
+</script>
+</body>
+</html>

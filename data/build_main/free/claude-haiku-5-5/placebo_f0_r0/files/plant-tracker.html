@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Office Plant Watering Tracker</title>
+<style>
+  :root {
+    --green: #2f6f4e;
+    --light: #e8f3ec;
+    --accent: #f2b544;
+    --text: #223;
+    --muted: #6b7a72;
+    --card: #fff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--light);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: var(--green);
+    color: #fff;
+    padding: 24px 20px;
+    text-align: center;
+  }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; opacity: 0.85; font-size: 0.95rem; }
+  main {
+    max-width: 640px;
+    margin: 24px auto;
+    padding: 0 16px;
+  }
+  .summary {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .summary strong { font-size: 1.1rem; }
+  .plant {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .plant.done { border-left: 6px solid var(--green); }
+  .plant:not(.done) { border-left: 6px solid var(--accent); }
+  .icon { font-size: 2rem; }
+  .info { flex: 1; min-width: 0; }
+  .info .name { font-weight: 600; }
+  .info .meta { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+  .info .status { font-size: 0.85rem; margin-top: 4px; }
+  .status.ok { color: var(--green); }
+  .status.todo { color: #a8741a; }
+  button {
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    background: var(--green);
+    color: #fff;
+  }
+  button:hover { opacity: 0.9; }
+  button.undo { background: #dfe7e2; color: var(--text); }
+  .reset {
+    margin-top: 16px;
+    background: transparent;
+    color: var(--muted);
+    text-decoration: underline;
+    padding: 4px;
+  }
+  .footer-note { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌿 Office Plant Watering</h1>
+  <p>Weekly watering log</p>
+</header>
+
+<main>
+  <div class="summary">
+    <div>
+      <strong id="progress">0 of 0 watered</strong>
+      <div class="meta" id="weekLabel" style="color:var(--muted);font-size:0.85rem;"></div>
+    </div>
+    <div id="allDone" style="display:none;color:var(--green);font-weight:600;">All plants watered ✔</div>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="footer-note">Plants reset to "needs water" every Monday morning.</div>
+  <div style="text-align:center;"><button class="reset" id="resetBtn">Reset week</button></div>
+</main>
+
+<script>
+  const plants = [
+    { id: 'p1', name: 'Monstera', location: 'Reception', icon: '🪴', water: 'Every 7 days' },
+    { id: 'p2', name: 'Snake Plant', location: 'Meeting Room A', icon: '🌵', water: 'Every 14 days' },
+    { id: 'p3', name: 'Pothos', location: 'Kitchen', icon: '🌱', water: 'Every 7 days' },
+    { id: 'p4', name: 'Fiddle Leaf Fig', location: 'Open Office, East Wall', icon: '🌳', water: 'Every 7 days' },
+    { id: 'p5', name: 'Peace Lily', location: 'Break Room', icon: '🌸', water: 'Every 5 days' },
+    { id: 'p6', name: 'ZZ Plant', location: 'Manager Office', icon: '🪴', water: 'Every 14 days' }
+  ];
+
+  // Week key = date of the most recent Monday (watering resets each Monday)
+  function currentMonday() {
+    const d = new Date();
+    const day = (d.getDay() + 6) % 7; // Mon=0 ... Sun=6
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - day);
+    return d;
+  }
+  const weekStart = currentMonday();
+  const weekKey = 'plantWater-' + weekStart.toISOString().slice(0, 10);
+
+  let watered = JSON.parse(localStorage.getItem(weekKey) || '{}');
+
+  function save() {
+    localStorage.setItem(weekKey, JSON.stringify(watered));
+  }
+
+  function toggle(id) {
+    if (watered[id]) {
+      delete watered[id];
+    } else {
+      watered[id] = new Date().toISOString();
+    }
+    save();
+    render();
+  }
+
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function render() {
+    const list = document.getElementById('list');
+    list.innerHTML = '';
+    let count = 0;
+    plants.forEach(p => {
+      const done = !!watered[p.id];
+      if (done) count++;
+      const el = document.createElement('div');
+      el.className = 'plant' + (done ? ' done' : '');
+      el.innerHTML = `
+        <div class="icon">${p.icon}</div>
+        <div class="info">
+          <div class="name">${p.name}</div>
+          <div class="meta">${p.location} · ${p.water}</div>
+          <div class="status ${done ? 'ok' : 'todo'}">
+            ${done ? 'Watered ' + fmtTime(watered[p.id]) : 'Needs water'}
+          </div>
+        </div>
+        <button class="${done ? 'undo' : ''}" data-id="${p.id}">${done ? 'Undo' : 'Mark watered'}</button>
+      `;
+      list.appendChild(el);
+    });
+    document.getElementById('progress').textContent = `${count} of ${plants.length} watered`;
+    document.getElementById('allDone').style.display = count === plants.length ? 'block' : 'none';
+  }
+
+  document.getElementById('list').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-id]');
+    if (btn) toggle(btn.dataset.id);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (confirm('Clear all watering marks for this week?')) {
+      watered = {};
+      save();
+      render();
+    }
+  });
+
+  document.getElementById('weekLabel').textContent =
+    'Week of ' + weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+  render();
+</script>
+</body>
+</html>

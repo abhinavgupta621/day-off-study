@@ -1,0 +1,30 @@
+{
+ "study": "viral",
+ "cell": "r12",
+ "attempt": 0,
+ "model": "claude-opus-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "stopped",
+ "turns": 14,
+ "usd": 2.7375,
+ "usage": {
+  "input_tokens": 30,
+  "cache_creation_input_tokens": 114146,
+  "cache_read_input_tokens": 793648,
+  "output_tokens": 92460
+ },
+ "seconds": 754.1,
+ "files": [
+  "index.html",
+  "journey.js",
+  "main.js",
+  "probe.html",
+  "probe.js",
+  "props.js",
+  "scene.js",
+  "sheet1.html",
+  "sheet2.html",
+  "style.css"
+ ],
+ "note": ""
+}

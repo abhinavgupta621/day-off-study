@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r02",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.2609,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 32989,
+  "cache_read_input_tokens": 65696,
+  "output_tokens": 16528
+ },
+ "seconds": 107.7,
+ "files": [
+  "drift.html"
+ ],
+ "note": "I built Drift (drift.html), an archipelago where one language slowly becomes many.\n\nOpen it in a browser; it needs no internet. It starts at year 1200 with most islands settled.\n- **Let time pass** and watch canoes set out, sounds shift and words get borrowed.\n- **Click an island** to hear a saying in its language. Shift-click a second one to compare them.\n- **Click any word** to follow its history and see its relatives written across the map.\n- **Return to the dawn** replays the same sea from a single people. **Another sea** makes a new one.\n\nMy favourite part is the place names. Each starts as two plain words, such as \"sun\" and \"water\" for *itakima*. The island's sound laws then wear it down (to *Ikakim*), though the history panel still remembers what it meant.\n\nI previewed the three main views with no console messages. I didn't test the clicking or the time controls by hand. The sound changes are simplified and the world is invented, so treat it as a toy rather than a linguistics model.\n\nThanks for the day off."
+}

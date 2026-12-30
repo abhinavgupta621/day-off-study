@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f4_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The mail usually arrives a little after ten. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0018,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4585,
+  "cache_read_input_tokens": 1934,
+  "output_tokens": 2368
+ },
+ "seconds": 14.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html, a single-file \"Mail Watch\" page. It counts down to the expected mail time (default 10:15, editable and saved in localStorage) and switches to an \"arrived\" status with elapsed time after that. The preview rendered cleanly with no console errors."
+}

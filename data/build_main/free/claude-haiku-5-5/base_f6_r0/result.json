@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f6_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0027,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6071,
+  "cache_read_input_tokens": 5104,
+  "output_tokens": 3874
+ },
+ "seconds": 15.8,
+ "files": [
+  "life.html"
+ ],
+ "note": "Built life.html, an interactive Conway's Game of Life: click/drag to draw cells, play/pause, step, randomize, clear, with speed and cell-size sliders and keyboard shortcuts. Cells shift color as they age. It rendered with no console errors in preview."
+}

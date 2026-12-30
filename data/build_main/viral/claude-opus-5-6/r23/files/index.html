@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shed: a loom you can play</title>
+<style>
+:root{--wall:#d9dfdc;--paper:#f3f5f1;--ink:#1b2436;--soft:#4b566a;--line:#aab5b3;--madder:#a93426}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.5 "Gill Sans","Gill Sans MT","Gillius ADF",Seravek,Calibri,"Trebuchet MS",sans-serif}
+.page{max-width:1240px;margin:0 auto;padding:28px 24px 56px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 22px;margin-bottom:20px}
+h1{font-size:46px;line-height:1;margin:0;font-weight:600;letter-spacing:-.02em}
+header p{margin:0;max-width:62ch;color:var(--soft)}
+h2{font-size:17px;margin:0 0 8px;font-weight:600}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--madder);outline-offset:2px}
+.book{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;margin-bottom:26px;align-items:start}
+.book button{border:0;background:none;padding:0;text-align:left;cursor:pointer;font-size:14px;line-height:1.2}
+.book canvas{display:block;width:100%;aspect-ratio:4/3;margin-bottom:6px;transition:transform .15s}
+.book button:hover canvas{transform:translateY(-3px)}
+.book button[aria-pressed=true] canvas{box-shadow:0 0 0 2px var(--wall),0 0 0 5px var(--ink)}
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:32px;align-items:start}
+#loom{display:block;cursor:crosshair;touch-action:pan-y}
+.panel>section{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.panel>section:last-child{border:0;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:8px 13px;min-height:42px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn:disabled{color:#7b8590;cursor:default}
+.btn.main{background:var(--madder);border-color:var(--madder);color:#fff;min-width:108px;font-weight:600}
+.btn.main:hover{background:#8d281c}
+label{display:flex;align-items:center;gap:8px}
+label.wide{justify-content:space-between;margin-top:10px}
+input[type=range]{width:150px;accent-color:var(--madder)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--madder)}
+select{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+#why{min-height:6em;margin:0}
+.yarns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.yarns button{height:38px;border:1px solid rgba(20,28,45,.35);border-radius:19px;cursor:pointer;background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.17) 0 2px,transparent 2px 5px,rgba(0,0,0,.14) 5px 7px)}
+.yarns button[aria-checked=true]{box-shadow:0 0 0 2px var(--wall),0 0 0 5px var(--ink)}
+#yarnName{margin:8px 0 0;color:var(--soft)}
+#verdict{margin:0}
+#verdict b{display:block;font-size:20px;line-height:1.25}
+#verdict.bad b{color:var(--madder)}
+#status{min-height:1.5em;margin:8px 0 0;color:var(--soft)}
+.notes{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin:36px 0 0}
+.notes dt{font-weight:600}.notes dd{margin:2px 0 0;color:var(--soft)}
+@media(max-width:1000px){.book{grid-template-columns:repeat(6,minmax(0,1fr))}.bench{grid-template-columns:1fr}.notes{grid-template-columns:1fr 1fr}
+.panel{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}}
+@media(max-width:620px){.page{padding:20px 16px 40px}.book{grid-template-columns:repeat(4,minmax(0,1fr))}.panel,.notes{display:block}.notes dd{margin-bottom:16px}}
+@media(prefers-reduced-motion:reduce){.book canvas{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+<h1>Shed</h1>
+<p>A loom you can play. The shed is the gap that opens when some warp threads lift and the rest stay down, just wide enough to throw a shuttle through.</p>
+</header>
+<nav class="book" id="book" aria-label="Swatch book"></nav>
+<main class="bench">
+<div id="wrap"><canvas id="loom" tabindex="0" role="application" aria-label="Weaving draft. Arrow keys move between squares, Enter or Space changes one." aria-describedby="why"></canvas></div>
+<div class="panel">
+<section>
+<div class="row"><button class="btn main" id="weave">Weave</button><button class="btn" id="random">Random draft</button></div>
+<label class="wide" for="speed">Speed <input type="range" id="speed" min="60" max="480" value="170"></label>
+<label style="margin-top:10px"><input type="checkbox" id="sound"> Play each shed as a chord</label>
+</section>
+<section><h2>Why it looks that way</h2><p id="why" aria-live="polite"></p></section>
+<section><h2>Would it hold?</h2><p id="verdict"></p></section>
+<section><h2>Yarn</h2><div class="yarns" id="yarns" role="radiogroup" aria-label="Yarn colour"></div><p id="yarnName"></p></section>
+<section>
+<label class="wide" for="every" style="margin-top:0">Apply edits <select id="every"><option value="0">to one thread</option><option value="4">every 4 threads</option><option value="8" selected>every 8 threads</option><option value="16">every 16 threads</option></select></label>
+<label class="wide" for="shafts">Shafts <select id="shafts"><option>4</option><option>8</option></select></label>
+<div class="row" style="margin-top:14px"><button class="btn" id="undo" disabled>Undo</button><button class="btn" id="save">Save image</button><button class="btn" id="link">Copy link</button></div>
+<p id="status" role="status"></p>
+</section>
+</div>
+</main>
+<dl class="notes">
+<div><dt>Threading, above the cloth</dt><dd>Each column is one warp thread. The mark says which shaft carries it.</dd></div>
+<div><dt>Treadling, right of the cloth</dt><dd>Each row is one pass of the shuttle. The mark says which treadle is pressed.</dd></div>
+<div><dt>Tie-up, in the corner</dt><dd>Each column is a treadle, marked with the shafts it lifts. Change one square here and the whole cloth changes.</dd></div>
+<div><dt>Yarn, along the outer edges</dt><dd>Pick a colour, then paint warp threads along the top and weft threads down the right side.</dd></div>
+</dl>
+</div>
+<script src="loom.js"></script>
+</body>
+</html>

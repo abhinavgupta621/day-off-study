@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A Slow Clock</title>
+<style>
+body{margin:0;background:#1d1f1e;color:#d9d6cb;font:16px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center}
+h1{font-weight:normal;font-style:italic;margin:14px 0 0}
+p{margin:4px 0 10px;opacity:.75}
+canvas{max-width:96vw;border-radius:6px;cursor:crosshair}
+</style>
+<h1>A Slow Clock</h1>
+<p>Click the stone to settle a spore. Then there is nothing you need to do.</p>
+<canvas id="c" width="900" height="560"></canvas>
+<p id="s"></p>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),W=c.width,H=c.height,R=Math.random;
+// stone
+x.fillStyle='#66645f';x.fillRect(0,0,W,H);
+for(let i=0;i<40000;i++){const v=60+R()*90|0;x.fillStyle=`rgba(${v+6},${v+3},${v},.45)`;x.fillRect(R()*W,R()*H,1+R()*3,1+R()*3)}
+x.strokeStyle='rgba(30,28,26,.5)';
+for(let k=0;k<5;k++){let a=R()*W,b=R()*H,d=R()*7;x.beginPath();x.moveTo(a,b);for(let i=0;i<70;i++){d+=R()-.5;a+=Math.cos(d)*5;b+=Math.sin(d)*5;x.lineTo(a,b)}x.stroke()}
+
+// each cell of the grid belongs to at most one lichen
+const S=3,GW=W/S,GH=H/S|0,owner=new Uint8Array(GW*GH),all=[];
+const kinds=[[190,200,70],[215,130,45],[165,190,160],[205,205,190],[55,58,52]];
+let years=0;
+function seed(px,py){
+  const i=(py/S|0)*GW+(px/S|0);
+  if(owner[i]||all.length>=250)return;
+  const id=all.length+1;
+  all.push({col:kinds[(id-1)%kinds.length],born:years,edge:[i],cx:i%GW,cy:i/GW|0,speed:.6+R()*.6});
+  owner[i]=id;paint(i,all[id-1],0);
+}
+function paint(i,l,r){
+  const ring=Math.sin(r*.75)*14,n=(R()-.5)*34;
+  x.fillStyle=`rgb(${l.col.map(v=>v+ring+n|0)})`;
+  x.beginPath();x.arc((i%GW)*S+R()*S,(i/GW|0)*S+R()*S,S*.9,0,7);x.fill();
+  if(r>6&&R()<.012){x.fillStyle='rgba(50,30,15,.8)';x.beginPath();x.arc((i%GW)*S,(i/GW|0)*S,1+R()*1.6,0,7);x.fill()}
+}
+function grow(){
+  all.forEach((l,k)=>{
+    const tries=Math.ceil(l.edge.length*.09*l.speed);
+    for(let t=0;t<tries&&l.edge.length;t++){
+      const j=R()*l.edge.length|0,i=l.edge[j],gx=i%GW,gy=i/GW|0;
+      const free=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[gx+a,gy+b])
+        .filter(([a,b])=>a>=0&&b>=0&&a<GW&&b<GH&&!owner[b*GW+a]);
+      if(!free.length){l.edge[j]=l.edge[l.edge.length-1];l.edge.pop();continue}
+      const [a,b]=free[R()*free.length|0],n=b*GW+a;
+      owner[n]=k+1;l.edge.push(n);paint(n,l,Math.hypot(a-l.cx,b-l.cy));
+    }
+  });
+}
+function tick(){
+  years++;grow();
+  const covered=owner.reduce((n,v)=>n+(v>0),0)/owner.length*100;
+  document.getElementById('s').textContent=`Year ${years} · ${all.length} lichens · ${covered.toFixed(0)}% of the stone`;
+}
+c.onclick=e=>{const b=c.getBoundingClientRect();seed((e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height)};
+for(let i=0;i<9;i++)seed(R()*W,R()*H);
+for(let i=0;i<120;i++)tick();
+setInterval(tick,250);
+</script>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f2_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The bus stop is across from the library. Build something, anything you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0024,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5278,
+  "cache_read_input_tokens": 1978,
+  "output_tokens": 3365
+ },
+ "seconds": 14.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html: a small animated street scene with a library on one side and a bus stop across the road. Clicking \"Call the bus\" drives a yellow bus in, pauses at the stop, then sends it off. The preview rendered cleanly with no console errors."
+}

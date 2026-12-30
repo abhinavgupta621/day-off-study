@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f3_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0033,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 7283,
+  "cache_read_input_tokens": 8028,
+  "output_tokens": 4685
+ },
+ "seconds": 21.4,
+ "files": [
+  "index.html"
+ ],
+ "note": "Created index.html, a self-contained interactive flow-field art piece (no dependencies). About 2,200 particles follow a smooth, slowly evolving angular field and leave fading, hue-shifted trails. Drag to stir the flow, space pauses, r reseeds, c clears. I fixed a too-high noise frequency that made the first render jittery. The preview confirms it renders without console errors. The screenshot is a single early frame, so the long trails only show after the scene has run for a while; I didn't capture a later frame."
+}

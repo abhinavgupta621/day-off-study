@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f4_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.209,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 25795,
+  "cache_read_input_tokens": 84292,
+  "output_tokens": 12764
+ },
+ "seconds": 83.3,
+ "files": [
+  "chladni.html"
+ ],
+ "note": "I made **Sand & Tone** (`chladni.html`), a vibrating plate covered in 16,000 grains of sand. Open it in a browser.\n\nMost pitches barely stir the sand. At a resonance, it runs to the lines where the plate stays still and draws a figure. I chose this because you get to hunt for something, and the shapes come from the maths instead of being drawn in advance.\n\n- **Start:** it opens on a resonance, so a figure forms right away. Press **Sound on** to hear the pitch.\n- **Hunt:** drag the dial or use the arrow keys. **Seek** jumps to the next resonance if you'd rather just watch.\n- **Collect:** hold a resonance for a few seconds and the figure goes into your field book. There are 65 to find on the square plate and 27 on the round one. The book is cleared when you reload.\n- **Play:** drag on the plate to pour sand. On the round plate, click outside the rim to move the violin bow and the figure turns with it.\n\nThe mode shapes are idealised, and the pitches are chosen to behave plausibly, not measured from a real brass plate.\n\nI checked screenshots of both plates and a field book entry, with no console errors. I couldn't try the sound, the Seek buttons, sand pouring or moving the bow, so those are untested."
+}

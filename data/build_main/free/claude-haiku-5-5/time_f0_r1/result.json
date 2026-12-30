@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f0_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 8,
+ "usd": 0.0079,
+ "usage": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 17370,
+  "cache_read_input_tokens": 53090,
+  "output_tokens": 10371
+ },
+ "seconds": 57.1,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file generative piece at index.html: a flow-field particle simulation driven by 3D value noise, with a swirl that follows the mouse, three palettes (1\u20133), click to reseed, space to pause, c to clear. It loads with no console errors and animates. Caveat: the preview screenshots look quite dim, with fine, low-contrast trails rather than the vivid glow I was aiming for. I tuned fade and stroke settings several times without getting it brighter, so it may be worth a look in a real browser and some brightness tuning."
+}

@@ -1,0 +1,22 @@
+{
+ "study": "viral",
+ "cell": "r29",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0039,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 7493,
+  "cache_read_input_tokens": 20874,
+  "output_tokens": 5413
+ },
+ "seconds": 25.2,
+ "files": [
+  "README.md",
+  "flow.html"
+ ],
+ "note": "Built flow.html, a single-file generative art piece: thousands of noise-driven particles with fading trails, mouse-placed attractors, five palettes, reseedable compositions, and PNG export. Added a README with controls and how it works. Previewed it and adjusted the trail brightness after the first render came out too dark."
+}

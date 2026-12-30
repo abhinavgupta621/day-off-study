@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>World checks</title>
+<body style="font:13px/1.45 monospace;margin:16px;columns:2"><script src="world.js"></script><script>
+const names = 'Hesksay,Ronnay,Ulla,Tarrasker,Orkney,Atlantis,Bob,a,Lundy,Mingulay,Skokholm,Zanzibar,Île d’Or,島,St Kilda,Foula,42,Avalon,Hy-Brasil,Cormorant,Wetherholm,Garsay,Fenney,Strosay,Moonfleet,Kirrin,Thule,Sodor,Craggy,Summerisle'.split(',');
+let bad = 0, ts = [];
+for (const n of names) {
+  const t0 = performance.now(), w = World.make(n), t1 = performance.now(), d = document.createElement('div');
+  if (!w) { bad++; d.textContent = n + ': FAILED'; document.body.append(d); continue; }
+  let err = '';
+  // every leg of every route must keep the promised water under the keel
+  for (let t = .2; t <= 5.8; t += .4) for (const dr of [.5, 1.5, 3]) {
+    const r = World.route(w, w.a, w.b, t, dr);
+    if (r.error) { if (r.error !== 'none') err += r.error + '@' + t.toFixed(1) + '/' + dr + ' '; continue; }
+    const least = Math.min(...r.legs.map(l => l.depth)) - dr;
+    if (least < World.CLEAR - .001) err += 'aground ' + least.toFixed(2) + ' ';
+    if (r.over && t < w.sill + dr + World.CLEAR - .15) err += 'crossed early ';
+  }
+  const w2 = World.make(n); if (w2.salt !== w.salt || w2.sill !== w.sill) err += 'not deterministic ';
+  if (err) bad++; ts.push(t1 - t0);
+  d.textContent = `${n}: try ${w.salt} ${(t1 - t0) | 0}ms sill ${w.sill.toFixed(2)} round ${w.lo.toFixed(1)} over ${w.hi.toFixed(1)} road ${w.roadLen.toFixed(1)}nm top ${w.h[w.top] | 0} heads ${w.heads.length} bays ${w.bays.length} ${err}`;
+  document.body.append(d);
+}
+const s = document.createElement('b'); s.textContent = `${bad} bad of ${names.length}; slowest ${Math.max(...ts) | 0}ms`; document.body.prepend(s); console.log(s.textContent);
+</script>

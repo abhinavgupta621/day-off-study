@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Slow Company</title>
+<style>
+body{margin:0;background:#1d211e;color:#d9d6c8;font:16px Georgia,serif;text-align:center}
+canvas{max-width:96vw;max-height:72vh;margin-top:14px}
+input{width:min(520px,90vw);accent-color:#c9a63f}
+p{margin:6px}
+</style>
+<canvas id="c" width="600" height="680"></canvas>
+<p id="t"></p>
+<input id="y" type="range" min="0" max="400" value="90" aria-label="years since carving">
+<p><button id="n">another stone</button></p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),y=document.getElementById('y');
+let seed=7,cols,grain;
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+const epitaphs=[["HERE LIES","A PATIENT MAN","HE IS STILL","WAITING"],["SHE KEPT","BEES","AND THEY","KEPT HER"],["GONE TO","LOOK AT","SOMETHING","BACK SOON"],["A FERRYMAN","PAID IN FULL"]];
+function make(){
+  const r=rng(seed*7919+1);
+  grain=Array.from({length:5000},()=>[r()*600,r()*680,r()*1.8+.3,r()]);
+  const hues=[[196,190,82],[168,184,150],[204,132,50],[206,208,190]];
+  cols=Array.from({length:70},()=>({x:90+r()*420,y:70+r()*560,born:r()*r()*300+8,k:.14+r()*.17,h:hues[r()*r()*4|0],s:r()*1e6+1|0,p:r()*7}));
+}
+function stone(){g.beginPath();g.moveTo(90,640);g.lineTo(90,230);g.bezierCurveTo(90,10,510,10,510,230);g.lineTo(510,640);g.closePath()}
+function draw(){
+  const age=+y.value;
+  g.clearRect(0,0,600,680);
+  g.save();stone();g.fillStyle='#8b8a83';g.fill();g.clip();
+  for(const [x,yy,s,v] of grain){g.fillStyle=v<.5?'#0002':'#fff2';g.fillRect(x,yy,s,s)}
+  g.textAlign='center';g.font='32px Georgia,serif';
+  const soft=Math.max(.35,1-age/600);
+  epitaphs[(seed-7)%4].forEach((l,i)=>{
+    g.fillStyle=`rgba(230,228,215,${soft*.5})`;g.fillText(l,301.5,251.5+i*55);
+    g.fillStyle=`rgba(40,40,36,${soft})`;g.fillText(l,300,250+i*55)});
+  for(const o of cols){
+    const R=Math.max(0,age-o.born)*o.k;if(!R)continue;
+    const r=rng(o.s),[a,b,d]=o.h;
+    // ragged lobed edge
+    g.beginPath();
+    for(let i=0;i<=60;i++){const t=i/60*Math.PI*2,q=R*(1+.1*Math.sin(t*5+o.p)+.07*Math.sin(t*11+o.p*3));
+      g.lineTo(o.x+q*Math.cos(t),o.y+q*Math.sin(t))}
+    g.fillStyle=`rgba(${a},${b},${d},.8)`;g.fill();
+    g.strokeStyle='#e6e6d455';g.lineWidth=1.5;g.stroke();
+    for(let i=0,n=Math.min(500,R*R/5);i<n;i++){
+      const t=r()*7,q=Math.sqrt(r())*R*.85;
+      g.fillStyle=q<R*.45&&r()<.3?'#3b3020aa':r()<.5?'#fff3':'#0002';
+      g.beginPath();g.arc(o.x+q*Math.cos(t),o.y+q*Math.sin(t),.6+r()*1.6,0,7);g.fill()}
+  }
+  g.restore();
+  g.fillStyle='#4f6b3c';
+  const r=rng(99);
+  for(let i=0;i<500;i++){const x=40+r()*520;g.beginPath();g.moveTo(x-2,665);g.lineTo(x+(r()-.5)*16,625+r()*25);g.lineTo(x+2,665);g.fill()}
+  const big=Math.max(0,...cols.map(o=>Math.max(0,age-o.born)*o.k*2));
+  document.getElementById('t').textContent=`${age} years since carving · widest lichen ${(big/4).toFixed(1)} cm`;
+}
+y.oninput=draw;
+document.getElementById('n').onclick=()=>{seed++;make();draw()};
+make();draw();
+</script></html>

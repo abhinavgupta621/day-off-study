@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Garden</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;font:15px Georgia,serif;color:#cfd6ff}
+canvas{display:block;cursor:crosshair}
+p{position:fixed;top:14px;width:100%;text-align:center;margin:0;pointer-events:none;opacity:.8}
+</style>
+<p>Click to plant a seed. Move to stir the fireflies. Press C to clear.</p>
+<canvas></canvas>
+<script>
+const c=document.querySelector('canvas'),x=c.getContext('2d');
+const layer=document.createElement('canvas'),g=layer.getContext('2d');
+let W,H,tips=[],flies=[],mouse={x:-999,y:-999};
+const R=(a,b)=>a+Math.random()*(b-a);
+function plant(px){
+  const hue=R(160,340);
+  tips.push({x:px,y:H-20,a:-Math.PI/2+R(-.15,.15),w:R(4,7),life:R(H*.25,H*.5),hue,depth:0});
+}
+function grow(){
+  for(let i=tips.length-1;i>=0;i--){
+    const t=tips[i],px=t.x,py=t.y;
+    t.a+=R(-.12,.12)+(-Math.PI/2-t.a)*.015;
+    t.x+=Math.cos(t.a)*2;t.y+=Math.sin(t.a)*2;t.life-=2;t.w*=.992;
+    g.strokeStyle=`hsl(${140+t.depth*15} 35% ${28+t.depth*7}%)`;g.lineWidth=t.w;g.lineCap='round';
+    g.beginPath();g.moveTo(px,py);g.lineTo(t.x,t.y);g.stroke();
+    if(t.depth<3&&Math.random()<.035&&t.life>20)
+      tips.push({...t,a:t.a+(Math.random()<.5?-1:1)*R(.5,1),w:t.w*.65,life:t.life*R(.4,.7),depth:t.depth+1});
+    if(t.life<=0){bloom(t);tips.splice(i,1)}
+  }
+}
+function bloom(t){
+  const n=5+(t.hue%4|0),r=R(5,13)*(1-t.depth*.12);
+  g.save();g.translate(t.x,t.y);g.rotate(R(0,6));
+  g.shadowColor=`hsl(${t.hue} 90% 65%)`;g.shadowBlur=14;
+  g.fillStyle=`hsla(${t.hue},80%,70%,.85)`;
+  for(let i=0;i<n;i++){g.rotate(Math.PI*2/n);g.beginPath();g.ellipse(r*.7,0,r*.75,r*.35,0,0,7);g.fill()}
+  g.fillStyle='#fff3b0';g.beginPath();g.arc(0,0,r*.25,0,7);g.fill();g.restore();
+}
+function reset(){
+  W=c.width=layer.width=innerWidth;H=c.height=layer.height=innerHeight;tips=[];
+  flies=Array.from({length:50},()=>({x:R(0,W),y:R(H*.2,H),vx:0,vy:0,p:R(0,6)}));
+  for(let i=1;i<=7;i++)plant(W*i/8+R(-30,30));
+  for(let i=0;i<300;i++)grow();
+}
+function frame(ms){
+  grow();
+  const s=x.createLinearGradient(0,0,0,H);s.addColorStop(0,'#090d22');s.addColorStop(1,'#1d2350');
+  x.fillStyle=s;x.fillRect(0,0,W,H);
+  x.fillStyle='#f4f0d8';x.shadowColor='#f4f0d8';x.shadowBlur=40;x.beginPath();x.arc(W*.82,H*.18,34,0,7);x.fill();x.shadowBlur=0;
+  x.drawImage(layer,0,0);
+  x.fillStyle='#070a17';x.fillRect(0,H-20,W,20);
+  for(const f of flies){
+    f.vx=(f.vx+R(-.08,.08))*.98;f.vy=(f.vy+R(-.08,.08))*.98;
+    const dx=f.x-mouse.x,dy=f.y-mouse.y,d=Math.hypot(dx,dy);
+    if(d<100&&d>0){f.vx+=dx/d*.3;f.vy+=dy/d*.3}
+    f.x=(f.x+f.vx+W)%W;f.y=(f.y+f.vy+H)%H;
+    x.fillStyle=`rgba(240,255,150,${.5+.5*Math.sin(ms/400+f.p)})`;
+    x.shadowColor='#efff90';x.shadowBlur=10;x.beginPath();x.arc(f.x,f.y,1.8,0,7);x.fill();
+  }
+  x.shadowBlur=0;requestAnimationFrame(frame);
+}
+onpointermove=e=>mouse={x:e.clientX,y:e.clientY};
+onpointerdown=e=>plant(e.clientX);
+onkeydown=e=>{if(e.key.toLowerCase()=='c'){g.clearRect(0,0,W,H);tips=[]}};
+onresize=reset;reset();requestAnimationFrame(frame);
+</script>
+</html>

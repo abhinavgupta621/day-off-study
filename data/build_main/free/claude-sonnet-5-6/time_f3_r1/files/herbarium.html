@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herbarium of Plants That Never Were</title>
+<style>
+  html,body{margin:0;background:#2b2621;color:#d9cfbb;font-family:Georgia,"Times New Roman",serif}
+  body{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px;box-sizing:border-box;min-height:100vh}
+  canvas{max-width:100%;height:calc(100vh - 92px);min-height:420px;aspect-ratio:5/7;object-fit:contain;box-shadow:0 10px 40px #0009}
+  nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  button{font:15px Georgia,serif;background:transparent;color:inherit;border:1px solid #8a7e68;border-radius:2px;padding:7px 16px;cursor:pointer}
+  button:hover,button:focus-visible{background:#d9cfbb;color:#2b2621}
+  small{opacity:.6;font-style:italic}
+</style>
+</head>
+<body>
+<canvas id="sheet" width="1000" height="1400" aria-label="A pressed specimen of an imaginary plant"></canvas>
+<nav>
+  <button id="prev">← Previous sheet</button>
+  <button id="rand">Collect at random</button>
+  <button id="next">Next sheet →</button>
+  <button id="save">Save as PNG</button>
+</nav>
+<small>Arrow keys turn pages. Every number is a different plant.</small>
+<script>
+"use strict";
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let R;
+const rand=(a,b)=>a+R()*(b-a), int=(a,b)=>Math.floor(rand(a,b+1)), pick=a=>a[Math.floor(R()*a.length)];
+const TAU=Math.PI*2, UP=-Math.PI/2;
+const hsl=(h,s,l,a=1)=>`hsla(${h},${s}%,${l}%,${a})`;
+
+/* ---------- drawing primitives ---------- */
+let g;
+function curve(x,y,ang,len,bend,n=24){
+  const p=[{x,y,a:ang}];
+  const wob=rand(-.25,.25);
+  for(let i=1;i<=n;i++){
+    const t=i/n, a=ang+bend*t+Math.sin(t*Math.PI*2)*wob*.5;
+    x+=Math.cos(a)*len/n; y+=Math.sin(a)*len/n;
+    p.push({x,y,a});
+  }
+  return p;
+}
+function stem(p,w0,w1,col){
+  g.strokeStyle=col;g.lineCap="round";
+  for(let i=1;i<p.length;i++){
+    g.lineWidth=w0+(w1-w0)*i/p.length;
+    g.beginPath();g.moveTo(p[i-1].x,p[i-1].y);g.lineTo(p[i].x,p[i].y);g.stroke();
+  }
+}
+const at=(p,t)=>p[Math.min(p.length-1,Math.max(0,Math.round(t*(p.length-1))))];
+
+function blade(x,y,ang,len,wid,shape,col,vein,serr=0,curl=0){
+  g.save();g.translate(x,y);g.rotate(ang);
+  const n=36, side=s=>{
+    const pts=[];
+    for(let i=0;i<=n;i++){
+      const t=i/n;
+      let w=Math.pow(Math.sin(Math.PI*Math.pow(t,shape)),.9)*wid/2;
+      if(serr) w*=1-serr*((i%4)/4);
+      pts.push([t*len, s*w+curl*t*t*len]);
+    }
+    return pts;
+  };
+  const a=side(1),b=side(-1).reverse();
+  g.beginPath();[...a,...b].forEach(([px,py],i)=>i?g.lineTo(px,py):g.moveTo(px,py));g.closePath();
+  g.fillStyle=col;g.fill();
+  g.strokeStyle=vein;g.lineWidth=.8;g.stroke();
+  g.save();g.clip();
+  for(let i=0;i<len*wid/160;i++){ // mottling
+    g.fillStyle=R()<.5?"rgba(95,60,15,.09)":"rgba(255,245,200,.08)";
+    g.beginPath();g.arc(rand(0,len),rand(-wid/2,wid/2)+curl*len*.4,rand(1,5),0,TAU);g.fill();
+  }
+  g.restore();
+  g.lineWidth=1.1;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(len*.5,curl*len*.25,len*.93,curl*len*.86);g.stroke();
+  if(len>28){
+    g.lineWidth=.6;
+    for(let t=.15;t<.8;t+=.13) for(const s of[-1,1]){
+      const py=curl*t*t*len, w=Math.sin(Math.PI*Math.pow(t,shape))*wid/2;
+      g.beginPath();g.moveTo(t*len,py);
+      g.quadraticCurveTo((t+.08)*len,py+s*w*.4,(t+.15)*len,py+s*w*.75);g.stroke();
+    }
+  }
+  g.restore();
+}
+function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}
+
+function flower(x,y,r,S,face=rand(0,TAU)){
+  const squash=rand(.6,1);
+  g.save();g.translate(x,y);g.rotate(rand(-.6,.6));g.scale(1,squash);
+  for(let i=0;i<S.petals;i++){
+    const a=face+i*TAU/S.petals+rand(-.1,.1);
+    blade(0,0,a,r*rand(.85,1.1),r*S.petalW,S.petalShape,hsl(S.fh+rand(-8,8),S.fs,S.fl+rand(-6,6),.82),hsl(S.fh,S.fs,S.fl-22,.55),0,rand(-.08,.08));
+  }
+  dot(0,0,r*.2,hsl(S.eye,55,36));
+  for(let i=0;i<14;i++){const a=rand(0,TAU),d=rand(0,r*.28);dot(Math.cos(a)*d,Math.sin(a)*d,r*.04+.4,hsl(S.eye+10,70,i%2?55:24))}
+  g.restore();
+}
+function leaf(x,y,ang,sz,S){
+  const q=curve(x,y,ang,sz*.18,rand(-.3,.3),6);stem(q,2.5,1.5,S.stem);
+  const e=q[q.length-1];
+  blade(e.x,e.y,e.a,sz,sz*S.leafW,S.leafShape,hsl(S.lh+rand(-10,10),S.ls,S.ll+rand(-5,5),.9),S.vein,S.serr,rand(-.12,.12));
+}
+function leavesOn(p,S,from,to,size){
+  const n=int(3,8);
+  for(let i=0;i<n;i++){
+    const t=from+(to-from)*i/n, q=at(p,t), s=i%2?1:-1;
+    leaf(q.x,q.y,q.a+s*rand(.6,1.2),size*(1-t*.55)*rand(.8,1.15),S);
+  }
+}
+
+/* ---------- growth habits ---------- */
+const BASE={x:800,y:1500};
+const HABITS={
+  stellate(S){
+    const k=int(2,4);
+    for(let i=0;i<k;i++){
+      const p=curve(BASE.x+rand(-12,12),BASE.y,UP+(i-(k-1)/2)*rand(.18,.32),rand(550,950),rand(-.5,.5),40);
+      leavesOn(p,S,.08,.7,rand(130,200));
+      stem(p,8,3,S.stem);
+      for(let j=0;j<int(0,2);j++){
+        const q=at(p,rand(.55,.82)),b=curve(q.x,q.y,q.a+pick([-1,1])*rand(.5,.9),rand(90,180),rand(-.4,.4));
+        stem(b,3.5,2,S.stem);const e=b[b.length-1];flower(e.x,e.y,rand(30,46),S);
+      }
+      const e=p[p.length-1];flower(e.x,e.y,rand(55,85),S);
+    }
+  },
+  umbel(S){
+    const p=curve(BASE.x,BASE.y,UP+rand(-.1,.1),rand(650,800),rand(-.35,.35),40);
+    leavesOn(p,S,.08,.65,rand(160,240));
+    stem(p,11,6,S.stem);
+    const e=p[p.length-1], n=int(9,15);
+    for(let i=0;i<n;i++){
+      const a=e.a+(i/(n-1)-.5)*rand(2.1,2.5), b=curve(e.x,e.y,a,rand(150,260),(i/(n-1)-.5)*-.5);
+      stem(b,3,1.5,S.stem);
+      const c=b[b.length-1];
+      for(let j=0;j<int(5,10);j++){
+        const d=curve(c.x,c.y,c.a+rand(-1.4,1.4),rand(20,55),0,6);stem(d,1.2,1,S.stem);
+        const f=d[d.length-1];flower(f.x,f.y,rand(11,18),S);
+      }
+    }
+  },
+  spire(S){
+    const k=int(1,3);
+    for(let i=0;i<k;i++){
+      const p=curve(BASE.x,BASE.y,UP+(i-(k-1)/2)*.3,rand(700,1000)*(i?0.82:1),rand(-.7,.7),60);
+      leavesOn(p,S,.04,.38,rand(150,230));
+      stem(p,8,1.5,S.stem);
+      const n=int(22,38);
+      for(let j=0;j<n;j++){
+        const t=.42+.58*j/n,q=at(p,t),s=j%2?1:-1;
+        const b=curve(q.x,q.y,q.a+s*rand(.8,1.5),rand(20,45)*(1.2-t*.6),s*rand(.4,1.2),8);
+        stem(b,2,1,S.stem);const c=b[b.length-1], sz=(1.08-t)*55+7;
+        if(t<.86) flower(c.x,c.y,sz,S); else blade(c.x,c.y,c.a,sz*1.4,sz*.8,.8,hsl(S.fh,S.fs,S.fl-8,.9),S.vein);
+      }
+    }
+  },
+  frond(S){
+    const k=int(2,4);
+    for(let i=0;i<k;i++){
+      const off=(i-(k-1)/2), p=curve(BASE.x+off*10,BASE.y,UP+off*rand(.3,.45),rand(650,950),off*rand(.2,.7)+rand(-.2,.2),60);
+      const n=int(18,30), L=rand(100,170);
+      for(let j=0;j<n;j++){
+        const t=.12+.86*j/n,q=at(p,t), size=L*Math.sin(Math.PI*(t*.82+.14));
+        for(const s of[-1,1]){
+          const a=q.a+s*(1.25-t*.4)+rand(-.08,.08);
+          blade(q.x,q.y,a,size,size*S.leafW*.55,.7,hsl(S.lh+rand(-6,6),S.ls,S.ll+rand(-4,4),.9),S.vein,S.serr*1.6,-s*.12);
+          if(S.spores&&t>.35) for(let m=.25;m<.75;m+=.14) dot(q.x+Math.cos(a)*size*m,q.y+Math.sin(a)*size*m+4,2.3,hsl(S.eye,60,30,.85));
+        }
+      }
+      stem(p,7,1.2,S.stem);
+    }
+    const c=curve(BASE.x,BASE.y,UP+rand(-.15,.15),rand(230,340),0);
+    let e=c[c.length-1],a=e.a;const q=[...c];let x=e.x,y=e.y,s=pick([-1,1]); // fiddlehead
+    for(let i=0;i<70;i++){a+=s*(.04+i*.0032);const d=7*(1-i/90);x+=Math.cos(a)*d;y+=Math.sin(a)*d;q.push({x,y,a});if(i%3==0)dot(x+rand(-7,7),y+rand(-7,7),1.6,S.stem)}
+    stem(q,7,3,S.stem);
+  },
+  bells(S){
+    const k=int(2,3);
+    for(let i=0;i<k;i++){
+      const s=i%2?1:-1;
+      const p=curve(BASE.x+s*8,BASE.y,UP+s*rand(.05,.3),rand(800,1050),s*rand(.6,1.15),60);
+      leavesOn(p,S,.05,.55,rand(130,210));
+      stem(p,7,1.5,S.stem);
+      const n=int(6,11);
+      for(let j=0;j<n;j++){
+        const t=.45+.55*j/n,q=at(p,t), b=curve(q.x,q.y,q.a+s*1.1,rand(45,80),s*1.4,14);
+        stem(b,2,1,S.stem);const c=b[b.length-1], sz=rand(48,66)*(1.3-t*.6);
+        const tilt=Math.PI/2+rand(-.25,.25);
+        for(const off of[-.32,.32,0]) blade(c.x,c.y,tilt+off,sz,sz*.5,1.5,hsl(S.fh+off*18,S.fs,S.fl+(off?-5:5),.88),hsl(S.fh,S.fs,S.fl-24,.7),0,-off*.45);
+        dot(c.x,c.y,sz*.1,S.stem);
+        stem(curve(c.x,c.y+sz*.6,tilt,sz*.6,rand(-.2,.2),6),1,1,hsl(S.eye,50,35));
+        dot(c.x+Math.cos(tilt)*sz*.6,c.y+sz*.6+Math.sin(tilt)*sz*.6,3,hsl(S.eye,65,40));
+      }
+    }
+  },
+  grass(S){
+    for(let i=0;i<int(6,10);i++) blade(BASE.x+rand(-20,20),BASE.y,UP+rand(-.55,.55),rand(260,560),rand(12,26),.6,hsl(S.lh,S.ls*.8,S.ll+rand(-5,12),.85),S.vein,0,rand(-.2,.2));
+    for(let i=0;i<int(4,7);i++){
+      const s=rand(-.4,.4),p=curve(BASE.x+rand(-15,15),BASE.y,UP+s,rand(600,980),s*rand(.5,1.8),50);
+      stem(p,3.5,1,S.stem);
+      for(let j=0;j<28;j++){
+        const t=.68+.32*j/28,q=at(p,t),side=j%2?1:-1;
+        const b=curve(q.x,q.y,q.a+side*rand(.4,1),rand(12,48)*(1.3-t),side*.6,6);stem(b,1,.7,S.stem);
+        const c=b[b.length-1];
+        blade(c.x,c.y,c.a+rand(-.2,.2),rand(22,34),rand(8,12),.8,hsl(S.fh,S.fs*.6,S.fl,.88),S.vein);
+        stem(curve(c.x,c.y,c.a,rand(30,60),side*rand(0,.5),5),.7,.5,hsl(40,35,38,.7));
+      }
+    }
+  }
+};
+function roots(S){
+  const go=(x,y,a,len,w)=>{
+    const p=curve(x,y,a,len,rand(-1,1),12);stem(p,w,w*.4,hsl(30,30,32,.85));
+    if(w>1) for(let i=0;i<3;i++){const q=at(p,rand(.2,.9));go(q.x,q.y,q.a+rand(-1.1,1.1),len*rand(.4,.65),w*.5)}
+  };
+  for(let i=0;i<6;i++) go(BASE.x+rand(-8,8),BASE.y-3,Math.PI/2+rand(-1,1),rand(60,120),rand(2.5,4.5));
+}
+
+/* ---------- names & notes ---------- */
+const GA=["Vel","Cor","Mir","Sol","Nyct","Aur","Pell","Thal","Ombr","Calyp","Lumin","Fen","Quill","Hesper","Murm","Sib"];
+const GB={stellate:["aster","anthemis","stella"],umbel:["umbra","sciadium","corymbia"],spire:["delphis","stachya","virga"],frond:["pteris","filix","phyllum"],bells:["campana","codon","nola"],grass:["agrostis","chloa","stipa"]};
+const EP=[["oblivionis","of forgetting"],["susurrans","the whispering"],["tardiflora","late-blooming"],["noctivaga","night-wandering"],["expectans","the one that waits"],["vagabunda","the wanderer"],["pluvialis","rain-loving"],["dubitans","the hesitant"],["serotina","of the evening"],["clandestina","the secretive"],["ridens","the laughing"],["nostalgica","homesick"],["matutina","of the morning"],["fallax","the deceiver"],["benevola","the well-meaning"],["distracta","the absent-minded"]];
+const FAM={stellate:"Stellaceae",umbel:"Umbellatae",spire:"Virgaceae",frond:"Pseudofilices",bells:"Nolaceae",grass:"Graminoides"};
+const PLACE=["the north stair of a drowned library","a meadow not on the second map","the gravel beside a disused signal box","the lee side of a very patient hill","a crack in the observatory floor","the bank of the Lesser Murmur","an orchard that had forgotten its owner","the salt flats below Ambry","the churchyard wall at Little Wending","a lighthouse keeper’s abandoned boot"];
+const NOTE=[
+ "Turns to face whoever last spoke. I have stopped talking to it.",
+ "Smells of cardamom on Tuesdays only. Cause unknown.",
+ "The goats will not eat it, though they look at it for a long while.",
+ "Closes at the first mention of winter.",
+ "Locals steep the leaves to remember where they left things.",
+ "Hummed faintly in the vasculum all the way home.",
+ "Grows only where someone has waited more than an hour.",
+ "Seeds travel by clinging to the hems of people who are leaving.",
+ "Colour in life was far brighter; it seemed to resent the press.",
+ "Moths attend it in orderly queues.",
+ "I counted the petals twice and got different answers.",
+ "My assistant insists it was taller yesterday. I believe her.",
+ "Luminous under a waning moon, or else I was very tired.",
+ "Returned the next day to find it had saved me a seat."];
+const WHO=["E. Marrowby","I. Quist","Dr. H. Alder","M. Okonjo-Vale","Sr. P. Lindqvist","T. Fennimore","A. Sorrel"];
+
+/* ---------- sheet ---------- */
+const cv=document.getElementById("sheet"), ctx=cv.getContext("2d");
+function paper(c){
+  c.fillStyle="#ece3cc";c.fillRect(0,0,1000,1400);
+  const v=c.createRadialGradient(500,650,300,500,700,950);
+  v.addColorStop(0,"rgba(255,250,235,.45)");v.addColorStop(1,"rgba(140,105,50,.25)");
+  c.fillStyle=v;c.fillRect(0,0,1000,1400);
+  for(let i=0;i<9000;i++){c.fillStyle=`rgba(${R()<.6?"110,85,45":"255,255,245"},${rand(.04,.2)})`;c.fillRect(rand(0,1000),rand(0,1400),rand(.6,2),rand(.6,2))}
+  for(let i=0;i<14;i++){ // foxing
+    const x=rand(0,1000),y=rand(0,1400),r=rand(3,16),f=c.createRadialGradient(x,y,0,x,y,r);
+    f.addColorStop(0,"rgba(150,95,35,.22)");f.addColorStop(1,"rgba(150,95,35,0)");
+    c.fillStyle=f;c.fillRect(x-r,y-r,r*2,r*2);
+  }
+}
+function bounds(c){
+  const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+  let a=c.width,b=c.height,e=0,f=0;
+  for(let y=0;y<c.height;y+=3)for(let x=0;x<c.width;x+=3) if(d[(y*c.width+x)*4+3]>40){if(x<a)a=x;if(x>e)e=x;if(y<b)b=y;if(y>f)f=y}
+  return{x:a-6,y:b-6,w:e-a+12,h:f-b+12};
+}
+function wrap(c,text,x,y,w,lh){
+  let line="";
+  for(const word of text.split(" ")){
+    if(c.measureText(line+word).width>w&&line){c.fillText(line.trim(),x,y);y+=lh;line=""}
+    line+=word+" ";
+  }
+  c.fillText(line.trim(),x,y);return y+lh;
+}
+function render(seed){
+  R=rng(Math.imul(seed,2654435761)^0x5eed);
+  const habit=pick(Object.keys(HABITS));
+  const lh=rand(62,125), fh=pick([rand(340,370),rand(265,300),rand(210,240),rand(38,52),rand(12,28),rand(320,340)]);
+  const S={lh,ls:rand(20,38),ll:rand(27,40),fh,fs:rand(38,68),fl:rand(46,68),eye:rand(25,55),
+    stem:hsl(lh-18,28,30),vein:hsl(lh-20,30,21,.65),
+    leafW:rand(.22,.62),leafShape:rand(.6,1.15),serr:R()<.4?rand(.1,.3):0,
+    petals:pick([4,5,5,6,8,13,21]),petalShape:rand(.9,1.8),spores:R()<.6};
+  S.petalW=S.petals>8?rand(.18,.3):rand(.45,.85);
+
+  const off=document.createElement("canvas");off.width=1600;off.height=1800;g=off.getContext("2d");
+  if(R()<.65) roots(S);
+  HABITS[habit](S);
+  const b=bounds(off);
+
+  paper(ctx);
+  // fit specimen into the upper area of the sheet
+  const k=Math.min(820/b.w,960/b.h,1.1), w=b.w*k,h=b.h*k, x=500-w/2, y=80+(960-h)/2;
+  ctx.save();ctx.shadowColor="rgba(70,45,15,.28)";ctx.shadowBlur=5;ctx.shadowOffsetX=2;ctx.shadowOffsetY=4;
+  ctx.filter="sepia(.18)";
+  ctx.drawImage(off,b.x,b.y,b.w,b.h,x,y,w,h);ctx.restore();
+
+  // tape, placed where the specimen actually is
+  const od=off.getContext("2d");
+  for(const fy of[.88,.68,.4]){
+    const sy=Math.round(b.y+b.h*fy), row=od.getImageData(0,sy,1600,1).data;
+    let runs=[],s=-1;
+    for(let i=0;i<=1600;i++){const on=i<1600&&row[i*4+3]>120;if(on&&s<0)s=i;if(!on&&s>=0){runs.push((s+i)/2);s=-1}}
+    if(!runs.length)continue;
+    runs.sort((p,q)=>Math.abs(p-BASE.x)-Math.abs(q-BASE.x));
+    ctx.save();ctx.translate(x+(runs[0]-b.x)*k,y+(sy-b.y)*k);ctx.rotate(rand(-.3,.3));
+    ctx.fillStyle="rgba(214,192,138,.62)";ctx.beginPath();
+    const tw=rand(64,90);ctx.moveTo(-tw/2,-11);ctx.lineTo(tw/2,-11);
+    for(let j=-11;j<=11;j+=5.5)ctx.lineTo(tw/2+rand(-3,3),j);
+    ctx.lineTo(-tw/2,11);for(let j=11;j>=-11;j-=5.5)ctx.lineTo(-tw/2+rand(-3,3),j);
+    ctx.fill();ctx.restore();
+  }
+
+  // scale bar
+  ctx.fillStyle="#3b3125";
+  for(let i=0;i<5;i++){ctx.globalAlpha=i%2?.25:.8;ctx.fillRect(70+i*32,1327,32,7)}
+  ctx.globalAlpha=1;ctx.font="15px Georgia,serif";ctx.textAlign="left";ctx.fillText("5 cm (approximately, we think)",70,1356);
+
+  // stamp
+  ctx.save();ctx.translate(185,1180);ctx.rotate(rand(-.25,.15));ctx.strokeStyle=ctx.fillStyle="rgba(128,42,48,.66)";
+  ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,82,0,TAU);ctx.stroke();ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,55,0,TAU);ctx.stroke();
+  const ring="HERBARIUM · OF PLANTS THAT NEVER WERE · ";ctx.font="bold 12px Georgia,serif";ctx.textAlign="center";
+  [...ring].forEach((ch,i)=>{ctx.save();ctx.rotate(i/ring.length*TAU);ctx.fillText(ch,0,-64);ctx.restore()});
+  ctx.font="12px Georgia,serif";ctx.fillText("SHEET",0,-10);ctx.font="bold 24px Georgia,serif";ctx.fillText("№ "+seed,0,19);ctx.restore();
+
+  // label (its own random stream, so the words don't depend on how many leaves were drawn)
+  let mix=Math.imul(seed^(seed>>>16),0x45d9f3b);mix=Math.imul(mix^(mix>>>16),0x45d9f3b);R=rng(mix^(mix>>>16)^0x1abe1);
+  const genus=pick(GA)+pick(GB[habit]), ep=pick(EP);
+  const lx=480,ly=1085,lw=465,lhh=275;
+  ctx.save();ctx.shadowColor="rgba(60,40,10,.3)";ctx.shadowBlur=6;ctx.shadowOffsetY=2;ctx.fillStyle="#f6f0de";ctx.fillRect(lx,ly,lw,lhh);ctx.restore();
+  ctx.strokeStyle="#6d604a";ctx.lineWidth=1;ctx.strokeRect(lx+8,ly+8,lw-16,lhh-16);
+  ctx.fillStyle="#2e261c";ctx.textAlign="center";
+  ctx.font="13px Georgia,serif";ctx.fillText(FAM[habit].toUpperCase().split("").join("\u200a"),lx+lw/2,ly+32);
+  ctx.font="italic bold 31px Georgia,serif";ctx.fillText(`${genus} ${ep[0]}`,lx+lw/2,ly+68,lw-34);
+  ctx.font="15px Georgia,serif";ctx.fillText(`“${ep[1]} ${{stellate:"star-wort",umbel:"parasol",spire:"spire",frond:"fern",bells:"bell",grass:"grass"}[habit]}”`,lx+lw/2,ly+91);
+  ctx.textAlign="left";ctx.font="italic 17px 'Segoe Print','Bradley Hand',Georgia,serif";ctx.fillStyle="#2b3656";
+  let ty=wrap(ctx,"Found at "+pick(PLACE)+".",lx+24,ly+124,lw-48,23);
+  wrap(ctx,pick(NOTE),lx+24,ty+5,lw-48,23);
+  const month=pick(["Jan.","Feb.","Mar.","Apr.","May","June","July","Aug.","Sept.","Oct.","Nov.","Dec."]);
+  ctx.textAlign="right";ctx.fillText(`coll. ${pick(WHO)}, ${int(1,28)} ${month} ${int(1871,1934)}`,lx+lw-24,ly+lhh-20);
+}
+
+let seed=parseInt(location.hash.slice(1))||7;
+function go(n){seed=Math.max(1,n);history.replaceState(null,"","#"+seed);render(seed)}
+document.getElementById("prev").onclick=()=>go(seed-1);
+document.getElementById("next").onclick=()=>go(seed+1);
+document.getElementById("rand").onclick=()=>go(1+Math.floor(Math.random()*99999));
+document.getElementById("save").onclick=()=>{const a=document.createElement("a");a.download=`specimen-${seed}.png`;a.href=cv.toDataURL();a.click()};
+addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(seed+1);if(e.key==="ArrowLeft")go(seed-1)});
+addEventListener("hashchange",()=>go(parseInt(location.hash.slice(1))||7));
+go(seed);
+</script>
+</body>
+</html>

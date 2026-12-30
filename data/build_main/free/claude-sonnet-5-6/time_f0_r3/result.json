@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f0_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.2294,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 21063,
+  "cache_read_input_tokens": 37528,
+  "output_tokens": 16920
+ },
+ "seconds": 108.1,
+ "files": [
+  "musicbox.html"
+ ],
+ "note": "I built a M\u00f6bius Music Box in `musicbox.html`. Open it in a browser; it works offline.\n\nIt's a hand-cranked, 30-note paper-strip music box. You click the paper to punch or patch holes, drag to punch several, then drag the crank clockwise or press **Wind up**.\n\nPress **\u221e Half twist** and the strip is joined as a M\u00f6bius loop. Every second lap you're reading the back of the paper, so high holes play low notes and low ones play high. Fr\u00e8re Jacques goes first, since it's already a round.\n\nOther things to try:\n- Punch two holes side by side on the same line. The second gets a red ring and stays silent, because a real tine needs time to recover.\n- The little band at the bottom right shows the shape you've glued together, holes included.\n- Ode to Joy, Twinkle Twinkle and a piece of my own, Glass Staircase, are in the menu, along with a blank strip.\n- **Copy link** stores your strip in the page address.\n\nI checked the layout in screenshots, and a temporary test showed that no tune has silent holes and that a strip survives being saved to the address and reloaded. I couldn't listen to the sound or try the mouse controls here, so your ears are the first real test.\n\nI changed one rhythm in Ode to Joy, the dotted figure at the end of each half, because the comb can't repeat a note that quickly."
+}

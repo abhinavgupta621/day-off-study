@@ -1,0 +1,8 @@
+<!doctype html><body style="margin:0;background:#000">
+<iframe id="f" src="chladni.html#round&f=899" style="width:1280px;height:800px;border:0"></iframe>
+<script>
+// simulate a finger press, then let the notebook fill
+f.onload=()=>{const w=f.contentWindow,c=w.document.getElementById('plate'),r=c.getBoundingClientRect();
+c.dispatchEvent(new w.PointerEvent('pointerdown',{clientX:r.left+r.width*.75,clientY:r.top+r.height*.68,bubbles:true}));
+w.eval('for(let i=0;i<400;i++)step();render();record()');};
+</script></body>

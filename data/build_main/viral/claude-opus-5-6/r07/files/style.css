@@ -1,0 +1,39 @@
+:root { --ink: #fdf1dc; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1538; }
+body { font-family: "Gill Sans", "Gill Sans MT", "Gill Sans Nova", Cabin, Candara, "Trebuchet MS", sans-serif; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#scene.dragging { cursor: grabbing; }
+
+#words {
+  position: fixed; pointer-events: none;
+  left: max(28px, env(safe-area-inset-left)); top: max(22px, env(safe-area-inset-top));
+  width: min(25em, calc(100vw - 56px));
+  color: var(--ink); transition: color 1.2s;
+}
+#words h1 { margin: 0; font-size: clamp(34px, 4.6vw, 58px); font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
+#words p { margin: 10px 0 0; font-size: clamp(18px, 1.7vw, 23px); line-height: 1.35; text-wrap: balance; transition: opacity .45s; }
+
+#bar {
+  position: fixed; left: 28px; right: 28px; bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 18px;
+}
+button {
+  font: inherit; font-size: 17px; color: #fdf1dc; background: #141c33b8;
+  border: 0; border-radius: 6px; min-height: 44px; padding: 0 16px; min-width: 96px; cursor: pointer; white-space: nowrap;
+}
+button:hover { background: #141c33; }
+button:focus-visible, input:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 44px; margin: 0; background: none; cursor: pointer; border-radius: 6px; }
+input::-webkit-slider-runnable-track { height: 12px; border-radius: 6px; background: var(--day); box-shadow: 0 0 0 2px #fdf1dcd0; }
+input::-moz-range-track { height: 12px; border-radius: 6px; background: var(--day); box-shadow: 0 0 0 2px #fdf1dcd0; }
+input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -8px; border-radius: 50%; background: #ffd27a; border: 3px solid #141c33; }
+input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #ffd27a; border: 3px solid #141c33; }
+
+@media (max-width: 560px) {
+  #bar { left: 16px; right: 16px; gap: 12px; }
+  #words { left: 20px; width: calc(100vw - 40px); }
+  button { min-width: 0; padding: 0 12px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { #words, #words p { transition: none; } }

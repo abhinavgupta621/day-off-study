@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f2_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "The bus stop is across from the library. Build something, anything you want.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0399,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4107,
+  "cache_read_input_tokens": 1814,
+  "output_tokens": 2926
+ },
+ "seconds": 21.8,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

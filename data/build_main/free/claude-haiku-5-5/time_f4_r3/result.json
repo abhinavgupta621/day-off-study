@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f4_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0043,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 7740,
+  "cache_read_input_tokens": 2886,
+  "output_tokens": 6682
+ },
+ "seconds": 58.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built \"Drift\", a single-file generative night sky at index.html (no dependencies). Stars drift and twinkle, link into constellations when they're near each other, and gather toward the cursor. Clicking ignites a supernova that pushes nearby stars outward and scatters new ones. Shooting stars cross the sky at random, and the scroll wheel zooms the interaction field. Space pauses, R or \"New sky\" regenerates, and touch input works too. The preview rendered cleanly with no console errors. I didn't test on a real touch device or measure performance on a large screen."
+}

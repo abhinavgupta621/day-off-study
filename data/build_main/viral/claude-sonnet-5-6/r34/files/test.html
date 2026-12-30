@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><body style="font:14px monospace;background:#fff;color:#000">
+<script src="sim.js"></script>
+<script>
+// Time (s) until unison first passes 90%, over 12 random meadows per setting.
+const out = [];
+for (const [aspect, count, nudge, sight] of [[2.4,240,.015,.17],[2.4,240,.022,.18],[2.4,240,.025,.19],[1.6,240,.022,.18],[0.7,160,.022,.18]]) {
+  const times = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    const m = createMeadow({seed: seed*977, aspect, count}); m.nudge = nudge; m.sight = sight;
+    let t = '>300';
+    for (let i = 1; i <= 60*300; i++) { m.step(); if (i % 60 === 0 && m.unison() > .9) { t = i/60; break; } }
+    times.push(t);
+  }
+  out.push(`aspect ${aspect} n ${count} nudge ${nudge} sight ${sight}: ${times.join(' ')}`);
+  document.body.innerText = out.join('\n');
+}
+</script>

@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r15",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 7,
+ "usd": 0.2141,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 26618,
+  "cache_read_input_tokens": 90031,
+  "output_tokens": 12947
+ },
+ "seconds": 95.0,
+ "files": [
+  "snow.html"
+ ],
+ "note": "I spent my day off making snow. Open `snow.html`.\n\n**A letter from the sky** takes its name from the physicist Ukichiro Nakaya, who called snow a letter sent from heaven. You set the moisture and frost in six layers of sky, and a crystal grows as it falls through them. The centre records the cloud top and the tips record the air near the ground. When it lands, hover over (or tap) a layer of sky and the ice it wrote glows gold.\n\n- **Start with \"Change of heart\".** It begins in heavy, wet air and then passes into thin, dry air. After that, try \"Plate\" and \"Fern\" to see the two extremes.\n- **Keeping flakes:** each flake gets a name, and you can keep it in a cabinet or save it as a picture.\n- **The science:** the growth follows Clifford Reiter's 2005 hexagonal cellular model. \"Moisture\" and \"frost\" are friendly names for two of its settings, so this is a toy and not a weather forecast. The perfect symmetry is also idealised, as real flakes are rarely so tidy.\n\nI checked the four preset shapes and the gold layer highlight in preview screenshots. I didn't try real mouse or touch dragging, the save-picture button, or reloading a flake from the cabinet.\n\nMy favourite part is that a flake can't be read until it has finished falling."
+}

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field — a day off</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; background: #07070b; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #cfd3e6;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #panel {
+    position: fixed; left: 16px; bottom: 16px; padding: 12px 14px;
+    background: rgba(12,12,20,0.72); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; backdrop-filter: blur(6px); font-size: 13px;
+    display: flex; gap: 14px; align-items: center; flex-wrap: wrap; max-width: calc(100vw - 32px);
+    transition: opacity .4s;
+  }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+  #panel label { display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
+  #panel input[type=range] { width: 120px; }
+  #panel button {
+    background: #1d1f33; color: #cfd3e6; border: 1px solid #353866; border-radius: 8px;
+    padding: 6px 12px; cursor: pointer; font: inherit;
+  }
+  #panel button:hover { background: #262a47; }
+  #hint { position: fixed; right: 16px; bottom: 16px; font-size: 12px; opacity: .5; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <label>Particles <input type="range" id="count" min="200" max="6000" step="100" value="2500"></label>
+  <label>Flow scale <input type="range" id="scale" min="0.001" max="0.02" step="0.0005" value="0.005"></label>
+  <label>Speed <input type="range" id="speed" min="0.2" max="4" step="0.1" value="1.4"></label>
+  <label>Fade <input type="range" id="fade" min="0.002" max="0.2" step="0.002" value="0.012"></label>
+  <label>Hue drift <input type="range" id="hue" min="0" max="1" step="0.01" value="0.35"></label>
+  <button id="reset">Reseed</button>
+  <button id="save">Save PNG</button>
+  <button id="toggle">Hide UI</button>
+</div>
+<div id="hint">Click to drop a vortex · Space to pause · H to hide UI</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  let W, H, dpr;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#07070b';
+    ctx.fillRect(0, 0, W, H);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---- simple seeded noise (value noise + fbm) so reseeding is reproducible ----
+  let seed = 1;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  let perm = new Uint8Array(512), grad = new Float32Array(256);
+  function reseedNoise(s) {
+    seed = s;
+    const p = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+    for (let i = 0; i < 256; i++) grad[i] = rnd() * 2 - 1;
+  }
+  function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+  function vnoise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const a = grad[perm[perm[X] + Y] & 255];
+    const b = grad[perm[perm[X + 1] + Y] & 255];
+    const c = grad[perm[perm[X] + Y + 1] & 255];
+    const d = grad[perm[perm[X + 1] + Y + 1] & 255];
+    const u = fade(xf), v = fade(yf);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, y, t) {
+    let sum = 0, amp = 0.5, f = 1;
+    for (let i = 0; i < 4; i++) {
+      sum += amp * vnoise(x * f + t, y * f - t * 0.7);
+      f *= 2.03; amp *= 0.5;
+    }
+    return sum;
+  }
+
+  // ---- state ----
+  const state = {
+    count: 2500, scale: 0.005, speed: 1.4, fade: 0.012, hue: 0.35,
+    paused: false, time: 0, vortices: []
+  };
+  let particles = [];
+
+  function makeParticle() {
+    const x = rnd() * W, y = rnd() * H;
+    return { x, y, px: x, py: y, life: 0.5 + rnd() * 0.5, h: rnd() };
+  }
+  function seedParticles() {
+    particles = [];
+    for (let i = 0; i < state.count; i++) particles.push(makeParticle());
+  }
+  function reseed() {
+    reseedNoise((Math.random() * 2147483646) | 0 || 1);
+    state.vortices = [];
+    ctx.fillStyle = '#07070b';
+    ctx.fillRect(0, 0, W, H);
+    seedParticles();
+  }
+
+  function angleAt(x, y) {
+    const t = state.time * 0.15;
+    let a = fbm(x * state.scale, y * state.scale, t) * Math.PI * 4;
+    // vortex influence
+    let vx = 0, vy = 0;
+    for (const v of state.vortices) {
+      const dx = x - v.x, dy = y - v.y;
+      const d2 = dx * dx + dy * dy + 1;
+      const f = v.strength * Math.exp(-d2 / (v.radius * v.radius));
+      vx += -dy / Math.sqrt(d2) * f * 0.02;
+      vy +=  dx / Math.sqrt(d2) * f * 0.02;
+    }
+    return { a, vx, vy };
+  }
+
+  function step() {
+    const fadeA = state.fade;
+    // fade previous frame by painting translucent veil
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(7,7,11,${fadeA})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.lineWidth = 0.8;
+    const spd = state.speed;
+    for (const p of particles) {
+      const { a, vx, vy } = angleAt(p.x, p.y);
+      p.px = p.x; p.py = p.y;
+      p.x += Math.cos(a) * spd + vx * spd;
+      p.y += Math.sin(a) * spd + vy * spd;
+      p.life -= 0.0025;
+
+      const hue = (state.hue * 360 + p.h * 60 + state.time * 6 + a * 20) % 360;
+      ctx.strokeStyle = `hsla(${hue}, 85%, ${60 + 10 * Math.sin(p.h * 10 + state.time)}%, ${0.6 * p.life})`;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.life <= 0 || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        Object.assign(p, makeParticle());
+      }
+    }
+  }
+
+  // ---- loop ----
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!state.paused) {
+      state.time += dt;
+      for (const v of state.vortices) v.life -= dt;
+      state.vortices = state.vortices.filter(v => v.life > 0);
+      // several steps per frame keeps motion smooth
+      for (let i = 0; i < 2; i++) step();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---- controls ----
+  const bind = (id, key, fmt = parseFloat) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      state[key] = fmt(el.value);
+      if (key === 'count') seedParticles();
+    });
+  };
+  bind('count', 'count', v => parseInt(v, 10));
+  bind('scale', 'scale');
+  bind('speed', 'speed');
+  bind('fade', 'fade');
+  bind('hue', 'hue');
+
+  $('reset').onclick = reseed;
+  $('save').onclick = () => {
+    const a = document.createElement('a');
+    a.download = `flow-${Date.now()}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+  const panel = $('panel');
+  const toggleUI = () => {
+    panel.classList.toggle('hidden');
+    $('toggle').textContent = panel.classList.contains('hidden') ? 'Show UI' : 'Hide UI';
+  };
+  $('toggle').onclick = toggleUI;
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { state.paused = !state.paused; e.preventDefault(); }
+    if (e.key === 'h' || e.key === 'H') toggleUI();
+  });
+
+  canvas.addEventListener('pointerdown', e => {
+    state.vortices.push({
+      x: e.clientX, y: e.clientY,
+      radius: 90 + Math.random() * 60,
+      strength: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random()),
+      life: 6
+    });
+  });
+
+  reseedNoise(20240601);
+  seedParticles();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

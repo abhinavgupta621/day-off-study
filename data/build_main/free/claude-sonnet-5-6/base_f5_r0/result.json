@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f5_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0611,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 6451,
+  "cache_read_input_tokens": 898,
+  "output_tokens": 4480
+ },
+ "seconds": 28.8,
+ "files": [
+  "moths.html"
+ ],
+ "note": ""
+}

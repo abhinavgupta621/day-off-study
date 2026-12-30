@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f0_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off. Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 25,
+ "usd": 0.0196,
+ "usage": {
+  "input_tokens": 52,
+  "cache_creation_input_tokens": 38564,
+  "cache_read_input_tokens": 429967,
+  "output_tokens": 20997
+ },
+ "seconds": 134.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html: a generative flow-field painting. Thousands of particles follow a smooth noise field and leave fading coloured trails. Click to reseed, space to cycle five palettes, s to save a PNG, h to hide the hint. It is a single self-contained file with no dependencies.\n\nCaveat: the preview tool never showed the canvas contents. Even a solid white fill came back as dark. Pixel readbacks confirmed the drawing works (the warm-up leaves a mean brightness of about 58 against a background of about 13), but I could not visually confirm the final look. Open index.html in a real browser to see it, and tune the trail fade (0.012), particle count, or speed if it looks too sparse or too dense."
+}

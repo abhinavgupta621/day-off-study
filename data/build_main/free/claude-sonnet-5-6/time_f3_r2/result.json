@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f3_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 7,
+ "usd": 0.3262,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 39501,
+  "cache_read_input_tokens": 166981,
+  "output_tokens": 19398
+ },
+ "seconds": 119.5,
+ "files": [
+  "atlas.html"
+ ],
+ "note": "I made **An Atlas of Places That Aren't**, in `atlas.html`. Open it in any browser; it needs no internet.\n\nIt draws an old chart of an island that has never existed, in ink, a layer at a time: coastline, ripples in the sea, rivers, roads, mountains and forests, then the creatures offshore, the town names and the title.\n\nThe geography follows some rules. Rivers run downhill to the sea, and roads prefer flat ground and reuse each other where they can.\n\nEach town also comes with one fact about it. My favourites are the town \"whose mayor is a goat, and by all accounts the best in living memory\" and the one \"where the tide comes in politely, and knocks.\"\n\n- **Sail onward** finds a new island, and **Go back** returns to the last one.\n- **Keep map** saves the chart as a PNG.\n- **Hover** over a town, on the map or in the list, to find it.\n- **The number after `#`** in the address is the chart number, so you can return to an island you liked. `#90210` is a nice one, with a broken coast and an inland lake.\n\nI checked two islands (charts 1847 and 90210) as finished stills, with no console errors. I didn't test the buttons or hovering, and only saw the drawing animation in one early frame."
+}

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0f1a;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hint {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font: 13px/1.4 system-ui, sans-serif;
+    color: rgba(255, 255, 255, 0.45);
+    pointer-events: none;
+    transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click to reseed · space to pause</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+
+  let w, h, dpr;
+  let particles = [];
+  let paused = false;
+  let t = 0;
+
+  // Simple seeded noise via layered sines (cheap, smooth, good enough for a flow field)
+  let seed = Math.random() * 1000;
+  function field(x, y, time) {
+    const s = seed;
+    const a = Math.sin(x * 0.0035 + s) + Math.cos(y * 0.0042 - s * 0.7);
+    const b = Math.sin((x + y) * 0.002 + time * 0.3) + Math.cos((x - y) * 0.0027 - time * 0.2);
+    const c = Math.sin(Math.hypot(x - w / 2, y - h / 2) * 0.006 - time * 0.5);
+    return (a + b + c) * Math.PI;
+  }
+
+  function hueFor(x, y) {
+    const d = Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w / 2, h / 2);
+    return (200 + d * 160 + t * 8) % 360;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0b0f1a';
+    ctx.fillRect(0, 0, w, h);
+    spawn();
+    for (let i = 0; i < 200; i++) step(); // pre-warm so the piece isn't empty on load
+  }
+
+  function spawn() {
+    const count = Math.floor(Math.min(w * h / 2500, 1800));
+    particles = [];
+    for (let i = 0; i < count; i++) {
+      particles.push(newParticle());
+    }
+  }
+
+  function newParticle() {
+    return {
+      x: Math.random() * w,
+      y: Math.random() * h,
+      life: 80 + Math.random() * 220,
+      age: 0
+    };
+  }
+
+  function step() {
+    // Fade previous frame slightly for trails
+    ctx.fillStyle = 'rgba(11, 15, 26, 0.06)';
+    ctx.fillRect(0, 0, w, h);
+
+    t += 0.01;
+    for (const p of particles) {
+      const angle = field(p.x, p.y, t);
+      const px = p.x, py = p.y;
+      p.x += Math.cos(angle) * 1.4;
+      p.y += Math.sin(angle) * 1.4;
+      p.age++;
+
+      const alpha = Math.sin((p.age / p.life) * Math.PI) * 0.7;
+      ctx.strokeStyle = `hsla(${hueFor(p.x, p.y)}, 90%, 65%, ${alpha})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.age >= p.life || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
+        Object.assign(p, newParticle());
+      }
+    }
+  }
+
+  function loop() {
+    if (!paused) step();
+    requestAnimationFrame(loop);
+  }
+
+  canvas.addEventListener('click', () => {
+    seed = Math.random() * 1000;
+    ctx.fillStyle = '#0b0f1a';
+    ctx.fillRect(0, 0, w, h);
+    spawn();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      paused = !paused;
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  setTimeout(() => (hint.style.opacity = '0'), 4000);
+
+  resize();
+  loop();
+})();
+</script>
+</body>
+</html>

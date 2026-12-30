@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f0_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0032,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6472,
+  "cache_read_input_tokens": 1915,
+  "output_tokens": 4666
+ },
+ "seconds": 23.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html: an interactive flow-field particle animation with four palettes, mouse stirring, reseeding, pause, and adjustable particle count and trail length."
+}

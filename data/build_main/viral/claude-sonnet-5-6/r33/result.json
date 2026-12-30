@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r33",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.1491,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 15594,
+  "cache_read_input_tokens": 37929,
+  "output_tokens": 10252
+ },
+ "seconds": 77.5,
+ "files": [
+  "chladni.html"
+ ],
+ "note": "I spent the day off building **Sand & Tone** (`chladni.html`), a Chladni plate you can play. Open it in a browser; it needs no internet.\n\nI picked it because a single pitch dial turns shapeless scattered sand into crisp geometry.\n\n**Things to try**\n- Press **Slow sweep** with **Sound** on. The sand murmurs between resonances, then snaps into a figure as the pitch reaches one.\n- Stop on a resonance and **drag a finger** across the plate. Where there are two twin shapes, they remix so that a still line stays under your finger, and the figure bends as you move. This is my favourite part.\n- Let the sand settle and the figure is sketched into your **notebook**. Click a sketch to return to it.\n- Use the left and right arrow keys to jump from one resonance to the next.\n\n**What's real and what isn't:** the figures use the standard textbook approximation for a square plate, and the Hz values are scaled for listening. A real steel plate would give somewhat different shapes and pitches, and the page says so.\n\nIn the browser preview, the figures formed, the notebook filled and an off-centre finger sat on a still line, with no console errors. I couldn't hear the sound or try the sweep and dragging by hand. The lowest notes also gather noticeably more slowly than the higher ones."
+}

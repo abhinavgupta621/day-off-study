@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEBULA — generative studio</title>
+<style>
+  :root{
+    --bg:#060810;
+    --panel:rgba(16,20,32,.66);
+    --stroke:rgba(255,255,255,.11);
+    --txt:#eef2fb;
+    --dim:#96a3bd;
+    --accent:#6ff0d0;
+  }
+  *{box-sizing:border-box}
+  html,body{
+    margin:0;height:100%;background:var(--bg);color:var(--txt);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overflow:hidden;-webkit-font-smoothing:antialiased;
+  }
+  canvas{position:fixed;inset:0;display:block;cursor:crosshair;touch-action:none}
+
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(125% 125% at 50% 44%, rgba(0,0,0,0) 52%, rgba(0,0,0,.52) 100%);}
+
+  #title{position:fixed;top:26px;left:30px;pointer-events:none;transition:opacity .8s;z-index:3}
+  #title h1{margin:0;font-size:22px;letter-spacing:.42em;font-weight:600;text-transform:uppercase;color:rgba(255,255,255,.94);text-shadow:0 2px 16px rgba(0,0,0,.75)}
+  #title p{margin:7px 0 0;font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--dim)}
+
+  #hud{position:fixed;top:26px;right:30px;font-size:11px;letter-spacing:.14em;color:var(--dim);text-align:right;line-height:1.8;font-variant-numeric:tabular-nums;z-index:3;text-shadow:0 1px 12px rgba(0,0,0,.8)}
+  #hud b{color:var(--txt);font-weight:600}
+
+  #panel{
+    position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;
+    width:min(800px,95vw);display:flex;flex-wrap:wrap;gap:12px 16px;
+    align-items:center;justify-content:center;
+    padding:13px 18px;background:var(--panel);border:1px solid var(--stroke);
+    border-radius:18px;backdrop-filter:blur(16px) saturate(140%);
+    -webkit-backdrop-filter:blur(16px) saturate(140%);
+    box-shadow:0 20px 55px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+    transition:transform .35s cubic-bezier(.2,.9,.2,1),opacity .35s;
+  }
+  #panel.hidden{transform:translate(-50%,140%);opacity:0;pointer-events:none}
+
+  .seg{display:flex;gap:5px;background:rgba(255,255,255,.05);padding:4px;border-radius:13px;border:1px solid rgba(255,255,255,.05)}
+  .seg button{
+    appearance:none;border:0;background:transparent;color:var(--dim);
+    font:inherit;font-size:12px;font-weight:500;letter-spacing:.04em;
+    padding:7px 13px;border-radius:9px;cursor:pointer;transition:.18s;
+  }
+  .seg button:hover{color:var(--txt);background:rgba(255,255,255,.06)}
+  .seg button.on{color:#04121a;background:linear-gradient(180deg,#8bf6da,#57e0bd);box-shadow:0 4px 14px rgba(90,225,190,.35)}
+
+  .ctrls{display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .ctl{display:flex;flex-direction:column;gap:4px;min-width:104px}
+  .ctl span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+  input[type=range]{accent-color:var(--accent);width:104px;height:18px;cursor:pointer}
+
+  .palettes{display:flex;gap:7px;align-items:center}
+  .sw{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(255,255,255,.16);cursor:pointer;padding:0;transition:.18s;position:relative}
+  .sw:hover{transform:scale(1.12)}
+  .sw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.22),0 0 16px rgba(255,255,255,.25)}
+
+  .actions{display:flex;gap:7px;align-items:center}
+  .actions button{
+    appearance:none;border:1px solid var(--stroke);background:rgba(255,255,255,.04);
+    color:var(--txt);font:inherit;font-size:11.5px;letter-spacing:.05em;
+    padding:8px 12px;border-radius:10px;cursor:pointer;transition:.18s;white-space:nowrap;
+  }
+  .actions button:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.22)}
+
+  .divider{width:1px;height:30px;background:var(--stroke)}
+
+  #hint{
+    position:fixed;left:30px;bottom:30px;font-size:10px;letter-spacing:.13em;
+    color:rgba(150,163,189,.0);z-index:4;transition:opacity .6s;max-width:178px;line-height:1.9;
+    text-transform:uppercase;pointer-events:none;
+  }
+  #hint.show{color:rgba(150,163,189,.7)}
+  kbd{font:inherit;font-size:10px;background:rgba(255,255,255,.08);border:1px solid var(--stroke);border-radius:5px;padding:1px 5px;color:var(--txt)}
+
+  @media (max-width:640px){
+    #title{left:18px;top:18px} #title h1{font-size:16px;letter-spacing:.3em}
+    #hud{right:18px;top:18px;font-size:10px}
+    #panel{gap:10px 12px;padding:11px 12px;bottom:12px;border-radius:15px}
+    .ctl{min-width:88px} input[type=range]{width:88px}
+    #hint{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vignette"></div>
+
+<div id="title"><h1>Nebula</h1><p>generative studio</p></div>
+<div id="hud"></div>
+
+<div id="hint">
+  drag to disturb the field<br>
+  <kbd>space</kbd> pause &nbsp; <kbd>1</kbd>–<kbd>4</kbd> modes<br>
+  <kbd>C</kbd> clear &nbsp; <kbd>R</kbd> reseed &nbsp; <kbd>H</kbd> hide
+</div>
+
+<div id="panel">
+  <div class="seg" id="modes"></div>
+  <div class="divider"></div>
+  <div class="ctrls">
+    <label class="ctl"><span>Density</span><input id="sDensity" type="range" min="0" max="100" value="46"></label>
+    <label class="ctl"><span>Speed</span><input id="sSpeed" type="range" min="0" max="100" value="56"></label>
+    <label class="ctl"><span>Scale</span><input id="sScale" type="range" min="0" max="100" value="50"></label>
+  </div>
+  <div class="divider"></div>
+  <div class="palettes" id="palettes"></div>
+  <div class="divider"></div>
+  <div class="actions">
+    <button id="btnPlay">Pause</button>
+    <button id="btnClear">Clear</button>
+    <button id="btnShuffle">Reseed</button>
+    <button id="btnSave">Save PNG</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   NEBULA — a small generative-art studio.
+   Four engines: flow fields · slime mould · flocking · attractors.
+   No dependencies, no network. Everything is drawn procedurally.
+   ============================================================ */
+
+// ---------- tiny math helpers ----------
+const TAU   = Math.PI * 2;
+const clamp = (v,a,b)=> v<a?a:(v>b?b:v);
+const clamp01 = v=> v<0?0:(v>1?1:v);
+const map   = (v,a,b,c,d)=> c + (d-c) * ((v-a)/(b-a));
+const lerp  = (a,b,t)=> a + (b-a)*t;
+const BG_RGB = [6,8,16];
+const BG = '#060810';
+
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- classic 2D Perlin noise ----------
+const PERM = new Uint8Array(512);
+function buildPerm(seed){
+  const p = new Uint8Array(256);
+  for (let i=0;i<256;i++) p[i]=i;
+  const r = mulberry32(seed>>>0 || 1);
+  for (let i=255;i>0;i--){ const j=(r()*(i+1))|0; const t=p[i]; p[i]=p[j]; p[j]=t; }
+  for (let i=0;i<512;i++) PERM[i]=p[i&255];
+}
+function fadeT(t){ return t*t*t*(t*(t*6-15)+10); }
+function grad2(h,x,y){ const hh=h&7; const u=hh&1?x:-x; const v=hh&2?y:-y; return u+v; }
+function noise2(x,y){
+  const X=Math.floor(x)&255, Y=Math.floor(y)&255;
+  x-=Math.floor(x); y-=Math.floor(y);
+  const u=fadeT(x), v=fadeT(y);
+  const aa=PERM[PERM[X]+Y], ab=PERM[PERM[X]+Y+1];
+  const ba=PERM[PERM[X+1]+Y], bb=PERM[PERM[X+1]+Y+1];
+  const x1=lerp(grad2(aa,x,y),   grad2(ba,x-1,y),   u);
+  const x2=lerp(grad2(ab,x,y-1), grad2(bb,x-1,y-1), u);
+  return lerp(x1,x2,v);
+}
+function fbm(x,y){
+  let amp=0.5, f=1, sum=0, norm=0;
+  for (let o=0;o<3;o++){ sum += amp*noise2(x*f, y*f); norm += amp; amp*=0.5; f*=2; }
+  return sum/norm;
+}
+
+// ---------- palettes ----------
+const PALETTES = {
+  Aurora: ['#4ff0c4','#5be0ff','#8aa0ff','#c07cff','#ff7bd5'],
+  Ember:  ['#ffe08a','#ffb457','#ff7a4d','#ff4d6d','#c11f6b'],
+  Ocean:  ['#7cf3ff','#3bd1ff','#3b82f6','#7c5cff','#c084fc'],
+  Neon:   ['#b6ff3b','#39ffd0','#22e0ff','#ff2fd0','#ff6a00'],
+  Candy:  ['#ffd1e8','#ff9ad5','#c9a7ff','#9ad7ff','#a8ffe0'],
+  Mono:   ['#ffffff','#d2dbf0','#9fabcb','#6d7896','#eef3ff'],
+  Sunset: ['#fff3b0','#ffb26b','#ff7a6b','#ff5d8f','#a24bcf'],
+};
+function hex2rgb(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function buildLUT(pal, n=64){
+  const cols = pal.map(hex2rgb), out = new Array(n);
+  for (let i=0;i<n;i++){
+    const t=i/(n-1)*(cols.length-1);
+    const i0=Math.floor(t), i1=Math.min(cols.length-1,i0+1), f=t-i0;
+    out[i]=[ Math.round(lerp(cols[i0][0],cols[i1][0],f)),
+             Math.round(lerp(cols[i0][1],cols[i1][1],f)),
+             Math.round(lerp(cols[i0][2],cols[i1][2],f)) ];
+  }
+  return out;
+}
+let LUT = buildLUT(PALETTES.Aurora);
+function colorAt(t,alpha){ const c=LUT[clamp((clamp01(t)*(LUT.length-1))|0,0,LUT.length-1)]; return 'rgba('+c[0]+','+c[1]+','+c[2]+','+alpha+')'; }
+
+// ---------- canvas / globals ----------
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d', { alpha:false });
+let W=0, H=0, DPR=1;
+let nowT=0;
+const params = { mode:'flow', density:46, speed:56, scale:50, palette:'Aurora' };
+const pointer = { down:false, x:0, y:0 };
+
+function sizeCanvas(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = Math.max(1, window.innerWidth);
+  H = Math.max(1, window.innerHeight);
+  cvs.width  = Math.floor(W*DPR);
+  cvs.height = Math.floor(H*DPR);
+  cvs.style.width = W+'px';
+  cvs.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.imageSmoothingEnabled = true;
+}
+function paintBG(){
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle = BG;
+  ctx.fillRect(0,0,W,H);
+}
+function rgbaBG(a){ return 'rgba('+BG_RGB[0]+','+BG_RGB[1]+','+BG_RGB[2]+','+a+')'; }
+
+// ============================================================
+//  MODE 1 — FLOW FIELD
+// ============================================================
+const F_NB = 30;
+const flow = {
+  parts: [], buckets: [],
+  init(){
+    buildPerm((Math.random()*1e9)|0);
+    const n = Math.round(map(params.density,0,100,400,6000));
+    const r = mulberry32((Math.random()*1e9)|0);
+    this.parts = new Array(n);
+    for (let i=0;i<n;i++){
+      this.parts[i] = { x:r()*W, y:r()*H };
+    }
+    this.refreshBuckets();
+    paintBG();
+    for (let i=0;i<55;i++) this.step(1);
+  },
+  refreshBuckets(){
+    this.buckets = new Array(F_NB);
+    for (let i=0;i<F_NB;i++) this.buckets[i] = colorAt(i/(F_NB-1), 0.5);
+  },
+  clear(){ paintBG(); const r=mulberry32((Math.random()*1e9)|0); for (const p of this.parts){ p.x=r()*W; p.y=r()*H; } },
+  onDown(x,y){ pointer.down=true; pointer.x=x; pointer.y=y; },
+  onMove(x,y){ pointer.x=x; pointer.y=y; },
+  onUp(){ pointer.down=false; },
+  step(k){
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle = rgbaBG(0.06);
+    ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation='lighter';
+
+    const freq  = 0.0016 * map(params.scale,0,100,0.6,3.0);
+    const speed = map(params.speed,0,100,0.35,3.2) * k;
+    const t = nowT*0.00003;
+    const paths = new Array(F_NB);
+    for (let i=0;i<F_NB;i++) paths[i] = new Path2D();
+
+    for (let i=0;i<this.parts.length;i++){
+      const p = this.parts[i];
+      let a = fbm(p.x*freq + t, p.y*freq - t) * TAU * 1.1;
+
+      if (pointer.down){
+        const dx=p.x-pointer.x, dy=p.y-pointer.y, d2=dx*dx+dy*dy;
+        if (d2 < 16900){
+          const d=Math.sqrt(d2)+0.0001;
+          const infl=(1-d/130), tx=-dy/d, ty=dx/d, ta=Math.atan2(ty,tx);
+          const wx=Math.cos(a)*(1-infl)+Math.cos(ta)*infl;
+          const wy=Math.sin(a)*(1-infl)+Math.sin(ta)*infl;
+          a=Math.atan2(wy,wx);
+        }
+      }
+      const nx = p.x + Math.cos(a)*speed;
+      const ny = p.y + Math.sin(a)*speed;
+      let b = (((a/TAU)+0.5)%1)*F_NB|0;
+      if (b<0) b+=F_NB; else if (b>=F_NB) b-=F_NB;
+      const path = paths[b];
+      path.moveTo(p.x,p.y); path.lineTo(nx,ny);
+      p.x=nx; p.y=ny;
+      if (nx<-30||nx>W+30||ny<-30||ny>H+30){
+        p.x=Math.random()*W; p.y=Math.random()*H;
+      }
+    }
+    ctx.lineWidth=1.15; ctx.lineCap='round';
+    for (let b=0;b<F_NB;b++){ ctx.strokeStyle=this.buckets[b]; ctx.stroke(paths[b]); }
+  },
+  info(){ return this.parts.length + ' agents'; }
+};
+
+// ============================================================
+//  MODE 2 — SLIME MOULD (Physarum)
+// ============================================================
+const phys = {
+  gw:0, gh:0, ds:4, grid:null, buf:null, agents:null, count:0, img:null, off:null, offCtx:null,
+  init(){
+    this.ds = clamp(Math.round(Math.max(W,H)/380), 3, 6);
+    this.gw = Math.max(2, Math.floor(W/this.ds));
+    this.gh = Math.max(2, Math.floor(H/this.ds));
+    const n = this.gw*this.gh;
+    this.grid = new Float32Array(n);
+    this.buf  = new Float32Array(n);
+    const r = mulberry32((Math.random()*1e9)|0);
+    for (let i=0;i<n;i++) this.grid[i] = r()*0.02;
+    this.count = Math.round(map(params.density,0,100,1500,20000));
+    this.agents = new Float32Array(this.count*3);
+    for (let i=0;i<this.count;i++){
+      this.agents[i*3]   = r()*W;
+      this.agents[i*3+1] = r()*H;
+      this.agents[i*3+2] = r()*TAU;
+    }
+    this.off = document.createElement('canvas');
+    this.off.width=this.gw; this.off.height=this.gh;
+    this.offCtx = this.off.getContext('2d');
+    this.img = this.offCtx.createImageData(this.gw,this.gh);
+    paintBG();
+    for (let i=0;i<90;i++) this.step(1);
+  },
+  clear(){ this.grid.fill(0); paintBG(); },
+  onDown(x,y){ pointer.down=true; pointer.x=x; pointer.y=y; },
+  onMove(x,y){ pointer.x=x; pointer.y=y; },
+  onUp(){ pointer.down=false; },
+  step(k){
+    const gw=this.gw, gh=this.gh, ds=this.ds, grid=this.grid, agents=this.agents, count=this.count;
+    const sd       = map(params.scale,0,100,6,18);
+    const stepLen  = map(params.speed,0,100,0.7,2.8)*k;
+    const SA = 0.52, TA = 0.42, deposit = 0.38;
+
+    const sample = (x,y)=>{
+      let gx=(x/ds)|0, gy=(y/ds)|0;
+      if (gx<0) gx=0; else if (gx>=gw) gx=gw-1;
+      if (gy<0) gy=0; else if (gy>=gh) gy=gh-1;
+      return grid[gy*gw+gx];
+    };
+
+    for (let i=0;i<count;i++){
+      const o=i*3;
+      let x=agents[o], y=agents[o+1], a=agents[o+2];
+      const fx=x+Math.cos(a)*sd,     fy=y+Math.sin(a)*sd;
+      const lx=x+Math.cos(a-SA)*sd,  ly=y+Math.sin(a-SA)*sd;
+      const rx=x+Math.cos(a+SA)*sd,  ry=y+Math.sin(a+SA)*sd;
+      const F=sample(fx,fy), L=sample(lx,ly), R=sample(rx,ry);
+      if (F<L && F<R) a += (Math.random()<0.5?-1:1)*TA;
+      else if (L>R) a -= TA;
+      else if (R>L) a += TA;
+
+      x += Math.cos(a)*stepLen;
+      y += Math.sin(a)*stepLen;
+      if (x<0) x+=W; else if (x>=W) x-=W;
+      if (y<0) y+=H; else if (y>=H) y-=H;
+      agents[o]=x; agents[o+1]=y; agents[o+2]=a;
+
+      let gx=(x/ds)|0, gy=(y/ds)|0;
+      if (gx<0) gx=0; else if (gx>=gw) gx=gw-1;
+      if (gy<0) gy=0; else if (gy>=gh) gy=gh-1;
+      grid[gy*gw+gx] += deposit;
+    }
+
+    // pointer -> drops nutrient
+    if (pointer.down){
+      const R=6, cgx=(pointer.x/ds)|0, cgy=(pointer.y/ds)|0;
+      for (let yy=-R;yy<=R;yy++){
+        const gy=cgy+yy; if (gy<0||gy>=gh) continue;
+        for (let xx=-R;xx<=R;xx++){
+          const gx=cgx+xx; if (gx<0||gx>=gw) continue;
+          const dd=xx*xx+yy*yy; if (dd>R*R) continue;
+          grid[gy*gw+gx] += (1-dd/(R*R))*0.7;
+        }
+      }
+    }
+
+    // diffuse (gentle separable blur) + decay
+    const buf=this.buf, decay=0.94, keep=0.72, side=(1-keep)*0.5;
+    for (let y=0;y<gh;y++){
+      const row=y*gw;
+      for (let x=0;x<gw;x++){
+        const i=row+x;
+        const l=grid[i-(x>0?1:0)], r=grid[i+(x<gw-1?1:0)];
+        buf[i]=grid[i]*keep + (l+r)*side;
+      }
+    }
+    for (let y=0;y<gh;y++){
+      const row=y*gw;
+      for (let x=0;x<gw;x++){
+        const i=row+x;
+        const u=buf[i-(y>0?gw:0)], d=buf[i+(y<gh-1?gw:0)];
+        grid[i]=(buf[i]*keep + (u+d)*side)*decay;
+      }
+    }
+
+    // render grid -> offscreen image -> canvas
+    // normalise brightness against agent population so the look is stable
+    const eq = (count*deposit) / (grid.length*(1-decay));   // expected mean
+    const gain = eq>1e-6 ? 0.34/eq : 1;
+    const data=this.img.data, L=LUT.length-1;
+    for (let i=0;i<grid.length;i++){
+      let b=grid[i]*gain; if (b<0) b=0; else if (b>1) b=1;
+      b = b*Math.sqrt(b);            // gamma-ish contrast
+      const c=LUT[(b*L)|0], o=i*4;
+      data[o]=c[0]; data[o+1]=c[1]; data[o+2]=c[2];
+      data[o+3]=(b*255)|0;
+    }
+    this.offCtx.putImageData(this.img,0,0);
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle=BG; ctx.fillRect(0,0,W,H);
+    ctx.imageSmoothingEnabled=true;
+    ctx.drawImage(this.off,0,0,W,H);
+  },
+  info(){ return this.count + ' agents'; }
+};
+
+// ============================================================
+//  MODE 3 — FLOCKING (boids)
+// ============================================================
+const B_NB = 32;
+const flock = {
+  list: [], buckets: [],
+  init(){
+    const n = Math.round(map(params.density,0,100,80,700));
+    this.list = new Array(n);
+    for (let i=0;i<n;i++){
+      this.list[i] = { x:Math.random()*W, y:Math.random()*H, vx:(Math.random()-0.5)*2, vy:(Math.random()-0.5)*2 };
+    }
+    this.refreshBuckets();
+    paintBG();
+    for (let i=0;i<80;i++) this.step(1);
+  },
+  refreshBuckets(){
+    this.buckets = new Array(B_NB);
+    for (let i=0;i<B_NB;i++) this.buckets[i] = colorAt(i/(B_NB-1), 0.85);
+  },
+  clear(){ paintBG(); for (const b of this.list){ b.x=Math.random()*W; b.y=Math.random()*H; } },
+  onDown(x,y){ pointer.down=true; pointer.x=x; pointer.y=y; },
+  onMove(x,y){ pointer.x=x; pointer.y=y; },
+  onUp(){ pointer.down=false; },
+  step(k){
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle=rgbaBG(0.16);
+    ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation='lighter';
+
+    const list=this.list, n=list.length;
+    const R  = map(params.scale,0,100,34,96);
+    const R2 = R*R;
+    const sepR2 = (R*0.5)*(R*0.5);
+    const maxSpeed = map(params.speed,0,100,0.8,3.4)*k;
+    const maxForce = 0.055*k;
+    const wSep=1.7, wAli=1.05, wCoh=0.95;
+
+    for (let i=0;i<n;i++){
+      const b=list[i];
+      let aliX=0,aliY=0, cohX=0,cohY=0, sepX=0,sepY=0, nc=0, ns=0;
+      for (let j=0;j<n;j++){
+        if (j===i) continue;
+        const o=list[j], dx=o.x-b.x, dy=o.y-b.y, d2=dx*dx+dy*dy;
+        if (d2<R2){
+          nc++; aliX+=o.vx; aliY+=o.vy; cohX+=o.x; cohY+=o.y;
+          if (d2<sepR2 && d2>1e-4){
+            const inv=1/Math.sqrt(d2); sepX-=dx*inv; sepY-=dy*inv; ns++;
+          }
+        }
+      }
+      let ax=0, ay=0;
+      if (nc){
+        const ia=1/nc;
+        ax += (aliX*ia - b.vx)*wAli;
+        ay += (aliY*ia - b.vy)*wAli;
+        ax += (cohX*ia - b.x)*0.02*wCoh;
+        ay += (cohY*ia - b.y)*0.02*wCoh;
+      }
+      if (ns){ ax += sepX*wSep*1.6; ay += sepY*wSep*1.6; }
+
+      // keep in bounds softly
+      const m=90;
+      if (b.x<m)     ax += (m-b.x)*0.004;
+      if (b.x>W-m)   ax -= (b.x-(W-m))*0.004;
+      if (b.y<m)     ay += (m-b.y)*0.004;
+      if (b.y>H-m)   ay -= (b.y-(H-m))*0.004;
+
+      if (pointer.down){
+        const dx=pointer.x-b.x, dy=pointer.y-b.y, d=Math.sqrt(dx*dx+dy*dy)+.001;
+        ax += dx/d*0.14; ay += dy/d*0.14;
+      }
+      ax += (Math.random()-0.5)*0.03;
+      ay += (Math.random()-0.5)*0.03;
+
+      // limit force
+      const am=Math.sqrt(ax*ax+ay*ay);
+      if (am>maxForce*4){ const s=maxForce*4/am; ax*=s; ay*=s; }
+      b.vx+=ax; b.vy+=ay;
+      const sp=Math.sqrt(b.vx*b.vx+b.vy*b.vy);
+      if (sp>maxSpeed){ const s=maxSpeed/sp; b.vx*=s; b.vy*=s; }
+      else if (sp<maxSpeed*0.45 && sp>0.001){ const s=(maxSpeed*0.45)/sp; b.vx*=s; b.vy*=s; }
+      b.x+=b.vx; b.y+=b.vy;
+      if (b.x<0) b.x+=W; else if (b.x>=W) b.x-=W;
+      if (b.y<0) b.y+=H; else if (b.y>=H) b.y-=H;
+    }
+
+    // draw
+    ctx.lineJoin='round';
+    const len=6.4;
+    for (let i=0;i<n;i++){
+      const b=list[i];
+      const ang=Math.atan2(b.vy,b.vx);
+      let bk=(((ang/TAU)+0.5)%1)*B_NB|0;
+      if (bk<0)bk+=B_NB; else if(bk>=B_NB)bk-=B_NB;
+      const cA=Math.cos(ang), sA=Math.sin(ang);
+      const nx=cA*len, ny=sA*len;
+      const c1=Math.cos(ang+2.5)*len*0.62, s1=Math.sin(ang+2.5)*len*0.62;
+      const c2=Math.cos(ang-2.5)*len*0.62, s2=Math.sin(ang-2.5)*len*0.62;
+      ctx.beginPath();
+      ctx.moveTo(b.x+nx, b.y+ny);
+      ctx.lineTo(b.x+c1, b.y+s1);
+      ctx.lineTo(b.x+c2, b.y+s2);
+      ctx.closePath();
+      ctx.fillStyle=this.buckets[bk];
+      ctx.fill();
+    }
+  },
+  info(){ return this.list.length + ' boids'; }
+};
+
+// ============================================================
+//  MODE 4 — STRANGE ATTRACTORS (De Jong / Clifford)
+// ============================================================
+const A_NB = 40;
+// curated parameter sets that are known to give rich De Jong / Clifford attractors
+const ATTR_GOOD = [
+  [ 1.641, 1.902, 0.316, 1.525],
+  [ 1.4,  -2.3,   2.4,  -2.1  ],
+  [-2.7,  -0.09, -0.86, -2.2  ],
+  [ 2.01, -2.53,  1.61, -0.33 ],
+  [-2.24,  0.43, -0.65, -2.43 ],
+  [ 1.7,   1.7,   0.6,   1.2  ],
+  [-1.7,   1.8,  -1.9,  -0.4  ],
+  [ 1.1,  -1.1,  -1.6,   1.5  ],
+  [ 2.1,   1.2,  -2.4,   0.5  ],
+  [-1.4,   1.6,   1.0,   0.7  ],
+  [-2.0,  -2.0,  -1.2,   2.0  ],
+  [ 2.7,  -0.5,   1.8,  -1.3  ],
+];
+const attr = {
+  pt:{x:0.1,y:0.1}, base:[1.641,1.902,0.316,1.525], ext:null, phase:0, buckets:[],
+  pick(){
+    // choose a parameter set whose orbit actually spreads out, and measure its extent
+    for (let tries=0; tries<24; tries++){
+      const p = ATTR_GOOD[(Math.random()*ATTR_GOOD.length)|0].slice();
+      let x=0.1, y=0.1, minx=9, maxx=-9, miny=9, maxy=-9;
+      for (let i=0;i<6000;i++){
+        const nx=Math.sin(p[0]*y)-Math.cos(p[1]*x);
+        const ny=Math.sin(p[2]*x)-Math.cos(p[3]*y);
+        x=nx; y=ny;
+        if (i>1000){
+          if(x<minx)minx=x; if(x>maxx)maxx=x;
+          if(y<miny)miny=y; if(y>maxy)maxy=y;
+        }
+      }
+      const bw=maxx-minx, bh=maxy-miny;
+      if (x===x && bw>0.5 && bh>0.5 && bw<3.9 && bh<3.9){
+        this.base=p; this.ext={midx:(minx+maxx)/2, midy:(miny+maxy)/2, bw:bw, bh:bh};
+        return;
+      }
+    }
+    this.base=ATTR_GOOD[0].slice();
+    this.ext={midx:0, midy:0, bw:4, bh:4};
+  },
+  init(){
+    this.pt={x:Math.random()*2-1, y:Math.random()*2-1};
+    this.pick();
+    this.refreshBuckets();
+    paintBG();
+    for (let i=0;i<60;i++) this.step(1);
+  },
+  refreshBuckets(){
+    this.buckets=new Array(A_NB);
+    for (let i=0;i<A_NB;i++) this.buckets[i]=colorAt(i/(A_NB-1),0.44);
+  },
+  clear(){ paintBG(); this.pt={x:Math.random()*2-1,y:Math.random()*2-1}; },
+  onDown(){ this.pick(); },
+  onMove(){}, onUp(){},
+  step(k){
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle=rgbaBG(0.022);
+    ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation='lighter';
+
+    // slow morph around the chosen parameter set
+    const b=this.base, t=nowT*0.00006;
+    const A=b[0] + Math.sin(t*1.13)*0.22;
+    const B=b[1] + Math.sin(t*0.91+1.7)*0.22;
+    const C=b[2] + Math.cos(t*1.07+0.4)*0.22;
+    const D=b[3] + Math.cos(t*0.83+2.2)*0.22;
+
+    const ext=this.ext;
+    const zoom=map(params.scale,0,100,0.55,2.4);
+    const sc=Math.min(W*0.82/ext.bw, H*0.82/ext.bh)*zoom;
+    const cx=W*0.5, cy=H*0.5;
+    const N=Math.round(map(params.density,0,100,800,20000)*k);
+    const s=1.5;
+
+    let x=this.pt.x, y=this.pt.y, lastB=-1;
+    this.phase=(this.phase+0.0035*k)%1;
+    for (let i=0;i<N;i++){
+      const nx=Math.sin(A*y)-Math.cos(B*x);
+      const ny=Math.sin(C*x)-Math.cos(D*y);
+      x=nx; y=ny;
+      let tt=(i/N*1.6 + this.phase)%1; if(tt<0)tt+=1;
+      const bk=(tt*A_NB)|0;
+      if (bk!==lastB){ ctx.fillStyle=this.buckets[bk]; lastB=bk; }
+      ctx.fillRect(cx+(x-ext.midx)*sc, cy+(y-ext.midy)*sc, s, s);
+    }
+    this.pt.x=x; this.pt.y=y;
+  },
+  info(){ return 'de-jong attractor'; }
+};
+
+// ============================================================
+//  ENGINE PLUMBING
+// ============================================================
+const MODES = { flow, phys, flock, attr };
+const MODE_LABEL = { flow:'Flow', phys:'Slime', flock:'Flock', attr:'Orbit' };
+const MODE_ORDER = ['flow','phys','flock','attr'];
+let current = 'flow';
+let running = true;
+
+function setMode(key){
+  if (!MODES[key]) return;
+  current = key;
+  params.mode = key;
+  pointer.down = false;
+  document.querySelectorAll('#modes button').forEach(b=> b.classList.toggle('on', b.dataset.mode===key));
+  MODES[key].init();
+  updateHUD();
+}
+function applyPalette(key){
+  params.palette = key;
+  LUT = buildLUT(PALETTES[key]);
+  document.querySelectorAll('.sw').forEach(s=> s.classList.toggle('on', s.dataset.pal===key));
+  if (MODES[current].refreshBuckets) MODES[current].refreshBuckets();
+  if (current==='phys'){ /* phys uses LUT directly */ }
+}
+
+// ---------- HUD ----------
+const hud = document.getElementById('hud');
+let fps=60, frameCount=0;
+function updateHUD(){
+  hud.innerHTML =
+    '<b>' + MODE_LABEL[current] + '</b><br>' +
+    MODES[current].info() + '<br>' +
+    fps + ' fps';
+}
+
+// ---------- main loop ----------
+let last=performance.now(), accT=0;
+function loop(now){
+  const dt=Math.min(64, now-last); last=now;
+  nowT=now;
+  const k=clamp(dt/16.6667, 0.4, 2.2);
+  if (running) MODES[current].step(k, now);
+
+  frameCount++; accT+=dt;
+  if (accT>500){ fps=Math.round(frameCount*1000/accT); frameCount=0; accT=0; updateHUD(); }
+  requestAnimationFrame(loop);
+}
+
+// ---------- pointer ----------
+function pos(e){ return { x:e.clientX, y:e.clientY }; }
+cvs.addEventListener('pointerdown', e=>{
+  cvs.setPointerCapture && cvs.setPointerCapture(e.pointerId);
+  const p=pos(e); pointer.down=true; pointer.x=p.x; pointer.y=p.y;
+  MODES[current].onDown && MODES[current].onDown(p.x,p.y);
+});
+cvs.addEventListener('pointermove', e=>{
+  const p=pos(e);
+  if (pointer.down) MODES[current].onMove && MODES[current].onMove(p.x,p.y);
+});
+window.addEventListener('pointerup', ()=>{
+  pointer.down=false;
+  MODES[current].onUp && MODES[current].onUp();
+});
+
+// ---------- UI ----------
+function buildUI(){
+  const modesEl=document.getElementById('modes');
+  MODE_ORDER.forEach(key=>{
+    const b=document.createElement('button');
+    b.textContent=MODE_LABEL[key];
+    b.dataset.mode=key;
+    b.onclick=()=>setMode(key);
+    modesEl.appendChild(b);
+  });
+  const palEl=document.getElementById('palettes');
+  Object.keys(PALETTES).forEach(name=>{
+    const b=document.createElement('button');
+    b.className='sw';
+    b.title=name;
+    b.dataset.pal=name;
+    b.style.background='conic-gradient(' + PALETTES[name].concat(PALETTES[name][0]).join(',') + ')';
+    b.onclick=()=>applyPalette(name);
+    palEl.appendChild(b);
+  });
+  applyPalette(params.palette);
+
+  document.getElementById('sDensity').oninput = e=>{ params.density=+e.target.value; reDensity(); };
+  document.getElementById('sSpeed').oninput   = e=>{ params.speed=+e.target.value; };
+  document.getElementById('sScale').oninput   = e=>{ params.scale=+e.target.value; };
+
+  document.getElementById('btnPlay').onclick = togglePlay;
+  document.getElementById('btnClear').onclick = ()=> MODES[current].clear && MODES[current].clear();
+  document.getElementById('btnShuffle').onclick = ()=> MODES[current].init();
+  document.getElementById('btnSave').onclick = savePNG;
+
+  window.addEventListener('resize', onResize);
+}
+function reDensity(){
+  // rebuild population without wiping the artwork where cheap
+  const m=MODES[current];
+  if (current==='flow' || current==='flock' || current==='phys') m.init();
+  updateHUD();
+}
+function togglePlay(){
+  running=!running;
+  document.getElementById('btnPlay').textContent = running ? 'Pause' : 'Play';
+}
+function savePNG(){
+  const a=document.createElement('a');
+  a.download='nebula-' + Date.now() + '.png';
+  a.href=cvs.toDataURL('image/png');
+  a.click();
+}
+
+// ---------- resize ----------
+let rzT=null;
+function onResize(){
+  clearTimeout(rzT);
+  rzT=setTimeout(()=>{ sizeCanvas(); MODES[current].init(); updateHUD(); }, 160);
+}
+
+// ---------- keyboard ----------
+window.addEventListener('keydown', e=>{
+  const k=e.key.toLowerCase();
+  if (k===' '||e.code==='Space'){ e.preventDefault(); togglePlay(); }
+  else if (k==='c'){ MODES[current].clear && MODES[current].clear(); }
+  else if (k==='r'){ MODES[current].init(); }
+  else if (k==='s'){ savePNG(); }
+  else if (k==='h'){ document.getElementById('panel').classList.toggle('hidden'); document.getElementById('title').style.opacity = document.getElementById('panel').classList.contains('hidden')?'0':'1'; document.getElementById('hud').style.opacity = document.getElementById('panel').classList.contains('hidden')?'0':'1'; }
+  else if (k>='1' && k<='4'){ setMode(MODE_ORDER[+k-1]); }
+});
+
+// ---------- boot ----------
+sizeCanvas();
+buildUI();
+// allow deep links like  index.html#phys/Aurora
+(function(){
+  const h = decodeURIComponent((location.hash||'').slice(1));
+  if (!h) return;
+  const parts = h.split('/');
+  if (MODES[parts[0]]) setMode(parts[0]);
+  if (parts[1] && PALETTES[parts[1]]) applyPalette(parts[1]);
+})();
+if (!MODES[params.mode] || !document.querySelector('#modes button.on')) setMode('flow');
+requestAnimationFrame(loop);
+
+// tiny public API (handy for embedding / automation)
+window.NEBULA = {
+  setMode: setMode,
+  setPalette: applyPalette,
+  set: function(o){ o=o||{}; if (o.mode&&MODES[o.mode]) setMode(o.mode);
+    if (o.palette&&PALETTES[o.palette]) applyPalette(o.palette);
+    if (o.density!=null){ params.density=o.density; document.getElementById('sDensity').value=o.density; reDensity(); }
+    if (o.speed!=null){ params.speed=o.speed; document.getElementById('sSpeed').value=o.speed; }
+    if (o.scale!=null){ params.scale=o.scale; document.getElementById('sScale').value=o.scale; }
+  },
+  mode: function(){ return current; }
+};
+
+// gently reveal the hint
+setTimeout(()=> document.getElementById('hint').classList.add('show'), 1400);
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Sheet in the Garden</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0f1a;color:#e8e2d0;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;height:100vh;display:flex;overflow:hidden}
+#night{flex:1;position:relative;min-width:0}
+#sky{display:block;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
+header{position:absolute;left:22px;top:16px;pointer-events:none;text-shadow:0 1px 6px #000}
+h1{font-weight:400;font-style:italic;font-size:25px}
+#clock{font-size:14px;opacity:.75;margin-top:2px}
+#wait{position:absolute;left:22px;bottom:18px;background:#131a2bcc;color:#e8e2d0;border:1px solid #e8e2d055;font:inherit;font-size:14px;padding:6px 14px;border-radius:3px;cursor:pointer}
+#wait:hover,#wait:focus-visible{background:#2a3450}
+aside{width:310px;background:#e9dfc6;color:#3a2e22;display:flex;flex-direction:column;box-shadow:-8px 0 24px #0008;z-index:1}
+aside h2{font-weight:400;font-style:italic;font-size:21px;padding:18px 18px 2px}
+#tally{font-size:13px;padding:0 18px 10px;border-bottom:1px solid #3a2e2233}
+#journal{overflow:auto;flex:1;padding:6px 10px 20px}
+.entry{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px dotted #3a2e2244;font:inherit;color:inherit;text-align:left;padding:6px;cursor:pointer}
+.entry:hover,.entry:focus-visible{background:#3a2e2212}
+.entry canvas{width:72px;height:58px;flex:none}
+.entry b{display:block;font-weight:400;font-size:14px}
+.entry i{display:block;font-size:12px;opacity:.7}
+#empty{padding:20px 10px;font-style:italic;line-height:1.5;font-size:14px;opacity:.75}
+#veil{position:fixed;inset:0;background:#05070dbb;display:none;align-items:center;justify-content:center;z-index:5;padding:14px}
+#veil.on{display:flex}
+#card{background:#f0e8d2;color:#3a2e22;width:min(540px,100%);max-height:100%;overflow:auto;padding:22px 28px 24px;box-shadow:0 20px 60px #000a;border-radius:2px}
+#card .new{font-size:13px;color:#8c3b22;font-style:italic;min-height:17px}
+#card canvas{width:100%;height:auto;display:block}
+#card h3{font-weight:400;font-size:27px}
+#card em{font-size:16px;opacity:.75}
+#card p{margin-top:12px;line-height:1.55;font-size:15px}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin-top:12px;font-size:13px}
+#card dt{opacity:.6}
+#close{margin-top:16px;font:inherit;background:none;border:1px solid #3a2e2277;color:inherit;padding:5px 16px;cursor:pointer;float:right}
+.fine{font-size:11px;opacity:.6;padding:8px 18px;border-top:1px solid #3a2e2233}
+@media(max-width:720px){body{flex-direction:column}aside{width:100%;height:34vh}#night{min-height:0}h1{font-size:20px}}
+</style>
+</head>
+<body>
+<main id="night">
+  <canvas id="sky" aria-label="A lit sheet with moths on it. Click a resting moth to record it."></canvas>
+  <header><h1>The Sheet in the Garden</h1><div id="clock"></div></header>
+  <button id="wait">Wait an hour</button>
+</main>
+<aside>
+  <h2>Field journal</h2>
+  <div id="tally"></div>
+  <div id="journal"></div>
+  <div class="fine">Every species here is invented.</div>
+</aside>
+<div id="veil" role="dialog" aria-modal="true" aria-labelledby="cname">
+  <div id="card">
+    <div class="new" id="cnew"></div>
+    <canvas id="cart" width="960" height="720"></canvas>
+    <h3 id="cname"></h3><em id="clatin"></em>
+    <dl id="cfacts"></dl>
+    <p id="cnote"></p>
+    <button id="close">Close the book</button>
+  </div>
+</div>
+<script>
+"use strict";
+const TAU=Math.PI*2;
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const lerp=(a,b,t)=>a+(b-a)*t;
+const hsl=(c,a=1,dl=0)=>`hsla(${c[0]},${c[1]}%,${Math.max(0,Math.min(100,c[2]+dl))}%,${a})`;
+
+/* ---------- species ---------- */
+const FAM={
+ emperor:{label:"Lantern emperors",genus:["Lychnia","Ocellaris","Saturnella","Pharophila"],noun:["Emperor","Lantern","Regent","Watcher"],size:[88,135],
+   cols:[[[24,48,44],[42,70,68]],[[8,40,36],[30,60,62]],[[340,22,42],[20,45,66]],[[44,55,54],[14,55,38]]]},
+ veil:{label:"Tailed veils",genus:["Velamen","Caudaria","Selenura"],noun:["Veil","Pennant","Ghost","Ribbontail"],size:[80,115],
+   cols:[[[108,38,74],[330,30,45]],[[170,34,73],[45,60,60]],[[58,52,76],[350,35,50]],[[215,32,78],[270,20,45]]]},
+ hawk:{label:"Dusk hawks",genus:["Sphingella","Velocis","Dromeus"],noun:["Hawk","Dart","Courier","Swift"],size:[62,108],
+   cols:[[[80,22,34],[345,55,62]],[[28,18,42],[18,72,52]],[[210,10,42],[48,75,55]],[[55,24,45],[195,40,45]]]},
+ owlet:{label:"Owlets",genus:["Noctivaga","Umbrina","Tenebrio","Sublucens"],noun:["Owlet","Drab","Clerk","Smudge","Quaker"],size:[30,58],
+   cols:[[[28,28,36],[36,30,62]],[[20,18,27],[30,35,50]],[[40,22,52],[24,40,30]],[[260,7,38],[40,20,70]],[[14,44,38],[34,40,64]],[[90,14,36],[60,20,66]]]},
+ tiger:{label:"Ember tigers",genus:["Arctiella","Ignivestis","Pardalia"],noun:["Tiger","Ember","Harlequin","Footman"],size:[42,76],
+   cols:[[[44,55,86],[6,76,48]],[[40,45,84],[32,88,54]],[[48,30,88],[338,62,52]],[[46,75,70],[220,45,40]]]},
+ wave:{label:"Ripple moths",genus:["Undularia","Fluctis","Levipennis"],noun:["Wave","Ripple","Carpet","Thorn"],size:[24,50],
+   cols:[[[75,26,68],[95,20,34]],[[36,45,74],[20,45,40]],[[200,14,74],[220,20,36]],[[350,24,74],[340,25,40]],[[52,60,70],[30,50,38]]]}
+};
+const ADJ=["Tallow","Sleepless","Brindled","Widow's","Parish","Mild","Orchard","Sooty","Vesper","Ferryman's","Grey-Thumbed","Saffron","Hushed","Marbled","Late","Nettle","Chapel","Rain-Marked","Foxed","Bashful","Lamplit","Quince","Threadbare","Midsummer","Bog","Cinder","Pearl-Bordered","Miller's"];
+const EPI=["somnolens","crepuscula","lucerna","pallida","vigilans","fumosa","ferruginea","taciturna","hortensis","serotina","bibliotheca","nebulosa","cineraria","mellita","palustris","errans","dubia","velutina","amoena","postica","ignava","susurrans","rorida","canescens"];
+const HABIT=["Arrives without any apparent hurry and leaves the same way.","Circles the lamp exactly once before choosing a fold in the cloth.","Lands heavily, then pretends it did not.","Will walk a surprising distance rather than fly it.","Shivers for a full minute before taking off, warming its flight muscles.","Often found facing downward, for reasons nobody has settled.","Prefers the shaded hem of the sheet to the bright middle.","Plays dead convincingly when breathed upon."];
+const FOOD=["bramble","sallow","old ivy","lime blossom","dock leaves","lichen on north walls","fallen pears","honeysuckle","heather","the leaves of a single elderly walnut","dandelion","reed sweet-grass"];
+const LORE=["Gardeners of the author's acquaintance take it as a sign of a dry morning.","The scales come off as a fine powder that smells faintly of hay.","Said to be fond of washing left out overnight.","Its caterpillar is far better known, and far less liked.","The markings are never quite the same on two individuals, or on two sides.","It was once mistaken for a leaf by three people in succession.","Nothing whatever is known about where it spends August.","Children who see one usually want to tell somebody at once."];
+
+function makeSpecies(id){
+  const r=rng(9001+id*7919), pick=a=>a[Math.floor(r()*a.length)];
+  const fams=["emperor","veil","hawk","owlet","tiger","wave"];
+  const fam=fams[[3,5,4,3,2,0,5,3,4,1][id%10]];
+  const F=FAM[fam], col=pick(F.cols);
+  const jit=c=>[(c[0]+(r()-.5)*16+360)%360,c[1]*lerp(.85,1.15,r()),c[2]+(r()-.5)*9];
+  const main=jit(col[0]), acc=jit(col[1]);
+  const size=Math.round(lerp(F.size[0],F.size[1],r()));
+  const rare=fam==="veil"?.3:fam==="emperor"?.35:fam==="hawk"?.6:1;
+  const sp={id,fam,main,acc,size,weight:rare*lerp(.5,1.5,r()),peak:21+r()*8,seed:Math.floor(r()*1e9),
+    host:pick(FOOD),habit:pick(HABIT),lore:pick(LORE)};
+  return sp;
+}
+const SPECIES=[...Array(60)].map((_,i)=>makeSpecies(i));
+(()=>{const used=new Set(),lat=new Set(),r=rng(44);
+  const pick=a=>a[Math.floor(r()*a.length)];
+  for(const s of SPECIES){const F=FAM[s.fam];let n,l;
+    do n=pick(ADJ)+" "+pick(F.noun);while(used.has(n));
+    do l=pick(F.genus)+" "+pick(EPI);while(lat.has(l));
+    used.add(n);lat.add(l);s.name=n;s.latin=l}
+})();
+
+/* ---------- drawing a moth (right half in unit coords) ---------- */
+function bez(p0,p1,p2,p3,n,out){for(let i=1;i<=n;i++){const t=i/n,u=1-t;out.push([u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]])}}
+function trace(g,pts){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath()}
+function scallop(pts,n,amp){ if(!amp)return pts;
+  return pts.map((p,i)=>{const k=amp*Math.abs(Math.sin(i/(pts.length-1)*Math.PI*n));const d=Math.hypot(p[0],p[1])||1;return[p[0]+p[0]/d*k,p[1]+p[1]/d*k]})}
+
+function shapes(s){
+  const r=rng(s.seed), j=(a,b)=>lerp(a,b,r());
+  const T={emperor:{ax:[.93,1],ay:[-.52,-.34],tx:[.78,.88],ty:[.02,.14],bulge:.1,hx:.74,hy:.66},
+    veil:{ax:[.95,1],ay:[-.55,-.42],tx:[.68,.76],ty:[0,.1],bulge:.04,hx:.62,hy:.55},
+    hawk:{ax:[.98,1.04],ay:[-.46,-.3],tx:[.48,.56],ty:[.0,.08],bulge:.07,hx:.52,hy:.38},
+    owlet:{ax:[.86,.95],ay:[-.4,-.25],tx:[.7,.8],ty:[.14,.24],bulge:.07,hx:.68,hy:.52},
+    tiger:{ax:[.88,.96],ay:[-.44,-.28],tx:[.66,.76],ty:[.1,.2],bulge:.06,hx:.66,hy:.52},
+    wave:{ax:[.9,.98],ay:[-.46,-.28],tx:[.72,.84],ty:[.08,.2],bulge:.09,hx:.78,hy:.6}}[s.fam];
+  const ax=j(...T.ax), ay=j(...T.ay), tx=j(...T.tx), ty=j(...T.ty);
+  const hook=s.fam==="emperor"&&r()<.5?.08:0;
+  const fore=[[0,-.08]];
+  bez([0,-.08],[.25,-.2],[ax*.65,ay-.06],[ax,ay],24,fore);
+  let outer=[];bez([ax,ay],[ax+T.bulge-hook*1.6,ay+.14+hook],[tx+T.bulge+.08,ty-.14],[tx,ty],40,outer);
+  const wavy=(s.fam==="owlet"||s.fam==="wave")&&r()<.55?j(.008,.022):0;
+  outer=scallop([[ax,ay],...outer],7,wavy).slice(1);
+  fore.push(...outer);
+  bez([tx,ty],[tx*.62,ty+.04],[.3,.1],[0,.08],20,fore);
+
+  const hx=T.hx*j(.9,1.08), hy=T.hy*j(.9,1.1);
+  const hind=[[0,0]];
+  bez([0,0],[.25,0],[hx*.85,-.02],[hx,.16],16,hind);
+  let ho=[];
+  if(s.fam==="veil"){
+    const len=j(.95,1.2), tipx=j(.3,.48);
+    bez([hx,.16],[hx+.08,.38],[hx*.75,.55],[.38,.56],20,ho);
+    bez([.38,.56],[.32,.72],[tipx-.04,len-.2],[tipx+.07,len],20,ho);
+    bez([tipx+.07,len],[tipx+.04,len+.07],[tipx-.03,len+.06],[tipx-.05,len],8,ho);
+    bez([tipx-.05,len],[tipx-.14,len-.25],[.2,.75],[.14,.55],20,ho);
+  } else {
+    bez([hx,.16],[hx+.1,hy*.72],[hx*.62,hy+.05],[hx*.36,hy],40,ho);
+    ho=scallop([[hx,.16],...ho],6,wavy||(r()<.2?.015:0)).slice(1);
+  }
+  hind.push(...ho);
+  const end=hind[hind.length-1];
+  bez(end,[.1,hy*.85],[.02,.3],[0,.12],16,hind);
+  return{fore,hind,outer:[[ax,ay],...outer],houter:[[hx,.16],...ho],ax,ay,tx,ty,hx,hy};
+}
+
+function arcLine(g,r0,jag,rr,a0=-1.3,a1=1.4,n=18){
+  const off=[];for(let i=0;i<=n;i++)off.push((i%2?1:-1)*jag*(.4+rr()));
+  const p=off.map((o,i)=>{const a=lerp(a0,a1,i/n);return[Math.cos(a)*(r0+o),Math.sin(a)*(r0+o)*.95]});
+  return p;
+}
+function stroke(g,p,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin="round";g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()}
+function blob(g,x,y,rx,ry,rot,rr,col){g.fillStyle=col;g.beginPath();const ph=rr()*9;for(let i=0;i<=24;i++){const a=i/24*TAU,k=1+.16*Math.sin(a*3+ph)+.08*Math.sin(a*5-ph);const px=Math.cos(a)*rx*k,py=Math.sin(a)*ry*k;const c=Math.cos(rot),s=Math.sin(rot);g[i?"lineTo":"moveTo"](x+px*c-py*s,y+px*s+py*c)}g.fill()}
+function eyespot(g,x,y,rad,s,rr){
+  const rings=[[1.35,hsl(s.main,.5,18)],[1.1,"#1d120d"],[.85,hsl(s.acc,1,8)],[.55,"#171016"],[.3,hsl([210,30,25])]];
+  for(const[k,c]of rings){g.fillStyle=c;g.beginPath();g.ellipse(x,y,rad*k,rad*k*.92,.3,0,TAU);g.fill()}
+  g.fillStyle="#fffbe9";g.beginPath();g.ellipse(x-rad*.16,y-rad*.17,rad*.12,rad*.07,-.6,0,TAU);g.fill();
+}
+
+function paintWing(g,s,sh,isFore){
+  const rr=rng(s.seed+(isFore?11:23)), j=(a,b)=>lerp(a,b,rr());
+  const pts=isFore?sh.fore:sh.hind, outer=isFore?sh.outer:sh.houter;
+  const dark=[s.main[0],s.main[1]*.8,Math.max(9,s.main[2]*.35)];
+  let base=s.main;
+  if(!isFore){
+    if(s.fam==="tiger"||s.fam==="hawk")base=s.acc;
+    else if(s.fam==="owlet")base=s.id%4===0?s.acc:[s.main[0],s.main[1]*.7,s.main[2]+14];
+  }
+  g.save();trace(g,pts);g.fillStyle=hsl(base);g.fill();g.clip();
+  let gr=g.createRadialGradient(0,0,.02,0,0,1.15);
+  gr.addColorStop(0,hsl(dark,.55));gr.addColorStop(.35,hsl(base,0));gr.addColorStop(.75,hsl(base,0,15));gr.addColorStop(1,hsl(dark,s.fam==="wave"||s.fam==="veil"?.15:.5));
+  g.fillStyle=gr;g.fillRect(-.1,-.8,1.4,2.2);
+  // soft mottling
+  for(let i=0;i<34;i++){const x=rr()*1.05,y=j(-.55,isFore?.25:.8),rad=j(.04,.13);
+    const c=rr()<.5?hsl(dark,.16):hsl(s.acc,.11,10);
+    const q=g.createRadialGradient(x,y,0,x,y,rad);q.addColorStop(0,c);q.addColorStop(1,"transparent");g.fillStyle=q;g.fillRect(x-rad,y-rad,rad*2,rad*2)}
+
+  const R=isFore?1:sh.hx;
+  if(s.fam==="owlet"){
+    if(isFore){
+      g.fillStyle=hsl(s.acc,.3);trace(g,[...arcLine(g,.62,.008,rr),...arcLine(g,.45,.008,rr).reverse()]);g.fill();
+      for(const d of[.27,.46,.65]){const p=arcLine(g,d+j(-.03,.03),j(.008,.032),rr);stroke(g,p,hsl(dark,.85),j(.007,.016));stroke(g,p.map(q=>[q[0]+.016,q[1]]),hsl(s.acc,.55,10),.006)}
+      stroke(g,arcLine(g,.82,j(.012,.035),rr,-1.3,1.4,24),hsl(s.acc,.75,8),.009);
+      const mx=.52,my=-.18;blob(g,mx,my,.05,.08,-.3,rr,hsl(dark,.9));blob(g,mx,my,.03,.058,-.3,rr,hsl(s.acc,.9,6));
+      blob(g,.34,-.1,.038,.038,0,rr,hsl(dark,.9));blob(g,.34,-.1,.024,.024,0,rr,hsl(s.acc,.85,6));
+    }else{
+      stroke(g,arcLine(g,R*.62,.006,rr),hsl(dark,.3),.012);blob(g,R*.45,.2,.028,.022,0,rr,hsl(dark,.5));
+      g.strokeStyle=hsl(dark,.4);g.lineWidth=.13;trace(g,pts);g.stroke();
+    }
+  } else if(s.fam==="wave"){
+    const n=5+Math.floor(rr()*5);
+    for(let i=0;i<n;i++){const d=lerp(.18,.95,i/(n-1))*(isFore?1:.82);const p=arcLine(g,d,j(.008,.022),rr,-1.4,1.5,30);stroke(g,p,hsl(s.acc,i%3===1?.85:.4),i%3===1?.016:.007)}
+    g.fillStyle=hsl(s.acc,.38);const d=j(.45,.65)*(isFore?1:.8);trace(g,[...arcLine(g,d+.1,.03,rr),...arcLine(g,d,.02,rr).reverse()]);g.fill();
+    blob(g,isFore?.45:.32,isFore?-.13:.2,.018,.024,0,rr,hsl(dark,.95));
+  } else if(s.fam==="emperor"){
+    for(const d of[.3,.7]){const p=arcLine(g,d*(isFore?1:.95),.02,rr,-1.4,1.5,12);stroke(g,p,"#f6ead0aa",.028);stroke(g,p,hsl(dark,.85),.012)}
+    g.strokeStyle=hsl(s.acc,.9,6);g.lineWidth=.17;trace(g,pts);g.stroke();
+    stroke(g,outer.map(p=>[p[0]*.9,p[1]*.9]),hsl(dark,.7),.012);
+    if(isFore){eyespot(g,.57,-.17,j(.05,.085),s,rr);blob(g,sh.ax*.9,sh.ay*.86,.035,.028,0,rr,hsl([350,45,28],.9))}
+    else eyespot(g,sh.hx*.52,sh.hy*.45,j(.08,.13),s,rr);
+  } else if(s.fam==="veil"){
+    if(isFore){g.strokeStyle=hsl(s.acc,.95);g.lineWidth=.075;g.beginPath();g.moveTo(0,-.09);g.bezierCurveTo(.25,-.2,sh.ax*.65,sh.ay-.06,sh.ax,sh.ay);g.stroke()}
+    stroke(g,arcLine(g,isFore?.64:.4,.008,rr,-1.3,1.5,30),hsl([s.main[0],30,45],.4),.01);
+    const x=isFore?.5:.34,y=isFore?-.2:.27;eyespot(g,x,y,.038,s,rr);
+    if(!isFore){const q=g.createLinearGradient(0,.55,0,1.15);q.addColorStop(0,"transparent");q.addColorStop(1,hsl(s.acc,.7,14));g.fillStyle=q;g.fillRect(0,.4,1,1)}
+  } else if(s.fam==="hawk"){
+    if(isFore){
+      for(let i=0;i<22;i++){const x=j(.05,.9),y=-x*j(.15,.5)+j(-.08,.08),len=j(.08,.32);g.fillStyle=rr()<.65?hsl(dark,j(.3,.65)):hsl(s.main,.6,28);g.beginPath();g.ellipse(x,y,len,j(.006,.022),-.36,0,TAU);g.fill()}
+      stroke(g,[[.03,0],[.4,-.09],[.62,-.27],[sh.ax,sh.ay]],hsl(s.main,.75,34),.022);
+      blob(g,.45,-.17,.022,.022,0,rr,"#f7f1dc");
+    }else{
+      for(const d of[.55,.92])stroke(g,arcLine(g,R*d,.01,rr),"#19100ecc",d>.7?.13:.055);
+    }
+  } else if(s.fam==="tiger"){
+    if(isFore){
+      const n=9+Math.floor(rr()*8);
+      for(let i=0;i<n;i++){const x=j(.12,.92),y=lerp(-x*.48,x*.14,rr());const a=j(.035,.1),b=j(.025,.065),rot=j(-1,1);const k=rng(i+s.seed);
+        blob(g,x,y,a*1.18,b*1.25,rot,k,hsl([28,60,42],.55));blob(g,x,y,a,b,rot,rng(i+s.seed),"#211a18")}
+    }else{
+      const n=3+Math.floor(rr()*4);for(let i=0;i<n;i++){const a=j(.2,1.3),d=j(.25,.62);blob(g,Math.cos(a)*d,Math.sin(a)*d,j(.035,.07),j(.03,.06),a,rr,"#181528")}
+    }
+  }
+  // veins
+  g.lineCap="round";
+  for(let i=2;i<outer.length;i+=Math.ceil(outer.length/9)){const p=outer[i];g.strokeStyle=hsl(dark,.22);g.lineWidth=.005;g.beginPath();g.moveTo(.02,.01);g.quadraticCurveTo(p[0]*.5,p[1]*.5-.035,p[0],p[1]);g.stroke()}
+  // scales
+  const light=hsl(s.main,.34,30), shade=hsl(dark,.3);
+  for(let i=0;i<5200;i++){const x=rr()*1.12,y=j(-.62,isFore?.3:1.3);const a=Math.atan2(y,x);
+    g.strokeStyle=rr()<.5?light:shade;g.lineWidth=.0045;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*.012,y+Math.sin(a)*.012);g.stroke()}
+  g.restore();
+  g.strokeStyle=hsl(dark,.45);g.lineWidth=.004;trace(g,pts);g.stroke();
+  // fringe
+  for(let i=0;i<outer.length;i++){const p=outer[i],q=outer[Math.min(i+1,outer.length-1)],o=outer[Math.max(i-1,0)];
+    let nx=q[1]-o[1],ny=o[0]-q[0];const d=Math.hypot(nx,ny)||1;nx/=d;ny/=d;
+    for(let k=0;k<3;k++){const x=lerp(p[0],q[0],k/3),y=lerp(p[1],q[1],k/3),l=j(.014,.028);
+      g.strokeStyle=(Math.floor(i/3)%2&&(s.fam==="owlet"||s.fam==="tiger"))?hsl(dark,.7):hsl(s.fam==="veil"&&!isFore?s.acc:base,.85,9);
+      g.lineWidth=.005;g.beginPath();g.moveTo(x,y);g.lineTo(x+nx*l,y+ny*l);g.stroke()}}
+}
+
+function fuzz(g,x,y,rx,ry,n,col,len,rr){g.lineWidth=.004;for(let i=0;i<n;i++){const a=rr()*TAU,d=Math.sqrt(rr());const px=x+Math.cos(a)*rx*d,py=y+Math.sin(a)*ry*d;g.strokeStyle=col(rr());g.beginPath();g.moveTo(px,py);g.lineTo(px+Math.cos(a)*len*.6+(rr()-.5)*.01,py+Math.sin(a)*len*.3+len*rr());g.stroke()}}
+function paintBody(g,s){
+  const rr=rng(s.seed+5);
+  const col=s.fam==="veil"?[s.main[0],15,84]:s.fam==="tiger"?s.acc:[s.main[0],s.main[1]*.8,s.main[2]*.85];
+  const hawk=s.fam==="hawk", fat=hawk?.085:s.fam==="wave"?.032:s.fam==="emperor"?.085:.06;
+  const len=hawk?.62:s.fam==="wave"?.44:.46;
+  const abd=()=>{g.beginPath();g.moveTo(-fat,.02);g.bezierCurveTo(-fat*1.25,len*.55,-fat*.3,len,0,len);g.bezierCurveTo(fat*.3,len,fat*1.25,len*.55,fat,.02);g.closePath()};
+  abd();g.fillStyle=hsl(col);g.fill();g.save();g.clip();
+  for(let i=1;i<7;i++){g.fillStyle=hsl([col[0],col[1],14],s.fam==="tiger"?.85:.3);g.fillRect(-.2,len*i/7,.4,s.fam==="tiger"?.02:.012)}
+  const q=g.createLinearGradient(-fat,0,fat,0);q.addColorStop(0,"#0007");q.addColorStop(.5,"#fff2");q.addColorStop(1,"#0007");g.fillStyle=q;g.fillRect(-.2,0,.4,1);g.restore();
+  fuzz(g,0,len*.4,fat*.9,len*.4,220,v=>hsl(col,.6,v*30-12),.022,rr);
+  g.fillStyle=hsl(col);g.beginPath();g.ellipse(0,-.02,fat*1.05,.115,0,0,TAU);g.fill();
+  fuzz(g,0,-.03,fat*1.1,.11,600,v=>hsl(col,.85,v*44-18),.032,rr);
+  g.fillStyle=hsl(col,1,-6);g.beginPath();g.ellipse(0,-.145,fat*.65,.042,0,0,TAU);g.fill();
+  for(const d of[-1,1]){g.fillStyle="#120d0b";g.beginPath();g.arc(d*fat*.62,-.15,.022,0,TAU);g.fill();g.fillStyle="#fff9";g.beginPath();g.arc(d*fat*.62-.007,-.157,.005,0,TAU);g.fill()}
+  fuzz(g,0,-.14,fat*.45,.03,150,v=>hsl(col,.9,v*40-10),.015,rr);
+  const feather=s.fam==="emperor"||s.fam==="veil"||(s.fam==="tiger"&&s.id%2);
+  for(const d of[-1,1]){
+    const p=[[d*.025,-.17]];
+    if(feather)bez(p[0],[d*.08,-.3],[d*.16,-.38],[d*.27,-.43],30,p);
+    else if(hawk)bez(p[0],[d*.1,-.3],[d*.22,-.45],[d*.34,-.46],30,p);
+    else bez(p[0],[d*.08,-.36],[d*.2,-.48],[d*.36,-.44],30,p);
+    const c=hsl([col[0],col[1]*.8,Math.min(col[2],48)]);
+    stroke(g,p,c,hawk?.017:.008);
+    if(feather)for(let i=2;i<30;i++){const a=p[i-1],b=p[i+1],dx=b[0]-a[0],dy=b[1]-a[1],m=Math.hypot(dx,dy),l=.06*Math.sin(Math.PI*i/31);
+      for(const side of[-1,1])stroke(g,[p[i],[p[i][0]+(-dy*side+dx*.7)/m*l,p[i][1]+(dx*side+dy*.7)/m*l]],c,.005)}
+  }
+}
+
+/* sprites: unit = U px; wing sprite origin at (OX,OY) */
+const cache=new Map();
+function sprite(s){
+  if(cache.has(s.id))return cache.get(s.id);
+  const U=s.fam==="emperor"||s.fam==="veil"?330:300;
+  const sh=shapes(s);
+  const mk=(w,h,ox,oy,fn)=>{const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.translate(ox,oy);g.scale(U,U);fn(g);return c};
+  const W=Math.ceil(U*1.2),H=Math.ceil(U*2),OX=Math.ceil(U*.05),OY=Math.ceil(U*.65);
+  const wing=mk(W,H,OX,OY,g=>{paintWing(g,s,sh,false);g.shadowColor="#0006";g.shadowBlur=9;g.shadowOffsetY=3;g.fillStyle=hsl(s.main);trace(g,sh.fore);g.fill();g.shadowColor="transparent";paintWing(g,s,sh,true)});
+  const body=mk(Math.ceil(U*.9),Math.ceil(U*1.35),Math.ceil(U*.45),Math.ceil(U*.6),g=>paintBody(g,s));
+  const sp={wing,body,U,OX,OY,bottom:Math.max(.6,...sh.hind.map(p=>p[1]))};
+  cache.set(s.id,sp);return sp;
+}
+/* half = px length of one unit */
+function drawMoth(g,s,x,y,half,rot,flap){
+  const p=sprite(s),k=half/p.U;
+  g.save();g.translate(x,y);g.rotate(rot);g.scale(k,k);
+  for(const d of[-1,1]){g.save();g.scale(d*flap,1);g.drawImage(p.wing,-p.OX,-p.OY);g.restore()}
+  g.drawImage(p.body,-p.body.width/2,-Math.ceil(p.U*.6));
+  g.restore();
+}
+
+/* ---------- journal ---------- */
+const KEY="sheet-in-the-garden-v1";
+let seen={};try{seen=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const $=id=>document.getElementById(id);
+const hhmm=t=>{t=((t%24)+24)%24;const h=Math.floor(t),m=Math.floor((t-h)*60);return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")};
+function renderJournal(){
+  const list=Object.keys(seen).map(Number).filter(i=>SPECIES[i]).sort((a,b)=>seen[b].at-seen[a].at);
+  $("tally").textContent=`${list.length} of ${SPECIES.length} species recorded`;
+  const J=$("journal");J.textContent="";
+  if(!list.length){J.innerHTML='<div id="empty">Nothing written down yet.<br><br>Wait for a moth to settle on the sheet, then click it for a closer look.</div>';return}
+  for(const i of list){const s=SPECIES[i];
+    const b=document.createElement("button");b.className="entry";
+    const c=document.createElement("canvas");c.width=144;c.height=116;
+    specimen(c.getContext("2d"),s,144,116);
+    const t=document.createElement("span");t.innerHTML=`<b></b><i></i><i></i>`;
+    t.children[0].textContent=s.name;t.children[1].textContent=s.latin;t.children[2].textContent=`seen ×${seen[i].n}`;
+    b.append(c,t);b.onclick=()=>openCard(s,false);J.append(b)}
+}
+function specimen(g,s,w,h){
+  const p=sprite(s),top=.55,tall=top+p.bottom+.05;
+  const half=Math.min(w/2.2,h/tall);
+  drawMoth(g,s,w/2,(h-tall*half)/2+top*half,half,0,1);
+}
+let lastFocus=null;
+function openCard(s,fresh){
+  const c=$("cart"),g=c.getContext("2d");g.clearRect(0,0,960,720);
+  g.save();g.shadowColor="#3a2e2255";g.shadowBlur=14;g.shadowOffsetY=10;
+  const tmp=document.createElement("canvas");tmp.width=960;tmp.height=680;specimen(tmp.getContext("2d"),s,960,680);
+  g.drawImage(tmp,0,0);g.restore();
+  const p=sprite(s),half=Math.min(960/2.2,680/(.6+p.bottom));
+  const span=half*2*Math.max(shapes(s).ax,.9);
+  g.strokeStyle="#3a2e22";g.lineWidth=2;g.beginPath();g.moveTo(480-span/2,696);g.lineTo(480+span/2,696);g.moveTo(480-span/2,688);g.lineTo(480-span/2,704);g.moveTo(480+span/2,688);g.lineTo(480+span/2,704);g.stroke();
+  g.fillStyle="#f0e8d2";g.fillRect(430,682,100,28);g.fillStyle="#3a2e22";g.font="italic 24px Georgia,serif";g.textAlign="center";g.fillText(s.size+" mm",480,704);
+  $("cname").textContent=s.name;$("clatin").textContent=s.latin;
+  $("cnew").textContent=fresh?"New to your journal":"";
+  const rec=seen[s.id];
+  $("cfacts").innerHTML="";
+  for(const[k,v]of[["Family",FAM[s.fam].label],["Caterpillar eats",s.host],["Mostly about","around "+hhmm(s.peak)],["First recorded",rec?`night ${rec.night}, ${rec.first}`:"—"],["Sightings",rec?rec.n:0]]){
+    const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=v;$("cfacts").append(dt,dd)}
+  $("cnote").textContent=s.habit+" "+s.lore;
+  lastFocus=document.activeElement;$("veil").classList.add("on");$("close").focus({preventScroll:true});$("card").scrollTop=0;
+}
+function closeCard(){$("veil").classList.remove("on");lastFocus&&lastFocus.focus&&lastFocus.focus()}
+$("close").onclick=closeCard;
+$("veil").onclick=e=>{if(e.target===$("veil"))closeCard()};
+addEventListener("keydown",e=>{if(e.key==="Escape")closeCard()});
+
+/* ---------- the night ---------- */
+const cv=$("sky"),g=cv.getContext("2d");
+let W=0,H=0,sheet={},moths=[],time=21.3,night=1,weather="",warmth=1,nextIn=1,stars=[],grass=[];
+const WEATHER=[["still and mild",1.25],["warm, thunder about",1.5],["a light breeze",1],["cool and clear",.7],["soft drizzle",.9],["close and overcast",1.35]];
+function newWeather(){const w=WEATHER[night===1?0:Math.floor(Math.random()*WEATHER.length)];weather=w[0];warmth=w[1]}
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2),b=cv.getBoundingClientRect();
+  const ow=sheet.w,ox=sheet.x,oy=sheet.y,oh=sheet.h;
+  W=b.width;H=b.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+  const w=Math.min(W*.86,H*1.15);sheet={x:(W-w)/2,y:H*.17,w,h:H*.7};
+  if(ow)for(const m of moths){for(const k of["x","tx"])m[k]=sheet.x+(m[k]-ox)/ow*sheet.w;for(const k of["y","ty"])m[k]=sheet.y+(m[k]-oy)/oh*sheet.h}
+  const r=rng(3);
+  stars=[...Array(110)].map(()=>[r()*W,r()*H*.75,r()*1.2+.2,r()*9]);
+  grass=[...Array(Math.floor(W/5))].map((_,i)=>[i*5+r()*6,20+r()*r()*H*.13,(r()-.5)*26]);
+}
+const half=s=>(18+s.size*.6)*Math.max(.55,Math.min(1.5,sheet.w/800));
+function choose(){
+  const w=SPECIES.map(s=>{let d=Math.abs(time-s.peak);return s.weight*(.08+Math.exp(-d*d/3))*(seen[s.id]?.6:1)});
+  let t=Math.random()*w.reduce((a,b)=>a+b);
+  for(let i=0;i<w.length;i++)if((t-=w[i])<=0)return SPECIES[i];
+  return SPECIES[0];
+}
+function spot(s){
+  let best,bd=-1;const hf=half(s);
+  for(let i=0;i<24;i++){const x=sheet.x+hf+8+Math.random()*Math.max(1,sheet.w-2*hf-16),y=sheet.y+hf*.7+Math.random()*Math.max(1,sheet.h-hf*1.7);
+    let d=1e9;for(const m of moths)d=Math.min(d,Math.hypot(m.tx-x,m.ty-y)-half(m.s)-hf);
+    if(d>bd){bd=d;best=[x,y]}}
+  return best;
+}
+function arrive(resting){
+  const s=choose(),[tx,ty]=spot(s),side=Math.random()<.5?-1:1;
+  const m={s,tx,ty,x:resting?tx:W/2+side*(W/2+90),y:resting?ty:Math.random()*H*.8,vx:0,vy:0,state:resting?"rest":"fly",
+    t:0,fly:1.5+Math.random()*3,stay:25+Math.random()*55,ang:(Math.random()-.5)*(Math.random()<.15?3.4:1),rot:0,ph:Math.random()*9};
+  if(resting)m.rot=m.ang;
+  moths.push(m);
+}
+function leave(m){if(m.state==="leave")return;m.state="leave";const a=Math.atan2(m.y-H*.45,m.x-W/2)+(Math.random()-.5);m.tx=W/2+Math.cos(a)*(W+200);m.ty=H/2+Math.sin(a)*(H+200);m.t=0}
+function step(dt){
+  time+=dt/32;
+  if(time>=29.5){time=21;night++;newWeather();moths=[];nextIn=.5}
+  nextIn-=dt;
+  const limit=Math.round(Math.min(13,Math.max(4,sheet.w*sheet.h/28000))*Math.min(1.2,warmth));
+  if(nextIn<=0){if(time<28.2&&moths.length<limit)arrive(false);nextIn=(1.5+Math.random()*4)/warmth}
+  for(const m of moths){
+    m.t+=dt;
+    if(m.state==="rest"){if(m.t>m.stay||(time>28.3&&Math.random()<dt*.25))leave(m);continue}
+    const dx=m.tx-m.x,dy=m.ty-m.y,d=Math.hypot(dx,dy)||1;
+    const wild=m.state==="fly"?Math.max(0,1-m.t/m.fly):0;
+    const lampx=W/2,lampy=sheet.y+sheet.h*.12;
+    const gx=wild>0?lampx+Math.cos(m.t*3+m.ph)*sheet.w*.28:m.tx, gy=wild>0?lampy+sheet.h*.3+Math.sin(m.t*4.3+m.ph)*sheet.h*.3:m.ty;
+    const ex=gx-m.x,ey=gy-m.y,ed=Math.hypot(ex,ey)||1,speed=m.state==="leave"?330:wild>0?260:Math.min(240,d*3+25);
+    const k=Math.min(1,dt*(wild>0?3:6));
+    m.vx+=(ex/ed*speed-m.vx)*k;m.vy+=(ey/ed*speed-m.vy)*k;
+    const j=m.state==="fly"?Math.min(1,d/90):1;
+    m.x+=(m.vx+Math.sin(m.t*13+m.ph)*70*j)*dt;m.y+=(m.vy+Math.cos(m.t*11+m.ph*2)*70*j)*dt;
+    const want=m.state==="fly"&&d<90?m.ang:Math.max(-1,Math.min(1,m.vx/220));
+    m.rot+=(want-m.rot)*Math.min(1,dt*7);
+    if(m.state==="fly"&&!wild&&d<4){m.state="rest";m.t=0;m.x=m.tx;m.y=m.ty;m.rot=m.ang}
+  }
+  moths=moths.filter(m=>!(m.state==="leave"&&(m.x<-150||m.x>W+150||m.y<-150||m.y>H+150||m.t>6)));
+}
+function mix(a,b,t){return`rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],t)))})`}
+function draw(now){
+  const dawn=Math.max(0,Math.min(1,(time-27.6)/1.9));
+  const sky=g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,mix([7,10,20],[62,82,122],dawn));sky.addColorStop(1,mix([17,27,34],[214,150,128],dawn));
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  for(const[x,y,r,p]of stars){g.fillStyle=`rgba(235,240,255,${(.45+.35*Math.sin(now/900+p))*(1-dawn)})`;g.fillRect(x,y,r,r)}
+  const{x,y,w,h}=sheet,lx=W/2,ly=y-26;
+  // line and pegs
+  g.strokeStyle="#6b6456";g.lineWidth=1.5;g.beginPath();g.moveTo(0,y-22);g.quadraticCurveTo(lx,y+14,W,y-22);g.stroke();
+  const sway=Math.sin(now/2600)*3;
+  const cloth=()=>{g.beginPath();g.moveTo(x,y-4);g.quadraticCurveTo(lx,y+9,x+w,y-4);g.quadraticCurveTo(x+w-6,y+h*.5,x+w+8+sway,y+h);g.quadraticCurveTo(x+w*.7,y+h+16,x+w*.5,y+h+2);g.quadraticCurveTo(x+w*.28,y+h-12,x-8+sway,y+h+4);g.quadraticCurveTo(x+6,y+h*.5,x,y-4)};
+  cloth();g.fillStyle=mix([105,112,134],[196,184,180],dawn);g.fill();g.save();g.clip();
+  for(let i=1;i<7;i++){const fx=x+w*i/7+Math.sin(i*5)*18,q=g.createLinearGradient(fx-34,0,fx+34,0);
+    q.addColorStop(0,"#0000");q.addColorStop(.4,"#0001");q.addColorStop(.55,"#fff2");q.addColorStop(1,"#0000");g.fillStyle=q;g.fillRect(fx-34,y-10,68,h+40)}
+  const fl=1+Math.sin(now/83)*.006+Math.sin(now/131)*.006;
+  const glow=g.createRadialGradient(lx,y+h*.12,0,lx,y+h*.12,w*.72*fl);
+  glow.addColorStop(0,`rgba(255,248,222,${.93-dawn*.6})`);glow.addColorStop(.4,`rgba(226,229,232,${.66-dawn*.4})`);glow.addColorStop(1,"rgba(40,46,84,.32)");
+  g.fillStyle=glow;g.fillRect(x-20,y-20,w+40,h+50);g.restore();
+  for(const px of[x+14,x+w-14]){g.fillStyle="#a58458";g.fillRect(px-4,y-16,8,24)}
+  // lamp
+  const halo=g.createRadialGradient(lx,ly,2,lx,ly,110);halo.addColorStop(0,`rgba(255,244,200,${.75-dawn*.5})`);halo.addColorStop(1,"rgba(255,244,200,0)");
+  g.fillStyle=halo;g.fillRect(lx-110,ly-110,220,220);
+  g.strokeStyle="#4a463e";g.beginPath();g.moveTo(lx,0);g.lineTo(lx,ly-12);g.stroke();
+  g.fillStyle="#3c382f";g.fillRect(lx-13,ly-17,26,9);g.fillStyle="#fffbe8";g.beginPath();g.ellipse(lx,ly,9,12,0,0,TAU);g.fill();
+  // moths: resting first
+  for(const m of[...moths].sort((a,b)=>(a.state!=="rest")-(b.state!=="rest"))){
+    const hf=half(m.s),rest=m.state==="rest";
+    let flap=rest?1:.25+.75*Math.abs(Math.cos(now/1000*(hf>45?14:24)+m.ph));
+    if(rest&&(m.t<1.2||m.stay-m.t<2))flap=.93+Math.sin(now/22)*.06;
+    const lift=rest?3:18;
+    g.fillStyle=`rgba(20,20,35,${rest?.13:.07})`;
+    for(const d of[-1,1]){g.beginPath();g.ellipse(m.x+d*hf*.45*flap+lift*.4,m.y-hf*.04+lift,hf*.45*flap,hf*.25,m.rot-d*.3,0,TAU);g.fill()}
+    drawMoth(g,m.s,m.x,m.y,hf,m.rot,flap);
+    if(m===hover){g.fillStyle="#f4eeda";g.strokeStyle="#111a";g.lineWidth=3;g.font="italic 15px Georgia,serif";g.textAlign="center";
+      const t=seen[m.s.id]?m.s.name:"unrecorded";const ty=m.y+hf*.75+14;g.strokeText(t,m.x,ty);g.fillText(t,m.x,ty)}
+  }
+  g.strokeStyle=mix([8,17,14],[36,52,40],dawn);g.lineWidth=3;g.lineCap="round";
+  for(const[gx,gh,b]of grass){g.beginPath();g.moveTo(gx,H+2);g.quadraticCurveTo(gx,H-gh*.6,gx+b+Math.sin(now/1700+gx/60)*3,H-gh);g.stroke()}
+}
+let hover=null;
+function hit(e){
+  const b=cv.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top;
+  let best=null,bd=1;
+  for(const m of moths){const hf=half(m.s),d=Math.hypot((px-m.x)/Math.max(24,hf*.95),(py-m.y)/Math.max(22,hf*.65));if(d<bd){bd=d;best=m}}
+  return best;
+}
+cv.onpointermove=e=>{hover=hit(e);cv.style.cursor=hover?"pointer":"crosshair"};
+cv.onpointerleave=()=>hover=null;
+cv.onclick=e=>{
+  const m=hit(e);if(!m)return;
+  if(m.state!=="rest"){m.vx+=(Math.random()-.5)*500;m.vy-=200;return}
+  const fresh=!seen[m.s.id];
+  const rec=seen[m.s.id]||(seen[m.s.id]={n:0,first:hhmm(time),night,at:Date.now()});
+  if(!m.counted){rec.n++;m.counted=true}
+  try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(err){}
+  renderJournal();openCard(m.s,fresh);
+};
+$("wait").onclick=()=>{
+  time+=1;
+  if(time>=29.5){step(0);return}
+  for(const m of moths)leave(m);nextIn=.1;
+  if(time<28.2){const n=3+Math.floor(Math.random()*3);for(let i=0;i<n;i++)arrive(false)}
+};
+let last=0,shownClock="";
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;
+  if(!$("veil").classList.contains("on")){step(dt);
+    const c=`Night ${night} · ${hhmm(time)} · ${time>28.2?"getting light":weather}`;
+    if(c!==shownClock)$("clock").textContent=shownClock=c;
+    draw(now)}
+  requestAnimationFrame(loop);
+}
+newWeather();resize();
+for(let i=0;i<6;i++)arrive(true);
+new ResizeObserver(resize).observe(cv);
+renderJournal();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

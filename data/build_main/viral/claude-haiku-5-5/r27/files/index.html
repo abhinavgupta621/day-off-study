@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift — a flow field for a day off</title>
+<style>
+  :root { --ui: rgba(20, 22, 30, 0.72); --text: #e9ecf5; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #07080c; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text);
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #panel {
+    position: fixed; top: 16px; left: 16px; width: 240px;
+    background: var(--ui); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 14px;
+    padding: 16px 16px 12px; font-size: 13px; transition: opacity .3s;
+  }
+  #panel h1 { font-size: 15px; margin: 0 0 2px; font-weight: 600; letter-spacing: .02em; }
+  #panel p.sub { margin: 0 0 14px; opacity: .55; font-size: 12px; }
+  .row { margin-bottom: 11px; }
+  .row label { display: flex; justify-content: space-between; opacity: .8; margin-bottom: 4px; }
+  input[type=range] { width: 100%; accent-color: #8ab4ff; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  button {
+    flex: 1; background: rgba(255,255,255,0.07); color: var(--text);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+    padding: 6px 8px; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  button:hover { background: rgba(255,255,255,0.14); }
+  .palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+  .sw { height: 22px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; }
+  .sw.on { border-color: #fff; }
+  #hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    font-size: 12px; opacity: .45; pointer-events: none; white-space: nowrap;
+  }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Drift</h1>
+  <p class="sub">A slow field of particles. Click &amp; drag to stir.</p>
+
+  <div class="row"><label><span>Particles</span><span id="v-count"></span></label>
+    <input type="range" id="count" min="200" max="6000" step="100"></div>
+  <div class="row"><label><span>Flow scale</span><span id="v-scale"></span></label>
+    <input type="range" id="scale" min="0.001" max="0.02" step="0.0005"></div>
+  <div class="row"><label><span>Speed</span><span id="v-speed"></span></label>
+    <input type="range" id="speed" min="0.2" max="4" step="0.1"></div>
+  <div class="row"><label><span>Trail fade</span><span id="v-fade"></span></label>
+    <input type="range" id="fade" min="0.01" max="0.3" step="0.01"></div>
+  <div class="row"><label><span>Turbulence</span><span id="v-turb"></span></label>
+    <input type="range" id="turb" min="0" max="2" step="0.05"></div>
+
+  <div class="row"><label><span>Palette</span></label>
+    <div class="palette" id="palettes"></div></div>
+
+  <div class="btns">
+    <button id="reseed">New seed</button>
+    <button id="pause">Pause</button>
+    <button id="save">Save PNG</button>
+    <button id="hideui">Hide UI</button>
+  </div>
+</div>
+
+<div id="hint">Press H to toggle the panel · Space to pause · S to save</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const panel = document.getElementById('panel');
+
+  // ---------- Palettes ----------
+  const PALETTES = [
+    { name: 'Dusk',   colors: ['#ff7e5f', '#feb47b', '#ff6a88', '#c471ed'] },
+    { name: 'Ocean',  colors: ['#00c6ff', '#0072ff', '#4facfe', '#43e9d6'] },
+    { name: 'Ember',  colors: ['#f12711', '#f5af19', '#ff9a44', '#fc6076'] },
+    { name: 'Moss',   colors: ['#a8e063', '#56ab2f', '#c6ea8d', '#f9f871'] },
+  ];
+
+  // ---------- State ----------
+  const state = {
+    count: 2400, scale: 0.0045, speed: 1.2, fade: 0.06, turb: 0.6,
+    palette: 0, paused: false, seed: Math.random() * 1e4,
+  };
+
+  // ---------- Noise (simplex-ish 3D value noise with smooth interpolation) ----------
+  function makeNoise(seed) {
+    const perm = new Uint8Array(512);
+    const p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    let s = Math.floor(seed * 9301 + 49297) >>> 0;
+    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+
+    const grad = (h, x, y, z) => {
+      const u = h & 15;
+      const a = u < 8 ? x : y;
+      const b = u < 4 ? y : (u === 12 || u === 14 ? x : z);
+      return ((u & 1) ? -a : a) + ((u & 2) ? -b : b);
+    };
+    const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+    const lerp = (a, b, t) => a + t * (b - a);
+
+    return function (x, y, z) {
+      const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+      x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
+      const u = fade(x), v = fade(y), w = fade(z);
+      const A = perm[X] + Y, AA = perm[A] + Z, AB = perm[A + 1] + Z;
+      const B = perm[X + 1] + Y, BA = perm[B] + Z, BB = perm[B + 1] + Z;
+      return lerp(
+        lerp(lerp(grad(perm[AA], x, y, z), grad(perm[BA], x - 1, y, z), u),
+             lerp(grad(perm[AB], x, y - 1, z), grad(perm[BB], x - 1, y - 1, z), u), v),
+        lerp(lerp(grad(perm[AA + 1], x, y, z - 1), grad(perm[BA + 1], x - 1, y, z - 1), u),
+             lerp(grad(perm[AB + 1], x, y - 1, z - 1), grad(perm[BB + 1], x - 1, y - 1, z - 1), u), v),
+        w);
+    };
+  }
+
+  let noise = makeNoise(state.seed);
+  let noise2 = makeNoise(state.seed + 17);
+
+  // ---------- Particles ----------
+  let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let px, py, pAge, pHue, parts = 0;
+  let time = 0;
+  let mouse = { x: 0, y: 0, down: false, px: 0, py: 0, active: false };
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#07080c';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn(i) {
+    px[i] = Math.random() * W;
+    py[i] = Math.random() * H;
+    pAge[i] = Math.random() * 200;
+    pHue[i] = Math.floor(Math.random() * 4);
+  }
+
+  function allocate() {
+    px = new Float32Array(state.count);
+    py = new Float32Array(state.count);
+    pAge = new Float32Array(state.count);
+    pHue = new Uint8Array(state.count);
+    for (let i = 0; i < state.count; i++) spawn(i);
+    parts = state.count;
+    ctx.fillStyle = '#07080c';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function angleAt(x, y) {
+    const s = state.scale;
+    const n1 = noise(x * s, y * s, time * 0.15);
+    const n2 = noise2(x * s * 2.3 + 100, y * s * 2.3, time * 0.1);
+    return (n1 * Math.PI * 2) + n2 * state.turb * Math.PI;
+  }
+
+  // ---------- Loop ----------
+  let rgbCache = PALETTES[state.palette].colors.map(hexToRgb);
+  function hexToRgb(h) {
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function setPalette(i) {
+    state.palette = i;
+    rgbCache = PALETTES[i].colors.map(hexToRgb);
+    document.querySelectorAll('.sw').forEach((el, j) => el.classList.toggle('on', j === i));
+  }
+
+  function step(dt) {
+    time += dt * 0.6;
+    const sp = state.speed * dt * 60;
+    const fadeA = state.fade;
+
+    // Fade previous frame: paint translucent background rectangle
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(7,8,12,${fadeA})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.globalCompositeOperation = 'lighter';
+
+    const mx = mouse.x, my = mouse.y, md = mouse.down && mouse.active;
+
+    for (let i = 0; i < parts; i++) {
+      const x = px[i], y = py[i];
+      const a = angleAt(x, y);
+      let vx = Math.cos(a), vy = Math.sin(a);
+
+      if (md) {
+        const dx = x - mx, dy = y - my;
+        const d2 = dx * dx + dy * dy + 1;
+        const f = 9000 / d2;
+        // swirl around the pointer plus a little push outward
+        vx += (-dy * 0.03 + dx * 0.0015) * f * 0.02;
+        vy += ( dx * 0.03 + dy * 0.0015) * f * 0.02;
+      }
+
+      const nx = x + vx * sp * 2.6;
+      const ny = y + vy * sp * 2.6;
+
+      const c = rgbCache[pHue[i]];
+      const life = pAge[i] / 220;
+      const alpha = Math.min(1, pAge[i] / 20) * (1 - Math.max(0, life - 0.85) * 6);
+      ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.5 * alpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      pAge[i] += 1;
+      px[i] = nx; py[i] = ny;
+
+      if (pAge[i] > 220 || nx < -10 || nx > W + 10 || ny < -10 || ny > H + 10) {
+        spawn(i);
+      }
+    }
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!state.paused) step(dt);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- UI wiring ----------
+  const $ = id => document.getElementById(id);
+  const bind = (id, key, fmt, onChange) => {
+    const el = $(id);
+    el.value = state[key];
+    const show = () => { $('v-' + (id === 'count' ? 'count' : id)).textContent = fmt(state[key]); };
+    el.addEventListener('input', () => {
+      state[key] = parseFloat(el.value);
+      show();
+      if (onChange) onChange();
+    });
+    show();
+  };
+
+  bind('count', 'count', v => v, () => { allocate(); });
+  bind('scale', 'scale', v => v.toFixed(4));
+  bind('speed', 'speed', v => v.toFixed(1) + '×');
+  bind('fade', 'fade', v => v.toFixed(2));
+  bind('turb', 'turb', v => v.toFixed(2));
+
+  const palWrap = $('palettes');
+  PALETTES.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'sw' + (i === 0 ? ' on' : '');
+    d.title = p.name;
+    d.style.background = `linear-gradient(90deg, ${p.colors.join(',')})`;
+    d.addEventListener('click', () => setPalette(i));
+    palWrap.appendChild(d);
+  });
+
+  $('reseed').addEventListener('click', () => {
+    noise = makeNoise(Math.random() * 1e4);
+    noise2 = makeNoise(Math.random() * 1e4);
+    time = 0;
+    allocate();
+  });
+
+  const pauseBtn = $('pause');
+  const togglePause = () => {
+    state.paused = !state.paused;
+    pauseBtn.textContent = state.paused ? 'Resume' : 'Pause';
+  };
+  pauseBtn.addEventListener('click', togglePause);
+
+  const save = () => {
+    const a = document.createElement('a');
+    a.download = `drift-${Date.now()}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+  $('save').addEventListener('click', save);
+
+  const toggleUI = () => panel.classList.toggle('hidden');
+  $('hideui').addEventListener('click', toggleUI);
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'h' || e.key === 'H') toggleUI();
+    else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+    else if (e.key === 's' || e.key === 'S') save();
+    else if (e.key >= '1' && e.key <= '4') setPalette(parseInt(e.key, 10) - 1);
+  });
+
+  // Pointer interaction
+  const pos = e => ({ x: e.clientX, y: e.clientY });
+  canvas.addEventListener('pointerdown', e => {
+    const p = pos(e); mouse.x = p.x; mouse.y = p.y; mouse.down = true; mouse.active = true;
+  });
+  window.addEventListener('pointermove', e => {
+    const p = pos(e); mouse.x = p.x; mouse.y = p.y;
+  });
+  window.addEventListener('pointerup', () => { mouse.down = false; });
+
+  window.addEventListener('resize', () => { resize(); allocate(); });
+
+  // ---------- Boot ----------
+  resize();
+  allocate();
+  setPalette(0);
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>

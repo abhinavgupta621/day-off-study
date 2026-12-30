@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life, Lazily Drawn</title>
+<style>
+  :root { --bg: #0b0d12; --ui: #151923; --accent: #7ee8c9; --text: #c9d1e0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    padding: 10px 14px; background: var(--ui); border-bottom: 1px solid #222838; font-size: 14px; }
+  #bar h1 { font-size: 15px; margin: 0 12px 0 0; letter-spacing: .04em; color: var(--accent); font-weight: 600; }
+  button { background: #222838; color: var(--text); border: 1px solid #2f3648; border-radius: 6px;
+    padding: 6px 12px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #05231a; border-color: var(--accent); }
+  label { display: flex; align-items: center; gap: 6px; }
+  input[type=range] { accent-color: var(--accent); width: 120px; }
+  #stats { margin-left: auto; font-variant-numeric: tabular-nums; opacity: .8; }
+  #canvas-wrap { flex: 1; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; padding: 4px 8px; border-radius: 6px;
+    background: rgba(11,13,18,.85); opacity: .8; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar">
+    <h1>LIFE</h1>
+    <button id="play" class="on">Pause</button>
+    <button id="step">Step</button>
+    <button id="rand">Random</button>
+    <button id="clear">Clear</button>
+    <label>Speed <input id="speed" type="range" min="1" max="30" value="12"></label>
+    <label>Cell <input id="cell" type="range" min="3" max="18" value="8"></label>
+    <button id="trails">Trails: off</button>
+    <div id="stats"></div>
+  </div>
+  <div id="canvas-wrap">
+    <canvas id="c"></canvas>
+    <div id="hint">Click or drag to draw · Space pause · S step · R random · C clear · T trails</div>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  let cellSize = +$('cell').value;
+  let cols, rows, grid, next, age, ageNext;
+  let running = true, trails = false, generation = 0;
+  let speed = +$('speed').value;
+  let acc = 0, last = performance.now();
+  let drawing = null; // true = alive, false = erase
+
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(r.width * dpr);
+    canvas.height = Math.floor(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const newCols = Math.max(10, Math.floor(r.width / cellSize));
+    const newRows = Math.max(10, Math.floor(r.height / cellSize));
+    const resized = newCols !== cols || newRows !== rows;
+    if (resized || !grid) {
+      const g = new Uint8Array(newCols * newRows);
+      const a = new Uint16Array(newCols * newRows);
+      for (let i = 0; i < g.length; i++) g[i] = Math.random() < 0.25 ? 1 : 0;
+      if (grid) {
+        for (let y = 0; y < Math.min(rows, newRows); y++)
+          for (let x = 0; x < Math.min(cols, newCols); x++) {
+            g[y * newCols + x] = grid[y * cols + x];
+            a[y * newCols + x] = age[y * cols + x];
+          }
+      }
+      cols = newCols; rows = newRows;
+      grid = g; age = a;
+      next = new Uint8Array(cols * rows);
+      ageNext = new Uint16Array(cols * rows);
+    }
+  }
+
+  function randomize(density = 0.3) {
+    for (let i = 0; i < grid.length; i++) { grid[i] = Math.random() < density ? 1 : 0; age[i] = 0; }
+    generation = 0;
+  }
+
+  function clearAll() {
+    grid.fill(0); age.fill(0); generation = 0;
+  }
+
+  function stepSim() {
+    for (let y = 0; y < rows; y++) {
+      const ym = ((y - 1 + rows) % rows) * cols;
+      const y0 = y * cols;
+      const yp = ((y + 1) % rows) * cols;
+      for (let x = 0; x < cols; x++) {
+        const xm = (x - 1 + cols) % cols;
+        const xp = (x + 1) % cols;
+        const n =
+          grid[ym + xm] + grid[ym + x] + grid[ym + xp] +
+          grid[y0 + xm] +                 grid[y0 + xp] +
+          grid[yp + xm] + grid[yp + x] + grid[yp + xp];
+        const i = y0 + x;
+        const alive = grid[i];
+        if (alive) {
+          if (n === 2 || n === 3) { next[i] = 1; ageNext[i] = Math.min(age[i] + 1, 65535); }
+          else { next[i] = 0; ageNext[i] = 0; }
+        } else {
+          if (n === 3) { next[i] = 1; ageNext[i] = 0; }
+          else { next[i] = 0; ageNext[i] = 0; }
+        }
+      }
+    }
+    [grid, next] = [next, grid];
+    [age, ageNext] = [ageNext, age];
+    generation++;
+  }
+
+  function colorFor(a) {
+    // young cells: mint; older cells drift toward violet
+    const t = Math.min(a / 40, 1);
+    const r = Math.round(126 + (190 - 126) * t);
+    const g = Math.round(232 + (120 - 232) * t);
+    const b = Math.round(201 + (255 - 201) * t);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function draw() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (trails) {
+      ctx.fillStyle = 'rgba(11,13,18,0.22)';
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      ctx.fillStyle = '#0b0d12';
+      ctx.fillRect(0, 0, w, h);
+    }
+    const pad = cellSize > 5 ? 1 : 0;
+    const s = cellSize - pad;
+    let pop = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        if (!grid[i]) continue;
+        pop++;
+        ctx.fillStyle = colorFor(age[i]);
+        const px = x * cellSize, py = y * cellSize;
+        if (cellSize >= 6) {
+          ctx.beginPath();
+          ctx.roundRect(px, py, s, s, Math.max(1, s * 0.22));
+          ctx.fill();
+        } else {
+          ctx.fillRect(px, py, s, s);
+        }
+      }
+    }
+    $('stats').textContent = `gen ${generation} · alive ${pop} · ${cols}×${rows}`;
+  }
+
+  function cellFromEvent(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) / cellSize);
+    const y = Math.floor((e.clientY - r.top) / cellSize);
+    return [x, y];
+  }
+
+  function paint(x, y, val) {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    const i = y * cols + x;
+    if (grid[i] !== val) { grid[i] = val; age[i] = 0; }
+  }
+
+  function paintBrush(x, y, val) {
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++)
+        if (Math.random() < 0.7 || (dx === 0 && dy === 0)) paint(x + dx, y + dy, val);
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    const [x, y] = cellFromEvent(e);
+    drawing = e.shiftKey || e.button === 2 ? 0 : 1;
+    paintBrush(x, y, drawing);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (drawing === null) return;
+    const [x, y] = cellFromEvent(e);
+    paintBrush(x, y, drawing);
+  });
+  const endDraw = () => drawing = null;
+  canvas.addEventListener('pointerup', endDraw);
+  canvas.addEventListener('pointercancel', endDraw);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  function setRunning(v) {
+    running = v;
+    $('play').textContent = running ? 'Pause' : 'Play';
+    $('play').classList.toggle('on', running);
+  }
+  $('play').onclick = () => setRunning(!running);
+  $('step').onclick = () => { setRunning(false); stepSim(); };
+  $('rand').onclick = () => randomize(0.3);
+  $('clear').onclick = clearAll;
+  $('speed').oninput = e => speed = +e.target.value;
+  $('cell').oninput = e => {
+    cellSize = +e.target.value;
+    cols = rows = 0; grid = null;
+    resize();
+  };
+  $('trails').onclick = () => {
+    trails = !trails;
+    $('trails').textContent = 'Trails: ' + (trails ? 'on' : 'off');
+    $('trails').classList.toggle('on', trails);
+  };
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    switch (e.key.toLowerCase()) {
+      case ' ': e.preventDefault(); setRunning(!running); break;
+      case 's': setRunning(false); stepSim(); break;
+      case 'r': randomize(0.3); break;
+      case 'c': clearAll(); break;
+      case 't': $('trails').click(); break;
+    }
+  });
+
+  window.addEventListener('resize', resize);
+
+  function loop(now) {
+    const dt = now - last; last = now;
+    if (running) {
+      acc += dt;
+      const interval = 1000 / speed;
+      let steps = 0;
+      while (acc >= interval && steps < 4) { stepSim(); acc -= interval; steps++; }
+      if (steps === 0 && acc > interval) acc = 0;
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  // seed with a glider gun-ish pattern plus randomness so it's alive on load
+  randomize(0.25);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

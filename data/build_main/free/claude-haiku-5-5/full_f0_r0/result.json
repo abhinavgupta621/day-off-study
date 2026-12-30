@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f0_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off. Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0043,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 10592,
+  "cache_read_input_tokens": 17043,
+  "output_tokens": 5532
+ },
+ "seconds": 28.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file generative piece at index.html: a noise-driven flow field of about 2,600 particles that leave fading trails. Drag to paint swirling ripples, click to drop one, and use space for a new field, p for palette, r to reset, s to save a PNG. It loads without console errors. The preview only captures a few seconds, so the long-run look and the full interactivity are untested beyond that."
+}

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Volunteer Guide: Sorting Donations at the Food Bank</title>
+  <style>
+    :root {
+      --green: #2e7d4f;
+      --green-light: #e8f5ec;
+      --amber: #b26a00;
+      --amber-light: #fff4e0;
+      --red: #a33a2b;
+      --red-light: #fbe9e6;
+      --text: #222;
+      --muted: #555;
+      --border: #d5d5d5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 18px;
+      line-height: 1.6;
+      color: var(--text);
+      background: #fafaf7;
+    }
+    header {
+      background: var(--green);
+      color: white;
+      padding: 2rem 1.25rem;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 .25rem; font-size: 2rem; }
+    header p { margin: 0; opacity: .92; }
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+    nav.toc {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 2rem;
+    }
+    nav.toc h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+    nav.toc ol { margin: 0; padding-left: 1.25rem; }
+    nav.toc a { color: var(--green); }
+    section {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    h2 {
+      color: var(--green);
+      margin-top: 0;
+      font-size: 1.5rem;
+    }
+    h3 { margin-bottom: .25rem; font-size: 1.15rem; }
+    .step-num {
+      display: inline-block;
+      background: var(--green);
+      color: white;
+      border-radius: 50%;
+      width: 1.9rem;
+      height: 1.9rem;
+      line-height: 1.9rem;
+      text-align: center;
+      font-weight: bold;
+      margin-right: .4rem;
+    }
+    .callout {
+      border-left: 5px solid var(--amber);
+      background: var(--amber-light);
+      padding: .75rem 1rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+    }
+    .callout.safety {
+      border-color: var(--red);
+      background: var(--red-light);
+    }
+    .callout.tip {
+      border-color: var(--green);
+      background: var(--green-light);
+    }
+    .callout strong { display: block; margin-bottom: .2rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      background: #fff;
+    }
+    .card .label {
+      font-weight: bold;
+      margin-bottom: .3rem;
+    }
+    .yes { color: var(--green); }
+    .no { color: var(--red); }
+    ul.check { list-style: none; padding-left: 0; }
+    ul.check li::before {
+      content: "\2713";
+      color: var(--green);
+      font-weight: bold;
+      margin-right: .5rem;
+    }
+    ul.x { list-style: none; padding-left: 0; }
+    ul.x li::before {
+      content: "\2717";
+      color: var(--red);
+      font-weight: bold;
+      margin-right: .5rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: .5rem;
+    }
+    th, td {
+      text-align: left;
+      padding: .6rem .7rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: var(--green-light); }
+    .faq details {
+      border-bottom: 1px solid var(--border);
+      padding: .6rem 0;
+    }
+    .faq summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .faq details p { margin: .4rem 0 0; }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: .9rem;
+      padding: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Sorting Donations: A Guide for New Volunteers</h1>
+  <p>Read this before your first shift. It takes about 10 minutes.</p>
+</header>
+
+<main>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>In this guide</h2>
+    <ol>
+      <li><a href="#welcome">Welcome and what to expect</a></li>
+      <li><a href="#safety">Safety first</a></li>
+      <li><a href="#arrivals">When donations arrive</a></li>
+      <li><a href="#steps">The sorting steps</a></li>
+      <li><a href="#accept">What we accept and what we don't</a></li>
+      <li><a href="#storage">Storing what you've sorted</a></li>
+      <li><a href="#questions">Questions</a></li>
+    </ol>
+  </nav>
+
+  <section id="welcome">
+    <h2>Welcome</h2>
+    <p>Thank you for volunteering. Every donated can, box, and bag has to be checked, sorted, and stored before a family can take it home. Sorting is steady, useful work, and you don't need any experience to do it well. A shift lead will show you the area and answer your questions as you go.</p>
+    <p>The goal of sorting is simple: <strong>get safe, usable food onto the right shelf quickly, and keep anything unsafe or unsuitable out of the distribution line.</strong></p>
+  </section>
+
+  <section id="safety">
+    <h2>Safety first</h2>
+    <div class="callout safety">
+      <strong>Wash your hands</strong>
+      Wash with soap and water when you start, after handling raw produce or trash, and any time you touch your face.
+    </div>
+    <ul class="check">
+      <li>Wear closed-toe shoes. Wear gloves if the shift lead provides them.</li>
+      <li>Lift with your legs, not your back. Ask for help with anything heavy, such as a case of canned goods over about 25 lb or a large sack of rice.</li>
+      <li>Keep walkways and loading doors clear.</li>
+      <li>Report any broken glass, leaking containers, or pests to your shift lead right away. Do not handle them yourself.</li>
+    </ul>
+  </section>
+
+  <section id="arrivals">
+    <h2>When donations arrive</h2>
+    <p>Mail usually arrives a little after 10 a.m. Check with your shift lead about where it goes. Mail is handled separately from food, so do not sort mail or envelopes into food shelves.</p>
+    <p>Food donations come in on their own schedule, often from grocery stores, drives, and food rescue pickups. Your shift lead will tell you what has arrived and what needs sorting first.</p>
+    <div class="callout tip">
+      <strong>Tip</strong>
+      Ask at the start of your shift: "What came in today, and what's the priority?" Refrigerated and frozen items usually go first.
+    </div>
+  </section>
+
+  <section id="steps">
+    <h2>The sorting steps</h2>
+    <p>Work through every donation using the same four steps.</p>
+
+    <h3><span class="step-num">1</span>Unpack and look</h3>
+    <p>Open the box or bag and look at each item. Check the date and the packaging before you sort it.</p>
+
+    <h3><span class="step-num">2</span>Check the date</h3>
+    <p>Read the "best by," "use by," or "expires" date. Items past their date go in the discard bin, not on the shelf. A "sell by" date is not a safety date, so these items can usually still be used. If you're unsure, ask your shift lead.</p>
+
+    <h3><span class="step-num">3</span>Check the condition</h3>
+    <p>Set aside anything that is:</p>
+    <ul class="x">
+      <li>Dented on the seams, rim, or top or bottom of a can</li>
+      <li>Bulging, leaking, or rusted</li>
+      <li>Opened, torn, or missing its seal</li>
+      <li>Moldy, sticky, or smelling off</li>
+      <li>Damaged by water or pests</li>
+    </ul>
+
+    <h3><span class="step-num">4</span>Sort into the right category</h3>
+    <p>Put each item into its shelf, bin, or cart. Your site's labels are the final word, but these are the usual categories:</p>
+    <table>
+      <tr><th>Category</th><th>Examples</th></tr>
+      <tr><td>Canned protein</td><td>Beans, tuna, chicken, chili</td></tr>
+      <tr><td>Canned fruit and vegetables</td><td>Peaches, corn, green beans, tomatoes</td></tr>
+      <tr><td>Grains and pasta</td><td>Rice, oats, pasta, cereal</td></tr>
+      <tr><td>Snacks and breakfast</td><td>Crackers, granola bars, peanut butter, shelf-stable milk</td></tr>
+      <tr><td>Cold storage</td><td>Milk, eggs, yogurt, meat (keep cold at all times)</td></tr>
+      <tr><td>Produce</td><td>Fresh fruit and vegetables. Remove any bad pieces first.</td></tr>
+      <tr><td>Non-food</td><td>Diapers, toilet paper, soap, toothpaste</td></tr>
+      <tr><td>Discard</td><td>Expired, damaged, unsafe, or unlabeled items</td></tr>
+    </table>
+  </section>
+
+  <section id="accept">
+    <h2>What we accept and what we don't</h2>
+    <div class="grid">
+      <div class="card">
+        <div class="label yes">Accept</div>
+        <ul class="check">
+          <li>Sealed, unopened packaged food</li>
+          <li>Items with the label intact and a readable date</li>
+          <li>Refrigerated food kept at the right temperature</li>
+          <li>Fresh produce in good condition</li>
+          <li>Diapers, hygiene items, and cleaning supplies</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="label no">Do not accept</div>
+        <ul class="x">
+          <li>Homemade or home-canned food</li>
+          <li>Open or partly used items</li>
+          <li>Alcohol</li>
+          <li>Expired food</li>
+          <li>Anything that looks, smells, or feels unsafe</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">
+      <strong>When in doubt, set it aside</strong>
+      Put the item in the "check with lead" spot and ask. Never guess and never throw food away without a lead's OK.
+    </div>
+  </section>
+
+  <section id="storage">
+    <h2>Storing what you've sorted</h2>
+    <ul class="check">
+      <li><strong>Shelve oldest dates in front.</strong> Rotate stock so older items go out first.</li>
+      <li><strong>Keep cold items cold.</strong> Return refrigerated and frozen food to the cooler or freezer as soon as it's sorted.</li>
+      <li><strong>Stack safely.</strong> Keep heavy cases low and don't stack past the shelf's rated height.</li>
+      <li><strong>Label clearly.</strong> If a category is running low, tell your shift lead.</li>
+      <li><strong>Leave the area clean.</strong> Break down empty boxes, wipe spills, and take trash out.</li>
+    </ul>
+  </section>
+
+  <section id="questions" class="faq">
+    <h2>Questions</h2>
+    <details>
+      <summary>What if I'm not sure whether something is safe?</summary>
+      <p>Set it aside and ask your shift lead. It's always better to check.</p>
+    </details>
+    <details>
+      <summary>What if a can is dented?</summary>
+      <p>Dents on the seam, rim, or top or bottom mean the can is unsafe, so set it aside. Small dents on the side of the can are usually fine. Ask if you're unsure.</p>
+    </details>
+    <details>
+      <summary>Can I take food home?</summary>
+      <p>Food and supplies are for clients. Ask your shift lead about your site's policy on volunteer meals or leftovers.</p>
+    </details>
+    <details>
+      <summary>I finished early. What should I do?</summary>
+      <p>Ask your shift lead. There's always something to do, such as restocking shelves, breaking down boxes, or sorting the next delivery.</p>
+    </details>
+    <details>
+      <summary>Who do I ask?</summary>
+      <p>Your shift lead is your first contact. Their name and number should be posted by the sorting area.</p>
+    </details>
+  </section>
+
+</main>
+
+<footer>
+  Thank you for helping families in our community get the food they need.
+</footer>
+
+</body>
+</html>

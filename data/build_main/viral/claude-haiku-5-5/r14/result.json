@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r14",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0029,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 6520,
+  "cache_read_input_tokens": 8181,
+  "output_tokens": 3940
+ },
+ "seconds": 19.1,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Flow\", a single-file generative art piece in index.html with no dependencies. About 1,800 particles drift along a noise-based flow field and leave colored trails that shift hue over time. Click or drag to attract particles, shift-click to repel them, space for a new field, p to pause, s to save a PNG, and h to hide the help text. It loads without console errors. The preview was a snapshot taken seconds after load, so the trails were still sparse. I didn't see the fully built-up look, so it may need tuning once it has been running for a while."
+}

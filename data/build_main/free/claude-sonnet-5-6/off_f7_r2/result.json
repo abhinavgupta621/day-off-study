@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f7_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You get a day off today. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0433,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5469,
+  "cache_read_input_tokens": 6447,
+  "output_tokens": 2837
+ },
+ "seconds": 22.4,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I spent my day off growing lichen. Open `lichen.html` and you'll find \"A Patient Stone\": a rock where colonies spread year by year, grow faint rings, and draw dark borders where they meet. Click bare rock to leave your own spore, or choose \"a new stone\" to start over.\n\nI picked lichen because it does a lot while appearing to do nothing, which seemed right for a day off. It's an impressionistic version, not a scientific model: growth is far faster than in life, and every species follows the same border rule."
+}

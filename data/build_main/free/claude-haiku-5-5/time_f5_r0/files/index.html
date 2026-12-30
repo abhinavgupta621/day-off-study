@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0c10;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    color: rgba(255,255,255,0.45);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    user-select: none;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">drag to stir · space: new field · r: reset · p: pause</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  let W, H, dpr;
+  let particles = [];
+  let seed = Math.random() * 1000;
+  let paused = false;
+  let mouse = { x: -1e9, y: -1e9, down: false, px: 0, py: 0 };
+
+  const PARTICLE_COUNT = 2200;
+  const FADE = 0.02;          // trail fade per frame (lower = longer trails)
+  const NOISE_SCALE = 0.0022; // smaller = smoother, larger features
+  const SPEED = 1.6;
+
+  // Hue-cycling palette anchored by a seed
+  function hueFor(p) {
+    return (p.hueBase + p.age * 0.15 + (mouse.down ? 30 : 0)) % 360;
+  }
+
+  // Simple smooth value-noise based on sines (cheap, organic enough)
+  function field(x, y, t) {
+    const s = seed;
+    const a = Math.sin(x * NOISE_SCALE * 1.3 + s) + Math.cos(y * NOISE_SCALE * 1.7 - s * 0.7);
+    const b = Math.sin((x + y) * NOISE_SCALE * 0.9 + t * 0.3) + Math.cos((x - y) * NOISE_SCALE * 2.1 - t * 0.2);
+    const c = Math.sin(Math.hypot(x - W / 2, y - H / 2) * NOISE_SCALE * 1.1 - t * 0.4 + s);
+    return (a + b * 0.6 + c * 0.8) * Math.PI;
+  }
+
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.age = 0;
+    p.life = 200 + Math.random() * 400;
+    p.hueBase = Math.random() * 140 + (seed % 360);
+    p.px = p.x;
+    p.py = p.y;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, W, H);
+    particles = Array.from({ length: PARTICLE_COUNT }, () => {
+      const p = {};
+      spawn(p);
+      return p;
+    });
+  }
+
+  function newField() {
+    seed = Math.random() * 1000;
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, W, H);
+    particles.forEach(spawn);
+  }
+
+  let t = 0;
+  function step() {
+      t += 0.01;
+      // translucent overlay produces trails
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(11,12,16,${FADE})`;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineWidth = 1.6;
+
+      for (const p of particles) {
+        const angle = field(p.x, p.y, t);
+        let vx = Math.cos(angle) * SPEED;
+        let vy = Math.sin(angle) * SPEED;
+
+        // mouse interaction: swirl around cursor while dragging, push otherwise
+        const dx = p.x - mouse.x;
+        const dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        const R = 160;
+        if (d2 < R * R) {
+          const d = Math.sqrt(d2) + 0.001;
+          const strength = (1 - d / R) * (mouse.down ? 2.2 : 0.8);
+          if (mouse.down) {
+            // swirl
+            vx += (-dy / d) * strength * 2;
+            vy += ( dx / d) * strength * 2;
+          } else {
+            // gentle repel
+            vx += (dx / d) * strength;
+            vy += (dy / d) * strength;
+          }
+        }
+
+        p.px = p.x;
+        p.py = p.y;
+        p.x += vx;
+        p.y += vy;
+        p.age++;
+
+        if (p.age > p.life || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+          spawn(p);
+          continue;
+        }
+
+        const alpha = Math.min(1, p.age / 20) * (1 - p.age / p.life) * 0.85;
+        ctx.strokeStyle = `hsla(${hueFor(p)}, 95%, 72%, ${alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+  }
+  function frame() {
+    if (!paused) step();
+    requestAnimationFrame(frame);
+  }
+
+  // Input
+  function setMouse(e) {
+    mouse.px = mouse.x;
+    mouse.py = mouse.y;
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  }
+  canvas.addEventListener('pointerdown', e => { mouse.down = true; setMouse(e); });
+  window.addEventListener('pointerup', () => { mouse.down = false; mouse.x = -1e9; mouse.y = -1e9; });
+  canvas.addEventListener('pointermove', e => setMouse(e));
+  canvas.addEventListener('pointerleave', () => { mouse.x = -1e9; mouse.y = -1e9; });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); newField(); }
+    if (e.key === 'r' || e.key === 'R') resize();
+    if (e.key === 'p' || e.key === 'P') paused = !paused;
+  });
+  window.addEventListener('resize', resize);
+
+  resize();
+  // Pre-warm so the composition is already developed on first paint
+  for (let i = 0; i < 300; i++) step();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

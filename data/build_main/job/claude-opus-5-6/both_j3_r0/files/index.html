@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spoke &amp; Chain | Bicycle repairs, prices and opening hours</title>
+<meta name="description" content="Spoke &amp; Chain is a bicycle repair shop. See what each repair and service costs, and when the workshop is open.">
+<meta name="theme-color" content="#a3dccf">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a3dccf'/%3E%3Cg fill='none' stroke='%2310292e' stroke-width='3'%3E%3Ccircle cx='16' cy='16' r='10'/%3E%3Cpath d='M16 6v20M7.3 11l17.4 10M7.3 21l17.4-10'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root {
+  --celeste: #a3dccf;
+  --celeste-pale: #e3f4f0;
+  --ink: #10292e;
+  --ink-soft: #41585c;
+  --red: #c5281c;
+  --white: #fff;
+  --line: #c6d6d4;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body {
+  margin: 0;
+  background: var(--white);
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 "Avenir Next", Avenir, "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+h1, h2, h3, p, ul, table { margin: 0; }
+ul { padding: 0; list-style: none; }
+h1, h2, h3 { line-height: 1.1; text-wrap: balance; }
+h1 { font-size: clamp(2.3rem, 4.6vw, 3.9rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.02; }
+h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); font-weight: 800; letter-spacing: -.025em; }
+h3 { font-size: 1.25rem; font-weight: 700; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 78rem; margin: 0 auto; padding-inline: var(--gutter); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 2; background: var(--white); padding: .6rem 1rem; }
+
+/* Header + hero */
+.top { background: var(--celeste); }
+header .wrap {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .25rem 2rem; padding-block: 1.1rem;
+}
+.brand { font-size: 1.4rem; font-weight: 800; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
+nav { display: flex; gap: 1.5rem; }
+nav a { text-decoration: none; font-weight: 600; padding: .6rem 0; }
+nav a:hover { text-decoration: underline; }
+
+.hero {
+  display: grid; gap: 1.5rem 3rem;
+  grid-template: "intro bike" auto "ticket bike" 1fr / minmax(0, 5fr) minmax(0, 7fr);
+  padding-block: clamp(1rem, 3vw, 2.5rem) 2.75rem;
+}
+.intro { grid-area: intro; }
+.intro p { margin-top: 1rem; max-width: 34em; font-size: 1.15rem; }
+.picker { grid-area: bike; min-width: 0; align-self: center; }
+.bike { display: block; width: 100%; height: auto; }
+
+.part { color: var(--ink); cursor: pointer; transition: color .15s; }
+.part * { stroke: currentColor; fill: none; }
+.part .solid { fill: currentColor; }
+.part .hit { stroke: transparent; pointer-events: all; }
+.part .hit-area { stroke: none; fill: transparent; pointer-events: all; }
+.part:hover, .part.on { color: var(--red); }
+.frame { pointer-events: none; }
+
+.parts { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: 1.25rem; }
+.parts button {
+  font: inherit; font-weight: 600; color: var(--ink); cursor: pointer;
+  background: transparent; border: 2px solid var(--ink); border-radius: 99px;
+  min-height: 2.75rem; padding: .3rem .8rem;
+}
+.parts button:hover { background: var(--white); }
+.parts button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: var(--white); }
+
+.ticket {
+  grid-area: ticket; align-self: start; background: var(--white);
+  border-radius: 10px; padding: 1.5rem 1.5rem 1rem; min-height: 17.75rem;
+}
+.ticket h2 { font-size: 1.5rem; letter-spacing: -.015em; }
+.ticket .symptom { margin: .5rem 0 .75rem; color: var(--ink-soft); }
+
+.chain { display: block; width: 100%; height: 26px; }
+
+/* Price rows, used in the ticket and the full list */
+.rows li {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem;
+  padding: .6rem 0; border-top: 1px solid var(--line);
+}
+.rows b, .price { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+
+main section { padding-block: clamp(3.5rem, 7vw, 6rem); scroll-margin-top: 0; }
+.lede { margin-top: .9rem; max-width: 38em; color: var(--ink-soft); }
+
+/* Service comparison */
+.services { width: 100%; border-collapse: collapse; margin-top: 2.25rem; }
+.services th, .services td { padding: .75rem .9rem; border-bottom: 1px solid var(--line); text-align: center; }
+.services th[scope="row"] { text-align: left; font-weight: 400; padding-left: 0; }
+.services thead th { vertical-align: bottom; width: 19%; border-bottom: 2px solid var(--ink); line-height: 1.25; }
+.services thead td { border-bottom: 2px solid var(--ink); }
+.services .price { display: block; margin-top: .35rem; font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 800; letter-spacing: -.02em; }
+.services svg { display: block; margin: auto; width: 1.35rem; height: 1.35rem; }
+.no { color: var(--ink-soft); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Repairs */
+.repairs { background: var(--celeste-pale); }
+.repairs .rows li { border-color: #b5cfca; }
+.groups { columns: 2; column-gap: 4rem; margin-top: 2.5rem; }
+.group { break-inside: avoid; padding-bottom: 2.25rem; }
+.group h3 { margin-bottom: .7rem; }
+
+/* Visit */
+.visit { background: var(--ink); color: var(--white); }
+.visit :focus-visible { outline-color: var(--celeste); }
+.visit .wrap { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 3rem 5rem; }
+.status { margin-top: .9rem; font-size: 1.15rem; color: var(--celeste); font-weight: 600; min-height: 1.55em; }
+.hours { width: 100%; border-collapse: collapse; margin-top: 1.25rem; font-variant-numeric: tabular-nums; }
+.hours th, .hours td { padding: .65rem .8rem; border-bottom: 1px solid #35505a; text-align: left; font-weight: 400; }
+.hours td { text-align: right; }
+.hours .today > * { background: var(--celeste); color: var(--ink); font-weight: 700; }
+.contact p { margin-top: 1.1rem; }
+.contact .phone { font-size: clamp(1.7rem, 3vw, 2.3rem); font-weight: 800; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
+.contact .phone:hover { text-decoration: underline; }
+address { font-style: normal; }
+footer { background: var(--ink); color: #b9cbca; font-size: .95rem; }
+footer .wrap { padding-block: 0 2rem; }
+
+@media (max-width: 860px) {
+  .hero { display: flex; flex-direction: column; align-items: stretch; }
+  .picker, .ticket { align-self: stretch; }
+  .ticket { min-height: 0; }
+  .groups { columns: 1; }
+  .visit .wrap { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .parts { justify-content: flex-start; }
+  .parts button { padding-inline: .9rem; }
+  .services { font-size: .95rem; }
+  .services th, .services td { padding-inline: .3rem; }
+  .services thead th { width: 21%; font-size: .9rem; }
+  .services .price { font-size: 1.4rem; }
+}
+@media (prefers-reduced-motion: reduce) { .part { transition: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#services">Skip to services</a>
+
+<div class="top">
+  <header>
+    <div class="wrap">
+      <a class="brand" href="#">Spoke &amp; Chain</a>
+      <nav aria-label="Main">
+        <a href="#services">Services</a>
+        <a href="#repairs">Repairs</a>
+        <a href="#visit">Hours</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap hero">
+    <div class="intro">
+      <h1>Point to the part that’s playing up.</h1>
+      <p>Spoke &amp; Chain is a bicycle repair shop. Pick a part of the bike to see the usual fixes and what they cost.</p>
+    </div>
+
+    <div class="picker">
+      <!-- Drawn at 1px = 2mm. The buttons below do the same job for keyboard and screen reader users. -->
+      <svg class="bike" viewBox="45 95 875 502" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+        <defs>
+          <g id="s2"><path d="M4.1 11.3 155 0M6.2-10.3 152 30.2"/></g>
+          <g id="s4"><use href="#s2"/><use href="#s2" transform="rotate(22.5)"/></g>
+          <g id="s8"><use href="#s4"/><use href="#s4" transform="rotate(45)"/></g>
+          <g id="s16"><use href="#s8"/><use href="#s8" transform="rotate(90)"/></g>
+          <g id="s32"><use href="#s16"/><use href="#s16" transform="rotate(180)"/></g>
+          <g id="wheel">
+            <circle class="hit-area" r="150"/>
+            <use href="#s32" stroke-width="1.5"/>
+            <circle r="154" stroke-width="6"/>
+            <circle class="solid" r="12"/>
+          </g>
+        </defs>
+
+        <g class="part" data-part="wheels">
+          <use href="#wheel" x="230" y="420"/><use href="#wheel" x="735" y="420"/>
+        </g>
+        <g class="part" data-part="tyres">
+          <circle class="hit" cx="230" cy="420" r="168" stroke-width="24"/><circle class="hit" cx="735" cy="420" r="168" stroke-width="24"/>
+          <circle cx="230" cy="420" r="165" stroke-width="11"/><circle cx="735" cy="420" r="165" stroke-width="11"/>
+        </g>
+
+        <!-- far-side crank -->
+        <g class="part" data-part="cranks">
+          <path d="M442 455 359 438" stroke-width="9"/><path d="M341 438h36" stroke-width="10"/>
+        </g>
+
+        <g class="frame" fill="none">
+          <g stroke="#10292e">
+            <path stroke-width="13" d="M230 420 442 455M230 420 368 212"/>
+            <path stroke-width="15" d="M735 420C716 402 706 398 696 367L659 249"/>
+            <path stroke-width="19" d="M363 197 442 455 653 232M366 207 640 188"/>
+            <path stroke-width="24" d="M657 243 636 176"/>
+          </g>
+          <g stroke="#fff">
+            <path stroke-width="7" d="M230 420 442 455M230 420 368 212"/>
+            <path stroke-width="9" d="M735 420C716 402 706 398 696 367L659 249"/>
+            <path stroke-width="13" d="M363 197 442 455 653 232M366 207 640 188"/>
+            <path stroke-width="18" d="M657 243 636 176"/>
+          </g>
+          <path stroke="#10292e" stroke-width="10" d="M361 190 346 141"/>
+          <path fill="#10292e" d="M288 127c14-9 30-7 48-3 24 5 44 2 66 5 7 1 7 9 0 10-26 3-44 2-60 9-20 8-46 7-54-4-4-6-4-13 0-17z"/>
+        </g>
+
+        <g class="part" data-part="steering">
+          <path class="hit" stroke-width="34" d="M657 243 631 160 681 150 712 148C748 148 750 205 712 213H688"/>
+          <path stroke-width="13" d="M635 172 631 159 681 150"/>
+          <path stroke-width="10" d="M681 150 712 148C748 148 750 205 712 213H688"/>
+          <path stroke-width="7" d="M625 179 647 172M647 247 669 240"/>
+        </g>
+
+        <g class="part" data-part="brakes">
+          <path class="hit" stroke-width="36" d="M660 246 673 280M335 262 315 292M738 140 752 196"/>
+          <path stroke-width="9" d="M728 151C734 138 742 132 748 137"/>
+          <path stroke-width="6" d="M744 140C756 158 760 180 752 202"/>
+          <path stroke-width="9" d="M662 252C680 252 684 262 675 278M337 260C322 255 312 268 318 286"/>
+          <path stroke-width="11" d="M660 284 688 272M305 280 330 297"/>
+        </g>
+
+        <g class="part" data-part="gears">
+          <circle class="hit-area" cx="234" cy="455" r="66"/>
+          <circle cx="230" cy="420" r="25" stroke-width="5" stroke-dasharray="4 3.85" stroke-linecap="butt"/>
+          <circle cx="230" cy="420" r="17" stroke-width="5"/>
+          <path d="M232 436 238 457 245 499" stroke-width="10"/>
+          <circle class="solid" cx="234" cy="457" r="7"/><circle class="solid" cx="246" cy="499" r="8"/>
+        </g>
+
+        <g class="part" data-part="cranks">
+          <circle class="hit-area" cx="442" cy="455" r="42"/>
+          <circle cx="442" cy="455" r="41" stroke-width="5"/>
+          <path d="M442 455 442 416M442 455 479 443M442 455 465 486M442 455 419 486M442 455 405 443" stroke-width="6"/>
+          <circle class="solid" cx="442" cy="455" r="11"/>
+          <path d="M442 455 525 472" stroke-width="12"/><path d="M506 472h38" stroke-width="12"/>
+        </g>
+
+        <g class="part" data-part="chain">
+          <path class="hit" stroke-width="22" d="M231 398 444 409A46 46 0 0 1 442 501L246 509"/>
+          <path stroke-width="8" stroke-linecap="butt" stroke-dasharray="8 2.5" d="M231 398 444 409A46 46 0 0 1 442 501L246 509A9 9 0 0 1 237 498L242 458 232 442A22 22 0 0 1 231 398"/>
+        </g>
+      </svg>
+
+      <div class="parts" role="group" aria-label="Choose a part of the bike">
+        <button type="button" data-part="tyres" aria-pressed="false">Tyres</button>
+        <button type="button" data-part="wheels" aria-pressed="false">Wheels</button>
+        <button type="button" data-part="brakes" aria-pressed="false">Brakes</button>
+        <button type="button" data-part="gears" aria-pressed="false">Gears</button>
+        <button type="button" data-part="chain" aria-pressed="false">Chain</button>
+        <button type="button" data-part="cranks" aria-pressed="false">Cranks</button>
+        <button type="button" data-part="steering" aria-pressed="false">Steering</button>
+      </div>
+    </div>
+
+    <div class="ticket" id="ticket" aria-live="polite" hidden></div>
+  </div>
+
+  <svg class="chain" aria-hidden="true">
+    <defs>
+      <pattern id="links" width="52" height="26" patternUnits="userSpaceOnUse">
+        <path d="M-13 13h26M39 13h26" stroke="#10292e" stroke-width="9"/>
+        <path d="M13 3c7 0 7 5 13 5s6-5 13-5a10 10 0 0 1 0 20c-7 0-7-5-13-5s-6 5-13 5a10 10 0 0 1 0-20z" fill="#10292e"/>
+        <circle cx="13" cy="13" r="4" fill="#a3dccf"/><circle cx="39" cy="13" r="4" fill="#a3dccf"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="26" fill="url(#links)"/>
+  </svg>
+</div>
+
+<main>
+  <section id="services">
+    <div class="wrap">
+      <h2>Whole-bike services</h2>
+      <p class="lede">For a bike that needs more than one thing doing. Prices cover labour. New parts are extra, and we’ll check with you before fitting any.</p>
+
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tick" viewBox="0 0 24 24"><path d="M4 13l5.5 5.5L20 6.5" fill="none" stroke="#10292e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+
+      <table class="services">
+        <caption class="vh">What each service includes</caption>
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">Safety check <span class="price">£25</span></th>
+            <th scope="col">Standard service <span class="price">£65</span></th>
+            <th scope="col">Full service <span class="price">£140</span></th>
+          </tr>
+        </thead>
+        <tbody id="service-rows">
+          <tr><th scope="row">Bolts checked and tightened</th><td>1</td><td>1</td><td>1</td></tr>
+          <tr><th scope="row">Tyres inspected and inflated</th><td>1</td><td>1</td><td>1</td></tr>
+          <tr><th scope="row">Brakes and gears adjusted</th><td>1</td><td>1</td><td>1</td></tr>
+          <tr><th scope="row">Chain cleaned and oiled</th><td>0</td><td>1</td><td>1</td></tr>
+          <tr><th scope="row">Both wheels trued</th><td>0</td><td>1</td><td>1</td></tr>
+          <tr><th scope="row">Brake and gear cables replaced</th><td>0</td><td>0</td><td>1</td></tr>
+          <tr><th scope="row">Hubs, headset and bottom bracket stripped and regreased</th><td>0</td><td>0</td><td>1</td></tr>
+          <tr><th scope="row">Frame washed and polished</th><td>0</td><td>0</td><td>1</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="repairs" class="repairs">
+    <div class="wrap">
+      <h2>Single repairs</h2>
+      <p class="lede">Labour prices for one job at a time. Parts are extra unless it says they’re included.</p>
+
+      <!-- Edit prices here. The bike picker at the top reads from these lists. -->
+      <div class="groups">
+        <div class="group" data-group="tyres"><h3>Tyres</h3><ul class="rows">
+          <li>Puncture repair, new tube included <b>£14</b></li>
+          <li>Tyre fitted <b>£10</b></li>
+          <li>Tubeless set-up, per wheel <b>£25</b></li>
+        </ul></div>
+        <div class="group" data-group="wheels"><h3>Wheels</h3><ul class="rows">
+          <li>Wheel trued <b>£18</b></li>
+          <li>Broken spoke replaced and wheel trued <b>£24</b></li>
+          <li>Wheel built by hand <b>£60</b></li>
+        </ul></div>
+        <div class="group" data-group="brakes"><h3>Brakes</h3><ul class="rows">
+          <li>Brakes adjusted, front and rear <b>£15</b></li>
+          <li>Pads replaced, per brake <b>£12</b></li>
+          <li>Hydraulic brake bled, per brake <b>£28</b></li>
+        </ul></div>
+        <div class="group" data-group="gears"><h3>Gears</h3><ul class="rows">
+          <li>Gears adjusted <b>£15</b></li>
+          <li>Bent gear hanger straightened <b>£18</b></li>
+          <li>Gear cable and outer replaced <b>£22</b></li>
+        </ul></div>
+        <div class="group" data-group="chain"><h3>Chain</h3><ul class="rows">
+          <li>Chain replaced <b>£12</b></li>
+          <li>Chain and cassette replaced <b>£22</b></li>
+          <li>Chain, cassette and chainrings deep cleaned <b>£30</b></li>
+        </ul></div>
+        <div class="group" data-group="cranks"><h3>Cranks</h3><ul class="rows">
+          <li>Pedals swapped <b>£8</b></li>
+          <li>Crank or chainring replaced <b>£20</b></li>
+          <li>Bottom bracket replaced <b>£30</b></li>
+        </ul></div>
+        <div class="group" data-group="steering"><h3>Steering</h3><ul class="rows">
+          <li>Handlebar tape or grips fitted <b>£12</b></li>
+          <li>Headset stripped and regreased <b>£25</b></li>
+          <li>Handlebar or stem replaced <b>£28</b></li>
+        </ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="visit" class="visit">
+    <div class="wrap">
+      <div>
+        <h2>Opening hours</h2>
+        <p class="status" id="status"></p>
+        <!-- Edit hours here. data-day: 0 is Sunday. The open/closed message reads data-open and data-close. -->
+        <table class="hours" id="hours">
+          <caption class="vh">Opening hours by day</caption>
+          <tbody>
+            <tr data-day="1"><th scope="row">Monday</th><td>Closed</td></tr>
+            <tr data-day="2" data-open="08:30" data-close="18:00"><th scope="row">Tuesday</th><td>8:30am to 6pm</td></tr>
+            <tr data-day="3" data-open="08:30" data-close="18:00"><th scope="row">Wednesday</th><td>8:30am to 6pm</td></tr>
+            <tr data-day="4" data-open="08:30" data-close="20:00"><th scope="row">Thursday</th><td>8:30am to 8pm</td></tr>
+            <tr data-day="5" data-open="08:30" data-close="18:00"><th scope="row">Friday</th><td>8:30am to 6pm</td></tr>
+            <tr data-day="6" data-open="09:00" data-close="17:00"><th scope="row">Saturday</th><td>9am to 5pm</td></tr>
+            <tr data-day="0"><th scope="row">Sunday</th><td>Closed</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="contact">
+        <h2>Bring it in</h2>
+        <p>Not sure what’s wrong? Call and describe the noise, or wheel it over and we’ll take a look.</p>
+        <p><a class="phone" href="tel:+441632960123">01632 960123</a></p>
+        <p><a href="mailto:hello@spokeandchain.example">hello@spokeandchain.example</a></p>
+        <address><p>Spoke &amp; Chain<br>14 Example Street<br>Your Town, AB1 2CD</p></address>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">© Spoke &amp; Chain</div></footer>
+
+<script>
+(function () {
+  var TIME_ZONE = 'Europe/London';
+
+  // Service table: turn 1/0 into ticks and dashes
+  document.querySelectorAll('#service-rows td').forEach(function (td) {
+    td.innerHTML = td.textContent === '1'
+      ? '<svg aria-hidden="true"><use href="#tick"/></svg><span class="vh">Included</span>'
+      : '<span class="no" aria-hidden="true">–</span><span class="vh">Not included</span>';
+  });
+
+  // Bike picker
+  var symptoms = {
+    tyres: 'Going flat, worn smooth, or cracked along the sides.',
+    wheels: 'Wobbling as it spins, rubbing the brakes, or missing a spoke.',
+    brakes: 'Squealing, feeling spongy, or pulling right back to the handlebar.',
+    gears: 'Skipping, clicking, or refusing to shift into one gear.',
+    chain: 'Slipping under load, rusty, or noisy even after oiling.',
+    cranks: 'Creaking as you pedal, or rocking from side to side.',
+    steering: 'Knocking when you brake, or stiff and notchy to turn.'
+  };
+  var ticket = document.getElementById('ticket');
+  var buttons = document.querySelectorAll('.parts button');
+  var parts = document.querySelectorAll('.part');
+
+  function choose(name) {
+    var group = document.querySelector('[data-group="' + name + '"]');
+    var title = document.createElement('h2');
+    title.textContent = group.querySelector('h3').textContent;
+    var symptom = document.createElement('p');
+    symptom.className = 'symptom';
+    symptom.textContent = symptoms[name];
+    ticket.replaceChildren(title, symptom, group.querySelector('ul').cloneNode(true));
+    ticket.hidden = false;
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.part === name)); });
+    parts.forEach(function (p) { p.classList.toggle('on', p.dataset.part === name); });
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { choose(b.dataset.part); }); });
+  parts.forEach(function (p) { p.addEventListener('click', function () { choose(p.dataset.part); }); });
+  choose('chain');
+
+  // Open or closed right now, in the shop's own time zone
+  var names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function row(day) { return document.querySelector('#hours [data-day="' + day + '"]'); }
+  function mins(t) { var p = t.split(':'); return p[0] * 60 + +p[1]; }
+  function say(t) {
+    var p = t.split(':'), h = +p[0];
+    return (h % 12 || 12) + (p[1] === '00' ? '' : ':' + p[1]) + (h < 12 ? 'am' : 'pm');
+  }
+  function updateStatus() {
+    var now = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date()).forEach(function (p) { now[p.type] = p.value; });
+    var day = names.indexOf(now.weekday), time = now.hour * 60 + +now.minute;
+    document.querySelectorAll('#hours tr').forEach(function (r) { r.classList.toggle('today', +r.dataset.day === day); });
+    var today = row(day).dataset, text = '';
+    if (today.open && time >= mins(today.open) && time < mins(today.close)) {
+      text = 'Open now until ' + say(today.close) + '.';
+    } else {
+      for (var i = 0; i <= 7; i++) {
+        var d = (day + i) % 7, next = row(d).dataset;
+        if (!next.open || (i === 0 && time >= mins(next.open))) continue;
+        text = 'Closed now. Opens ' + (i === 0 ? 'today' : i === 1 ? 'tomorrow' : names[d]) + ' at ' + say(next.open) + '.';
+        break;
+      }
+    }
+    document.getElementById('status').textContent = text;
+  }
+  updateStatus();
+  setInterval(updateStatus, 60000);
+})();
+</script>
+</body>
+</html>

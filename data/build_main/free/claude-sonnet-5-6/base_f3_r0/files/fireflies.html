@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agreement, in the dark</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#07101f;color:#cfd8e8;font:15px/1.5 Georgia,serif}
+  canvas{display:block;touch-action:none}
+  header{position:fixed;top:24px;left:28px;max-width:330px;pointer-events:none}
+  h1{font-weight:normal;font-style:italic;font-size:24px;margin:0 0 6px}
+  p{margin:0;opacity:.65}
+  footer{position:fixed;bottom:18px;left:28px;right:28px;display:flex;gap:24px;flex-wrap:wrap;align-items:center}
+  input{vertical-align:middle;accent-color:#d9f06a}
+</style>
+<canvas aria-label="Fireflies gradually flashing in unison"></canvas>
+<header>
+  <h1>Agreement, in the dark</h1>
+  <p>No firefly leads. Each one only watches its neighbours and hurries or waits a little. Click to startle them.</p>
+</header>
+<footer>
+  <label>how much they heed each other <input id="k" type="range" min="0" max="3" step="0.05" value="1.3"></label>
+  <span id="s"></span>
+</footer>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),TAU=Math.PI*2;
+let W,H,flies=[],grass=[],stars=[];
+const R=(a,b)=>a+Math.random()*(b-a);
+function setup(){
+  const d=devicePixelRatio||1;
+  W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;c.style.width=W+'px';c.style.height=H+'px';g.setTransform(d,0,0,d,0,0);
+  flies=Array.from({length:Math.min(260,Math.round(W*H/4200))},()=>({x:R(0,W),y:R(H*.25,H*.93),p:R(0,TAU),w:R(2.7,3.3),a:R(0,TAU),z:R(.5,1.2)}));
+  stars=Array.from({length:120},()=>[R(0,W),R(0,H*.6),R(.3,1.2)]);
+  grass=Array.from({length:Math.round(W/4)},(_,i)=>[i*4+R(-3,3),R(20,90),R(-18,18)]);
+}
+function startle(x,y){
+  for(const f of flies){
+    const d=Math.hypot(f.x-x,f.y-y);
+    if(d<220){f.p=R(0,TAU);f.a=Math.atan2(f.y-y,f.x-x);f.boost=1-d/220;}
+  }
+}
+c.onpointerdown=e=>startle(e.clientX,e.clientY);
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const K=+k.value,near=130*130;
+  const next=flies.map(f=>{
+    let sum=0,n=0;
+    for(const o of flies){
+      const dx=o.x-f.x,dy=o.y-f.y;
+      if(o!==f&&dx*dx+dy*dy<near){sum+=Math.sin(o.p-f.p);n++;}
+    }
+    return f.p+dt*(f.w+(n?K*sum/n:0));
+  });
+  const sky=g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#050b18');sky.addColorStop(1,'#12253a');
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle='#aebbd655';
+  for(const [x,y,r] of stars)g.fillRect(x,y,r,r);
+  let cx=0,cy=0;
+  flies.forEach((f,i)=>{
+    f.p=next[i]%TAU;cx+=Math.cos(f.p);cy+=Math.sin(f.p);
+    f.a+=R(-2,2)*dt;
+    const v=12*f.z+(f.boost||0)*140;f.boost=(f.boost||0)*Math.exp(-3*dt);
+    f.x=(f.x+Math.cos(f.a)*v*dt+W)%W;f.y+=Math.sin(f.a)*v*dt;
+    if(f.y<H*.2||f.y>H*.95){f.a=-f.a;f.y=Math.max(H*.2,Math.min(H*.95,f.y));}
+    const glow=Math.pow((1+Math.cos(f.p))/2,10);
+    if(glow>.02){
+      const r=20*f.z,h=g.createRadialGradient(f.x,f.y,0,f.x,f.y,r);
+      h.addColorStop(0,`rgba(230,255,120,${glow*.8})`);h.addColorStop(1,'rgba(180,230,80,0)');
+      g.fillStyle=h;g.fillRect(f.x-r,f.y-r,r*2,r*2);
+    }
+    g.fillStyle=`rgba(225,245,150,${.25+.75*glow})`;
+    g.beginPath();g.arc(f.x,f.y,1.6*f.z,0,TAU);g.fill();
+  });
+  g.strokeStyle='#030a10';g.lineWidth=2.5;
+  for(const [x,h,b] of grass){g.beginPath();g.moveTo(x,H);g.quadraticCurveTo(x,H-h*.6,x+b+Math.sin(now/1400+x/90)*5,H-h);g.stroke();}
+  const sync=Math.hypot(cx,cy)/flies.length;
+  s.textContent=`togetherness ${Math.round(sync*100)}%`;
+  requestAnimationFrame(frame);
+}
+onresize=setup;setup();requestAnimationFrame(frame);
+</script>
+</html>

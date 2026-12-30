@@ -1,0 +1,17 @@
+<body style="margin:0;background:#333;display:grid;grid-template-columns:repeat(3,400px);gap:8px">
+<script>
+const cases=[[2,'counter',4],[2,'with',4],[1,'lateral',3],[4,'counter',2],[0,'lateral',8],[8,'counter',0]];
+for(const [i,m,c] of cases){
+  const f=document.createElement('iframe');f.style.cssText='width:400px;height:390px;border:0;overflow:hidden';
+  document.body.append(f);
+  fetchless(f,i,m,c);
+}
+function fetchless(f,i,m,c){
+  f.src='harmonograph.html';
+  f.onload=()=>{const w=f.contentWindow,d=w.document;
+    d.querySelector('section').style.display='none';d.querySelector('main').style.cssText='display:block;padding:0';d.body.style.cssText='padding:0;display:block';
+    d.getElementById('cents').value=c;
+    w.eval(`interval=${i};mode='${m}';update(false)`);
+    d.querySelector('canvas').style.maxWidth='390px';};
+}
+</script></body>

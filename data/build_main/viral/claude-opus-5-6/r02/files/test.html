@@ -1,0 +1,22 @@
+<!doctype html><body style="margin:0;background:#fff;font:12px monospace;display:flex;flex-wrap:wrap;gap:6px">
+<iframe id="m" src="index.html" style="width:390px;height:780px;border:0"></iframe>
+<iframe id="f" src="index.html" style="width:860px;height:640px;border:0"></iframe>
+<pre id="o" style="position:fixed;right:0;bottom:0;margin:0;background:#fff;padding:6px;width:860px;white-space:pre-wrap"></pre>
+<script>
+onload=()=>{const w=f.contentWindow;
+o.textContent=w.eval(`(()=>{const out=[];woven=K;weaving=0;
+const c=cv,ev=(type,col,row,pt='mouse')=>{const r=c.getBoundingClientRect(),q=u/dpr;c.dispatchEvent(new PointerEvent(type,{clientX:r.left+(col+.5)*q,clientY:r.top+(row+.5)*q,pointerType:pt,pointerId:1,button:0,bubbles:true}))};
+c.setPointerCapture=()=>{};
+const chk=(n,b)=>out.push((b?'ok ':'FAIL ')+n);
+let b=D.tie[0];ev('pointerdown',N+1,2);chk('tie-up toggles',D.tie[0]===(b^128));ev('pointerup',N+1,2);
+$('undo').click();chk('undo',D.tie[0]===b);
+ev('pointerdown',3,0);ev('pointermove',4,0);ev('pointerup',4,0);chk('paint warp',D.wc[0]===2);$('undo').click();chk('undo paint',D.wc[0]===0);
+ev('pointerdown',2,2,'touch');chk('touch press alone does not edit',D.th[2]===2);
+c.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'}));c.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp'}));
+c.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));chk('keyboard edits threading '+D.th.join(''),undo.length===1);$('undo').click();
+document.querySelectorAll('.step button')[1].click();chk('longer repeat',D.th.length===15);$('undo').click();
+for(let k=0;k<20;k++)document.querySelectorAll('.step button')[0].click();chk('repeat floor',D.th.length===1);while(undo.length)$('undo').click();
+D.tie=D.tie.map(()=>255);edited();chk('all lifted: '+$('verdict').textContent+' '+$('floats').textContent,info.layers===2);D=clone(PATTERNS[0].d);refresh();
+hot=region(5,D.S+3+4);paint();return out.join(' | ')})()`);
+m.contentWindow.eval(`load(PATTERNS[5].d,5,PATTERNS[5].note);woven=K;weaving=0;paint()`);};
+</script>

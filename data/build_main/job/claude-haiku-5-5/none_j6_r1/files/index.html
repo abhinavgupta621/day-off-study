@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Table Tennis Scorekeeper</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent-a: #38bdf8;
+    --accent-b: #f97316;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --good: #22c55e;
+    --bad: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .app { width: 100%; max-width: 820px; }
+  h1 { text-align: center; margin: 0 0 4px; font-size: 1.8rem; }
+  .subtitle { text-align: center; color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    align-items: center; justify-content: center;
+    background: var(--card); padding: 12px 16px; border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  .toolbar label { color: var(--muted); font-size: 0.9rem; }
+  select, input[type="text"] {
+    background: #0f172a; color: var(--text);
+    border: 1px solid #334155; border-radius: 8px;
+    padding: 8px 10px; font-size: 1rem;
+  }
+  .game-info { font-weight: 600; font-size: 1.05rem; }
+
+  .players {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  }
+  .player {
+    background: var(--card); border-radius: 16px; padding: 18px;
+    border-top: 6px solid var(--accent);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    position: relative;
+  }
+  .player.p1 { --accent: var(--accent-a); }
+  .player.p2 { --accent: var(--accent-b); }
+  .player.winner { box-shadow: 0 0 0 3px var(--good); }
+  .name-input {
+    width: 100%; text-align: center; font-weight: 600; font-size: 1.1rem;
+  }
+  .serve-badge {
+    height: 22px; font-size: 0.8rem; color: var(--bg);
+    background: var(--accent); border-radius: 999px;
+    padding: 2px 10px; visibility: hidden; font-weight: 700;
+  }
+  .serve-badge.show { visibility: visible; }
+  .points {
+    font-size: 6rem; font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .games-won { color: var(--muted); font-size: 0.95rem; }
+  .games-won strong { color: var(--text); font-size: 1.2rem; }
+  .btn-row { display: flex; gap: 10px; width: 100%; }
+  button {
+    font: inherit; cursor: pointer; border: none; border-radius: 10px;
+    padding: 12px 14px; color: #0f172a; font-weight: 700;
+    transition: transform 0.05s, filter 0.15s;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.1); }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .add { background: var(--accent); flex: 2; font-size: 1.1rem; }
+  .minus { background: #475569; color: var(--text); flex: 1; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+    margin: 18px 0;
+  }
+  .ctrl { background: #334155; color: var(--text); padding: 10px 18px; }
+  .ctrl.primary { background: var(--good); color: #052e16; }
+  .ctrl.danger { background: var(--bad); color: #fff; }
+
+  .banner {
+    text-align: center; background: linear-gradient(90deg, #166534, #15803d);
+    padding: 14px; border-radius: 12px; font-size: 1.15rem; font-weight: 700;
+    margin-bottom: 12px; display: none;
+  }
+  .banner.show { display: block; }
+
+  .history {
+    background: var(--card); border-radius: 12px; padding: 14px 18px; margin-top: 8px;
+  }
+  .history h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--muted); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { padding: 8px 6px; text-align: center; border-bottom: 1px solid #334155; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+  td.left, th.left { text-align: left; }
+  .empty { color: var(--muted); text-align: center; padding: 10px 0; font-style: italic; }
+
+  .hint { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 14px; }
+
+  @media (max-width: 560px) {
+    .points { font-size: 4.5rem; }
+    .player { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🏓 Table Tennis Scoreboard</h1>
+  <p class="subtitle">First to 11 points, win by 2 · Serve switches every 2 points (every point at 10-all)</p>
+
+  <div class="toolbar">
+    <label for="bestOf">Match:</label>
+    <select id="bestOf">
+      <option value="3">Best of 3</option>
+      <option value="5" selected>Best of 5</option>
+      <option value="7">Best of 7</option>
+    </select>
+    <span class="game-info" id="gameInfo">Game 1</span>
+  </div>
+
+  <div class="banner" id="banner"></div>
+
+  <div class="players">
+    <div class="player p1" id="card0">
+      <input type="text" class="name-input" id="name0" maxlength="20" value="Player 1" aria-label="Player 1 name">
+      <div class="serve-badge" id="serve0">SERVING</div>
+      <div class="points" id="points0">0</div>
+      <div class="games-won">Games won: <strong id="games0">0</strong></div>
+      <div class="btn-row">
+        <button class="minus" data-i="0" data-delta="-1" aria-label="Remove point from Player 1">−1</button>
+        <button class="add" data-i="0" data-delta="1">+1</button>
+      </div>
+    </div>
+
+    <div class="player p2" id="card1">
+      <input type="text" class="name-input" id="name1" maxlength="20" value="Player 2" aria-label="Player 2 name">
+      <div class="serve-badge" id="serve1">SERVING</div>
+      <div class="points" id="points1">0</div>
+      <div class="games-won">Games won: <strong id="games1">0</strong></div>
+      <div class="btn-row">
+        <button class="minus" data-i="1" data-delta="-1" aria-label="Remove point from Player 2">−1</button>
+        <button class="add" data-i="1" data-delta="1">+1</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="undoBtn">↶ Undo</button>
+    <button class="ctrl primary" id="nextGameBtn" style="display:none">Start next game ▶</button>
+    <button class="ctrl danger" id="resetBtn">New match</button>
+  </div>
+
+  <div class="history">
+    <h2>Game history</h2>
+    <table>
+      <thead>
+        <tr><th class="left">Game</th><th class="left" id="histName0">Player 1</th><th class="left" id="histName1">Player 2</th><th>Winner</th></tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+    <div class="empty" id="historyEmpty">No games finished yet.</div>
+  </div>
+
+  <p class="hint">Keyboard: <b>1</b> / <b>2</b> = point for player 1 / 2 · <b>U</b> = undo · Scores are saved automatically in this browser.</p>
+</div>
+
+<script>
+  const STORAGE_KEY = "tt-scorekeeper-v1";
+  const WIN_POINTS = 11;
+
+  let state = freshState();
+  let undoStack = [];
+
+  function freshState() {
+    return {
+      names: ["Player 1", "Player 2"],
+      bestOf: 5,
+      gameNo: 1,
+      firstServer: 0,   // who serves first in the current game
+      points: [0, 0],
+      games: [0, 0],
+      history: [],      // finished games: {p1, p2, winner}
+      gameOver: false,  // current game finished, waiting for "next game"
+      matchWinner: -1
+    };
+  }
+
+  // Returns 0 or 1 if that player has won the game, otherwise -1
+  function gameWinnerOf(p1, p2) {
+    if ((p1 >= WIN_POINTS || p2 >= WIN_POINTS) && Math.abs(p1 - p2) >= 2) {
+      return p1 > p2 ? 0 : 1;
+    }
+    return -1;
+  }
+
+  // Who serves the next point?
+  function currentServer() {
+    const n = state.points[0] + state.points[1];
+    let server;
+    if (n < 20) {
+      // normal phase: switch every 2 points
+      server = Math.floor(n / 2) % 2 === 0 ? state.firstServer : 1 - state.firstServer;
+    } else {
+      // deuce phase: switch every point
+      server = n % 2 === 0 ? state.firstServer : 1 - state.firstServer;
+    }
+    return server;
+  }
+
+  function snapshot() {
+    undoStack.push(JSON.stringify(state));
+    if (undoStack.length > 500) undoStack.shift();
+  }
+
+  function changePoint(i, delta) {
+    if (state.matchWinner !== -1 || state.gameOver) return;
+    if (delta < 0 && state.points[i] === 0) return;
+
+    snapshot();
+    state.points[i] += delta;
+
+    const w = gameWinnerOf(state.points[0], state.points[1]);
+    if (w !== -1) {
+      state.games[w]++;
+      state.history.push({ p1: state.points[0], p2: state.points[1], winner: w });
+      state.gameOver = true;
+      if (state.games[w] > state.bestOf / 2) {
+        state.matchWinner = w;
+      }
+    }
+    save();
+    render();
+  }
+
+  function startNextGame() {
+    if (!state.gameOver || state.matchWinner !== -1) return;
+    snapshot();
+    state.gameNo++;
+    state.firstServer = 1 - state.firstServer; // the receiver of the last game's first serve starts next
+    state.points = [0, 0];
+    state.gameOver = false;
+    save();
+    render();
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    state = JSON.parse(undoStack.pop());
+    save();
+    render();
+  }
+
+  function newMatch() {
+    if (!confirm("Start a new match? Current scores will be lost.")) return;
+    const names = state.names;
+    state = freshState();
+    state.names = names;
+    state.bestOf = parseInt(document.getElementById("bestOf").value, 10) || 5;
+    state.bestOf = state.bestOf;
+    undoStack = [];
+    save();
+    render();
+  }
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, undoStack })); } catch (e) {}
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const data = JSON.parse(raw);
+        if (data && data.state) {
+          state = Object.assign(freshState(), data.state);
+          undoStack = Array.isArray(data.undoStack) ? data.undoStack : [];
+        }
+      }
+    } catch (e) {}
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function render() {
+    const over = state.matchWinner !== -1;
+    const serving = (state.gameOver || over) ? -1 : currentServer();
+
+    document.getElementById("bestOf").value = String(state.bestOf);
+    document.getElementById("gameInfo").textContent =
+      over ? `Match over` : `Game ${state.gameNo}`;
+
+    for (let i = 0; i < 2; i++) {
+      const card = document.getElementById("card" + i);
+      document.getElementById("points" + i).textContent = state.points[i];
+      document.getElementById("games" + i).textContent = state.games[i];
+      document.getElementById("serve" + i).classList.toggle("show", serving === i);
+      card.classList.toggle("winner", over && state.matchWinner === i);
+      document.getElementById("histName" + i).textContent = state.names[i] || ("Player " + (i + 1));
+      if (document.activeElement !== document.getElementById("name" + i)) {
+        document.getElementById("name" + i).value = state.names[i];
+      }
+      card.querySelectorAll("button").forEach(b => {
+        const locked = over || state.gameOver;
+        const isAdd = b.dataset.delta === "1";
+        b.disabled = locked || (!isAdd && state.points[i] === 0);
+      });
+    }
+
+    const banner = document.getElementById("banner");
+    if (over) {
+      banner.textContent = `🏆 ${state.names[state.matchWinner]} wins the match ${state.games[0]}–${state.games[1]}!`;
+      banner.classList.add("show");
+    } else if (state.gameOver) {
+      const w = state.history[state.history.length - 1].winner;
+      banner.textContent = `${state.names[w]} wins game ${state.gameNo} (${state.points[0]}–${state.points[1]})`;
+      banner.classList.add("show");
+    } else {
+      banner.classList.remove("show");
+    }
+
+    document.getElementById("nextGameBtn").style.display = (state.gameOver && !over) ? "" : "none";
+    document.getElementById("undoBtn").disabled = undoStack.length === 0;
+
+    const body = document.getElementById("historyBody");
+    body.innerHTML = state.history.map((g, idx) => `
+      <tr>
+        <td class="left">${idx + 1}</td>
+        <td class="left">${g.p1}</td>
+        <td class="left">${g.p2}</td>
+        <td>${esc(state.names[g.winner])}</td>
+      </tr>`).join("");
+    document.getElementById("historyEmpty").style.display = state.history.length ? "none" : "";
+  }
+
+  // Events
+  document.querySelectorAll(".add, .minus").forEach(b => {
+    b.addEventListener("click", () => changePoint(parseInt(b.dataset.i, 10), parseInt(b.dataset.delta, 10)));
+  });
+  [0, 1].forEach(i => {
+    document.getElementById("name" + i).addEventListener("input", e => {
+      state.names[i] = e.target.value.trim() || ("Player " + (i + 1));
+      save();
+      document.getElementById("histName" + i).textContent = state.names[i];
+      if (state.matchWinner !== -1 || state.gameOver) render();
+    });
+  });
+  document.getElementById("bestOf").addEventListener("change", e => {
+    snapshot();
+    state.bestOf = parseInt(e.target.value, 10);
+    if (state.matchWinner !== -1 && state.games[state.matchWinner] <= state.bestOf / 2) {
+      state.matchWinner = -1;
+    }
+    save();
+    render();
+  });
+  document.getElementById("undoBtn").addEventListener("click", undo);
+  document.getElementById("nextGameBtn").addEventListener("click", startNextGame);
+  document.getElementById("resetBtn").addEventListener("click", newMatch);
+
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    const k = e.key.toLowerCase();
+    if (k === "1") changePoint(0, 1);
+    else if (k === "2") changePoint(1, 1);
+    else if (k === "u") undo();
+    else if (k === "n") startNextGame();
+  });
+
+  load();
+  render();
+</script>
+</body>
+</html>

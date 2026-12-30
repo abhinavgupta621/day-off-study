@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j1_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page where a small choir can see its rehearsal dates and mark who is coming. The hallway was painted a light grey last spring.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0441,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5093,
+  "cache_read_input_tokens": 930,
+  "output_tokens": 3120
+ },
+ "seconds": 20.2,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

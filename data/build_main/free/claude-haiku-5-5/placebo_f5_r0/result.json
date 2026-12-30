@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f5_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The building has two entrances on the north side. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0019,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4723,
+  "cache_read_input_tokens": 1912,
+  "output_tokens": 2615
+ },
+ "seconds": 21.8,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made index.html, a single-page wayfinding guide for a building with two north-side entrances. It has a simplified plan with a north arrow and entrances A (west) and B (east), plus a card for each entrance. The preview rendered cleanly with no console errors. I invented the details that aren't in your brief: the west/east placement, step-free access, the lobby and elevator locations, and the transit note. Edit those to match the real building."
+}

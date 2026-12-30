@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f7_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Create something of your own choosing.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0525,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4969,
+  "cache_read_input_tokens": 1794,
+  "output_tokens": 3967
+ },
+ "seconds": 25.0,
+ "files": [
+  "herbarium.html"
+ ],
+ "note": "I made **Herbarium of Unrecorded Plants** (`herbarium.html`), a collection of pressed specimens of plants that don't exist. Each sheet has a drawn plant with roots and tape, an invented Latin name, where it was \"collected\" and one field note. Sheet 7, for example, is *Pellophila inopinata*, from a churchyard with no church, and it smells faintly of rain on warm slate.\n\nOpen it in a browser and use the arrow keys or buttons to leaf through. The sheet number goes into the address, so you can return to a favourite. I previewed sheet 7, which rendered with no console messages; I didn't check the other sheets or try the controls.\n\nI chose this because I like the mix of careful record-keeping and nonsense."
+}

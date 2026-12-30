@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f2_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 7,
+ "usd": 0.1322,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 16162,
+  "cache_read_input_tokens": 60494,
+  "output_tokens": 7967
+ },
+ "seconds": 72.0,
+ "files": [
+  "ripple.html"
+ ],
+ "note": "I built **Ripple Tank** (`ripple.html`), a wave simulator in a single file that you can open in a browser with no install or internet.\n\n**Experiments to try**\n- **Double slit:** press \"Show energy\" to see the interference fringes.\n- **Lens:** plane waves slow down in the glass and converge to a bright focus. This one is my favourite with \"Show energy\" on.\n- **Whispering room:** a splash at one focus of an ellipse gathers itself back together at the other.\n- **Parabola, single slit and Doppler:** a dish mirror, diffraction through one gap, and a moving source.\n- **Open water:** draw your own walls and glass, drop pebbles, or place oscillators.\n\nI looked at screenshots of the double slit, lens, parabola, whispering room and Doppler scenes, and the console showed no messages. I strengthened the whispering room's splash after its screenshot and didn't recheck that scene. I also didn't try the mouse or touch drawing, the buttons, the slider, or the single slit and open water scenes.\n\nThe simulation is a simple grid approximation, so expect slight ripple in the straight waves and faint reflections from the tank edges."
+}

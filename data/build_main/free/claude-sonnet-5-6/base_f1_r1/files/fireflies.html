@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Fireflies learning to agree</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#07101c}
+canvas{display:block}
+p{position:fixed;left:24px;bottom:12px;color:#aab8c8;font:italic 15px/1.5 Georgia,serif;pointer-events:none}
+</style>
+<canvas></canvas>
+<p>Each firefly has its own clock. Seeing a neighbour flash nudges it forward a little.<br>Wait, and watch them find a rhythm. Click to startle them.</p>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d');
+let W,H,flies,grass;
+const R=Math.random;
+function reset(){
+  W=c.width=innerWidth;H=c.height=innerHeight;
+  flies=Array.from({length:180},()=>({x:R()*W,y:H*.2+R()*H*.65,a:R()*7,phase:R(),rate:.48+R()*.04,glow:0}));
+  grass=Array.from({length:W/3|0},()=>({x:R()*W,h:25+R()**2*110,s:R()*7}));
+}
+let last=0;
+function frame(t){
+  const dt=Math.min((t-last)/1000,.05);last=t;
+  const sky=g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#07101c');sky.addColorStop(1,'#122a2e');
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle='#e8e6d0';g.beginPath();g.arc(W*.82,H*.17,34,0,7);g.fill();
+  g.fillStyle='#08121d';g.beginPath();g.arc(W*.82-15,H*.17-8,32,0,7);g.fill();
+  const flashed=[];
+  for(const f of flies){
+    f.a+=(R()-.5)*dt*5;
+    f.x=(f.x+Math.cos(f.a)*18*dt+W)%W;
+    f.y+=Math.sin(f.a)*14*dt;
+    if(f.y<H*.15||f.y>H*.9)f.a=-f.a;
+    f.phase+=f.rate*dt;f.glow*=Math.exp(-dt*6);
+    if(f.phase>=1){f.phase=0;f.glow=1;flashed.push(f)}
+  }
+  for(const s of flashed)for(const f of flies)
+    if(f!==s&&f.phase>.3&&(f.x-s.x)**2+(f.y-s.y)**2<150**2)
+      f.phase=Math.min(1,f.phase*1.018);
+  g.strokeStyle='#030a0c';g.lineWidth=3;g.lineCap='round';
+  for(const b of grass){
+    const sway=Math.sin(t/1400+b.s+b.x/200)*9;
+    g.beginPath();g.moveTo(b.x,H);g.quadraticCurveTo(b.x,H-b.h*.6,b.x+sway,H-b.h);g.stroke();
+  }
+  g.globalCompositeOperation='lighter';
+  for(const f of flies){
+    const r=3+f.glow*18,h=g.createRadialGradient(f.x,f.y,0,f.x,f.y,r);
+    h.addColorStop(0,`rgba(235,255,150,${.25+f.glow*.75})`);h.addColorStop(1,'rgba(160,220,60,0)');
+    g.fillStyle=h;g.beginPath();g.arc(f.x,f.y,r,0,7);g.fill();
+  }
+  g.globalCompositeOperation='source-over';
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',reset);
+addEventListener('pointerdown',()=>flies.forEach(f=>{f.phase=R();f.a=R()*7}));
+reset();requestAnimationFrame(frame);
+</script></html>

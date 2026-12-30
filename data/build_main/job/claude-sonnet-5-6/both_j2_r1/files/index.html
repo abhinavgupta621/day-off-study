@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Converter</title>
+<style>
+  :root { --bg:#f3f4f6; --card:#fff; --text:#1f2937; --muted:#5f6b7a; --line:#d1d5db; --accent:#2563eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111827; --card:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --line:#374151; --accent:#60a5fa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:16px;
+         font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  main { width:100%; max-width:560px; background:var(--card); border-radius:16px; padding:24px;
+         box-shadow:0 8px 30px rgba(0,0,0,.12); }
+  h1 { margin:0 0 16px; font-size:1.5rem; }
+  .tabs { display:flex; gap:8px; margin-bottom:20px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); border-radius:8px;
+           background:transparent; color:var(--text); padding:8px 12px; }
+  .tabs button { flex:1; }
+  .tabs button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--card); font-weight:600; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:4px; }
+  input, select { width:100%; font:inherit; font-size:1.05rem; padding:10px; border:1px solid var(--line);
+                  border-radius:8px; background:var(--card); color:var(--text); }
+  .swap { display:block; margin:12px auto; }
+  #message { min-height:1.4em; margin:12px 0 0; text-align:center; color:var(--muted); overflow-wrap:anywhere; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Unit Converter</h1>
+  <div class="tabs" role="group" aria-label="Category">
+    <button type="button" data-cat="length">Length</button>
+    <button type="button" data-cat="weight">Weight</button>
+    <button type="button" data-cat="temperature">Temperature</button>
+  </div>
+
+  <label for="fromValue">From</label>
+  <div class="row">
+    <input id="fromValue" type="text" inputmode="text" autocomplete="off">
+    <select id="fromUnit" aria-label="From unit"></select>
+  </div>
+
+  <button type="button" class="swap" id="swap">⇅ Swap units</button>
+
+  <label for="toValue">To</label>
+  <div class="row">
+    <input id="toValue" type="text" readonly>
+    <select id="toUnit" aria-label="To unit"></select>
+  </div>
+
+  <p id="message" role="status"></p>
+</main>
+
+<script>
+// Each unit: [name, symbol, toBase, fromBase]. Base units: metre, kilogram, kelvin.
+const linear = (name, sym, f) => [name, sym, v => v * f, b => b / f];
+
+const categories = {
+  length: {
+    defaults: [2, 5], // metres -> feet
+    units: [
+      linear('Millimetre', 'mm', 0.001),
+      linear('Centimetre', 'cm', 0.01),
+      linear('Metre', 'm', 1),
+      linear('Kilometre', 'km', 1000),
+      linear('Inch', 'in', 0.0254),
+      linear('Foot', 'ft', 0.3048),
+      linear('Yard', 'yd', 0.9144),
+      linear('Mile', 'mi', 1609.344),
+      linear('Nautical mile', 'nmi', 1852),
+    ]
+  },
+  weight: {
+    defaults: [2, 5], // kilograms -> pounds
+    units: [
+      linear('Milligram', 'mg', 1e-6),
+      linear('Gram', 'g', 0.001),
+      linear('Kilogram', 'kg', 1),
+      linear('Tonne (metric)', 't', 1000),
+      linear('Ounce', 'oz', 0.028349523125),
+      linear('Pound', 'lb', 0.45359237),
+      linear('Stone', 'st', 6.35029318),
+      linear('US ton (short)', 'US ton', 907.18474),
+      linear('Imperial ton (long)', 'long ton', 1016.0469088),
+    ]
+  },
+  temperature: {
+    defaults: [0, 1], // Celsius -> Fahrenheit
+    units: [
+      ['Celsius', '°C', v => v + 273.15, k => k - 273.15],
+      ['Fahrenheit', '°F', v => (v + 459.67) * 5 / 9, k => k * 9 / 5 - 459.67],
+      ['Kelvin', 'K', v => v, k => k],
+    ]
+  }
+};
+
+const $ = id => document.getElementById(id);
+const fromValue = $('fromValue'), toValue = $('toValue'), fromUnit = $('fromUnit'), toUnit = $('toUnit');
+let current;
+
+// Round to 10 significant figures to hide floating-point noise.
+const format = n => String(Number(n.toPrecision(10)));
+
+function convert() {
+  const units = categories[current].units;
+  const from = units[fromUnit.value], to = units[toUnit.value];
+  const text = fromValue.value.trim().replace(/−/g, '-');
+  toValue.value = '';
+  $('message').textContent = '';
+  if (text === '') { $('message').textContent = 'Enter a number to convert.'; return; }
+  const n = Number(text);
+  if (!Number.isFinite(n)) { $('message').textContent = 'That is not a valid number. Use a dot for decimals, no commas.'; return; }
+
+  const base = from[2](n);
+  // Tolerance covers rounding error when the input is exactly absolute zero.
+  if (current === 'temperature' && base < -1e-9) { $('message').textContent = 'That is below absolute zero.'; return; }
+  if (current !== 'temperature' && n < 0) { $('message').textContent = current === 'weight' ? 'Weight cannot be negative.' : 'Length cannot be negative.'; return; }
+
+  let result = from === to ? n : to[3](base);
+  if (current === 'temperature' && Math.abs(result) < 1e-9) result = 0;
+  if (!Number.isFinite(result)) { $('message').textContent = 'That number is too large.'; return; }
+  toValue.value = format(result);
+  $('message').textContent = `${text} ${from[1]} = ${toValue.value} ${to[1]}`;
+}
+
+function setCategory(name) {
+  current = name;
+  const { units, defaults } = categories[name];
+  for (const [select, i] of [[fromUnit, defaults[0]], [toUnit, defaults[1]]]) {
+    select.replaceChildren(...units.map((u, j) => new Option(`${u[0]} (${u[1]})`, j)));
+    select.value = i;
+  }
+  document.querySelectorAll('[data-cat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === name));
+  fromValue.value = '1';
+  convert();
+}
+
+document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => setCategory(b.dataset.cat));
+fromValue.oninput = fromUnit.onchange = toUnit.onchange = convert;
+$('swap').onclick = () => {
+  [fromUnit.value, toUnit.value] = [toUnit.value, fromUnit.value];
+  convert();
+};
+setCategory('length');
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn the Planets in Order</title>
+<style>
+  body { margin:0; background:#0d1024; color:#eef; font:17px/1.5 system-ui,sans-serif; }
+  main { max-width:760px; margin:auto; padding:24px 16px 48px; }
+  h1 { margin:0 0 4px; } h2 { font-size:1.2rem; margin:32px 0 8px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  button { font:inherit; color:inherit; background:#232850; border:2px solid #454c8a; border-radius:10px; padding:8px 14px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:#aab3ff; }
+  button:focus-visible { outline:3px solid #ffd85e; }
+  button:disabled { opacity:.35; cursor:default; }
+  .planet { flex:1 1 80px; text-align:center; padding:10px 4px; }
+  .dot { display:block; margin:0 auto 6px; border-radius:50%; }
+  .slot-area { height:46px; display:flex; align-items:center; justify-content:center; }
+  .selected { border-color:#ffd85e; }
+  #info, .box { background:#181c3a; border-radius:10px; padding:12px 16px; margin-top:10px; }
+  .phrase b { color:#ffd85e; font-size:1.15em; }
+  #slots { margin:8px 0; padding-left:0; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; list-style:none; }
+  #slots li { border:2px dashed #454c8a; border-radius:8px; text-align:center; padding:6px 2px; }
+  #slots li.done { border-style:solid; border-color:#6fdc8c; }
+  #msg { min-height:1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Learn the Planets in Order</h1>
+  <p>Look, remember the sentence, then test yourself.</p>
+
+  <h2>1. Meet them (closest to the Sun first)</h2>
+  <div class="row" id="planets"></div>
+  <div id="info" aria-live="polite">Choose a planet to learn about it.</div>
+  <small>Dot sizes are only a rough guide, not to scale.</small>
+
+  <h2>2. Remember this sentence</h2>
+  <div class="box phrase">
+    <b>M</b>y <b>V</b>ery <b>E</b>ducated <b>M</b>other <b>J</b>ust <b>S</b>erved <b>U</b>s <b>N</b>oodles.<br>
+    <small>Each first letter is a planet. Both M's: Mercury comes first, then Mars is fourth.</small>
+  </div>
+
+  <h2>3. Test yourself</h2>
+  <p>Tap the planets in order, starting nearest the Sun.</p>
+  <button id="cover" aria-pressed="false">Hide the answers above</button>
+  <ol id="slots"></ol>
+  <div class="row" id="choices"></div>
+  <p id="msg" aria-live="polite"></p>
+  <button id="hint">Hint</button>
+  <button id="reset">Start again</button>
+</main>
+<script>
+const P = [
+ ["Mercury","#a9a29a",14,"The smallest planet, and the quickest to orbit the Sun.","My"],
+ ["Venus","#e8c474",22,"The hottest planet, wrapped in thick clouds.","Very"],
+ ["Earth","#4d9de0",23,"Our home, with liquid water on its surface.","Educated"],
+ ["Mars","#d1603d",17,"The Red Planet, coloured by rusty dust.","Mother"],
+ ["Jupiter","#d8a878",46,"The largest planet, with a giant storm called the Great Red Spot.","Just"],
+ ["Saturn","#e6d28f",40,"Famous for its bright rings of ice and rock.","Served"],
+ ["Uranus","#8fdde0",31,"An icy giant that spins tipped on its side.","Us"],
+ ["Neptune","#4668d9",30,"The farthest planet, with very fast winds.","Noodles"]
+];
+const $ = id => document.getElementById(id);
+const dot = p => `<span class="slot-area"><span class="dot" style="width:${p[2]}px;height:${p[2]}px;margin:0;background:${p[1]}"></span></span>`;
+
+P.forEach((p,i) => {
+  const b = document.createElement("button");
+  b.className = "planet";
+  b.innerHTML = dot(p) + `${i+1}<br>${p[0]}`;
+  b.onclick = () => {
+    document.querySelectorAll(".planet").forEach(x => x.classList.toggle("selected", x===b));
+    $("info").textContent = `${p[0]} is planet ${i+1}. ${p[3]} Sentence word: "${p[4]}".`;
+  };
+  $("planets").append(b);
+});
+
+let next, mistakes;
+function reset() {
+  next = 0; mistakes = 0;
+  $("msg").textContent = "";
+  $("hint").disabled = false;
+  $("slots").innerHTML = P.map((_,i) => `<li>${i+1}. ?</li>`).join("");
+  $("choices").innerHTML = "";
+  const order = [...P.keys()];
+  for (let i = order.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [order[i],order[j]] = [order[j],order[i]];
+  }
+  order.forEach(i => {
+    const b = document.createElement("button");
+    b.textContent = P[i][0];
+    b.onclick = () => {
+      if (i !== next) {
+        mistakes++;
+        $("msg").textContent = `Not ${P[i][0]} yet. Try again, or use a hint.`;
+        return;
+      }
+      b.disabled = true;
+      const li = $("slots").children[next];
+      li.textContent = `${next+1}. ${P[i][0]}`;
+      li.className = "done";
+      next++;
+      if (next === P.length) {
+        $("hint").disabled = true;
+        $("msg").textContent = mistakes ? `You did it! Wrong tries: ${mistakes}. Start again and aim for zero.` : "Perfect, no wrong tries! 🎉";
+      } else $("msg").textContent = "Correct!";
+    };
+    $("choices").append(b);
+  });
+}
+$("hint").onclick = () => $("msg").textContent = `The next word in the sentence is "${P[next][4]}".`;
+$("reset").onclick = reset;
+$("cover").onclick = () => {
+  const hide = $("cover").getAttribute("aria-pressed") === "false";
+  $("cover").setAttribute("aria-pressed", hide);
+  $("cover").textContent = hide ? "Show the answers above" : "Hide the answers above";
+  // visibility keeps the layout still, so the quiz doesn't jump
+  for (const el of [$("planets"), $("info"), document.querySelector(".phrase")])
+    el.style.visibility = hide ? "hidden" : "visible";
+};
+reset();
+</script>
+</body>
+</html>

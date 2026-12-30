@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Converter</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f2f4f7; margin: 0; padding: 24px; color: #1d2430; }
+  main { max-width: 460px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 12px #0001; }
+  h1 { margin-top: 0; font-size: 1.5rem; }
+  label { display: block; margin: 14px 0 4px; font-weight: 600; }
+  .row { display: flex; gap: 8px; }
+  input, select, button { font: inherit; padding: 9px; border: 1px solid #bbc3ce; border-radius: 6px; }
+  input { flex: 1; min-width: 0; }
+  select { min-width: 140px; }
+  #category { width: 100%; }
+  button { margin-top: 14px; cursor: pointer; background: #eef1f5; }
+  #msg { min-height: 1.4em; margin: 14px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Unit Converter</h1>
+  <label for="category">Category</label>
+  <select id="category">
+    <option>Length</option><option>Weight</option><option>Temperature</option>
+  </select>
+  <label for="a">From</label>
+  <div class="row"><input id="a" type="number" step="any" value="1"><select id="ua" aria-label="From unit"></select></div>
+  <label for="b">To</label>
+  <div class="row"><input id="b" type="number" step="any"><select id="ub" aria-label="To unit"></select></div>
+  <button id="swap" type="button">⇅ Swap units</button>
+  <p id="msg" aria-live="polite"></p>
+</main>
+<script>
+// Each unit: [size in base unit (metres / kilograms)]
+const factors = {
+  Length: { Millimetres: 0.001, Centimetres: 0.01, Metres: 1, Kilometres: 1000, Inches: 0.0254, Feet: 0.3048, Yards: 0.9144, Miles: 1609.344 },
+  Weight: { Milligrams: 1e-6, Grams: 0.001, Kilograms: 1, Tonnes: 1000, Ounces: 0.028349523125, Pounds: 0.45359237, Stones: 6.35029318 }
+};
+const temps = {
+  Celsius:    { to: v => v + 273.15, from: k => k - 273.15 },
+  Fahrenheit: { to: v => (v - 32) * 5 / 9 + 273.15, from: k => (k - 273.15) * 9 / 5 + 32 },
+  Kelvin:     { to: v => v, from: k => k }
+};
+const defaults = { Length: ["Metres", "Feet"], Weight: ["Kilograms", "Pounds"], Temperature: ["Celsius", "Fahrenheit"] };
+const $ = id => document.getElementById(id);
+let source = "a"; // the box the user typed in last
+
+function convert() {
+  const target = source === "a" ? "b" : "a";
+  const cat = $("category").value;
+  const fromUnit = $("u" + source).value, toUnit = $("u" + target).value;
+  const raw = $(source).value;
+  $("msg").textContent = "";
+  if (raw === "") { $(target).value = ""; return; }
+  const v = Number(raw);
+  let result;
+  if (cat === "Temperature") {
+    const k = temps[fromUnit].to(v);
+    if (k < -1e-9) { $(target).value = ""; $("msg").textContent = "That is below absolute zero."; return; }
+    result = temps[toUnit].from(k);
+  } else {
+    result = v * factors[cat][fromUnit] / factors[cat][toUnit];
+  }
+  // 10 significant figures hides floating-point noise
+  $(target).value = Number(result.toPrecision(10));
+}
+
+function setCategory() {
+  const cat = $("category").value;
+  const names = Object.keys(cat === "Temperature" ? temps : factors[cat]);
+  ["ua", "ub"].forEach((id, i) => {
+    $(id).replaceChildren(...names.map(n => new Option(n)));
+    $(id).value = defaults[cat][i];
+  });
+  source = "a";
+  $("a").value = 1;
+  convert();
+}
+
+$("category").onchange = setCategory;
+["a", "b"].forEach(id => $(id).oninput = () => { source = id; convert(); });
+["ua", "ub"].forEach(id => $(id).onchange = convert);
+$("swap").onclick = () => {
+  [$("ua").value, $("ub").value] = [$("ub").value, $("ua").value];
+  convert();
+};
+setCategory();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r19",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 8,
+ "usd": 0.0076,
+ "usage": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 16918,
+  "cache_read_input_tokens": 51121,
+  "output_tokens": 10001
+ },
+ "seconds": 54.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html, a single-file interactive flow-field painting. Thousands of particles drift along Perlin-style noise currents and leave fading trails. Click or drag to stir vortices into the flow. Keys: space pauses, 1\u20135 switch palettes (dusk, ember, moss, violet, paper), r resets, s saves a PNG, h hides the help text. The preview shows a calm field of short streaks. The trails are shorter and dimmer than I'd like, so tuning the fade and particle lifetime would be the next step."
+}

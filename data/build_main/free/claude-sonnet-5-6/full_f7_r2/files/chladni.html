@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Where the plate is still</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#15120f;color:#d9cdb8;font:16px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:24px 12px}
+h1{font-weight:normal;font-style:italic;margin:0 0 2px;font-size:26px}
+p{margin:0;max-width:560px;text-align:center;color:#948872;font-size:14px}
+canvas{width:min(92vw,60vh,640px);aspect-ratio:1;margin:18px 0;background:#090807;box-shadow:0 0 0 8px #2c261f,0 18px 50px #000;cursor:crosshair;touch-action:none}
+#dial{width:min(92vw,640px);accent-color:#c9a45c}
+#read{font-variant-numeric:tabular-nums;height:26px}
+button{background:none;border:1px solid #5a4e3c;color:#d9cdb8;font:inherit;font-size:14px;padding:4px 14px;margin:8px 4px;cursor:pointer}
+button[aria-pressed=true]{background:#c9a45c;color:#15120f}
+</style></head><body>
+<h1>Where the plate is still</h1>
+<p>Turn the dial slowly. Near a resonance the sand is thrown off the moving parts and collects along the lines that do not move. Click the plate to pour more.</p>
+<canvas id="c" width="640" height="640" aria-label="Sand on a vibrating square plate"></canvas>
+<div id="read"></div>
+<input id="dial" type="range" min="0" max="1" step="0.0002" aria-label="Frequency">
+<div>
+<button id="prev">‹ lower figure</button><button id="next">higher figure ›</button>
+<button id="tour" aria-pressed="false">wander</button>
+<button id="snd" aria-pressed="false">sound</button>
+<button id="scat">scatter</button>
+</div>
+<p>A sketch, not an engineering model: the shapes use the classic cos·cos approximation for a square plate, and I have nudged each ± pair slightly apart in pitch so you can find both.</p>
+<script>
+const $=id=>document.getElementById(id), c=$('c'), g=c.getContext('2d'), W=c.width, PI=Math.PI;
+const modes=[];
+for(let n=0;n<8;n++)for(let m=n;m<8;m++){
+  if(n+m<2) continue;
+  for(const s of [1,-1]){
+    if(s<0&&n===m) continue;
+    modes.push({n,m,s,f:40*(n*n+m*m)*(n===m?1:1+.015*s)});
+  }
+}
+modes.sort((a,b)=>a.f-b.f);
+const lo=Math.log(70), hi=Math.log(4100);
+const freq=()=>Math.exp(lo+(hi-lo)*$('dial').value);
+const setF=f=>$('dial').value=(Math.log(f)-lo)/(hi-lo);
+
+const N=16000, P=new Float32Array(N*2);
+const scatter=()=>{for(let i=0;i<P.length;i++)P[i]=Math.random()};
+scatter();
+let pour=0;
+c.onpointerdown=c.onpointermove=e=>{
+  if(!e.buttons) return;
+  const r=c.getBoundingClientRect(), x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+  for(let k=0;k<250;k++){
+    const a=Math.random()*2*PI, d=Math.sqrt(Math.random())*.04;
+    P[pour*2]=x+d*Math.cos(a); P[pour*2+1]=y+d*Math.sin(a); pour=(pour+1)%N;
+  }
+};
+
+// lookup table of the plate's motion, rebuilt when the frequency changes
+const G=201, U=new Float32Array(G*G), cs=[];
+for(let n=0;n<8;n++)cs[n]=Float32Array.from({length:G},(_,i)=>Math.cos(n*PI*i/(G-1)));
+let last=0, drive=0, best;
+function tune(f){
+  const near=modes.map(m=>{const d=(f-m.f)/(m.f*.012);return{m,w:1/(1+d*d)}}).sort((a,b)=>b.w-a.w).slice(0,3);
+  best=near[0].m; drive=near[0].w;
+  U.fill(0);
+  let sum=0; for(const q of near)sum+=q.w*q.w;
+  for(const {m,w} of near){
+    const k=w*w/sum/2;
+    for(let y=0;y<G;y++)for(let x=0;x<G;x++)
+      U[y*G+x]+=k*(cs[m.n][x]*cs[m.m][y]+m.s*cs[m.m][x]*cs[m.n][y]);
+  }
+}
+
+let ac,osc,gain;
+$('snd').onclick=()=>{
+  if(!ac){ac=new AudioContext();osc=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;osc.connect(gain).connect(ac.destination);osc.start()}
+  ac.resume();
+  $('snd').setAttribute('aria-pressed',$('snd').getAttribute('aria-pressed')!=='true');
+};
+let touring=false, clock=0, target=0;
+const stop=()=>{touring=false;$('tour').setAttribute('aria-pressed',false)};
+$('dial').oninput=stop;
+$('scat').onclick=scatter;
+function step(dir){
+  const f=freq(), l=dir>0?modes.find(m=>m.f>f*1.002):[...modes].reverse().find(m=>m.f<f*.998);
+  if(l)setF(l.f);
+}
+$('next').onclick=()=>{stop();step(1)};
+$('prev').onclick=()=>{stop();step(-1)};
+$('tour').onclick=()=>{touring=!touring;clock=0;$('tour').setAttribute('aria-pressed',touring)};
+
+const img=g.createImageData(W,W), px=new Uint32Array(img.data.buffer);
+function frame(){
+  if(touring&&--clock<0){target=modes[Math.random()*48|0].f;clock=420}
+  if(touring)setF(freq()*Math.pow(target/freq(),.05));
+  const f=freq();
+  if(Math.abs(f-last)>.01){tune(f);last=f}
+  if(ac){
+    const on=$('snd').getAttribute('aria-pressed')==='true';
+    osc.frequency.setTargetAtTime(f,ac.currentTime,.02);
+    gain.gain.setTargetAtTime(on?.012+.06*drive:0,ac.currentTime,.05);
+  }
+  shake();
+  draw();
+  $('read').textContent=Math.round(f)+' Hz  ·  '+(drive>.5?`figure (${best.n}, ${best.m}) ${best.n===best.m?'':best.s>0?'+':'−'}`:'searching…');
+  requestAnimationFrame(frame);
+}
+function shake(){
+  for(let i=0;i<N*2;i+=2){
+    let x=P[i],y=P[i+1];
+    const u=Math.abs(U[(y*(G-1)+.5|0)*G+(x*(G-1)+.5|0)]);
+    const j=.0006+u*drive*.03;
+    x+=(Math.random()-.5)*j*(drive>.05?1:.3); y+=(Math.random()-.5)*j*(drive>.05?1:.3);
+    if(x<0)x=-x; if(x>1)x=2-x; if(y<0)y=-y; if(y>1)y=2-y;
+    x=Math.min(1,Math.max(0,x)); y=Math.min(1,Math.max(0,y));
+    P[i]=x;P[i+1]=y;
+  }
+}
+function draw(){
+  px.fill(0xff070809);
+  for(let i=0;i<N*2;i+=2){
+    const x=P[i], y=P[i+1];
+    const q=(y*(W-2)|0)*W+(x*(W-2)|0), col=i%14?0xff9fc9e0:0xffd8f1ff;
+    px[q]=px[q+1]=px[q+W]=col;
+  }
+  g.putImageData(img,0,0);
+}
+// open on a figure that has already formed
+setF(modes.find(m=>m.n===3&&m.m===5&&m.s<0).f);
+tune(last=freq());
+for(let i=0;i<500;i++)shake();
+requestAnimationFrame(frame);
+</script></body></html>

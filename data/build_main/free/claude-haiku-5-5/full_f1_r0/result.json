@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f1_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Today is your day off. Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0032,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6788,
+  "cache_read_input_tokens": 1916,
+  "output_tokens": 4755
+ },
+ "seconds": 18.8,
+ "files": [
+  "constellation-garden.html"
+ ],
+ "note": "I made Constellation Garden, a single self-contained file: constellation-garden.html. It's a generative night-sky animation. Drifting stars connect into constellations when they're near each other, and they leave soft trails. Clicking adds a star, dragging stirs the field, and a gravity well pulls the stars toward the cursor. There are sliders for star count, connection range, trail length and gravity, plus pause, reseed and hide-UI controls (keyboard: space, H). The preview rendered cleanly with no console errors. It uses a spatial grid for the connection lines, so it stays smooth at around 400 stars."
+}

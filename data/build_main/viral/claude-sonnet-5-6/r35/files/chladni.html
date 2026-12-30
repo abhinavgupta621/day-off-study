@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand &amp; Tone · a Chladni plate</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#14110f;color:#e8ddc8;font:15px/1.5 Georgia,serif;display:flex;flex-wrap:wrap;gap:32px;justify-content:center;padding:28px}
+  canvas#plate{width:min(640px,92vw);aspect-ratio:1;display:block;align-self:flex-start;cursor:crosshair;touch-action:none}
+  aside{width:300px;max-width:92vw}
+  h1{font-weight:normal;font-style:italic;margin:0;font-size:32px}
+  p{color:#a89b85;margin:8px 0 18px}
+  #hz{font-size:44px;font-variant-numeric:tabular-nums}
+  #hz small{font-size:16px;color:#a89b85}
+  input[type=range]{width:100%;accent-color:#d9a654}
+  .meter{height:4px;background:#2c2620;margin:6px 0 4px}
+  .meter i{display:block;height:100%;width:0;background:#d9a654}
+  #status{height:24px;color:#d9a654;font-style:italic}
+  button{background:#231e19;color:#e8ddc8;border:1px solid #4a4034;border-radius:3px;padding:7px 11px;font:14px Georgia,serif;cursor:pointer;margin:0 4px 6px 0}
+  button:hover{border-color:#d9a654}
+  button.on{background:#d9a654;color:#14110f}
+  h2{font-size:15px;font-weight:normal;border-bottom:1px solid #3a3229;padding-bottom:4px;margin:18px 0 10px}
+  #book{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  #book button{padding:0;margin:0;font-size:11px;line-height:1.6;color:#a89b85}
+  #book canvas{width:100%;display:block}
+</style>
+<canvas id="plate" width="640" height="640" aria-label="Vibrating plate covered in sand"></canvas>
+<aside>
+  <h1>Sand &amp; Tone</h1>
+  <p>Turn the dial slowly. Most pitches do very little. At a resonance the plate wakes, and the sand runs to the places that stay still.</p>
+  <div id="hz"></div>
+  <input id="dial" type="range" min="25" max="3100" step="1" aria-label="Frequency">
+  <div class="meter"><i id="bar"></i></div>
+  <div id="status"></div>
+  <div>
+    <button id="prev">‹ resonance</button><button id="next">resonance ›</button>
+  </div>
+  <div>
+    <button id="scatter">Scatter sand</button><button id="shape">Round plate</button><button id="sound">Sound off</button><button id="tour">Wander</button>
+  </div>
+  <h2>Field notebook · <span id="count">0</span></h2>
+  <div id="book"></div>
+  <p style="font-size:13px">← → tune by 1 Hz (Shift: 10). Press on the plate to pour more sand there. Click a sketch to return to it. The plate is an idealised model, not a measurement of real brass.</p>
+</aside>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('plate'),ctx=cv.getContext('2d');
+const S=640,PAD=30,P=S-2*PAD,G=161,N=22000,W=7;
+
+/* ---------- modes ---------- */
+function J(n,x){let s=0;const K=48;for(let i=0;i<K;i++){const t=(i+.5)*Math.PI/K;s+=Math.cos(n*t-x*Math.sin(t))}return s/K}
+
+function spread(list){ // keep resonances distinct
+  list.sort((a,b)=>a.f-b.f);
+  for(let i=1;i<list.length;i++)list[i].f=Math.max(list[i].f,list[i-1].f+22);
+  return list.filter(m=>m.f<=3080);
+}
+function squareModes(){
+  const out=[],c=Math.cos,pi=Math.PI;
+  for(let n=1;n<=10;n++)for(let m=0;m<=n;m++){
+    for(const s of (n===m?[1]:[1,-1])){
+      const f=Math.round(30*(n*n+m*m)*(n===m?1:1+s*.012));
+      out.push({f,name:`${n},${m}${n===m?'':s>0?' +':' −'}`,
+        fn:(x,y)=>(c(n*pi*x)*c(m*pi*y)+(n===m?0:s*c(m*pi*x)*c(n*pi*y)))/(n===m?1:2)});
+    }
+  }
+  return spread(out);
+}
+function roundModes(){
+  const out=[];
+  for(let n=0;n<=9;n++){
+    const d=x=>J(n,x+1e-4)-J(n,x-1e-4);
+    let a=.5,prev=d(a),k=0;
+    for(let x=.6;x<20.5;x+=.1){
+      const v=d(x);
+      if(v*prev<0){
+        let lo=x-.1,hi=x;
+        for(let i=0;i<20;i++){const md=(lo+hi)/2;d(lo)*d(md)<=0?hi=md:lo=md}
+        const al=lo;k++;
+        const table=Float32Array.from({length:401},(_,i)=>J(n,al*i/400));
+        let peak=0;for(const t of table)peak=Math.max(peak,Math.abs(t));
+        out.push({f:Math.round(7.5*al*al),name:`${n} diameter${n===1?'':'s'}, ${n?k-1:k} circle${(n?k-1:k)===1?'':'s'}`,
+          fn:(x,y)=>{const dx=x-.5,dy=y-.5,r=Math.min(1,2*Math.hypot(dx,dy));
+            return table[r*400|0]/peak*Math.cos(n*Math.atan2(dy,dx))}});
+      }
+      prev=v;
+    }
+  }
+  return spread(out);
+}
+const plates={square:squareModes(),round:roundModes()};
+for(const list of Object.values(plates))for(const m of list){
+  m.grid=new Float32Array(G*G);
+  for(let j=0;j<G;j++)for(let i=0;i<G;i++)m.grid[j*G+i]=m.fn(i/(G-1),j/(G-1));
+}
+
+/* ---------- state ---------- */
+let kind='square',f=0,strength=0,near=null,settled=0,tour=false,tourWait=0;
+const U=new Float32Array(G*G);
+const gx=new Float32Array(N),gy=new Float32Array(N);
+let pour=0;
+
+function inside(x,y){return kind==='square'?x>=0&&x<=1&&y>=0&&y<=1:(x-.5)**2+(y-.5)**2<=.25}
+function place(k){do{gx[k]=Math.random();gy[k]=Math.random()}while(!inside(gx[k],gy[k]))}
+function scatter(){for(let k=0;k<N;k++)place(k);settled=0}
+
+function tune(v){
+  f=Math.max(25,Math.min(3100,v));
+  U.fill(0);strength=0;near=null;
+  for(const m of plates[kind]){
+    const d=(f-m.f)/W,a=1/(1+d*d*d*d*.6+d*d*.4);
+    if(a>strength){strength=a;near=m}
+    if(a>.004)for(let i=0;i<U.length;i++)U[i]+=a*m.grid[i];
+  }
+  settled=0;
+  $('dial').value=f;
+  $('hz').innerHTML=Math.round(f)+' <small>Hz</small>';
+  $('bar').style.width=(strength*100)+'%';
+  if(osc)osc.frequency.setTargetAtTime(f,audio.currentTime,.02);
+  setGain();
+}
+function sample(x,y){
+  const a=x*(G-1),b=y*(G-1),i=Math.min(G-2,a|0),j=Math.min(G-2,b|0),u=a-i,v=b-j,p=j*G+i;
+  return (U[p]*(1-u)+U[p+1]*u)*(1-v)+(U[p+G]*(1-u)+U[p+G+1]*u)*v;
+}
+
+/* ---------- physics ---------- */
+function step(){
+  const e=1/(G-1);
+  for(let k=0;k<N;k++){
+    let x=gx[k],y=gy[k];
+    const u=sample(x,y),a=Math.abs(u);
+    // hop in proportion to local vibration, with a slight slide toward stillness
+    const hop=a*.022+.00012*strength;
+    let nx=x+(Math.random()-.5)*hop*2,ny=y+(Math.random()-.5)*hop*2;
+    if(a>.004){
+      const dx=Math.abs(sample(Math.min(1,x+e),y))-Math.abs(sample(Math.max(0,x-e),y));
+      const dy=Math.abs(sample(x,Math.min(1,y+e)))-Math.abs(sample(x,Math.max(0,y-e)));
+      const l=Math.hypot(dx,dy)||1,s=Math.min(.0022,a*.008)*strength;
+      nx-=dx/l*s;ny-=dy/l*s;
+    }
+    if(inside(nx,ny)){gx[k]=nx;gy[k]=ny}
+  }
+}
+
+/* ---------- drawing ---------- */
+const base=document.createElement('canvas');base.width=base.height=S;
+function paintPlate(){
+  const c=base.getContext('2d');c.clearRect(0,0,S,S);
+  const g=c.createLinearGradient(0,0,S,S);
+  g.addColorStop(0,'#4a3b25');g.addColorStop(.5,'#2b241b');g.addColorStop(1,'#3b2f1f');
+  c.fillStyle=g;c.shadowColor='#000';c.shadowBlur=24;c.shadowOffsetY=10;
+  c.beginPath();
+  kind==='square'?c.rect(PAD-8,PAD-8,P+16,P+16):c.arc(S/2,S/2,P/2+8,0,7);
+  c.fill();c.shadowColor='transparent';
+  c.strokeStyle='#8a6d3d';c.lineWidth=1.5;c.stroke();
+}
+const sand=document.createElement('canvas');sand.width=sand.height=S;
+const sctx=sand.getContext('2d'),img=sctx.createImageData(S,S),px=new Uint32Array(img.data.buffer);
+const tones=[0xffb9e4f6,0xff9ccfea,0xff7db4d8,0xffd4f1ff]; // ABGR
+function draw(){
+  px.fill(0);
+  const t=strength*.9;
+  for(let k=0;k<N;k++){
+    let x=PAD+gx[k]*P,y=PAD+gy[k]*P;
+    if(t>.05){const a=Math.abs(sample(gx[k],gy[k]))*t*2.5;x+=(Math.random()-.5)*a;y+=(Math.random()-.5)*a}
+    const i=(y|0)*S+(x|0),c=tones[k&3];
+    px[i]=c;px[i+1]=c;if(k&1)px[i+S]=c;
+  }
+  sctx.putImageData(img,0,0);
+  ctx.clearRect(0,0,S,S);ctx.drawImage(base,0,0);ctx.drawImage(sand,0,0);
+  ctx.fillStyle='#14110f';ctx.beginPath();ctx.arc(S/2,S/2,5,0,7);ctx.fill();
+  ctx.strokeStyle='#c59a55';ctx.stroke();
+}
+
+/* ---------- notebook ---------- */
+const found=new Set();
+function record(){
+  const key=kind+near.f;
+  if(found.has(key))return;
+  found.add(key);
+  const b=document.createElement('button'),t=document.createElement('canvas');
+  t.width=t.height=128;
+  const c=t.getContext('2d');c.drawImage(base,0,0,128,128);
+  c.fillStyle='#f4e4b9'; // redraw grains boldly: shrinking the plate would fade them out
+  for(let i=0;i<N;i+=3)c.fillRect((PAD+gx[i]*P)/5-.6,(PAD+gy[i]*P)/5-.6,1.3,1.3);
+  const k=kind,m=near;
+  b.title=`${k} plate, mode ${m.name}`;
+  b.append(t,`${m.f} Hz`);
+  b.onclick=()=>{stopTour();setShape(k);tune(m.f)};
+  $('book').prepend(b);
+  $('count').textContent=found.size;
+}
+function judge(){
+  let s='';
+  if(strength<.12)s='quiet… keep turning';
+  else if(strength<.8)s='something is stirring';
+  else{
+    let onSand=0,all=0,n=0;
+    for(let k=0;k<N;k+=20)onSand+=Math.abs(sample(gx[k],gy[k]));
+    for(let j=0;j<G;j+=4)for(let i=0;i<G;i+=4)if(inside(i/(G-1),j/(G-1))){all+=Math.abs(U[j*G+i]);n++}
+    const order=(onSand/(N/20))/(all/n);
+    settled=order<.3?settled+1:0;
+    s=found.has(kind+near.f)?`mode ${near.name}`:'resonance! let it settle';
+    if(settled>30)record();
+  }
+  $('status').textContent=s;
+}
+
+/* ---------- sound ---------- */
+let audio,osc,gain,muted=true;
+function setGain(){if(gain)gain.gain.setTargetAtTime(muted?0:.012+.1*strength,audio.currentTime,.05)}
+$('sound').onclick=()=>{
+  if(!audio){audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();
+    gain.gain.value=0;osc.frequency.value=f;osc.connect(gain).connect(audio.destination);osc.start()}
+  audio.resume();muted=!muted;setGain();
+  $('sound').textContent=muted?'Sound off':'Sound on';$('sound').classList.toggle('on',!muted);
+};
+
+/* ---------- controls ---------- */
+function setShape(k){
+  if(k===kind)return;
+  kind=k;paintPlate();scatter();
+  $('shape').textContent=k==='square'?'Round plate':'Square plate';
+}
+function jump(dir){
+  const list=plates[kind];
+  const m=dir>0?list.find(m=>m.f>f+.5):[...list].reverse().find(m=>m.f<f-.5);
+  tune((m||list[dir>0?0:list.length-1]).f);
+}
+function stopTour(){tour=false;$('tour').classList.remove('on')}
+$('dial').oninput=e=>{stopTour();tune(+e.target.value)};
+$('prev').onclick=()=>{stopTour();jump(-1)};
+$('next').onclick=()=>{stopTour();jump(1)};
+$('scatter').onclick=scatter;
+$('shape').onclick=()=>{setShape(kind==='square'?'round':'square');tune(f);if(strength<.9)jump(1)};
+$('tour').onclick=()=>{tour=!tour;tourWait=0;$('tour').classList.toggle('on',tour)};
+addEventListener('keydown',e=>{
+  const d={ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(d){e.preventDefault();stopTour();tune(f+d*(e.shiftKey?10:1))}
+});
+let pointer=null;
+const at=e=>{const r=cv.getBoundingClientRect();return[((e.clientX-r.left)/r.width*S-PAD)/P,((e.clientY-r.top)/r.height*S-PAD)/P]};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pointer=at(e)};
+cv.onpointermove=e=>{if(pointer)pointer=at(e)};
+cv.onpointerup=cv.onpointercancel=()=>pointer=null;
+
+let frame=0;
+function loop(){
+  if(pointer)for(let i=0;i<160;i++){
+    const x=pointer[0]+(Math.random()-.5)*.05,y=pointer[1]+(Math.random()-.5)*.05;
+    if(inside(x,y)){gx[pour]=x;gy[pour]=y;pour=(pour+7919)%N}
+  }
+  if(tour&&--tourWait<0){
+    const list=plates[kind];tune(list[Math.random()*Math.min(list.length,36)|0].f);tourWait=300;
+  }
+  step();draw();
+  if(++frame%6===0)judge();
+  requestAnimationFrame(loop);
+}
+paintPlate();scatter();
+tune(plates.square.find(m=>m.name==='5,2 −').f);
+for(let i=0;i<220;i++)step(); // arrive mid-experiment
+loop();
+</script>
+</html>

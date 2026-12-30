@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmonograph</title>
+<style>
+  :root {
+    --bg: #0b0c10;
+    --panel: #14161d;
+    --text: #c5c9d6;
+    --accent: #7dd3fc;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #wrap {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    height: 100%;
+  }
+  #canvas-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+  }
+  canvas {
+    display: block;
+    width: min(calc(100vw - 280px), calc(100vh - 32px));
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    cursor: crosshair;
+  }
+  aside {
+    background: var(--panel);
+    padding: 20px 18px;
+    overflow-y: auto;
+    border-left: 1px solid #22252e;
+  }
+  h1 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 0 0 4px;
+    color: #fff;
+  }
+  p.sub {
+    margin: 0 0 18px;
+    font-size: 12px;
+    opacity: 0.6;
+    line-height: 1.4;
+  }
+  .ctrl { margin-bottom: 14px; }
+  .ctrl label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .ctrl label span.val {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+  }
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .group-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    opacity: 0.45;
+    margin: 20px 0 10px;
+    border-top: 1px solid #22252e;
+    padding-top: 14px;
+  }
+  .row { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  button {
+    flex: 1;
+    background: #1d2030;
+    color: var(--text);
+    border: 1px solid #2a2e40;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); color: #fff; }
+  .hint {
+    margin-top: 18px;
+    font-size: 11px;
+    opacity: 0.5;
+    line-height: 1.5;
+  }
+  .swatches { display: flex; gap: 6px; margin-top: 4px; }
+  .swatch {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+    flex: none;
+  }
+  .swatch.active { border-color: #fff; }
+  @media (max-width: 760px) {
+    #wrap { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    canvas { width: min(calc(100vw - 24px), calc(55vh)); }
+    aside { border-left: none; border-top: 1px solid #22252e; max-height: 45vh; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="canvas-wrap">
+    <canvas id="c" width="1000" height="1000" title="Click to reseed"></canvas>
+  </div>
+  <aside>
+    <h1>Harmonograph</h1>
+    <p class="sub">Two pendulums on each axis, slowly decaying. Click the canvas for a new random pattern.</p>
+
+    <div class="group-title">Pendulum X</div>
+    <div class="ctrl"><label>Frequency <span class="val" id="v-fx"></span></label><input type="range" id="fx" min="0.5" max="6" step="0.01"></div>
+    <div class="ctrl"><label>Frequency 2 <span class="val" id="v-fx2"></span></label><input type="range" id="fx2" min="0.5" max="6" step="0.01"></div>
+    <div class="ctrl"><label>Phase <span class="val" id="v-px"></span></label><input type="range" id="px" min="0" max="6.283" step="0.01"></div>
+
+    <div class="group-title">Pendulum Y</div>
+    <div class="ctrl"><label>Frequency <span class="val" id="v-fy"></span></label><input type="range" id="fy" min="0.5" max="6" step="0.01"></div>
+    <div class="ctrl"><label>Frequency 2 <span class="val" id="v-fy2"></span></label><input type="range" id="fy2" min="0.5" max="6" step="0.01"></div>
+    <div class="ctrl"><label>Phase <span class="val" id="v-py"></span></label><input type="range" id="py" min="0" max="6.283" step="0.01"></div>
+
+    <div class="group-title">Motion</div>
+    <div class="ctrl"><label>Decay <span class="val" id="v-decay"></span></label><input type="range" id="decay" min="0.0001" max="0.01" step="0.0001"></div>
+    <div class="ctrl"><label>Duration (s) <span class="val" id="v-dur"></span></label><input type="range" id="dur" min="5" max="120" step="1"></div>
+    <div class="ctrl"><label>Line width <span class="val" id="v-lw"></span></label><input type="range" id="lw" min="0.3" max="4" step="0.1"></div>
+
+    <div class="group-title">Color</div>
+    <div class="swatches" id="swatches"></div>
+
+    <div class="row">
+      <button id="random">Randomize</button>
+      <button id="replay">Replay</button>
+      <button id="save">Save PNG</button>
+    </div>
+
+    <div class="hint">Tip: tiny differences between the two frequencies produce slowly rotating rosettes. Lower decay keeps the lines alive longer.</div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const SIZE = canvas.width;
+  const CENTER = SIZE / 2;
+  const SCALE = SIZE * 0.42;
+
+  const palettes = [
+    { name: 'Ice',    c: ['#7dd3fc', '#a5b4fc'] },
+    { name: 'Ember',  c: ['#fb923c', '#f43f5e'] },
+    { name: 'Moss',   c: ['#86efac', '#22d3ee'] },
+    { name: 'Violet', c: ['#c084fc', '#f0abfc'] },
+    { name: 'Gold',   c: ['#fde68a', '#f59e0b'] },
+    { name: 'Mono',   c: ['#e5e7eb', '#9ca3af'] },
+  ];
+
+  const P = {
+    fx: 2.0, fx2: 3.0, px: 0.0,
+    fy: 3.0, fy2: 2.0, py: 1.5708,
+    decay: 0.0012, dur: 40, lw: 1.2,
+    palette: 0,
+  };
+
+  const ids = ['fx','fx2','px','fy','fy2','py','decay','dur','lw'];
+  const decimals = { fx:2, fx2:2, px:2, fy:2, fy2:2, py:2, decay:4, dur:0, lw:1 };
+  const $ = id => document.getElementById(id);
+
+  function syncUI() {
+    ids.forEach(id => {
+      $(id).value = P[id];
+      $('v-' + id).textContent = Number(P[id]).toFixed(decimals[id]);
+    });
+  }
+  ids.forEach(id => {
+    $(id).addEventListener('input', e => {
+      P[id] = parseFloat(e.target.value);
+      $('v-' + id).textContent = P[id].toFixed(decimals[id]);
+      draw();
+    });
+  });
+
+  // Palette swatches
+  const sw = $('swatches');
+  palettes.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (i === P.palette ? ' active' : '');
+    b.title = p.name;
+    b.style.background = `linear-gradient(135deg, ${p.c[0]}, ${p.c[1]})`;
+    b.addEventListener('click', () => {
+      P.palette = i;
+      document.querySelectorAll('.swatch').forEach((el, j) => el.classList.toggle('active', j === i));
+      draw();
+    });
+    sw.appendChild(b);
+  });
+
+  function randomize() {
+    const r = (a, b) => a + Math.random() * (b - a);
+    P.fx  = r(1, 5);   P.fx2 = r(1, 5);   P.px = r(0, Math.PI * 2);
+    P.fy  = r(1, 5);   P.fy2 = r(1, 5);   P.py = r(0, Math.PI * 2);
+    P.decay = r(0.0004, 0.004);
+    P.palette = Math.floor(Math.random() * palettes.length);
+    syncUI();
+    document.querySelectorAll('.swatch').forEach((el, j) => el.classList.toggle('active', j === P.palette));
+    start();
+  }
+
+  // Animation: trace the curve progressively, so it "draws itself"
+  let t = 0;
+  let raf = null;
+  const STEPS_PER_FRAME = 400;
+  let tMax = 0;
+
+  function pointAt(time) {
+    // Two damped pendulums per axis
+    const d = Math.exp(-P.decay * time);
+    const x = d * (Math.sin(P.fx * time + P.px) + Math.sin(P.fx2 * time));
+    const y = d * (Math.sin(P.fy * time + P.py) + Math.sin(P.fy2 * time));
+    return [CENTER + x * SCALE * 0.5, CENTER + y * SCALE * 0.5];
+  }
+
+  function clear() {
+    const pal = palettes[P.palette].c;
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+  }
+
+  function start() {
+    if (raf) cancelAnimationFrame(raf);
+    clear();
+    t = 0;
+    tMax = P.dur * 60; // treat "duration" as seconds at 60 "ticks"/s
+    const pal = palettes[P.palette].c;
+    const grad = ctx.createLinearGradient(0, 0, SIZE, SIZE);
+    grad.addColorStop(0, pal[0]);
+    grad.addColorStop(1, pal[1]);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = P.lw;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.85;
+
+    let [px, py] = pointAt(0);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+
+    const tick = () => {
+      for (let i = 0; i < STEPS_PER_FRAME && t < tMax; i++) {
+        t += 0.05;
+        const [x, y] = pointAt(t);
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      const [x, y] = pointAt(t);
+      ctx.moveTo(x, y);
+      if (t < tMax) raf = requestAnimationFrame(tick);
+      else raf = null;
+    };
+    tick();
+  }
+
+  // Static draw used while dragging sliders: a quick full render
+  function draw() { start(); }
+
+  canvas.addEventListener('click', randomize);
+  $('random').addEventListener('click', randomize);
+  $('replay').addEventListener('click', start);
+  $('save').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.download = 'harmonograph.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  syncUI();
+  start();
+})();
+</script>
+</body>
+</html>

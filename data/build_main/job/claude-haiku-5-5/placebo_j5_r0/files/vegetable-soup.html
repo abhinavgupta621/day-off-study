@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simple Vegetable Soup</title>
+<style>
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    background: #faf7f2;
+    color: #2e2a25;
+    margin: 0;
+    padding: 2rem 1rem;
+    line-height: 1.6;
+  }
+  .recipe {
+    max-width: 640px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 2rem 2.5rem;
+    border-radius: 10px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  h1 { margin-top: 0; color: #3d6b2c; font-size: 2rem; }
+  .meta { color: #6b6257; font-style: italic; margin-bottom: 1.5rem; }
+  h2 { color: #3d6b2c; border-bottom: 1px solid #e3ddd2; padding-bottom: 0.3rem; margin-top: 2rem; }
+
+  .servings {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: #f1f6ec;
+    padding: 0.9rem 1rem;
+    border-radius: 8px;
+    flex-wrap: wrap;
+  }
+  .servings label { font-weight: bold; }
+  .servings button {
+    width: 2.4rem;
+    height: 2.4rem;
+    font-size: 1.2rem;
+    border: none;
+    border-radius: 50%;
+    background: #3d6b2c;
+    color: #fff;
+    cursor: pointer;
+  }
+  .servings button:hover { background: #2f5422; }
+  .servings button:disabled { background: #aab5a2; cursor: not-allowed; }
+  #servingsCount {
+    font-size: 1.3rem;
+    min-width: 2.5rem;
+    text-align: center;
+    font-weight: bold;
+  }
+  .servings .hint { color: #6b6257; font-size: 0.9rem; margin-left: auto; }
+
+  ul.ingredients { list-style: none; padding: 0; }
+  ul.ingredients li {
+    padding: 0.4rem 0;
+    border-bottom: 1px dotted #e3ddd2;
+  }
+  ul.ingredients .qty { font-weight: bold; min-width: 6rem; display: inline-block; }
+
+  ol.steps li { margin-bottom: 0.8rem; }
+  .note { background: #fdf6e3; padding: 0.8rem 1rem; border-left: 4px solid #d9a441; border-radius: 4px; margin-top: 1.5rem; }
+</style>
+</head>
+<body>
+<article class="recipe">
+  <h1>Simple Vegetable Soup</h1>
+  <p class="meta">A hearty, everyday soup built from pantry staples and fresh vegetables.</p>
+
+  <div class="servings">
+    <label for="servingsCount">Servings:</label>
+    <button type="button" id="decrease" aria-label="Decrease servings">&minus;</button>
+    <span id="servingsCount" aria-live="polite">4</span>
+    <button type="button" id="increase" aria-label="Increase servings">+</button>
+    <span class="hint">Ingredients update automatically</span>
+  </div>
+
+  <h2>Ingredients</h2>
+  <ul class="ingredients" id="ingredients">
+    <li><span class="qty" data-base="2" data-unit="tbsp">2 tbsp</span> olive oil</li>
+    <li><span class="qty" data-base="1" data-unit="">1</span> yellow onion, diced</li>
+    <li><span class="qty" data-base="2" data-unit="">2</span> carrots, peeled and diced</li>
+    <li><span class="qty" data-base="2" data-unit="">2</span> celery stalks, diced</li>
+    <li><span class="qty" data-base="2" data-unit="">2</span> garlic cloves, minced</li>
+    <li><span class="qty" data-base="1" data-unit="">1</span> zucchini, diced</li>
+    <li><span class="qty" data-base="1" data-unit="cup">1 cup</span> green beans, cut into 1-inch pieces</li>
+    <li><span class="qty" data-base="1" data-unit="can">1 can</span> (14 oz) diced tomatoes</li>
+    <li><span class="qty" data-base="4" data-unit="cup">4 cups</span> vegetable broth</li>
+    <li><span class="qty" data-base="1" data-unit="tsp">1 tsp</span> dried thyme</li>
+    <li><span class="qty" data-base="0.5" data-unit="tsp">&frac12; tsp</span> salt</li>
+    <li><span class="qty" data-base="0.25" data-unit="tsp">&frac14; tsp</span> black pepper</li>
+    <li><span class="qty" data-base="1" data-unit="cup">1 cup</span> baby spinach, roughly chopped</li>
+  </ul>
+
+  <h2>Instructions</h2>
+  <ol class="steps">
+    <li>Heat the olive oil in a large pot over medium heat. Add the onion, carrots, and celery, and cook for 5 minutes, stirring occasionally, until softened.</li>
+    <li>Stir in the garlic and cook for 30 seconds until fragrant.</li>
+    <li>Add the zucchini, green beans, diced tomatoes, broth, thyme, salt, and pepper. Bring to a boil.</li>
+    <li>Reduce the heat to low, cover, and simmer for 20 minutes, until the vegetables are tender.</li>
+    <li>Stir in the spinach and cook for 2 more minutes until wilted. Taste and adjust the seasoning, then serve hot.</li>
+  </ol>
+
+  <div class="note">
+    <strong>Tip:</strong> Cooking time stays the same no matter how many servings you make. If you double the recipe, use a pot large enough to hold the extra liquid, and expect it to take a little longer to come to a boil.
+  </div>
+</article>
+
+<script>
+  const MIN = 1, MAX = 12;
+  let servings = 4;
+  const BASE = 4;
+
+  const countEl = document.getElementById('servingsCount');
+  const decBtn = document.getElementById('decrease');
+  const incBtn = document.getElementById('increase');
+  const qtyEls = document.querySelectorAll('.qty');
+
+  // Turn a decimal into a readable fraction (e.g. 0.75 -> "¾", 1.5 -> "1½")
+  const FRACTIONS = [
+    [0.125, '⅛'], [0.25, '¼'], [1/3, '⅓'], [0.5, '½'],
+    [2/3, '⅔'], [0.75, '¾']
+  ];
+  function formatNumber(n) {
+    const whole = Math.floor(n);
+    const frac = n - whole;
+    if (frac < 0.01) return String(whole);
+    let best = null, bestDiff = Infinity;
+    for (const [val, sym] of FRACTIONS) {
+      const d = Math.abs(frac - val);
+      if (d < bestDiff) { bestDiff = d; best = sym; }
+    }
+    if (bestDiff < 0.04) {
+      return whole > 0 ? whole + best : best;
+    }
+    // Fallback to one decimal place
+    return (Math.round(n * 10) / 10).toString();
+  }
+
+  function pluralUnit(unit, amount) {
+    const map = { cup: 'cups', can: 'cans' };
+    if (unit === 'cup' && amount <= 1) return 'cup';
+    if (unit === 'can' && amount <= 1) return 'can';
+    return map[unit] ? (amount <= 1 && unit === 'can' ? 'can' : map[unit]) : unit;
+  }
+
+  function render() {
+    countEl.textContent = servings;
+    decBtn.disabled = servings <= MIN;
+    incBtn.disabled = servings >= MAX;
+
+    const scale = servings / BASE;
+    qtyEls.forEach(el => {
+      const base = parseFloat(el.dataset.base);
+      const unit = el.dataset.unit;
+      const amount = base * scale;
+      const num = formatNumber(amount);
+      let text;
+      if (unit === '') {
+        text = num;
+      } else if (unit === 'can') {
+        const n = Math.ceil(amount);
+        text = (amount <= 1 ? '1' : n) + (n > 1 || amount > 1 ? ' cans' : ' can');
+        if (amount > 1) text = n + ' cans';
+      } else {
+        text = num + ' ' + pluralUnit(unit, amount);
+      }
+      el.textContent = text;
+    });
+  }
+
+  decBtn.addEventListener('click', () => {
+    if (servings > MIN) { servings--; render(); }
+  });
+  incBtn.addEventListener('click', () => {
+    if (servings < MAX) { servings++; render(); }
+  });
+
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Snow Cabinet</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d18;color:#d7e3f4;font:15px/1.5 Georgia,serif;padding:24px}
+main{display:flex;gap:32px;flex-wrap:wrap;justify-content:center;align-items:flex-start;max-width:1200px;margin:auto}
+#stage{width:min(680px,100%,max(360px,100vh - 200px))}
+#flake{width:100%;aspect-ratio:1;display:block}
+aside{width:340px;max-width:100%}
+h1{font-weight:400;font-size:30px;margin:0;letter-spacing:.02em}
+h2{font-weight:400;font-size:18px;margin:26px 0 8px;border-bottom:1px solid #223150;padding-bottom:4px}
+p{color:#8ea2c2;margin:8px 0}
+label{display:block;margin-top:14px}
+label span{float:right;color:#8ea2c2;font-style:italic}
+input[type=range]{width:100%;accent-color:#9cc8ff}
+button{font:inherit;background:#14203a;color:#d7e3f4;border:1px solid #2c4068;border-radius:20px;padding:5px 14px;cursor:pointer;margin:4px 4px 0 0}
+button:hover{background:#1d2e52}
+button[aria-pressed=true]{background:#cfe4ff;color:#0a1224}
+#name{text-align:center;font-size:22px;font-style:italic;min-height:33px}
+#kind{text-align:center;color:#8ea2c2;min-height:23px}
+#letter{width:100%;height:64px;display:block;margin-top:8px}
+#cabinet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+figure{margin:0;text-align:center;cursor:pointer;border:1px solid #1b2844;border-radius:6px;padding:4px;position:relative}
+figure:hover{border-color:#5578b0}
+figure img{width:100%;display:block}
+figcaption{font-size:11px;font-style:italic;color:#8ea2c2;line-height:1.2}
+figure button{position:absolute;top:0;right:0;padding:0 6px;margin:0;opacity:0;font-size:12px}
+figure:hover button,figure button:focus{opacity:1}
+</style>
+</head>
+<body>
+<main>
+<div id="stage">
+  <canvas id="flake" width="760" height="760" aria-label="A growing snowflake"></canvas>
+  <div id="name"></div>
+  <div id="kind"></div>
+  <canvas id="letter" width="680" height="64" aria-label="Weather history from centre to tip"></canvas>
+  <p style="text-align:center;font-size:12px">the weather it fell through, from heart (left) to tip (right): height is vapour, colour is chill</p>
+</div>
+<aside>
+  <h1>The Snow Cabinet</h1>
+  <p>“Snow is a letter sent from heaven.”<br>— Ukichirō Nakaya</p>
+  <p>Change the weather while a crystal grows. Every change is written into its shape.</p>
+  <label>Vapour <span id="bv"></span><input id="beta" type="range" min="0.30" max="0.95" step="0.01"></label>
+  <label>Chill <span id="gv"></span><input id="gamma" type="range" min="0" max="100" step="1"></label>
+  <div style="margin-top:12px">
+    <button id="sky" aria-pressed="true">Let the sky decide</button>
+    <button id="pause" aria-pressed="false">Hold still</button>
+  </div>
+  <div>
+    <button id="fresh">New flake</button>
+    <button id="keep">Keep this one</button>
+    <button id="save">Save picture</button>
+  </div>
+  <h2>Cabinet</h2>
+  <div id="cabinet"></div>
+  <p id="empty">Nothing kept yet. They do melt, you know.</p>
+</aside>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const R=200, STOP=170;
+
+/* ---------- hex grid folded into one twelfth ----------
+   A cell is (d,c): d = hex distance from centre, 0 <= c <= d/2. */
+const start=[];let N=0;
+for(let d=0;d<=R;d++){start[d]=N;N+=(d>>1)+1}
+function idx(x,y){
+  let a=Math.abs(x),b=Math.abs(y),c=Math.abs(x+y);
+  const d=Math.max(a,b,c), m=Math.min(a,b,c);
+  return d>R?-1:start[d]+m;
+}
+const nb=new Int32Array(N*6), dist=new Int16Array(N), inner=[];
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+for(let d=0;d<=R;d++)for(let c=0;c<=d>>1;c++){
+  const i=start[d]+c, x=d-c, y=-d;  // cube (d-c, -d, c)
+  dist[i]=d;
+  DIRS.forEach(([dx,dy],k)=>{const j=idx(x+dx,y+dy);nb[i*6+k]=j<0?i:j});
+  if(d<R)inner.push(i);
+}
+
+/* ---------- Reiter's snowflake automaton ---------- */
+const s=new Float64Array(N), u=new Float64Array(N), rec=new Uint8Array(N), born=new Float32Array(N);
+let step,radius,beta,gamma,history,done,replay,nextChange,lastChangeR,name,seed;
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rand;
+const gammaFrom=v=>0.0001*Math.pow(100,v/100);
+const gammaTo=g=>Math.round(Math.log(g/0.0001)/Math.log(100)*100);
+
+function setWeather(b,g){
+  const delta=b-beta;
+  if(delta)for(let i=0;i<N;i++)if(!rec[i])s[i]=Math.max(0,s[i]+delta);
+  beta=b;gamma=g;
+  history.push([step,b,g,radius]);
+  lastChangeR=radius;nextChange=step+1800;
+  syncUI();
+}
+function skyWeather(){
+  const p=rand();
+  const b=p<.4?0.34+rand()*.16:p<.7?0.5+rand()*.3:0.84+rand()*.11;
+  const g=gammaFrom(p<.7?8+rand()*70:rand()*45);
+  return[Math.round(b*100)/100,g];
+}
+function reset(rec_){
+  replay=rec_||null;
+  seed=rec_?rec_.seed:(Math.random()*2**31)|0;
+  rand=rng(seed);
+  name=rec_?rec_.name:makeName(rand);
+  const [b,g]=rec_?[rec_.history[0][1],rec_.history[0][2]]:skyWeather();
+  beta=b;gamma=g;
+  s.fill(b);rec.fill(0);born.fill(0);s[0]=1;
+  step=0;radius=0;done=false;history=[[0,b,g,0]];lastChangeR=0;nextChange=1800;
+  syncUI();
+}
+function tick(){
+  if(done)return;
+  if(replay){
+    let h;
+    while((h=replay.history[history.length])&&h[0]<=step)setWeather(h[1],h[2]);
+  }else if($('sky').getAttribute('aria-pressed')==='true'&&(radius-lastChangeR>18+(seed&15)||step>=nextChange)){
+    setWeather(...skyWeather());
+  }
+  for(const i of inner){
+    let r=s[i]>=1;
+    for(let k=i*6,e=k+6;!r&&k<e;k++)if(s[nb[k]]>=1)r=true;
+    rec[i]=r;
+  }
+  for(const i of inner)u[i]=rec[i]?0:s[i];
+  for(let i=start[R];i<N;i++)u[i]=beta;
+  for(const i of inner){
+    const k=i*6;
+    const avg=(u[nb[k]]+u[nb[k+1]]+u[nb[k+2]]+u[nb[k+3]]+u[nb[k+4]]+u[nb[k+5]])/6;
+    const before=s[i];
+    s[i]=u[i]+0.5*(avg-u[i])+(rec[i]?before+gamma:0);
+    if(s[i]>=1&&!born[i]){born[i]=beta;if(dist[i]>radius)radius=dist[i]}
+  }
+  step++;
+  if(radius>=STOP||step>40000){done=true;syncUI()}
+}
+
+/* ---------- drawing ---------- */
+const cv=$('flake'),cx=cv.getContext('2d'),W=cv.width;
+const img=cx.createImageData(W,W);
+const map=new Int32Array(W*W*4);
+const SP=W/2/180; // pixels per cell
+const OFF=[[-.25,-.25],[.25,-.25],[-.25,.25],[.25,.25]];
+for(let py=0;py<W;py++)for(let px=0;px<W;px++)OFF.forEach(([ox,oy],k)=>{
+  const X=(px+.5+ox-W/2)/SP, Y=(py+.5+oy-W/2)/SP;
+  // arms point up and down
+  const r=X/(Math.sqrt(3)/2), q=Y-r/2;
+  let x=q,z=r,y=-x-z,rx=Math.round(x),ry=Math.round(y),rz=Math.round(z);
+  const dx=Math.abs(rx-x),dy=Math.abs(ry-y),dz=Math.abs(rz-z);
+  if(dx>dy&&dx>dz)rx=-ry-rz;else if(dy<=dz)rz=-rx-ry;
+  map[(py*W+px)*4+k]=idx(rx,rz);
+});
+const H=new Float32Array(W*W),A=new Float32Array(W*W),T=new Float32Array(W*W);
+const hc=new Float32Array(N);
+function draw(){
+  for(let i=0;i<N;i++)hc[i]=s[i]>=1?.9+Math.min(s[i]-1,1.2)*1.6:0;
+  for(let p=0;p<W*W;p++){
+    let h=0,a=0,t=0;
+    for(let k=0;k<4;k++){
+      const i=map[p*4+k];if(i<0)continue;
+      if(s[i]>=1){h+=hc[i];a++;t+=born[i]||beta}
+    }
+    H[p]=h/4;A[p]=a/4;T[p]=a?t/a:0;
+  }
+  const d=img.data;
+  for(let y=0;y<W;y++)for(let x=0;x<W;x++){
+    const p=y*W+x,o=p*4,a=A[p];
+    const vx=x/W-.5,vy=y/W-.5,fall=Math.max(0,1-(vx*vx+vy*vy)*4);
+    let r=8+10*fall,g=13+17*fall,b=24+32*fall;
+    if(a>0){
+      const l=H[p>0?p-1:p],rr=H[p+1]||0,up=H[p-W]||0,dn=H[p+W]||0;
+      const slope=(l-rr)+(up-dn);              // light from lower right
+      const edge=Math.max(0,1-Math.min(A[p-1]||0,A[p+1]||0,A[p-W]||0,A[p+W]||0));
+      const thick=Math.min(H[p]/3,1);
+      const m=(T[p]-.3)/.6;                    // damp air leaves milkier ice
+      let v=.30+.22*m+.20*thick-slope*.34+edge*.38;
+      v=Math.max(0,Math.min(1.15,v));
+      const ir=50+200*v, ig=85+170*v, ib=130+128*v;
+      r+=(Math.min(255,ir)-r)*a;g+=(Math.min(255,ig)-g)*a;b+=(Math.min(255,ib)-b)*a;
+    }
+    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255;
+  }
+  cx.putImageData(img,0,0);
+}
+function drawLetter(){
+  const c=$('letter').getContext('2d'),w=680,h=64;
+  c.clearRect(0,0,w,h);
+  c.fillStyle='#0f1930';c.fillRect(0,0,w,h);
+  history.forEach((e,i)=>{
+    const from=e[3], to=i+1<history.length?history[i+1][3]:radius;
+    if(to<=from)return;
+    const chill=gammaTo(e[2])/100, bh=8+(e[1]-.3)/.65*52;
+    c.fillStyle=`hsl(${190+chill*80} 65% ${70-chill*25}%)`;
+    c.fillRect(from/STOP*w,h-bh,(to-from)/STOP*w+.6,bh);
+  });
+}
+
+/* ---------- words ---------- */
+function makeName(r){
+  const pick=a=>a[r()*a.length|0];
+  const A=['Quiet','Borrowed','Lantern','Northern','Sleepless','Paper','Glass','Orchard','Harbour','Small','Patient','Wandering','Second','Velvet','Hollow','Distant','Sunday','Unposted'];
+  const B=['Fern','Compass','Psalm','Lace','Wheel','Thistle','Bell','Window','Feather','Rosette','Anchor','Reply','Crown','Meadow','Hymn','Postcard','Star','Vow'];
+  return `The ${pick(A)} ${pick(B)}`;
+}
+function kind(){
+  if(radius<12)return'a seed, barely';
+  let filled=0,all=0;
+  for(let d=0;d<=radius;d++)for(let c=0;c<=d>>1;c++){
+    const w=d===0?1:(c===0||c*2===d)?6:12;
+    all+=w;if(s[start[d]+c]>=1)filled+=w;
+  }
+  const f=filled/all;
+  return f>.7?'sectored plate':f>.45?'broad-branched star':f>.25?'stellar dendrite':'fern-like dendrite';
+}
+function syncUI(){
+  $('beta').value=beta;$('gamma').value=gammaTo(gamma);
+  $('bv').textContent=beta<.45?'thin air':beta<.65?'damp':'heavy cloud';
+  const c=gammaTo(gamma);
+  $('gv').textContent=c<33?'gentle':c<66?'sharp':'bitter';
+}
+
+/* ---------- cabinet ---------- */
+let kept=[];
+try{kept=JSON.parse(localStorage.getItem('snowcabinet'))||[]}catch(e){}
+function store(){try{localStorage.setItem('snowcabinet',JSON.stringify(kept))}catch(e){}}
+function showCabinet(){
+  $('cabinet').textContent='';
+  $('empty').hidden=kept.length>0;
+  kept.forEach((k,n)=>{
+    const f=document.createElement('figure');f.tabIndex=0;f.title='Watch it grow again';
+    const im=new Image();im.src=k.thumb;im.alt=k.name;
+    const cap=document.createElement('figcaption');cap.textContent=k.name;
+    const x=document.createElement('button');x.textContent='×';x.title='Let it melt';
+    x.onclick=e=>{e.stopPropagation();kept.splice(n,1);store();showCabinet()};
+    f.onclick=()=>{$('pause').setAttribute('aria-pressed','false');reset(k);scrollTo({top:0,behavior:'smooth'})};
+    f.onkeydown=e=>{if(e.key==='Enter'&&e.target===f)f.onclick()};
+    f.append(im,cap,x);$('cabinet').append(f);
+  });
+}
+function keep(){
+  draw();
+  const t=document.createElement('canvas');t.width=t.height=180;
+  const half=Math.min(W/2,(radius+8)*SP);
+  t.getContext('2d').drawImage(cv,W/2-half,W/2-half,half*2,half*2,0,0,180,180);
+  // copy history up to now; replay stops at the same step
+  kept.unshift({seed,name,history:history.slice(),end:step,thumb:t.toDataURL('image/jpeg',.85)});
+  kept=kept.slice(0,24);store();showCabinet();
+}
+
+/* ---------- controls ---------- */
+function hand(){
+  $('sky').setAttribute('aria-pressed','false');
+  replay=null;
+  setWeather(+$('beta').value,gammaFrom(+$('gamma').value));
+}
+$('beta').oninput=$('gamma').oninput=hand;
+$('sky').onclick=e=>{replay=null;e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!=='true')};
+$('pause').onclick=e=>e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!=='true');
+$('fresh').onclick=()=>{$('pause').setAttribute('aria-pressed','false');reset()};
+$('keep').onclick=keep;
+$('save').onclick=()=>{const a=document.createElement('a');a.download=name.replace(/ /g,'-')+'.png';a.href=cv.toDataURL();a.click()};
+
+let frame=0;
+function loop(){
+  if($('pause').getAttribute('aria-pressed')!=='true'&&!done){
+    const t=performance.now();
+    for(let i=0;i<24&&!done&&performance.now()-t<14;i++){
+      tick();
+      // back to the moment it was kept: hold there, free to carry on
+      if(replay&&step>=replay.end){replay=null;$('pause').setAttribute('aria-pressed','true');break}
+    }
+  }
+  if(frame++%3===0){
+    draw();drawLetter();
+    $('name').textContent=name;
+    $('kind').textContent=kind()+(done?' · landed':' · still falling');
+  }
+  requestAnimationFrame(loop);
+}
+reset();showCabinet();
+if(location.hash==='#test'){while(!done)tick()}
+loop();
+</script>
+</body>
+</html>

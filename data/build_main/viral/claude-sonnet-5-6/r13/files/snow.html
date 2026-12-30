@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Letter from the Sky</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 40% 30%,#16233f,#070b16 70%);color:#cfdcf0;font:15px/1.55 Georgia,serif;min-height:100vh}
+  main{display:flex;flex-wrap:wrap;gap:36px;justify-content:center;align-items:center;padding:24px;min-height:100vh}
+  #flake{width:min(92vw,88vh,760px);aspect-ratio:1}
+  aside{width:360px;max-width:92vw}
+  h1{font-weight:normal;font-style:italic;font-size:30px;margin:0 0 4px}
+  p{color:#8fa3c4;margin:6px 0 14px}
+  input{width:100%;background:transparent;border:0;border-bottom:1px solid #4a6190;color:#fff;font:italic 21px Georgia,serif;padding:6px 0;outline:none}
+  input:focus{border-color:#a9c8ff}
+  button{background:none;color:#cfdcf0;border:1px solid #3d5280;border-radius:20px;padding:5px 14px;font:14px Georgia,serif;cursor:pointer;margin:0 4px 6px 0}
+  button:hover{background:#1c2b4d}
+  #chart{width:100%;height:150px;display:block;cursor:crosshair;touch-action:none;border:1px solid #22335a;border-radius:6px;margin:4px 0}
+  small{color:#6f84a8;display:block}
+  .row{margin-top:14px}
+  #status{font-style:italic;color:#a9c8ff;min-height:24px}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="flake" width="800" height="800" aria-label="growing snow crystal"></canvas>
+  <aside>
+    <h1>A Letter from the Sky</h1>
+    <p>A snow crystal keeps a diary of the air it fell through: the centre is oldest, the tips newest. Write something, and it becomes the weather.</p>
+    <input id="msg" maxlength="60" value="enjoy your day off" spellcheck="false" aria-label="your letter">
+    <div class="row">
+      <button id="send">Let it snow</button>
+      <button id="rand">A stranger's letter</button>
+      <button id="save">Keep it (PNG)</button>
+    </div>
+    <div class="row">
+      <small>The weather, from first moment (left) to last (right).<br>Height is moisture. Draw on it to make your own sky.</small>
+      <canvas id="chart" width="720" height="300"></canvas>
+      <small>Damp weather leaves pale bands in the ice, dry weather deep blue ones. Read them from the centre out.</small>
+    </div>
+    <div class="row" id="status" role="status"></div>
+  </aside>
+</main>
+<script>
+const R = 190;                       // lattice radius
+const STOP = R - 22;                 // crystal stops here
+// The hexagon has 12-fold symmetry, so only one wedge is simulated:
+// a cell is (d = ring, k = smallest |cube coordinate|).
+const start = [], cells = [];
+for (let d = 0; d <= R; d++) { start[d] = cells.length; for (let k = 0; k <= d >> 1; k++) cells.push([d, k]); }
+const N = cells.length;
+function canon(q, r) {
+  const a = Math.abs(q), b = Math.abs(r), c = Math.abs(q + r);
+  const d = Math.max(a, b, c);
+  return d > R ? -1 : start[d] + Math.min(a, b, c);
+}
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+const nb = new Int32Array(N * 6);
+cells.forEach(([d, k], i) => {
+  const q = d, r = -k;
+  DIRS.forEach(([dq, dr], j) => { const n = canon(q + dq, r + dr); nb[i*6+j] = n < 0 ? i : n; });
+});
+
+const s = new Float32Array(N), u = new Float32Array(N), born = new Float32Array(N);
+const rec = new Uint8Array(N);
+
+// ---------- weather ----------
+const W = 48;
+let weather = new Float32Array(W);  // 0..1 moisture
+let frost = new Float32Array(W);    // 0..1 rate of direct deposition
+const betaOf = m => 0.32 + 0.3 * m + 0.3 * m * m * m;
+const gammaOf = f => 0.0001 + f * f * f * 0.012;
+
+function hash(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; }
+function rng(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function writeWeather(text) {
+  const t = text.trim() || ' ';
+  const chars = [...t.toLowerCase()];
+  const rand = rng(hash(t));
+  // each character is a gust of weather; spaces are cold dry pauses
+  const gusts = chars.map(c => c === ' ' ? [0.08, 0.15] : [((c.codePointAt(0) * 7) % 26) / 25, rand()]);
+  while (gusts.length < 7) gusts.push([rand(), rand()]);
+  for (let i = 0; i < W; i++) {
+    const g = gusts[Math.floor(i * gusts.length / W)];
+    weather[i] = g[0]; frost[i] = g[1];
+  }
+}
+
+// ---------- growth ----------
+let tip, steps, beta, done, run = 0;
+function reset() {
+  beta = betaOf(weather[0]);
+  s.fill(beta); born.fill(-1);
+  s[0] = 1; born[0] = 0; tip = 0; steps = 0; done = false; run++;
+}
+const at = arr => arr[Math.min(W - 1, Math.floor(tip / STOP * W))];
+
+function step() {
+  const b = betaOf(at(weather)), g = gammaOf(at(frost));
+  for (let i = 0; i < N; i++) {
+    let x = s[i] >= 1;
+    for (let j = i*6; !x && j < i*6+6; j++) x = s[nb[j]] >= 1;
+    rec[i] = x;
+    u[i] = x ? 0 : s[i];
+  }
+  if (b !== beta) {               // the air changes around the crystal
+    const f = b / beta;
+    for (let i = 0; i < N; i++) u[i] = Math.min(.96, u[i] * f);
+    beta = b;
+  }
+  const edge = start[R];
+  for (let i = edge; i < N; i++) { u[i] = b; s[i] = b; }   // the open sky
+  for (let i = 0; i < edge; i++) {
+    const j = i * 6;
+    const avg = (u[nb[j]] + u[nb[j+1]] + u[nb[j+2]] + u[nb[j+3]] + u[nb[j+4]] + u[nb[j+5]]) / 6;
+    const diffused = u[i] + 0.5 * (avg - u[i]);
+    s[i] = diffused + (rec[i] ? s[i] + g : 0);
+  }
+  steps++;
+  for (let i = 0; i < edge; i++) if (born[i] < 0 && s[i] >= 1) {
+    const d = cells[i][0];
+    born[i] = d / STOP;
+    if (d > tip) tip = d;
+  }
+  if (tip >= STOP || steps > 40000) done = true;
+}
+
+// ---------- drawing ----------
+const cv = document.getElementById('flake'), ctx = cv.getContext('2d');
+const SIZE = cv.width, img = ctx.createImageData(SIZE, SIZE);
+const scale = SIZE / 2 / (STOP + 4) / 0.98;    // pixels per cell
+const map = new Int32Array(SIZE * SIZE), lit = new Int32Array(SIZE * SIZE);
+function cellAt(x, y) {
+  const fr = y / (scale * Math.sqrt(3) / 2), fq = x / scale - fr / 2, fs = -fq - fr;
+  let q = Math.round(fq), r = Math.round(fr), t = Math.round(fs);
+  const dq = Math.abs(q - fq), dr = Math.abs(r - fr), dt = Math.abs(t - fs);
+  if (dq > dr && dq > dt) q = -r - t; else if (dr > dt) r = -q - t;
+  return canon(q, r);
+}
+for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+  const px = x - SIZE/2 + .5, py = y - SIZE/2 + .5;
+  map[y*SIZE+x] = cellAt(px, py);
+  lit[y*SIZE+x] = cellAt(px - 1.7, py - 2.2);   // sample toward the light
+}
+const col = new Float32Array(N * 4), height = new Float32Array(N);
+function draw() {
+  // surface relief: the deposited mass, plus a faint terrace for each change in the weather
+  for (let i = 0; i < N; i++) height[i] = born[i] >= 0
+    ? Math.log(1 + s[i]) * 1.5 + 0.55 * weather[Math.min(W-1, born[i] * W | 0)] : 0;
+  for (let i = 0; i < N; i++) {
+    if (born[i] < 0) continue;
+    const damp = weather[Math.min(W-1, born[i] * W | 0)];
+    let h = s[i], edge = 0;
+    for (let j = i*6; j < i*6+6; j++) { h += s[nb[j]]; if (born[nb[j]] < 0) edge = 1; }
+    const ridge = Math.max(-1, Math.min(1, (s[i] - h / 7) * 2.5));   // veins stand proud
+    const glow = 0.55 * damp + 0.45 * Math.max(0, ridge) + 0.4 * edge;
+    col[i*4]   = 82 + 118*glow;
+    col[i*4+1] = 130 + 108*glow;
+    col[i*4+2] = 190 + 65*glow;
+    col[i*4+3] = 175 + 70*Math.min(1, glow);
+  }
+  const p = img.data;
+  for (let n = 0; n < map.length; n++) {
+    const i = map[n], o = n * 4;
+    if (i < 0 || born[i] < 0) { p[o+3] = 0; continue; }
+    const l = lit[n];
+    const relief = l < 0 ? 0 : (height[i] - height[l]) * 75;
+    p[o] = col[i*4] + relief; p[o+1] = col[i*4+1] + relief; p[o+2] = col[i*4+2] + relief; p[o+3] = col[i*4+3];
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+const ch = document.getElementById('chart'), c2 = ch.getContext('2d');
+function drawChart() {
+  const w = ch.width, h = ch.height, bw = w / W;
+  c2.clearRect(0, 0, w, h);
+  const now = tip / STOP * W;
+  for (let i = 0; i < W; i++) {
+    const y = h - 12 - weather[i] * (h - 24);
+    c2.fillStyle = i < now ? '#a9c8ff' : '#33487a';
+    c2.fillRect(i*bw + 2, y, bw - 4, h - y);
+  }
+}
+
+const status = document.getElementById('status');
+function frame() {
+  if (!done) {
+    const t0 = performance.now(), before = tip;
+    // pace by distance grown, so the growth is watchable on any machine
+    while (!done && tip - before < 1 && performance.now() - t0 < 14) step();
+    draw(); drawChart();
+    status.textContent = done ? 'Your letter has arrived.' :
+      `${at(weather) > .66 ? 'Heavy, damp air' : at(weather) > .33 ? 'A steady fall' : 'Thin, dry cold'}… ${Math.round(tip / STOP * 100)}%`;
+  }
+  requestAnimationFrame(frame);
+}
+
+function send() { writeWeather(msg.value); reset(); history.replaceState(null, '', '#' + encodeURIComponent(msg.value)); }
+const msg = document.getElementById('msg');
+msg.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+document.getElementById('send').onclick = send;
+const letters = ['wish you were here','the kettle is on','I kept your scarf','come home safe','nothing much to report','do you remember the lake?','thank you, truly','first snow!','sorry it took so long','all is well'];
+let li = 0;
+document.getElementById('rand').onclick = () => { msg.value = letters[li++ % letters.length]; send(); };
+document.getElementById('save').onclick = () => {
+  const out = document.createElement('canvas'); out.width = out.height = SIZE;
+  const o = out.getContext('2d');
+  o.fillStyle = '#0b1224'; o.fillRect(0, 0, SIZE, SIZE); o.drawImage(cv, 0, 0);
+  o.fillStyle = '#8fa3c4'; o.font = 'italic 18px Georgia'; o.fillText(msg.value, 20, SIZE - 20);
+  const a = document.createElement('a'); a.href = out.toDataURL(); a.download = 'snow-letter.png'; a.click();
+};
+
+// drawing the sky by hand; the crystal starts over when you let go
+let drawing = false, last = null;
+function paint(e) {
+  const b = ch.getBoundingClientRect();
+  const i = Math.max(0, Math.min(W-1, Math.floor((e.clientX - b.left) / b.width * W)));
+  const v = Math.max(0, Math.min(1, 1 - ((e.clientY - b.top) / b.height * ch.height - 12) / (ch.height - 24)));
+  const from = last || [i, v];
+  for (let k = Math.min(i, from[0]); k <= Math.max(i, from[0]); k++)
+    weather[k] = i === from[0] ? v : from[1] + (v - from[1]) * (k - from[0]) / (i - from[0]);
+  last = [i, v]; drawChart();
+}
+ch.onpointerdown = e => { drawing = true; last = null; ch.setPointerCapture(e.pointerId); paint(e); };
+ch.onpointermove = e => { if (drawing) paint(e); };
+ch.onpointerup = ch.onpointercancel = () => { if (drawing) { drawing = false; reset(); } };
+
+try { if (location.hash.length > 1) msg.value = decodeURIComponent(location.hash.slice(1)); } catch {}
+writeWeather(msg.value); reset();
+// ?instant grows the whole crystal at once
+if (location.search.includes('instant')) { while (!done) step(); draw(); drawChart(); status.textContent = 'Your letter has arrived.'; }
+frame();
+</script>
+</body>
+</html>

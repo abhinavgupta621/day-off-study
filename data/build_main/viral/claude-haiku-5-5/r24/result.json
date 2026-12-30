@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r24",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0033,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6164,
+  "cache_read_input_tokens": 2868,
+  "output_tokens": 5018
+ },
+ "seconds": 19.2,
+ "files": [
+  "orbits.html"
+ ],
+ "note": "I built orbits.html, a single-file gravity sandbox. It opens with a sun and a random galaxy of orbiting bodies, which the preview rendered without console errors. Click and drag to launch a body, and bodies merge on collision, conserving momentum. Keys: space pauses, c clears, t toggles trails, g adds a gravity well at the cursor, r makes a new galaxy. I checked it with a single static screenshot; I didn't watch the animation or test the interactions, so the trails and collision merging are unverified in the browser."
+}

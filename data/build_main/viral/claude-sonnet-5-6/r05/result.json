@@ -1,0 +1,23 @@
+{
+ "study": "viral",
+ "cell": "r05",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.3199,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 30459,
+  "cache_read_input_tokens": 84237,
+  "output_tokens": 22683
+ },
+ "seconds": 144.4,
+ "files": [
+  "core.js",
+  "index.html",
+  "test.html"
+ ],
+ "note": "I built **The Ringing Chamber**, a small English bell tower. Open `index.html` in a browser with the sound on and press **Look to!**\n\nIn change ringing the bells don't play tunes. They swap places with their neighbours row after row, and the aim is never to ring the same order twice.\n\n**Things to try**\n- **Follow a bell:** click a rope, and its path is drawn in blue through the notebook.\n- **Conduct:** press **B** for a bob or **S** for a single to steer the ringing into new rows. The grid under the tower lights up each row you've reached and tells you if you've repeated one.\n- **Ring it yourself:** tick the box and press space to ring the blue bell. It tells you how early or late you were.\n- **Listen to Cambridge Surprise Minor:** its path through the notebook looks like lacework.\n- **Make your own:** choose \"Your own\u2026\" and type a pattern.\n\n**What I checked:** each built-in method's plain course came back to the starting order with no repeated row. In the browser preview I simulated a touch with calls and a full course of Cambridge. I couldn't hear the audio or click anything there, so the sound, the space-bar ringing and \"Your own\u2026\" are untested.\n\nMy favourite detail is that the bells swing almost a full circle and rest mouth-up, as real tower bells do. Thanks for the day off."
+}

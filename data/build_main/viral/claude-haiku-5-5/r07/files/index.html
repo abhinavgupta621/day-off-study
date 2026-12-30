@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift — a flow field garden</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060a;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px;
+    color: rgba(255,255,255,0.45); font-size: 12px; line-height: 1.6;
+    pointer-events: none; user-select: none;
+    transition: opacity 1.2s ease;
+  }
+  #hud b { color: rgba(255,255,255,0.75); font-weight: 600; }
+  #title {
+    position: fixed; right: 16px; top: 14px;
+    color: rgba(255,255,255,0.35); font-size: 12px; letter-spacing: 0.15em;
+    text-transform: uppercase; pointer-events: none; user-select: none;
+    transition: opacity 1.2s ease;
+  }
+  .hidden { opacity: 0 !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title">drift</div>
+<div id="hud">
+  <b>drag</b> stir &nbsp; <b>click</b> burst &nbsp; <b>space</b> new field<br>
+  <b>1–5</b> palettes &nbsp; <b>p</b> pause &nbsp; <b>c</b> clear &nbsp; <b>s</b> save png &nbsp; <b>h</b> hide hud
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+  const title = document.getElementById('title');
+
+  // ---------- palettes: lists of [hue, saturation, lightness] ----------
+  const PALETTES = [
+    { name: 'ember',  stops: [[12, 90, 62], [30, 95, 64], [48, 100, 70], [350, 80, 58]] },
+    { name: 'tide',   stops: [[188, 85, 60], [204, 80, 66], [222, 70, 64], [170, 70, 60]] },
+    { name: 'orchid', stops: [[292, 70, 68], [322, 75, 66], [262, 60, 72], [340, 80, 72]] },
+    { name: 'moss',   stops: [[88, 55, 60], [110, 45, 56], [62, 70, 70], [140, 40, 52]] },
+    { name: 'frost',  stops: [[0, 0, 92], [210, 25, 80], [0, 0, 70], [200, 35, 86]] },
+  ];
+  let paletteIndex = 0;
+
+  const TRAIL_FADE = 0.015;       // how quickly old trails disappear each frame
+  const MAX_PARTICLES = 3200;
+
+  let W = 0, H = 0, DPR = 1;
+  let particles = [];
+  let attractors = [];            // pointer-driven swirls
+  let ripples = [];               // click rings
+  let noiseA, noiseB, field;
+  let t = 0;
+  let paused = false;
+  const pointer = { x: 0, y: 0, down: false, active: false };
+
+  // ---------- seeded random + smooth value noise ----------
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let r = Math.imul(a ^ a >>> 15, 1 | a);
+      r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r;
+      return ((r ^ r >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function makeNoise(seed) {
+    const rnd = mulberry32(seed);
+    const size = 256;
+    const grid = new Float32Array(size * size);
+    for (let i = 0; i < grid.length; i++) grid[i] = rnd();
+    return (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const xf = x - xi, yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf);
+      const v = yf * yf * (3 - 2 * yf);
+      const x0 = ((xi % size) + size) % size, x1 = (x0 + 1) % size;
+      const y0 = ((yi % size) + size) % size, y1 = (y0 + 1) % size;
+      const a = grid[y0 * size + x0], b = grid[y0 * size + x1];
+      const c = grid[y1 * size + x0], d = grid[y1 * size + x1];
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; // 0..1
+    };
+  }
+
+  function newField() {
+    const seed = (Math.random() * 1e9) | 0;
+    noiseA = makeNoise(seed);
+    noiseB = makeNoise(seed + 77);
+    field = {
+      scale: 0.0018 + Math.random() * 0.0014,   // spatial frequency
+      swirl: 0.8 + Math.random() * 1.2,         // how much the angle can turn
+    };
+  }
+
+  // ---------- flow: angle at a point, with pointer influence ----------
+  function flowAt(x, y) {
+    // time drifts the field slowly, in noise units per frame
+    const n1 = noiseA(x * field.scale, y * field.scale + t * 0.0004);
+    const n2 = noiseB(x * field.scale * 2.1 + 40, y * field.scale * 2.1 - t * 0.0003);
+    const angle = (n1 * 2 - 1) * Math.PI * field.swirl + (n2 - 0.5) * 2;
+    let fx = Math.cos(angle), fy = Math.sin(angle);
+
+    for (let i = 0; i < attractors.length; i++) {
+      const a = attractors[i];
+      const dx = a.x - x, dy = a.y - y;
+      const d2 = dx * dx + dy * dy + 1;
+      if (d2 > a.radius * a.radius * 9) continue;
+      const r = Math.sqrt(d2);
+      const s = a.strength * Math.exp(-d2 / (a.radius * a.radius));
+      // mostly tangential swirl, a little radial pull
+      fx += (-dy / r) * s * 1.4 + (dx / r) * s * 0.5;
+      fy += ( dx / r) * s * 1.4 + (dy / r) * s * 0.5;
+    }
+    return Math.atan2(fy, fx);
+  }
+
+  // ---------- particles ----------
+  function randomColor() {
+    const stops = PALETTES[paletteIndex].stops;
+    return stops[(Math.random() * stops.length) | 0];
+  }
+
+  function spawnParticle(x, y) {
+    const c = randomColor();
+    return {
+      x: x ?? Math.random() * W,
+      y: y ?? Math.random() * H,
+      px: 0, py: 0,
+      life: 0,
+      maxLife: 200 + Math.random() * 400,
+      speed: 0.6 + Math.random() * 1.2,
+      w: 1.2 + Math.random() * 1.6,
+      hue: c[0] + (Math.random() - 0.5) * 14,
+      sat: c[1],
+      lit: c[2] + (Math.random() - 0.5) * 10,
+    };
+  }
+
+  function targetDensity() {
+    return Math.min(MAX_PARTICLES, Math.floor((W * H) / 320));
+  }
+
+  function fillParticles() {
+    const target = targetDensity();
+    while (particles.length < target) {
+      const p = spawnParticle();
+      p.px = p.x; p.py = p.y;
+      particles.push(p);
+    }
+    if (particles.length > target) particles.length = target;
+  }
+
+  // ---------- canvas sizing ----------
+  function setSize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    clearCanvas();
+  }
+
+  function clearCanvas() {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // ---------- one simulation + drawing step ----------
+  function step() {
+    // decay pointer influence and ripples
+    for (const a of attractors) { a.life -= 1; a.strength *= 0.985; }
+    attractors = attractors.filter(a => a.life > 0 && Math.abs(a.strength) > 0.01);
+    for (const r of ripples) { r.r += r.speed; r.alpha *= 0.96; }
+    ripples = ripples.filter(r => r.alpha > 0.02);
+
+    // dragging keeps stirring at the pointer
+    if (pointer.down) {
+      attractors.push({
+        x: pointer.x, y: pointer.y,
+        radius: 60 + Math.random() * 30,
+        strength: 0.9 * (Math.random() < 0.5 ? 1 : -1),
+        life: 40,
+      });
+    }
+
+    // fade old trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(5,6,10,${TRAIL_FADE})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';   // set every frame: resizing the canvas resets context state
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.px = p.x; p.py = p.y;
+      const ang = flowAt(p.x, p.y);
+      p.x += Math.cos(ang) * p.speed;
+      p.y += Math.sin(ang) * p.speed;
+      p.life++;
+
+      if (p.life > p.maxLife || p.x < -10 || p.y < -10 || p.x > W + 10 || p.y > H + 10) {
+        const np = spawnParticle();
+        Object.assign(p, np);
+        p.px = p.x; p.py = p.y;
+        continue;
+      }
+
+      const fadeIn = Math.min(1, p.life / 40);
+      const fadeOut = Math.min(1, (p.maxLife - p.life) / 60);
+      const alpha = 0.9 * fadeIn * fadeOut;
+      ctx.strokeStyle = `hsla(${p.hue}, ${p.sat}%, ${p.lit}%, ${alpha})`;
+      ctx.lineWidth = p.w;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    // click rings
+    for (const r of ripples) {
+      ctx.strokeStyle = `hsla(${r.hue}, 85%, 65%, ${r.alpha * 0.5})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function loop() {
+    if (!paused) {
+      t += 1;
+      step();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- interaction ----------
+  canvas.addEventListener('pointerdown', e => {
+    pointer.down = true;
+    pointer.x = e.clientX; pointer.y = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+
+    // burst: a swirl, a ring, and a cloud of fast particles
+    const c = randomColor();
+    ripples.push({ x: pointer.x, y: pointer.y, r: 4, speed: 3.2, alpha: 1, hue: c[0] });
+    attractors.push({ x: pointer.x, y: pointer.y, radius: 140, strength: 2.2, life: 60 });
+    for (let i = 0; i < 60; i++) {
+      const np = spawnParticle(
+        pointer.x + (Math.random() - 0.5) * 30,
+        pointer.y + (Math.random() - 0.5) * 30
+      );
+      np.px = np.x; np.py = np.y;
+      np.speed *= 1.6;
+      particles.push(np);
+    }
+    // keep the population bounded by dropping the oldest particles
+    if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    pointer.x = e.clientX; pointer.y = e.clientY;
+  });
+
+  const release = () => { pointer.down = false; };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+
+  // brief on-screen message in the top-right corner
+  let flashTimer = null;
+  function flash(msg) {
+    title.textContent = msg;
+    title.style.opacity = '1';
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      title.textContent = 'drift';
+      title.style.opacity = '';
+    }, 1200);
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.key >= '1' && e.key <= '9') {
+      const i = parseInt(e.key, 10) - 1;
+      if (i < PALETTES.length) {
+        paletteIndex = i;
+        flash(PALETTES[i].name);
+      }
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      newField();
+      flash('new field');
+    } else if (e.key === 'p' || e.key === 'P') {
+      paused = !paused;
+      flash(paused ? 'paused' : 'playing');
+    } else if (e.key === 'c' || e.key === 'C') {
+      clearCanvas();
+      flash('cleared');
+    } else if (e.key === 's' || e.key === 'S') {
+      const link = document.createElement('a');
+      link.download = `drift-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } else if (e.key === 'h' || e.key === 'H') {
+      hud.classList.toggle('hidden');
+      title.classList.toggle('hidden');
+    }
+  });
+
+  // resizing only changes the canvas; the garden keeps growing
+  window.addEventListener('resize', () => {
+    setSize();
+    fillParticles();
+  });
+
+  // ---------- go ----------
+  newField();
+  setSize();
+  fillParticles();
+  // warm up so the garden already has trails when you first look
+  for (let i = 0; i < 200; i++) { t += 1; step(); }
+  requestAnimationFrame(loop);
+  setTimeout(() => { hud.classList.add('hidden'); }, 9000);
+})();
+</script>
+</body>
+</html>

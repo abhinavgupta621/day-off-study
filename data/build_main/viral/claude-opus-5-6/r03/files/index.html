@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Low Water: charts of invented islands</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="sheet" aria-label="Chart">
+    <div class="scroller">
+      <div class="chart" id="chart">
+        <canvas id="tint"></canvas>
+        <canvas id="lines"></canvas>
+        <canvas id="over" role="img" aria-label="Sea chart. Use the From and To menus to plan a passage without a pointer."></canvas>
+      </div>
+    </div>
+    <p class="readout" id="readout">Click a harbour or any open water to sail there.</p>
+  </section>
+
+  <aside>
+    <header>
+      <h1 id="name"></h1>
+      <p class="sub">and its approaches</p>
+      <form id="pick">
+        <label for="no">Chart</label>
+        <input id="no" type="number" min="1" max="9999" inputmode="numeric" required>
+        <button type="submit">Open</button>
+        <button type="button" id="another">Draw another</button>
+      </form>
+    </header>
+
+    <section class="passage" aria-label="Passage">
+      <div class="ends">
+        <label>From <select id="from"></select></label>
+        <label>To <select id="to"></select></label>
+      </div>
+      <p id="result" aria-live="polite"></p>
+      <canvas id="curve" role="img" aria-label="Length of passage at each height of tide"></canvas>
+      <input id="tide" type="range" min="0" max="5" step="0.25" value="1" aria-label="Height of tide in metres">
+      <div class="ends-of-tide"><span>Low water</span><output id="tideOut"></output><span>High water</span></div>
+      <div class="buttons">
+        <button type="button" id="play" aria-pressed="false">Run the tide</button>
+        <button type="button" id="sail">Sail it</button>
+        <button type="button" id="night" aria-pressed="false">Night</button>
+      </div>
+    </section>
+
+    <section class="pilot">
+      <h2>Pilot notes</h2>
+      <div id="notes"></div>
+      <p class="fine">Depths and heights are in metres below or above the lowest tide. Underlined figures dry out. Not for navigation, since there is nowhere to navigate to.</p>
+    </section>
+  </aside>
+</main>
+<script src="terrain.js"></script>
+<script src="places.js"></script>
+<script src="draw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

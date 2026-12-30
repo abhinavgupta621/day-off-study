@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Hallway, Freshly Painted</title>
+<style>
+  :root {
+    --wall: #d9dadc;
+    --wall-shadow: #c4c6c9;
+    --trim: #ffffff;
+    --ink: #3b3f45;
+    --accent: #6f8fa6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Georgia, "Times New Roman", serif;
+    color: var(--ink);
+    background: linear-gradient(to bottom, var(--wall), var(--wall-shadow));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  h1 {
+    font-weight: normal;
+    letter-spacing: 0.08em;
+    margin: 0 0 8px;
+  }
+  .subtitle {
+    font-style: italic;
+    color: #6b7077;
+  }
+  .hallway {
+    width: 100%;
+    max-width: 720px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  .frame {
+    background: var(--trim);
+    padding: 12px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+  }
+  .art {
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: #fff;
+  }
+  .a1 { background: linear-gradient(135deg, #7d9aa8, #4d6b7a); }
+  .a2 { background: linear-gradient(135deg, #c9a77c, #8a6a45); }
+  .a3 { background: linear-gradient(135deg, #9fb49a, #5f7a5a); }
+  .a4 { background: linear-gradient(135deg, #b98b8b, #7d5252); }
+  .a5 { background: linear-gradient(135deg, #a9a3c4, #6c6592); }
+  .a6 { background: linear-gradient(135deg, #e0c97a, #b39a3e); }
+  .caption {
+    margin-top: 10px;
+    font-size: 13px;
+    text-align: center;
+  }
+  footer {
+    margin-top: 48px;
+    font-size: 14px;
+    color: #5a5f66;
+    text-align: center;
+    max-width: 480px;
+    line-height: 1.6;
+  }
+  @media (max-width: 560px) {
+    .hallway { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>The Hallway</h1>
+    <div class="subtitle">painted a light grey last spring</div>
+  </header>
+
+  <main class="hallway">
+    <div class="frame"><div class="art a1">Harbor, morning</div><div class="caption">No. 1</div></div>
+    <div class="frame"><div class="art a2">Wheat field</div><div class="caption">No. 2</div></div>
+    <div class="frame"><div class="art a3">Fern study</div><div class="caption">No. 3</div></div>
+    <div class="frame"><div class="art a4">Red door</div><div class="caption">No. 4</div></div>
+    <div class="frame"><div class="art a5">Dusk, lilac</div><div class="caption">No. 5</div></div>
+    <div class="frame"><div class="art a6">Late sun</div><div class="caption">No. 6</div></div>
+  </main>
+
+  <footer>
+    Grey walls make a quiet backdrop. Each frame here is a small colour
+    against that calm, the way a hallway holds a few bright moments between rooms.
+  </footer>
+</body>
+</html>

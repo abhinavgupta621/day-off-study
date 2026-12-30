@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmonograph</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #07080d; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #c9d1e0;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #panel {
+    position: fixed; top: 16px; left: 16px; width: 240px; padding: 14px 16px;
+    background: rgba(12, 14, 24, 0.78); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; backdrop-filter: blur(8px); font-size: 13px;
+    transition: opacity .3s;
+  }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+  h1 { font-size: 15px; margin: 0 0 10px; font-weight: 600; letter-spacing: .04em; }
+  label { display: block; margin: 8px 0 2px; display: flex; justify-content: space-between; }
+  label span.val { font-variant-numeric: tabular-nums; opacity: .6; }
+  input[type=range] { width: 100%; accent-color: #7aa2ff; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button {
+    flex: 1; padding: 7px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.04); color: inherit; cursor: pointer; font: inherit;
+  }
+  button:hover { background: rgba(255,255,255,.1); }
+  .hint { margin-top: 10px; opacity: .45; font-size: 11px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Harmonograph</h1>
+  <label>Frequency A <span class="val" id="v-fa"></span></label>
+  <input type="range" id="fa" min="1" max="12" step="0.01">
+  <label>Frequency B <span class="val" id="v-fb"></span></label>
+  <input type="range" id="fb" min="1" max="12" step="0.01">
+  <label>Frequency C <span class="val" id="v-fc"></span></label>
+  <input type="range" id="fc" min="1" max="12" step="0.01">
+  <label>Frequency D <span class="val" id="v-fd"></span></label>
+  <input type="range" id="fd" min="1" max="12" step="0.01">
+  <label>Decay <span class="val" id="v-decay"></span></label>
+  <input type="range" id="decay" min="0.0005" max="0.02" step="0.0005">
+  <label>Speed <span class="val" id="v-speed"></span></label>
+  <input type="range" id="speed" min="0.1" max="4" step="0.05">
+  <div class="row">
+    <button id="randomize">Randomize</button>
+    <button id="clear">Clear</button>
+  </div>
+  <div class="row">
+    <button id="pause">Pause</button>
+    <button id="save">Save PNG</button>
+  </div>
+  <div class="hint">Press H to hide this panel. Space pauses. R randomizes.</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const panel = document.getElementById('panel');
+
+  const controls = {
+    fa: { el: 'fa', fmt: v => (+v).toFixed(2) },
+    fb: { el: 'fb', fmt: v => (+v).toFixed(2) },
+    fc: { el: 'fc', fmt: v => (+v).toFixed(2) },
+    fd: { el: 'fd', fmt: v => (+v).toFixed(2) },
+    decay: { el: 'decay', fmt: v => (+v).toFixed(4) },
+    speed: { el: 'speed', fmt: v => (+v).toFixed(2) + '×' },
+  };
+
+  const state = {
+    // Two pendulums in x and two in y, each damped sinusoid.
+    fa: 3.01, fb: 3.00, fc: 2.0, fd: 2.0,
+    decay: 0.0035,
+    speed: 1,
+    paused: false,
+    hue: 200,
+  };
+
+  // Phase offsets and amplitudes for each pendulum
+  let P = {};
+  function randomParams() {
+    const r = (a, b) => a + Math.random() * (b - a);
+    // Pairs of nearly equal frequencies produce slowly precessing rosettes.
+    state.fa = r(1, 8);
+    state.fb = state.fa + r(-0.03, 0.03);
+    state.fc = r(1, 8);
+    state.fd = state.fc + r(-0.03, 0.03);
+    state.decay = r(0.0015, 0.008);
+    state.hue = Math.floor(r(0, 360));
+    P = {
+      ax: r(0.8, 1), bx: r(0.8, 1), px: r(0, Math.PI * 2), qx: r(0, Math.PI * 2),
+      ay: r(0.8, 1), by: r(0.8, 1), py: r(0, Math.PI * 2), qy: r(0, Math.PI * 2),
+    };
+    syncUI();
+  }
+
+  let t = 0;
+  let w = 0, h = 0, dpr = 1;
+  // Simple fade on the canvas itself prevents total saturation over long runs.
+  let prev = null;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth; h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clear();
+  }
+
+  function clear() {
+    ctx.fillStyle = '#07080d';
+    ctx.fillRect(0, 0, w, h);
+    prev = null;
+    t = 0;
+  }
+
+  // Position of the pen at time t
+  function pos(time) {
+    const d = Math.exp(-state.decay * time);
+    const x = (P.ax * Math.sin(state.fa * time + P.px) + P.bx * Math.sin(state.fb * time + P.qx)) * d;
+    const y = (P.ay * Math.sin(state.fc * time + P.py) + P.by * Math.sin(state.fd * time + P.qy)) * d;
+    return [x, y];
+  }
+
+  const SUBSTEPS = 60;   // path samples per frame
+  const DT = 0.02;       // time per sample
+
+  function frame() {
+    if (!state.paused) {
+      const scale = Math.min(w, h) * 0.42;
+      const cx = w / 2, cy = h / 2;
+      for (let i = 0; i < SUBSTEPS; i++) {
+        const [x, y] = pos(t);
+        const px = cx + x * scale, py = cy + y * scale;
+        // Hue drifts with time; lightness and alpha vary with speed of pen
+        const hue = (state.hue + t * 4) % 360;
+        if (prev) {
+          const speed = Math.hypot(px - prev[0], py - prev[1]);
+          const light = Math.min(75, 45 + speed * 6);
+          ctx.strokeStyle = `hsla(${hue}, 85%, ${light}%, 0.55)`;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(prev[0], prev[1]);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+        }
+        prev = [px, py];
+        t += DT * state.speed;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // UI wiring
+  function syncUI() {
+    for (const [key, c] of Object.entries(controls)) {
+      const el = document.getElementById(c.el);
+      el.value = state[key];
+      document.getElementById('v-' + (key === 'decay' ? 'decay' : key === 'speed' ? 'speed' : key)).textContent = c.fmt(state[key]);
+    }
+  }
+
+  for (const [key, c] of Object.entries(controls)) {
+    const el = document.getElementById(c.el);
+    el.addEventListener('input', () => {
+      state[key] = parseFloat(el.value);
+      document.getElementById('v-' + key).textContent = c.fmt(state[key]);
+      clear();
+    });
+  }
+
+  document.getElementById('randomize').onclick = () => { randomParams(); clear(); };
+  document.getElementById('clear').onclick = clear;
+  const pauseBtn = document.getElementById('pause');
+  function togglePause() {
+    state.paused = !state.paused;
+    pauseBtn.textContent = state.paused ? 'Resume' : 'Pause';
+  }
+  pauseBtn.onclick = togglePause;
+  document.getElementById('save').onclick = () => {
+    const a = document.createElement('a');
+    a.download = 'harmonograph.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'h' || e.key === 'H') panel.classList.toggle('hidden');
+    else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+    else if (e.key === 'r' || e.key === 'R') { randomParams(); clear(); }
+    else if (e.key === 'c' || e.key === 'C') clear();
+  });
+  window.addEventListener('resize', resize);
+
+  // Initial setup
+  P = { ax: 1, bx: 1, px: 0, qx: 0, ay: 1, by: 1, py: Math.PI / 2, qy: 0 };
+  syncUI();
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

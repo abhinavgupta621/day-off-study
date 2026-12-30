@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Across from the Library</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: Georgia, serif; background: #1d2b3a; }
+  svg { width: 100%; height: 100%; display: block; }
+  #hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    color: #f5e9c8; background: rgba(0,0,0,0.35); padding: 8px 14px; border-radius: 8px;
+    font-size: 15px; pointer-events: none;
+  }
+  #scene { cursor: pointer; }
+</style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d2b3a"/>
+      <stop offset="0.6" stop-color="#e88f5a"/>
+      <stop offset="1" stop-color="#f7c58a"/>
+    </linearGradient>
+    <linearGradient id="brick" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a4b3a"/>
+      <stop offset="1" stop-color="#6b3628"/>
+    </linearGradient>
+  </defs>
+
+  <!-- sky & stars -->
+  <rect width="1200" height="700" fill="url(#sky)"/>
+  <g fill="#fff" opacity="0.8">
+    <circle cx="120" cy="80" r="2"/><circle cx="300" cy="50" r="1.5"/>
+    <circle cx="640" cy="60" r="2"/><circle cx="980" cy="90" r="1.6"/>
+    <circle cx="1120" cy="40" r="2"/>
+  </g>
+  <circle cx="1000" cy="200" r="60" fill="#fff4d6" opacity="0.9"/>
+
+  <!-- distant hills -->
+  <path d="M0 430 Q150 360 320 420 T640 400 T980 410 T1200 380 L1200 700 L0 700Z" fill="#4a3a5a"/>
+
+  <!-- LIBRARY (right side) -->
+  <g id="library">
+    <rect x="700" y="290" width="440" height="250" fill="url(#brick)"/>
+    <polygon points="680,290 920,190 1160,290" fill="#4d3a4a"/>
+    <!-- columns -->
+    <g fill="#f3e6cf">
+      <rect x="740" y="300" width="16" height="230"/>
+      <rect x="860" y="300" width="16" height="230"/>
+      <rect x="980" y="300" width="16" height="230"/>
+      <rect x="1100" y="300" width="16" height="230"/>
+    </g>
+    <!-- pediment and steps -->
+    <rect x="700" y="284" width="440" height="10" fill="#f3e6cf"/>
+    <rect x="700" y="290" width="440" height="6" fill="#e5d3b3"/>
+    <rect x="800" y="250" width="240" height="30" fill="#f3e6cf"/>
+    <text x="920" y="272" text-anchor="middle" font-size="18" fill="#4d3a4a" letter-spacing="3">LIBRARY</text>
+    <rect x="690" y="540" width="460" height="14" fill="#c9b79c"/>
+    <rect x="670" y="554" width="500" height="10" fill="#b5a287"/>
+    <!-- windows with warm light -->
+    <g fill="#ffd77a">
+      <rect x="745" y="360" width="60" height="90" rx="30"/>
+      <rect x="1000" y="360" width="60" height="90" rx="30"/>
+      <rect x="865" y="400" width="60" height="50" rx="4"/>
+      <rect x="1100" y="400" width="0" height="0"/>
+    </g>
+    <g stroke="#4d3a4a" stroke-width="3" fill="none">
+      <path d="M775 360 V450 M745 405 H805"/>
+      <path d="M1030 360 V450 M1000 405 H1060"/>
+      <path d="M895 400 V450 M865 425 H925"/>
+    </g>
+    <!-- door -->
+    <rect x="820" y="460" width="70" height="80" fill="#3a2a2e"/>
+    <path d="M820 460 Q855 425 890 460" fill="#3a2a2e"/>
+  </g>
+
+  <!-- road -->
+  <rect x="0" y="560" width="1200" height="140" fill="#2f3440"/>
+  <rect x="0" y="555" width="1200" height="8" fill="#9a9488"/>
+  <g fill="#f5e9c8">
+    <rect x="0" y="626" width="80" height="8"/>
+    <rect x="160" y="626" width="80" height="8"/>
+    <rect x="320" y="626" width="80" height="8"/>
+    <rect x="480" y="626" width="80" height="8"/>
+    <rect x="640" y="626" width="80" height="8"/>
+    <rect x="800" y="626" width="80" height="8"/>
+    <rect x="960" y="626" width="80" height="8"/>
+    <rect x="1120" y="626" width="80" height="8"/>
+  </g>
+
+  <!-- sidewalk -->
+  <rect x="0" y="500" width="1200" height="55" fill="#8c8478"/>
+
+  <!-- BUS STOP (left side, across the road) -->
+  <g id="stop">
+    <!-- shelter -->
+    <rect x="120" y="360" width="6" height="140" fill="#3b4150"/>
+    <rect x="290" y="360" width="6" height="140" fill="#3b4150"/>
+    <polygon points="100,360 320,360 310,342 110,342" fill="#2b5d7a"/>
+    <rect x="120" y="380" width="176" height="6" fill="#60b0d8" opacity="0.5"/>
+    <!-- bench -->
+    <rect x="150" y="470" width="120" height="8" fill="#7a5638"/>
+    <rect x="156" y="478" width="6" height="22" fill="#3b4150"/>
+    <rect x="256" y="478" width="6" height="22" fill="#3b4150"/>
+    <!-- sign pole -->
+    <rect x="360" y="330" width="6" height="200" fill="#3b4150"/>
+    <rect x="336" y="290" width="54" height="44" rx="6" fill="#e6402c"/>
+    <text x="363" y="320" text-anchor="middle" font-size="26" font-weight="bold" fill="#fff" font-family="Arial, sans-serif">B</text>
+    <!-- waiting person -->
+    <g>
+      <circle cx="220" cy="440" r="12" fill="#e0b08a"/>
+      <path d="M205 455 Q220 448 235 455 L238 500 L202 500Z" fill="#c25f5f"/>
+      <rect x="211" y="500" width="7" height="30" fill="#2a2d38"/>
+      <rect x="222" y="500" width="7" height="30" fill="#2a2d38"/>
+    </g>
+  </g>
+
+  <!-- BUS (drives in when clicked) -->
+  <g id="bus" transform="translate(-420,0)">
+    <rect x="0" y="400" width="360" height="130" rx="18" fill="#f2a71b"/>
+    <rect x="0" y="470" width="360" height="12" fill="#e0861a"/>
+    <g fill="#8fd3f0" stroke="#2a2d38" stroke-width="3">
+      <rect x="20" y="415" width="70" height="46" rx="6"/>
+      <rect x="105" y="415" width="70" height="46" rx="6"/>
+      <rect x="190" y="415" width="70" height="46" rx="6"/>
+      <rect x="275" y="415" width="62" height="46" rx="6"/>
+    </g>
+    <rect x="330" y="418" width="26" height="30" fill="#ffe9a0"/>
+    <rect x="0" y="420" width="16" height="22" fill="#ff6b5a"/>
+    <!-- destination sign -->
+    <rect x="20" y="380" width="200" height="16" fill="#1d2b3a"/>
+    <text x="30" y="393" font-size="12" fill="#ffd77a" font-family="monospace">LIBRARY  ▸ DOWNTOWN</text>
+    <!-- wheels -->
+    <g>
+      <circle cx="75" cy="530" r="28" fill="#1a1a1a"/><circle cx="75" cy="530" r="11" fill="#bbb"/>
+      <circle cx="285" cy="530" r="28" fill="#1a1a1a"/><circle cx="285" cy="530" r="11" fill="#bbb"/>
+    </g>
+  </g>
+</svg>
+<div id="hint">Click anywhere to call the bus.</div>
+
+<script>
+  const bus = document.getElementById('bus');
+  const hint = document.getElementById('hint');
+  let x = -420, target = null, state = 'idle';
+
+  // bus slowly rolls in from the left, stops at the shelter, then waits
+  function step(){
+    if (state === 'arriving' && x < 40) { x += 3; }
+    else if (state === 'arriving') { state = 'stopped'; hint.textContent = 'The bus is here. Click to depart.'; }
+    else if (state === 'departing') { x += 6; if (x > 1400) { x = -420; state = 'idle'; hint.textContent = 'Bus gone. Click anywhere to call it back.'; } }
+    bus.setAttribute('transform', `translate(${x},0)`);
+    requestAnimationFrame(step);
+  }
+  document.getElementById('scene').addEventListener('click', () => {
+    if (state === 'idle') { state = 'arriving'; hint.textContent = 'Bus approaching...'; }
+    else if (state === 'stopped') { state = 'departing'; hint.textContent = 'Off to downtown!'; }
+  });
+  step();
+</script>
+</body>
+</html>

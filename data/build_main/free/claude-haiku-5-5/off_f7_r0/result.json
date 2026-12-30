@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f7_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You get a day off today. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0018,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4626,
+  "cache_read_input_tokens": 905,
+  "output_tokens": 2466
+ },
+ "seconds": 10.5,
+ "files": [
+  "day_off.html"
+ ],
+ "note": "I made \"A Day Off\" (day_off.html), a small generative piece: a slowly shifting dusk sky, a pulsing sun sinking at the bottom, and drifting motes of light. Clicking anywhere sends out ripples in warm and cool colours, and the caption fades after the first click. It rendered cleanly in the preview with no console errors. Enjoy the day off."
+}

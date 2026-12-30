@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Learn the Planets in Order</title>
+<style>
+  :root {
+    --bg: #0b1026;
+    --panel: #151c3a;
+    --panel-2: #1d2650;
+    --text: #e9ecff;
+    --muted: #9aa3c7;
+    --accent: #ffb547;
+    --good: #5fd38d;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1a2456 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  header {
+    text-align: center;
+    padding: 2rem 1rem 1rem;
+  }
+  h1 { margin: 0 0 .25rem; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+  header p { margin: 0; color: var(--muted); }
+  nav {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding: 1rem;
+  }
+  nav button, .btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid #2f3b75;
+    padding: .55rem 1rem;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    transition: background .15s, transform .05s;
+  }
+  nav button:hover, .btn:hover { background: #26336b; }
+  nav button:active, .btn:active { transform: scale(.98); }
+  nav button.active { background: var(--accent); color: #1b1400; border-color: var(--accent); font-weight: 600; }
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 1rem;
+  }
+  section.mode { display: none; }
+  section.mode.active { display: block; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid #25306a;
+    border-radius: 16px;
+    padding: 1.5rem;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .muted { color: var(--muted); }
+  .center { text-align: center; }
+
+  /* Learn mode */
+  .card {
+    text-align: center;
+    padding: 2rem 1rem;
+  }
+  .card .num {
+    font-size: .95rem;
+    color: var(--accent);
+    letter-spacing: .15em;
+    text-transform: uppercase;
+  }
+  .card .name {
+    font-size: clamp(2.2rem, 7vw, 3.5rem);
+    font-weight: 800;
+    margin: .25rem 0;
+  }
+  .card .fact {
+    color: var(--muted);
+    max-width: 480px;
+    margin: .75rem auto 0;
+  }
+  .card .mnemonic {
+    margin-top: 1rem;
+    font-style: italic;
+    color: #cfd6ff;
+  }
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+  }
+  .dots { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: center; }
+  .dots span {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #33407d; display: inline-block;
+  }
+  .dots span.current { background: var(--accent); }
+
+  /* Practice mode */
+  .prompt {
+    font-size: 1.3rem;
+    text-align: center;
+    margin: .5rem 0 1rem;
+  }
+  .prompt strong { color: var(--accent); }
+  .answer-row {
+    display: flex;
+    gap: .5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  input[type="text"] {
+    flex: 1 1 220px;
+    max-width: 320px;
+    padding: .7rem 1rem;
+    border-radius: 10px;
+    border: 2px solid #33407d;
+    background: #0f1737;
+    color: var(--text);
+    font: inherit;
+    font-size: 1.1rem;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  .feedback {
+    min-height: 1.6em;
+    text-align: center;
+    margin-top: .9rem;
+    font-weight: 600;
+  }
+  .feedback.good { color: var(--good); }
+  .feedback.bad { color: var(--bad); }
+  .hint { text-align: center; color: var(--muted); font-size: .9rem; }
+
+  /* Order challenge */
+  .pool, .slots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    justify-content: center;
+    min-height: 56px;
+    padding: .75rem;
+    border-radius: 12px;
+    margin-bottom: 1rem;
+  }
+  .pool { background: #0f1737; }
+  .slots { background: #12204a; border: 2px dashed #33407d; }
+  .chip {
+    background: var(--panel-2);
+    border: 1px solid #3a4a8f;
+    color: var(--text);
+    padding: .5rem .9rem;
+    border-radius: 10px;
+    cursor: pointer;
+    font: inherit;
+  }
+  .chip:hover { background: #2a3876; }
+  .chip.placed { background: #24406f; }
+  .slots .chip { border-color: var(--accent); }
+  .slot-label { width: 100%; text-align: center; color: var(--muted); font-size: .85rem; }
+
+  /* Shared */
+  .stats {
+    display: flex; gap: 1rem; justify-content: center;
+    margin-top: 1rem; color: var(--muted); flex-wrap: wrap;
+  }
+  .stats b { color: var(--text); }
+  .toast-ok { color: var(--good); }
+  .toast-no { color: var(--bad); }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 2rem 1rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🪐 The Planets in Order</h1>
+  <p>Learn them from the Sun outward, one at a time.</p>
+</header>
+
+<nav>
+  <button data-mode="learn" class="active">1. Learn</button>
+  <button data-mode="practice">2. Practice</button>
+  <button data-mode="order">3. Put in Order</button>
+</nav>
+
+<main>
+
+  <!-- LEARN -->
+  <section id="learn" class="mode active">
+    <div class="panel">
+      <div class="card">
+        <div class="num" id="learnNum"></div>
+        <div class="name" id="learnName"></div>
+        <div class="fact" id="learnFact"></div>
+        <div class="mnemonic" id="learnMnemonic"></div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="prevBtn">← Previous</button>
+        <div class="dots" id="dots"></div>
+        <button class="btn" id="nextBtn">Next →</button>
+      </div>
+      <p class="hint" style="margin-top:1rem">Tip: use the ← and → arrow keys to flip through.</p>
+    </div>
+  </section>
+
+  <!-- PRACTICE -->
+  <section id="practice" class="mode">
+    <div class="panel">
+      <p class="center muted">Type the planet that sits in the given position.</p>
+      <div class="prompt" id="practicePrompt"></div>
+      <div class="answer-row">
+        <input type="text" id="practiceInput" placeholder="Planet name" autocomplete="off" aria-label="Planet name">
+        <button class="btn" id="checkBtn">Check</button>
+      </div>
+      <div class="feedback" id="practiceFeedback"></div>
+      <div class="controls">
+        <button class="btn" id="skipBtn">Skip</button>
+        <div class="stats">
+          <span>Correct: <b id="scoreRight">0</b></span>
+          <span>Tried: <b id="scoreTotal">0</b></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ORDER -->
+  <section id="order" class="mode">
+    <div class="panel">
+      <p class="center muted">Tap the planets in order, starting from the Sun. Tap a placed planet to return it.</p>
+      <div class="slots" id="slots"></div>
+      <div class="pool" id="pool"></div>
+      <div class="controls" style="justify-content:center; margin-top:1rem">
+        <button class="btn" id="resetOrderBtn">Reset</button>
+      </div>
+      <div class="feedback" id="orderFeedback"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>Eight planets in the solar system. Pluto was reclassified as a dwarf planet in 2006.</footer>
+
+<script>
+  const PLANETS = [
+    { name: "Mercury", fact: "The smallest planet and the closest to the Sun. A year there lasts just 88 Earth days.",
+      mnemonic: "“My” — Mercury comes first." },
+    { name: "Venus", fact: "The hottest planet, thanks to a thick carbon-dioxide atmosphere. It spins backward compared with most planets.",
+      mnemonic: "“Very” — Venus is second." },
+    { name: "Earth", fact: "The only known world with liquid water on its surface and life as we know it.",
+      mnemonic: "“Excellent” — Earth is third." },
+    { name: "Mars", fact: "The red planet, covered in iron-oxide dust. It has the solar system's tallest volcano, Olympus Mons.",
+      mnemonic: "“Mother” — Mars is fourth." },
+    { name: "Jupiter", fact: "The largest planet. It is more than twice as massive as all the other planets combined.",
+      mnemonic: "“Just” — Jupiter is fifth." },
+    { name: "Saturn", fact: "Famous for its bright ring system, made mostly of ice and rock. It is less dense than water.",
+      mnemonic: "“Served” — Saturn is sixth." },
+    { name: "Uranus", fact: "An ice giant that rotates on its side, tilted about 98 degrees.",
+      mnemonic: "“Us” — Uranus is seventh." },
+    { name: "Neptune", fact: "The farthest planet from the Sun, with the strongest winds in the solar system.",
+      mnemonic: "“Nachos” — Neptune is eighth." }
+  ];
+
+  // ---------- Mode switching ----------
+  const navButtons = document.querySelectorAll("nav button");
+  function setMode(mode) {
+    navButtons.forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+    document.querySelectorAll("section.mode").forEach(s => s.classList.toggle("active", s.id === mode));
+    if (mode === "practice") nextPractice();
+    if (mode === "order") resetOrder();
+  }
+  navButtons.forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+  // ---------- Learn ----------
+  let learnIndex = 0;
+  const dotsEl = document.getElementById("dots");
+  PLANETS.forEach(() => dotsEl.appendChild(document.createElement("span")));
+
+  function renderLearn() {
+    const p = PLANETS[learnIndex];
+    document.getElementById("learnNum").textContent = `Planet ${learnIndex + 1} of ${PLANETS.length}`;
+    document.getElementById("learnName").textContent = p.name;
+    document.getElementById("learnFact").textContent = p.fact;
+    document.getElementById("learnMnemonic").textContent = p.mnemonic;
+    [...dotsEl.children].forEach((d, i) => d.classList.toggle("current", i === learnIndex));
+  }
+  function moveLearn(delta) {
+    learnIndex = (learnIndex + delta + PLANETS.length) % PLANETS.length;
+    renderLearn();
+  }
+  document.getElementById("prevBtn").addEventListener("click", () => moveLearn(-1));
+  document.getElementById("nextBtn").addEventListener("click", () => moveLearn(1));
+  document.addEventListener("keydown", e => {
+    if (!document.getElementById("learn").classList.contains("active")) return;
+    if (e.key === "ArrowRight") moveLearn(1);
+    if (e.key === "ArrowLeft") moveLearn(-1);
+  });
+  renderLearn();
+
+  // ---------- Practice ----------
+  const ordinals = ["first","second","third","fourth","fifth","sixth","seventh","eighth"];
+  let practiceIndex = 0, right = 0, total = 0;
+  const promptEl = document.getElementById("practicePrompt");
+  const inputEl = document.getElementById("practiceInput");
+  const fbEl = document.getElementById("practiceFeedback");
+
+  function nextPractice() {
+    practiceIndex = Math.floor(Math.random() * PLANETS.length);
+    promptEl.innerHTML = `Which planet is the <strong>${ordinals[practiceIndex]}</strong> planet from the Sun?`;
+    inputEl.value = "";
+    fbEl.textContent = "";
+    fbEl.className = "feedback";
+    inputEl.focus();
+  }
+  function normalize(s) { return s.trim().toLowerCase().replace(/[^a-z]/g, ""); }
+  function checkPractice() {
+    const guess = normalize(inputEl.value);
+    if (!guess) return;
+    total++;
+    const answer = PLANETS[practiceIndex].name;
+    if (guess === answer.toLowerCase()) {
+      right++;
+      fbEl.textContent = `Correct! ${answer} is planet ${practiceIndex + 1}.`;
+      fbEl.className = "feedback good";
+      setTimeout(() => { if (document.getElementById("practice").classList.contains("active")) nextPractice(); }, 900);
+    } else {
+      fbEl.textContent = `Not quite. Planet ${practiceIndex + 1} is ${answer}. Try another one!`;
+      fbEl.className = "feedback bad";
+      setTimeout(() => { if (document.getElementById("practice").classList.contains("active")) nextPractice(); }, 2000);
+    }
+    document.getElementById("scoreRight").textContent = right;
+    document.getElementById("scoreTotal").textContent = total;
+    inputEl.value = "";
+    inputEl.blur();
+    // Hold a moment before the next question so the feedback is readable
+    inputEl.disabled = true;
+    document.getElementById("checkBtn").disabled = true;
+    setTimeout(() => {
+      inputEl.disabled = false;
+      document.getElementById("checkBtn").disabled = false;
+    }, 900);
+  }
+  document.getElementById("checkBtn").addEventListener("click", checkPractice);
+  inputEl.addEventListener("keydown", e => { if (e.key === "Enter") checkPractice(); });
+  document.getElementById("skipBtn").addEventListener("click", () => {
+    fbEl.textContent = `It was ${PLANETS[practiceIndex].name}.`;
+    fbEl.className = "feedback muted";
+    setTimeout(nextPractice, 1000);
+  });
+
+  // ---------- Put in order ----------
+  const slotsEl = document.getElementById("slots");
+  const poolEl = document.getElementById("pool");
+  const orderFb = document.getElementById("orderFeedback");
+  let placed = [];
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function renderOrder() {
+    slotsEl.innerHTML = "";
+    const label = document.createElement("div");
+    label.className = "slot-label";
+    label.textContent = placed.length === 0 ? "Sun ☀️ → (place planets here)" : "Sun ☀️ →";
+    slotsEl.appendChild(label);
+    placed.forEach((name, i) => {
+      const b = document.createElement("button");
+      b.className = "chip placed";
+      b.textContent = `${i + 1}. ${name}`;
+      b.title = "Tap to remove";
+      b.addEventListener("click", () => { placed.splice(i, 1); renderOrder(); });
+      slotsEl.appendChild(b);
+    });
+
+    poolEl.innerHTML = "";
+    const remaining = shuffled.filter(n => !placed.includes(n));
+    remaining.forEach(name => {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.textContent = name;
+      b.addEventListener("click", () => {
+        placed.push(name);
+        renderOrder();
+        checkOrder();
+      });
+      poolEl.appendChild(b);
+    });
+  }
+  let shuffled = [];
+  function resetOrder() {
+    shuffled = shuffle(PLANETS.map(p => p.name));
+    placed = [];
+    orderFb.textContent = "";
+    orderFb.className = "feedback";
+    renderOrder();
+  }
+  function checkOrder() {
+    const correctSoFar = placed.every((n, i) => n === PLANETS[i].name);
+    if (!correctSoFar) {
+      const wrongIdx = placed.findIndex((n, i) => n !== PLANETS[i].name);
+      orderFb.textContent = `Hmm, ${placed[wrongIdx]} doesn't belong in position ${wrongIdx + 1}. Tap it to remove it.`;
+      orderFb.className = "feedback bad";
+    } else if (placed.length === PLANETS.length) {
+      orderFb.textContent = "Perfect! You placed all eight planets in order. 🎉";
+      orderFb.className = "feedback good";
+    } else {
+      orderFb.textContent = "Good so far!";
+      orderFb.className = "feedback good";
+    }
+  }
+  document.getElementById("resetOrderBtn").addEventListener("click", resetOrder);
+</script>
+</body>
+</html>

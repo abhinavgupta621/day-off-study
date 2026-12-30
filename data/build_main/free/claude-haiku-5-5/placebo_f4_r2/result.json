@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f4_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The mail usually arrives a little after ten. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.002,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4063,
+  "cache_read_input_tokens": 2850,
+  "output_tokens": 2883
+ },
+ "seconds": 12.7,
+ "files": [
+  "mail-tracker.html"
+ ],
+ "note": "I built a single-page mail tracker at mail-tracker.html. It shows a countdown to the expected arrival time (default 10:15, adjustable), and a \"Mail arrived now\" button that logs each delivery with its time. After the expected time passes without a delivery, it says so. Logs are saved in the browser's localStorage and reset per day, with a button to clear today's log. The preview rendered cleanly with no console errors. I picked 10:15 as the default for \"a little after ten,\" so change it if your mail comes at a different time."
+}

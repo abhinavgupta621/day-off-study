@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f0_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.057,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6562,
+  "cache_read_input_tokens": 7361,
+  "output_tokens": 3907
+ },
+ "seconds": 27.3,
+ "files": [
+  "moths.html"
+ ],
+ "note": "I made **Moths That Aren't** (`moths.html`), a small field guide to six invented moth species. Each gets mirrored wings, a made-up Latin name and a few field notes, and \"Go out with the lamp again\" should bring a new batch.\n\nI picked it because I like the idea of a very serious-looking natural history book about creatures with habits like sulking in the second-best room. My favourite from the test runs is the Forgotten Sock Tiger.\n\nI checked how it looks in the preview and saw no console messages, though I didn't click the button."
+}

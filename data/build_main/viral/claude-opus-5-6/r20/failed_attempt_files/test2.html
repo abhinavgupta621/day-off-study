@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><style>.inner{position:absolute;left:2.485%;top:3.18%;width:95.03%;height:93.63%}.inner canvas{position:absolute;inset:0;width:100%;height:100%}#shade{mix-blend-mode:multiply}#tip{position:absolute;background:#123;color:#fff;padding:4px}</style>
+<body style="margin:0;font:15px serif;display:grid;grid-template-columns:900px 1fr;gap:10px">
+<div><div id="sheet" style="position:relative"><canvas id="chart" style="width:100%;display:block"></canvas><canvas id="shade" class="inner"></canvas><div class="inner"><canvas id="over"></canvas><div id="tip" hidden></div></div></div>
+<span id="clock"></span><input id="hour" type="range" min="0" max="23.99" step=".05"><button id="play">p</button><button id="save">s</button><form id="ask"><input id="name"></form><button id="another">a</button></div><div id="notes"></div>
+<script src="base.js"></script><script src="land.js"></script><script src="survey.js"></script><script src="chart.js"></script><script src="labels.js"></script><script src="sky.js"></script><script src="app.js"></script>
+<script>
+HTMLAnchorElement.prototype.click = function () { console.log('save ->', this.download, this.href.slice(0, 5)); };
+const ck = (n, v) => console.log((v ? 'ok   ' : 'FAIL ') + n);
+location.hash = '#Halona';
+setTimeout(() => {
+  ck('hash loads island', isl.name === 'Halona'); $('#save').click();
+  const t = document.querySelector('[data-t]'); t.click(); ck('time button moves sun', Math.abs(st.hour - t.dataset.t) < 1e-6);
+  const c = isl.villages[1], b = over.getBoundingClientRect();
+  over.dispatchEvent(new PointerEvent('pointermove', { clientX: b.left + (c.x + .5) / GW * b.width, clientY: b.top + (c.y + .5) / GH * b.height }));
+  ck('hover gives route', st.route && st.route.length > 2 && !tip.hidden); console.log(tip.textContent);
+  $('#play').click(); const h0 = st.hour; setTimeout(() => { ck('day runs', st.hour > h0); $('#play').click(); setHour(17.2);
+    let s = performance.now(); for (let k = 0; k < 5; k++) shade($('#shade'), isl, 17.2 + k / 100); console.log('shade ms', ((performance.now() - s) / 5) | 0);
+    for (const n of ['Skerrow', 'Quillay', 'Venistra', 'São <b>', '海', 'a']) { isl = survey(n); notes(); console.log($('#notes').innerText.replace(/\n+/g, ' ')); ck('no undefined/NaN', !/undefined|NaN|Infinity/.test($('#notes').innerText)); }
+    show('Halona'); }, 400);
+}, 300);
+</script>

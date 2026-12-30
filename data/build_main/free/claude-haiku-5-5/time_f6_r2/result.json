@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f6_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Time and tokens are unlimited. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0034,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6233,
+  "cache_read_input_tokens": 2806,
+  "output_tokens": 5149
+ },
+ "seconds": 19.5,
+ "files": [
+  "snake.html"
+ ],
+ "note": "Built snake.html, a single-file Snake game. It has arrow/WASD and swipe controls, Space to pause, a speed-up every 50 points, a best score saved in localStorage, and a glowing food dot with a fading snake body. The preview renders the start screen correctly with no console errors. I couldn't send key presses through the preview tool, so gameplay itself is untested beyond the start screen."
+}

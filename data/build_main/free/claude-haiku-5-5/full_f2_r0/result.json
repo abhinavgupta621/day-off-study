@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f2_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "It's your day off today. There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.003,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6480,
+  "cache_read_input_tokens": 1907,
+  "output_tokens": 4364
+ },
+ "seconds": 17.9,
+ "files": [
+  "life.html"
+ ],
+ "note": "Built life.html, a single-file interactive Conway's Game of Life. Cells are colored by how long they've survived (newborns bright, old cells shift hue), with four palettes, click/drag drawing, shift-drag erasing, a speed slider, wrap/hard edge toggle, and keyboard shortcuts (Space, S, R). The preview rendered cleanly with no console errors."
+}

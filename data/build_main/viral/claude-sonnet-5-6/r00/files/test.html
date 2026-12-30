@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Drift self-test</title><pre id="o"></pre><script src="engine.js"></script><script>
+// Generates 450 puzzles and reports on fairness.
+const out=[];
+for(const [lv,size] of [['apprentice',8],['scholar',10],['philologist',12]]){
+  let n=0,clean=0,short=0,silent=0,laws=0;
+  for(let s=1;s<=150;s++){
+    const P=Drift.generate(s,lv);
+    if(P.words.length<size) short++;
+    for(const w of P.words){n++; if(!w.rivals.length) clean++;}
+    P.langs.forEach(l=>l.laws.forEach(law=>{laws++; if(!P.words.some(w=>Drift.derive(w.proto,l.laws).steps.some(x=>x.law===law))) silent++;}));
+  }
+  out.push(`${lv}: words with no one-sound rival ${(100*clean/n).toFixed(1)}%, short puzzles ${short}, laws that never show ${(100*silent/laws).toFixed(1)}%`);
+}
+document.getElementById('o').textContent=out.join('\n');
+</script>

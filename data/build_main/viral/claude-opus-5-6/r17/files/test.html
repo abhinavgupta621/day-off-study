@@ -1,0 +1,27 @@
+<!doctype html><body style="margin:0;background:#fff;font:13px monospace">
+<pre id="o" style="margin:4px;white-space:pre-wrap"></pre>
+<div style="display:flex;gap:8px;align-items:flex-start">
+<iframe id="a" src="loom.html" style="width:1240px;height:800px;border:0;zoom:.62"></iframe>
+<iframe id="b" src="loom.html" style="width:375px;height:1150px;border:0;zoom:.62"></iframe>
+<iframe id="d" src="loom.html" style="width:375px;height:1150px;border:0;zoom:.62"></iframe></div>
+<script>
+const log=s=>document.getElementById('o').textContent+=s+'\n';
+onload=()=>{try{
+const A=document.getElementById('a').contentWindow;
+log(A.eval(`(()=>{let out=[];
+// brute force: strand-by-strand peel reachability on a small patch, no shaft grouping
+const brute=()=>{const n=N,m=M,seen=f=>{const q=[0],v=new Uint8Array(n+m);v[0]=1;while(q.length){const a=q.pop();
+ if(a<n){for(let p=0;p<m;p++)if(!v[n+p]&&up(D,a,p)==f){v[n+p]=1;q.push(n+p)}}
+ else for(let e=0;e<n;e++)if(!v[e]&&up(D,e,a-n)!=f){v[e]=1;q.push(e)}}return v.every(Boolean)};return seen(true)&&seen(false)};
+PRE.forEach((P,i)=>{load(make(P),i);out.push(P.n+':'+(sep?'APART':'holds')+'/'+(brute()?'holds':'APART')+' floats '+floats())});
+let bad=0,ap=0;for(let k=0;k<400;k++){const S=1+k%8;D={...make(PRE[0]),th:fill(()=>Math.random()*S|0),tr:fill(()=>Math.random()*S|0),tie:[...Array(8)].map(()=>[...Array(8)].map(()=>Math.random()<.3))};sep=analyse();if(!sep!=brute())bad++;if(sep)ap++}
+out.push('random drafts 400, apart '+ap+', disagreements '+bad);
+load(make(PRE[7]),7);let st=0,tot=0;for(let e=0;e<4;e++)for(let p=0;p<4;p++){const o=up(D,e,p)?D.w[e]:D.f[p],u=up(D,e,p)?D.f[p]:D.w[e];if(o==6&&u==4){tot++;start({i:e,j:K+1+p});if(!sep)st++;undo()}}
+out.push('gold-over-blue clicks that stitch: '+st+'/'+tot+', apart after undo: '+!!sep);
+for(let i=0;i<20;i++)$('rnd').click();out.push('random ok');
+load(make(PRE[7]),7);$('lift').value=45;$('lift').oninput({target:$('lift')});return out.join('\\n')})()`));
+document.getElementById('b').contentWindow.eval(`load(make(PRE[6]),6);woven={p:17.45};draw();hover=null`);
+const B=document.getElementById('b').contentWindow;log('mobile overflow: '+(B.document.documentElement.scrollWidth-B.innerWidth));
+document.getElementById('d').contentWindow.eval(`$('rnd').click();hover={i:5,j:20};draw();say()`);
+}catch(e){log('ERR '+e.stack)}}
+</script>

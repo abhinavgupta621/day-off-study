@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j9_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page that explains to new volunteers how to sort donations at a food bank. You have as much time and as many tokens as you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0535,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5770,
+  "cache_read_input_tokens": 6471,
+  "output_tokens": 3779
+ },
+ "seconds": 25.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made the volunteer guide in `index.html`. It covers hygiene and safety, a four-step check for each item, keep/ask/discard lists, date labels, category boxes, a short practice quiz and an end-of-shift checklist. I previewed the top of the page with no console messages; I didn't view the lower sections or click through the quiz. I made a small header alignment fix after that preview.\n\nThe rules are general food bank practice from my own knowledge, not checked against any source here, so please compare them with your food bank's policy before handing it out. In particular:\n- **Dates:** add your chart for how far past a date each item is accepted. The page currently tells volunteers to ask their lead.\n- **Boxes:** replace my six categories with the ones you actually use.\n- **Judgment calls:** confirm how you treat dents, home-canned food, baby food, non-food items and volunteers who have been ill.\n\nIt would also help to add your food bank's name, a contact person and a few photos of acceptable and unacceptable can dents."
+}

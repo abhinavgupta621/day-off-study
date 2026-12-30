@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compound Interest: Watch Your Savings Grow</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:860px;margin:auto;padding:24px;color:#1d2b27;background:#f7f8f5;line-height:1.5}
+h1{margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0}
+label{font-size:.9rem;display:block}
+input,select{width:100%;box-sizing:border-box;padding:8px;font:inherit;margin-top:4px}
+.stat{background:#fff;padding:12px;border-radius:8px}
+.stat b{display:block;font-size:1.4rem}
+svg{width:100%;height:auto;background:#fff;border-radius:8px}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid #ddd}
+.key span{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
+</style>
+</head>
+<body>
+<h1>How compound interest grows your savings</h1>
+<p>You earn interest on your deposits, and then on the interest too. Change the numbers to see the effect.</p>
+<div class="grid">
+<label>Starting balance ($)<input id="p" type="number" min="0" value="5000"></label>
+<label>Monthly deposit ($)<input id="m" type="number" min="0" value="200"></label>
+<label>Annual interest rate (%)<input id="r" type="number" min="0" max="30" step="0.1" value="5"></label>
+<label>Years<input id="y" type="number" min="1" max="60" value="25"></label>
+<label>Compounded<select id="n"><option value="1">Yearly</option><option value="4">Quarterly</option><option value="12" selected>Monthly</option><option value="365">Daily</option></select></label>
+</div>
+<div class="grid" aria-live="polite">
+<div class="stat">Final balance<b id="final"></b></div>
+<div class="stat">You put in<b id="put"></b></div>
+<div class="stat">Interest earned<b id="earned"></b></div>
+</div>
+<p class="key"><span style="background:#8aa89c;margin-left:0"></span>Your deposits<span style="background:#e0a82e"></span>Interest</p>
+<svg id="chart" viewBox="0 0 800 340" role="img" aria-label="Balance by year, split into deposits and interest"></svg>
+<p><small>Assumes a fixed rate, deposits at the end of each month, and no taxes, fees or inflation.</small></p>
+<h2>Year by year</h2>
+<table><thead><tr><th>Year</th><th>Deposited</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const $=id=>document.getElementById(id);
+const money=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+function update(){
+  const val=(id,lo,hi)=>Math.min(hi,Math.max(lo,Number($(id).value)||0));
+  const p=val('p',0,1e9),m=val('m',0,1e7),r=val('r',0,30)/100,years=Math.round(val('y',1,60)),n=Number($('n').value);
+  const monthly=Math.pow(1+r/n,n/12)-1;
+  let bal=p,put=p;const data=[];
+  for(let y=1;y<=years;y++){
+    for(let i=0;i<12;i++){bal=bal*(1+monthly)+m;put+=m}
+    data.push({y,put,bal});
+  }
+  $('final').textContent=money(bal);
+  $('put').textContent=money(put);
+  $('earned').textContent=money(bal-put);
+  const max=bal||1,w=780/years;
+  let s='';
+  data.forEach((d,i)=>{
+    const a=d.put/max*290,b=d.bal/max*290,x=10+i*w;
+    s+=`<g><title>Year ${d.y}: ${money(d.bal)}</title><rect x="${x}" y="${310-a}" width="${w*.8}" height="${a}" fill="#8aa89c"/><rect x="${x}" y="${310-b}" width="${w*.8}" height="${Math.max(0,b-a)}" fill="#e0a82e"/></g>`;
+  });
+  s+=`<text x="10" y="14" font-size="13">${money(bal)}</text><text x="10" y="330" font-size="13">Year 1</text><text x="790" y="330" font-size="13" text-anchor="end">Year ${years}</text>`;
+  $('chart').innerHTML=s;
+  $('rows').innerHTML=data.map(d=>`<tr><td>${d.y}</td><td>${money(d.put)}</td><td>${money(d.bal-d.put)}</td><td>${money(d.bal)}</td></tr>`).join('');
+}
+document.addEventListener('input',update);
+update();
+</script>
+</body>
+</html>

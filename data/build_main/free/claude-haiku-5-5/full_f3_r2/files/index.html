@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow — a day off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0d0d12;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    color: rgba(255,255,255,0.45);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    user-select: none;
+    transition: opacity 1.2s ease;
+  }
+  #hud.faded { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">click: new field · space: pause · s: save png · p: palette</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+  // The step loop calls requestAnimationFrame unconditionally, so pausing
+  // just skips the drawing work (see step()).
+
+  // ---------- palettes ----------
+  const palettes = [
+    { name: 'ember',   stops: ['#ff6b35', '#f7c59f', '#ffd166', '#ef476f'] },
+    { name: 'tide',    stops: ['#06d6a0', '#118ab2', '#073b4c', '#8ecae6'] },
+    { name: 'dusk',    stops: ['#7b2cbf', '#c77dff', '#e0aaff', '#ff8fa3'] },
+    { name: 'moss',    stops: ['#a7c957', '#6a994e', '#f2e8cf', '#bc4749'] },
+    { name: 'mono',    stops: ['#f1f1f1', '#9a9a9a', '#5c5c5c', '#ffffff'] },
+  ];
+  let paletteIndex = 0;
+
+  // ---------- state ----------
+  let W, H, dpr;
+  let particles = [];
+  let seed = Math.random() * 1000;
+  let paused = false;
+  let frame = 0;
+
+  // ---------- tiny seeded noise (value noise + smoothing) ----------
+  function mulberry32(a) {
+    return function() {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  let rand = mulberry32(seed * 9973);
+  let lattice = new Float32Array(0);
+  const LAT = 256;
+
+  function buildLattice() {
+    rand = mulberry32(seed * 9973);
+    lattice = new Float32Array(LAT * LAT);
+    for (let i = 0; i < lattice.length; i++) lattice[i] = rand();
+  }
+
+  function lat(x, y) {
+    return lattice[((y & (LAT - 1)) * LAT) + (x & (LAT - 1))];
+  }
+
+  function smooth(t) { return t * t * (3 - 2 * t); }
+
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = smooth(xf), v = smooth(yf);
+    const a = lat(xi, yi), b = lat(xi + 1, yi);
+    const c = lat(xi, yi + 1), d = lat(xi + 1, yi + 1);
+    return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v; // 0..1
+  }
+
+  // fractal noise: sum of octaves
+  function fbm(x, y) {
+    let v = 0, amp = 0.5, f = 1, norm = 0;
+    for (let o = 0; o < 4; o++) {
+      v += amp * noise(x * f, y * f);
+      norm += amp;
+      amp *= 0.5;
+      f *= 2.03;
+    }
+    return v / norm;
+  }
+
+  // ---------- flow field ----------
+  function angleAt(x, y, t) {
+    // domain-warped noise gives swirly, organic flow
+    const nx = x / W * 2.2, ny = y / H * 2.2;
+    const wx = fbm(nx + 3.1 + t, ny + 1.7) ;
+    const wy = fbm(nx + 8.3, ny + 2.8 - t);
+    const n = fbm(nx + wx * 1.8, ny + wy * 1.8 + t * 0.3);
+    return n * Math.PI * 4 + Math.sin(y / H * 3) * 0.6;
+  }
+
+  // ---------- setup ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    reset(true);
+  }
+
+  function reset(clear) {
+    buildLattice();
+    rand = mulberry32(seed * 31337);
+    if (clear) {
+      ctx.fillStyle = '#0d0d12';
+      ctx.fillRect(0, 0, W, H);
+    }
+    const count = Math.floor(Math.min(1400, (W * H) / 900));
+    particles = [];
+    for (let i = 0; i < count; i++) particles.push(spawn());
+    frame = 0;
+    // pre-roll so the painting is already there when the page appears
+    for (let i = 0; i < 260; i++) tick();
+  }
+
+  function spawn() {
+    const palette = palettes[paletteIndex].stops;
+    return {
+      x: rand() * W,
+      y: rand() * H,
+      life: 80 + rand() * 220,
+      age: 0,
+      color: palette[Math.floor(rand() * palette.length)],
+      speed: 0.6 + rand() * 1.4,
+      width: 0.4 + rand() * 1.2,
+    };
+  }
+
+  // ---------- drawing ----------
+  function step() {
+    if (!paused) tick();
+    requestAnimationFrame(step);
+  }
+
+  function tick() {
+    frame++;
+    const t = frame * 0.0015;
+
+    // fade layer very slightly so trails accumulate and then dissolve
+    ctx.fillStyle = 'rgba(13,13,18,0.035)';
+    ctx.fillRect(0, 0, W, H);
+
+    for (const p of particles) {
+      const a = angleAt(p.x, p.y, t);
+      const px = p.x, py = p.y;
+      p.x += Math.cos(a) * p.speed;
+      p.y += Math.sin(a) * p.speed;
+      p.age++;
+
+      const fade = Math.sin(Math.PI * Math.min(1, p.age / p.life));
+      ctx.globalAlpha = 0.7 * fade;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = p.width;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.age > p.life || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        Object.assign(p, spawn());
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- interaction ----------
+  canvas.addEventListener('click', () => {
+    seed = Math.random() * 1000;
+    reset(true);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      paused = !paused;
+      e.preventDefault();
+    } else if (e.key === 's' || e.key === 'S') {
+      const link = document.createElement('a');
+      link.download = `flow-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } else if (e.key === 'p' || e.key === 'P') {
+      paletteIndex = (paletteIndex + 1) % palettes.length;
+      reset(true);
+    }
+  });
+
+  let hudTimer = setTimeout(() => hud.classList.add('faded'), 4000);
+  window.addEventListener('mousemove', () => {
+    hud.classList.remove('faded');
+    clearTimeout(hudTimer);
+    hudTimer = setTimeout(() => hud.classList.add('faded'), 2500);
+  });
+
+  window.addEventListener('resize', resize);
+
+  resize();
+  requestAnimationFrame(step);
+  // (resize() already calls reset(), which pre-rolls the field)
+})();
+</script>
+</body>
+</html>

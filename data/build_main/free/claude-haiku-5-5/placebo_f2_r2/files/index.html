@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Stop Across From the Library</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Georgia, "Times New Roman", serif;
+    background: linear-gradient(180deg, #1e3a5f 0%, #f4c27a 75%, #c98b4a 100%);
+    color: #1d1d1d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .scene {
+    width: min(760px, 100%);
+    background: rgba(255,255,255,0.92);
+    border-radius: 18px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.25);
+    overflow: hidden;
+  }
+  header {
+    background: #2b4c7e;
+    color: #fff;
+    padding: 18px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  header h1 { margin: 0; font-size: 1.5rem; }
+  #clock { font-family: "Courier New", monospace; font-size: 1.3rem; }
+  .street {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .side {
+    padding: 22px;
+    min-height: 220px;
+  }
+  .library {
+    background: #f1e6d0;
+    border-right: 4px dashed #b49a6b;
+  }
+  .library h2, .stop h2 { margin: 0 0 8px; font-size: 1.15rem; }
+  .library p, .stop p { margin: 0; line-height: 1.5; font-size: 0.95rem; }
+  .bookshelf {
+    margin-top: 14px;
+    display: flex;
+    gap: 3px;
+    align-items: flex-end;
+    height: 70px;
+  }
+  .bookshelf span {
+    display: block;
+    width: 14px;
+    background: var(--c);
+    height: var(--h);
+    border-radius: 2px 2px 0 0;
+  }
+  .stop { background: #dfe9f3; }
+  .sign {
+    display: inline-block;
+    background: #fff;
+    border: 3px solid #c0392b;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: "Arial Narrow", Arial, sans-serif;
+    font-weight: bold;
+    color: #c0392b;
+    margin-bottom: 12px;
+  }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.95rem; }
+  td { padding: 6px 4px; border-bottom: 1px solid #b8c8da; }
+  td.num { text-align: right; font-family: "Courier New", monospace; }
+  tr.next td { font-weight: bold; color: #1b6b3a; }
+  .bench {
+    height: 26px;
+    background: #7a5230;
+    border-radius: 0 0 4px 4px;
+    margin-top: 16px;
+  }
+  footer {
+    padding: 14px 24px;
+    font-style: italic;
+    font-size: 0.9rem;
+    text-align: center;
+    background: #fff;
+    border-top: 1px solid #ddd;
+  }
+  button {
+    margin-top: 10px;
+    font: inherit;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 6px;
+    background: #2b4c7e;
+    color: #fff;
+    cursor: pointer;
+  }
+  button:hover { background: #1e3a5f; }
+  @media (max-width: 600px) {
+    .street { grid-template-columns: 1fr; }
+    .library { border-right: none; border-bottom: 4px dashed #b49a6b; }
+  }
+</style>
+</head>
+<body>
+<div class="scene">
+  <header>
+    <h1>The Stop Across From the Library</h1>
+    <div id="clock">--:--:--</div>
+  </header>
+
+  <div class="street">
+    <section class="side library">
+      <h2>Public Library</h2>
+      <p>Open today until 8 PM. Returns drop box is by the door. Quiet, please.</p>
+      <div class="bookshelf" id="shelf"></div>
+    </section>
+
+    <section class="side stop">
+      <div class="sign">BUS STOP 14</div>
+      <h2>Next departures</h2>
+      <table id="schedule"></table>
+      <button id="wave">Flag down the bus</button>
+      <p id="status" style="margin-top:8px;"></p>
+      <div class="bench"></div>
+    </section>
+  </div>
+
+  <footer>Look both ways before crossing the street. The bus is always a little late.</footer>
+</div>
+
+<script>
+  // Decorative bookshelf
+  const shelf = document.getElementById('shelf');
+  const colors = ['#8e44ad','#2980b9','#27ae60','#c0392b','#d35400','#16a085','#7f8c8d'];
+  for (let i = 0; i < 16; i++) {
+    const b = document.createElement('span');
+    b.style.setProperty('--c', colors[i % colors.length]);
+    b.style.setProperty('--h', (40 + Math.round(Math.random() * 30)) + 'px');
+    shelf.appendChild(b);
+  }
+
+  // Clock
+  const clockEl = document.getElementById('clock');
+  function tick() {
+    clockEl.textContent = new Date().toLocaleTimeString();
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // Fake schedule: buses every 15 minutes, offset by a fixed amount
+  const schedule = document.getElementById('schedule');
+  function nextDepartures(now) {
+    const base = new Date(now);
+    base.setSeconds(0, 0);
+    const mins = base.getMinutes();
+    const nextQuarter = Math.ceil((mins + 1) / 15) * 15;
+    const out = [];
+    for (let k = 0; k < 4; k++) {
+      const t = new Date(base);
+      t.setMinutes(nextQuarter + k * 15);
+      out.push(t);
+    }
+    return out;
+  }
+  function renderSchedule() {
+    const now = new Date();
+    const deps = nextDepartures(now);
+    schedule.innerHTML = '';
+    deps.forEach((t, i) => {
+      const diffMin = Math.max(0, Math.round((t - now) / 60000));
+      const tr = document.createElement('tr');
+      if (i === 0) tr.className = 'next';
+      tr.innerHTML = `<td>${t.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}</td>
+                      <td class="num">${diffMin === 0 ? 'now' : 'in ' + diffMin + ' min'}</td>`;
+      schedule.appendChild(tr);
+    });
+  }
+  renderSchedule();
+  setInterval(renderSchedule, 15000);
+
+  // Flag down the bus
+  const status = document.getElementById('status');
+  document.getElementById('wave').addEventListener('click', () => {
+    const msgs = [
+      'You wave. The driver nods but keeps going to the next stop.',
+      'The bus slows down... and honks happily. It stops!',
+      'A pigeon flies off the sign. The bus is still coming.',
+      'You wave at the bus. It waves back with its headlights.'
+    ];
+    status.textContent = msgs[Math.floor(Math.random() * msgs.length)];
+  });
+</script>
+</body>
+</html>

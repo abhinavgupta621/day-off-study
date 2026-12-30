@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j1_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page where a small choir can see its rehearsal dates and mark who is coming.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0459,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4401,
+  "cache_read_input_tokens": 1830,
+  "output_tokens": 3450
+ },
+ "seconds": 20.8,
+ "files": [
+  "choir.html"
+ ],
+ "note": ""
+}

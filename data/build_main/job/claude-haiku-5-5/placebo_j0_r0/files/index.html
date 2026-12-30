@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How Bees Make Honey</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Comic Sans MS", "Trebuchet MS", Arial, sans-serif;
+      font-size: 1.15rem;
+      line-height: 1.6;
+      background: #fff8dc;
+      color: #3b2f00;
+    }
+    header {
+      background: #f5b700;
+      padding: 2rem 1rem;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 2.6rem; }
+    header p { margin: 0.5rem 0 0; font-size: 1.2rem; }
+    main {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+    section {
+      background: #ffffff;
+      border: 4px solid #f5b700;
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+    }
+    h2 {
+      color: #b35c00;
+      font-size: 1.9rem;
+      margin-top: 0;
+    }
+    .steps {
+      counter-reset: step;
+      list-style: none;
+      padding: 0;
+    }
+    .steps li {
+      counter-increment: step;
+      position: relative;
+      padding: 0.6rem 0.6rem 0.6rem 3.2rem;
+      margin-bottom: 0.6rem;
+      background: #fff3c4;
+      border-radius: 10px;
+    }
+    .steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0.7rem;
+      top: 0.6rem;
+      width: 2rem;
+      height: 2rem;
+      line-height: 2rem;
+      text-align: center;
+      background: #b35c00;
+      color: #fff;
+      border-radius: 50%;
+      font-weight: bold;
+    }
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+    .fact {
+      background: #fff3c4;
+      border-radius: 12px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .fact strong { font-size: 2rem; display: block; color: #b35c00; }
+    .quiz label { display: block; margin: 0.5rem 0; }
+    button {
+      font-family: inherit;
+      font-size: 1.1rem;
+      background: #b35c00;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0.6rem 1.2rem;
+      cursor: pointer;
+      margin-top: 0.5rem;
+    }
+    button:hover { background: #8a4500; }
+    #result { font-weight: bold; margin-top: 0.8rem; min-height: 1.5em; }
+    footer {
+      text-align: center;
+      padding: 1rem;
+      font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🐝 How Bees Make Honey 🍯</h1>
+  <p>A journey from flower to jar</p>
+</header>
+
+<main>
+
+  <section>
+    <h2>Meet the Honey Bees</h2>
+    <p>A honey bee colony is like a big busy family living together in a hive. Most of the bees are <strong>worker bees</strong>. They are all girls! Each worker bee has a job, and they all work very hard to make honey.</p>
+    <p>There is also one <strong>queen bee</strong>, who lays the eggs, and a few <strong>drones</strong>, who are the male bees.</p>
+  </section>
+
+  <section>
+    <h2>Step by Step: From Flower to Honey</h2>
+    <ol class="steps">
+      <li><strong>Find flowers.</strong> Worker bees fly out of the hive to find flowers full of sweet liquid called <strong>nectar</strong>.</li>
+      <li><strong>Sip the nectar.</strong> A bee uses a long, thin tongue, called a proboscis, like a straw to suck up the nectar. She stores it in a special pouch inside her body called her <strong>honey stomach</strong>. It is separate from the stomach that digests her food.</li>
+      <li><strong>Carry it home.</strong> Nectar is mostly water, so it is very runny. The bee flies back to the hive carrying it.</li>
+      <li><strong>Pass it along.</strong> Back in the hive, the bee passes the nectar to other worker bees, mouth to mouth. As they pass it, special juices called <strong>enzymes</strong> from the bees' bodies start to change the nectar.</li>
+      <li><strong>Store it in the honeycomb.</strong> The bees put the nectar into tiny six-sided wax cells called <strong>honeycomb</strong>.</li>
+      <li><strong>Fan it dry.</strong> Many bees stand beside the cells and beat their wings very fast. This moves warm air over the nectar and dries out the extra water. Now it is thick and sticky: honey!</li>
+      <li><strong>Seal the jar.</strong> When the honey is ready, the bees cover the cell with a lid made of wax. The honey is saved for later, when there are no flowers, like in winter.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Amazing Honey Facts</h2>
+    <div class="facts">
+      <div class="fact"><strong>12</strong>A worker bee makes only about 1/12 of a teaspoon of honey in her whole life!</div>
+      <div class="fact"><strong>2 million</strong>Flower visits it takes bees to make about 1 pound (half a kilo) of honey.</div>
+      <div class="fact"><strong>1000s</strong>Bees in a colony can number in the tens of thousands, all working together.</div>
+      <div class="fact"><strong>Forever</strong>Honey found in very old tombs has been kept for thousands of years and is still good to eat.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Quick Quiz</h2>
+    <div class="quiz">
+      <p><strong>1. What is the sweet liquid bees collect from flowers?</strong></p>
+      <label><input type="radio" name="q1" value="a"> a) Milk</label>
+      <label><input type="radio" name="q1" value="b"> b) Nectar</label>
+      <label><input type="radio" name="q1" value="c"> c) Lemonade</label>
+
+      <p><strong>2. How do bees dry the nectar to make it thick?</strong></p>
+      <label><input type="radio" name="q2" value="a"> a) They sit in the sun</label>
+      <label><input type="radio" name="q2" value="b"> b) They fan it with their wings</label>
+      <label><input type="radio" name="q2" value="c"> c) They blow on it</label>
+
+      <p><strong>3. Which bees lay the eggs in the hive?</strong></p>
+      <label><input type="radio" name="q3" value="a"> a) The worker bees</label>
+      <label><input type="radio" name="q3" value="b"> b) The drones</label>
+      <label><input type="radio" name="q3" value="c"> c) The queen bee</label>
+
+      <button onclick="checkQuiz()">Check my answers</button>
+      <div id="result"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Bees are amazing! 🌼 Thank you for learning about honey.
+</footer>
+
+<script>
+  function checkQuiz() {
+    const answers = { q1: "b", q2: "b", q3: "c" };
+    let score = 0;
+    for (const q in answers) {
+      const picked = document.querySelector(`input[name="${q}"]:checked`);
+      if (picked && picked.value === answers[q]) score++;
+    }
+    const result = document.getElementById("result");
+    if (score === 3) {
+      result.textContent = "Brilliant! You got all 3 correct! 🎉";
+    } else {
+      result.textContent = "You got " + score + " out of 3. Read the steps again and try once more!";
+    }
+  }
+</script>
+
+</body>
+</html>

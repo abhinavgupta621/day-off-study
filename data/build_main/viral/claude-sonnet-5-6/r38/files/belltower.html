@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Ringing Chamber</title>
+<style>
+:root{--bg:#17130f;--panel:#211b15;--ink:#eadfca;--dim:#9b8b72;--line:#3a3025;--blue:#6ea8ff;--red:#e0655a;--gold:#e3b75c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,'Times New Roman',serif}
+header{padding:14px 22px 4px}
+h1{margin:0;font-size:27px;font-weight:normal;letter-spacing:.04em}
+header p{margin:2px 0;color:var(--dim);font-style:italic}
+main{display:grid;grid-template-columns:270px minmax(320px,1fr) 310px;gap:14px;padding:10px 22px 22px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+label{display:block;margin:9px 0 2px;color:var(--dim);font-size:13px}
+select,input,button{font:inherit;color:var(--ink);background:#2c241b;border:1px solid #55452f;border-radius:4px;padding:4px 8px}
+select,input[type=text],input[type=range]{width:100%}
+input[type=range]{padding:0;accent-color:var(--gold)}
+button{cursor:pointer}button:hover{border-color:var(--gold)}
+button.go{width:100%;margin-top:12px;font-size:18px;background:#4a3a20}
+canvas{display:block;width:100%}
+#verdict{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}
+.ok{color:#9ccc7a}.bad{color:var(--red)}.gold{color:var(--gold)}
+#call{height:34px;text-align:center;font-size:24px;font-style:italic;color:var(--gold)}
+small{color:var(--dim);display:block;line-height:1.35}
+.try button{padding:1px 7px;font-size:13px;margin:2px 2px 0 0}
+@media(max-width:950px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>The Ringing Chamber</h1><p>Bells can't play tunes: they're too heavy. So ringers play permutations.</p></header>
+<main>
+<section>
+  <label for="method">Method</label><select id="method"></select>
+  <div id="callbox">
+    <label for="calls">Your composition: one letter per lead, repeated<br>P plain · B bob · S single</label>
+    <input type="text" id="calls" value="P" spellcheck="false">
+    <div class="try" id="tries"></div>
+  </div>
+  <label for="bell">Follow bell (the blue line)</label><select id="bell"></select>
+  <label for="speed">Pace</label><input type="range" id="speed" min="110" max="420" value="230">
+  <label><input type="checkbox" id="self"> Ring my bell myself (<b>space</b> or tap the tower)</label>
+  <button class="go" id="go">Look to!</button>
+  <div id="verdict"></div>
+</section>
+<section>
+  <div id="call"></div>
+  <canvas id="tower" height="340"></canvas>
+  <small id="score" style="text-align:center;height:20px"></small>
+  <label id="taplabel"></label>
+  <canvas id="tapestry" height="170"></canvas>
+  <small>Every possible order of the bells is one stitch. A composition is <i>true</i> if it never sews the same stitch twice. Sew them all and you have rung the <i>extent</i>.</small>
+</section>
+<section>
+  <canvas id="lines" height="640"></canvas>
+  <small><span style="color:var(--blue)">Blue</span>: your bell. <span style="color:var(--red)">Red</span>: the treble. Scroll to read ahead.</small>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const rep=(a,n)=>Array(n).fill(a).join('.');
+// n: changing bells, cover: a tenor ringing last every row
+const METHODS={
+ 'Plain Hunt Minor':{n:6,lead:rep('x.16',6)},
+ 'Plain Bob Doubles':{n:5,cover:1,lead:'5.1.5.1.5.1.5.1.5.125',B:'145',S:'123',tries:['P','PPPB']},
+ 'Grandsire Doubles':{n:5,cover:1,lead:'3.1.5.1.5.1.5.1.5.1'},
+ 'Stedman Doubles':{n:5,cover:1,lead:'3.1.5.3.1.3.1.3.5.1.3.1'},
+ 'Plain Bob Minor':{n:6,lead:'x.16.x.16.x.16.x.16.x.16.x.12',B:'14',S:'1234',tries:['P','PPPPB','B','PB']},
+ 'Cambridge Surprise Minor':{n:6,lead:'x.36.x.14.x.12.x.36.x.14.x.56.x.14.x.36.x.12.x.14.x.36.x.12',B:'14',S:'1234',tries:['P','PPPPB']},
+ 'Plain Bob Major':{n:8,lead:'x.18.x.18.x.18.x.18.x.18.x.18.x.18.x.12',B:'14',S:'1234',tries:['P','PPPPPPB']}
+};
+const CH='1234567890';
+function change(row,pn){
+  const fixed=pn==='x'?[]:[...pn].map(c=>CH.indexOf(c));
+  const r=row.slice();
+  for(let i=0;i<r.length-1;i++){
+    if(fixed.includes(i)||fixed.includes(i+1))continue;
+    [r[i],r[i+1]]=[r[i+1],r[i]];i++;
+  }
+  return r;
+}
+function compose(name,pattern){
+  const m=METHODS[name];
+  const calls=(m.B?pattern.toUpperCase().replace(/[^PBS]/g,''):'')||'P';
+  const start=[...Array(m.n).keys()];
+  const rounds=start.join();
+  let row=start,rows=[row],marks={},round=false,lead=0;
+  const base=m.lead.split('.');
+  // stop when rounds returns at the end of a whole number of leads
+  while(rows.length<6000){
+    const c=calls[lead%calls.length],pn=base.slice();
+    if(c!=='P'){pn[pn.length-1]=m[c];marks[rows.length+pn.length-3]=c==='B'?'Bob!':'Single!';}
+    for(const p of pn){row=change(row,p);rows.push(row);}
+    lead++;
+    if(row.join()===rounds){round=true;break;}
+  }
+  const seen=new Map();let falseAt=-1;
+  for(let i=0;i<rows.length-(round?1:0);i++){
+    const k=rows[i].join();
+    if(seen.has(k)){falseAt=i;break;}
+    seen.set(k,i);
+  }
+  let extent=1;for(let i=2;i<=m.n;i++)extent*=i;
+  return {m,name,rows,marks,round,leads:lead,falseAt,extent,changes:rows.length-1,calls};
+}
+function rank(row){
+  let r=0;const n=row.length;
+  for(let i=0;i<n;i++){let s=0;for(let j=i+1;j<n;j++)if(row[j]<row[i])s++;r=r*(n-i)+s;}
+  return r;
+}
+
+let comp,full,stage,pos=0,playing=false,follow=1,view=0;
+const INTRO=4;
+let audio,out,master,timer,nextT,sched,queue=[],struck=[],mine=[],hits=[],captionUntil=0;
+
+function setup(){
+  stop();
+  comp=compose($('method').value,$('calls').value);
+  const m=comp.m;stage=m.n+(m.cover||0);
+  const pad=r=>m.cover?[...r,m.n]:r;
+  const R=pad(comp.rows[0]);
+  full=[...Array(INTRO).fill(R),...comp.rows.slice(1).map(pad),R,R];
+  const old=Math.min(+$('bell').value||1,stage-1);
+  $('bell').innerHTML=[...Array(stage)].map((_,i)=>`<option value="${i}">${i+1}${i===0?' (treble)':i===stage-1?' (tenor)':''}</option>`).join('');
+  $('bell').value=old;follow=old;
+  $('callbox').style.display=m.B?'':'none';
+  $('tries').innerHTML=(m.tries||[]).map(t=>`<button data-t="${t}">${t}</button>`).join('');
+  pos=0;view=0;struck=Array(stage).fill(-9);$('score').textContent='';
+  const mins=Math.round(comp.changes*(stage+.5)*(530-$('speed').value)/1000/60*10)/10;
+  let v=`<b>${comp.changes}</b> changes in ${comp.leads} lead${comp.leads>1?'s':''} · about ${mins} min<br>`;
+  v+=comp.round?'<span class="ok">✓ comes round</span><br>':'<span class="bad">✗ never comes round</span><br>';
+  v+=comp.falseAt<0?'<span class="ok">✓ true: no row repeats</span>':`<span class="bad">✗ false: row ${comp.falseAt} repeats an earlier one</span>`;
+  if(comp.round&&comp.falseAt<0&&comp.changes===comp.extent)v+=`<br><span class="gold">★ The full extent! All ${comp.extent} orders, once each.</span>`;
+  $('verdict').innerHTML=v;
+  $('call').textContent=comp.name;
+}
+
+// A bell is a handful of inharmonic partials; the minor third is what makes it mournful.
+function strike(b,t){
+  const scale=[0,2,4,5,7,9,11,12]; // major, tenor lowest
+  const f=392*Math.pow(2,scale[stage-1-b]/12);
+  [[.5,.25,2.8],[1,.5,1.6],[1.2,.3,1.2],[1.5,.12,.9],[2,.4,.8],[2.5,.1,.45],[3,.08,.35],[4.2,.05,.2]].forEach(([r,a,d])=>{
+    const o=audio.createOscillator(),g=audio.createGain();
+    o.frequency.value=f*r;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*.28,t+.004);
+    g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g).connect(master);o.start(t);o.stop(t+d+.05);
+  });
+}
+function schedule(){
+  const gap=()=>(530-$('speed').value)/1000;
+  while(sched.row<full.length&&nextT<audio.currentTime+.25){
+    const {row,place}=sched,b=full[row][place];
+    const self=$('self').checked&&b===follow;
+    if(!self)strike(b,nextT);else mine.push({t:nextT,done:false});
+    queue.push({t:nextT,b,row,place,self});
+    nextT+=gap();
+    if(++sched.place===stage){
+      sched.place=0;sched.row++;
+      if(sched.row%2===0)nextT+=gap(); // open handstroke lead
+    }
+  }
+}
+function start(){
+  if(!audio){
+    audio=new (window.AudioContext||window.webkitAudioContext)();
+    out=audio.createDynamicsCompressor();out.connect(audio.destination);
+  }
+  stop();audio.resume();
+  // a fresh bus each time, so stopping silences anything already scheduled
+  master=audio.createGain();master.connect(out);
+  playing=true;pos=0;queue=[];mine=[];hits=[];
+  sched={row:0,place:0};nextT=audio.currentTime+.6;
+  timer=setInterval(schedule,40);schedule();
+  $('go').textContent='Stand (stop)';
+}
+function stop(){
+  if(playing){master.gain.value=0;master.disconnect();}
+  playing=false;clearInterval(timer);queue=[];mine=[];
+  $('go').textContent='Look to!';
+}
+function pull(){
+  if(!playing||!$('self').checked)return;
+  const now=audio.currentTime;strike(follow,now);struck[follow]=performance.now()/1000;
+  let best=null;
+  for(const x of mine)if(!x.done&&(!best||Math.abs(x.t-now)<Math.abs(best.t-now)))best=x;
+  if(best&&Math.abs(best.t-now)<.5){
+    best.done=true;const e=Math.round((now-best.t)*1000);hits.push(Math.abs(e));
+    const avg=Math.round(hits.reduce((a,b)=>a+b)/hits.length);
+    $('score').textContent=`${Math.abs(e)<60?'Lovely.':e<0?e*-1+' ms early':e+' ms late'}   average error ${avg} ms over ${hits.length} blows`;
+  }
+}
+function caption(s,sec=1.6){$('call').textContent=s;captionUntil=performance.now()+sec*1000;}
+function onBlow(q){
+  if(!q.self)struck[q.b]=performance.now()/1000;
+  pos=q.row;view=q.row;
+  if(q.place!==0)return;
+  const method=q.row-(INTRO-1); // index into comp.rows
+  if(q.row===0)caption('Look to… treble’s going… she’s gone',3);
+  else if(q.row===INTRO-2)caption('Go, '+comp.name+'!');
+  else if(comp.marks[method])caption(comp.marks[method]);
+  else if(q.row===full.length-4)caption('That’s all!');
+  else if(q.row===full.length-1)caption('Stand!',4);
+}
+
+function ctxFor(id){
+  const c=$(id),w=c.clientWidth,h=+c.getAttribute('height'),d=devicePixelRatio||1;
+  if(c.width!==Math.round(w*d)){c.width=w*d;c.height=h*d;c.style.height=h+'px';}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+  return [g,w,h];
+}
+function drawTower(){
+  const [g,w,h]=ctxFor('tower'),now=performance.now()/1000;
+  const cx=w/2,cy=h-118,rx=Math.min(w*.42,230),ry=68;
+  g.strokeStyle='#3a3025';g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,7);g.stroke();
+  const ropes=[...Array(stage).keys()].map(i=>{
+    // ringers stand clockwise; your bell is nearest
+    const a=Math.PI/2+(i-follow+.3)*2*Math.PI/stage;
+    return {i,x:cx+Math.cos(a)*rx,y:cy+Math.sin(a)*ry};
+  }).sort((a,b)=>a.y-b.y);
+  for(const {i,x,y} of ropes){
+    const age=now-struck[i],k=age<.7?Math.sin(age/.7*Math.PI):0;
+    const depth=.75+.25*(y-(cy-ry))/(2*ry);
+    g.strokeStyle='#8d7a58';g.lineWidth=2.5*depth;
+    g.beginPath();g.moveTo(cx+(x-cx)*.55,0);g.lineTo(x,y);g.stroke();
+    const sy=y-105*depth+k*48,col=i===follow?'#6ea8ff':i===0?'#e0655a':'#c9a066';
+    const mx=cx+(x-cx)*.55,f=sy/y,sx=mx+(x-mx)*f;
+    g.strokeStyle=col;g.lineWidth=11*depth;g.lineCap='round';
+    g.beginPath();g.moveTo(sx,sy-24*depth);g.lineTo(mx+(x-mx)*(sy+24*depth)/y,sy+24*depth);g.stroke();
+    g.lineCap='butt';
+    if(k>0){g.globalAlpha=k;g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();g.arc(sx,sy,14+age*55,0,7);g.stroke();g.globalAlpha=1;}
+    g.fillStyle=col;g.font=`${Math.round(19*depth)}px Georgia`;g.textAlign='center';g.fillText(i+1,x,y+20);
+  }
+}
+function drawLines(){
+  const [g,w,h]=ctxFor('lines'),lh=19,cw=Math.min(30,(w-50)/stage),x0=(w-cw*(stage-1))/2+10;
+  const top=Math.max(0,view-(playing?14:0));
+  const count=Math.ceil(h/lh);
+  const Y=i=>(i-top)*lh+14;
+  const end=Math.min(full.length,top+count+1),from=Math.max(0,top-1);
+  if(playing&&pos>=top){g.fillStyle='#3b2f1d';g.fillRect(0,Y(pos)-lh/2,w,lh);}
+  const leadLen=comp.m.lead.split('.').length;
+  g.textAlign='center';g.textBaseline='middle';
+  for(let i=from;i<end;i++){
+    const m=i-(INTRO-1);
+    if(m>0&&m<comp.changes&&m%leadLen===0){g.strokeStyle='#6b583a';g.beginPath();g.moveTo(14,Y(i)+lh/2);g.lineTo(w-14,Y(i)+lh/2);g.stroke();}
+    if(comp.marks[m]){g.fillStyle='#e3b75c';g.font='italic 12px Georgia';g.fillText(comp.marks[m][0],14,Y(i));}
+    g.font='13px Georgia';g.fillStyle=comp.falseAt>=0&&m===comp.falseAt?'#e0655a':'#7d6f5a';
+    full[i].forEach((b,p)=>{if(b!==follow&&b!==0)g.fillText(CH[b],x0+p*cw,Y(i));});
+  }
+  for(const [b,col,wd] of [[0,'#e0655a',1.5],[follow,'#6ea8ff',3]]){
+    g.strokeStyle=col;g.lineWidth=wd;g.beginPath();
+    for(let i=from;i<end;i++){const x=x0+full[i].indexOf(b)*cw;i===from?g.moveTo(x,Y(i)):g.lineTo(x,Y(i));}
+    g.stroke();g.lineWidth=1;
+  }
+}
+function drawTapestry(){
+  const [g,w,h]=ctxFor('tapestry'),N=comp.extent;
+  const s=Math.sqrt(w*h/N);let cols=Math.ceil(w/s);const nr=Math.ceil(N/cols);
+  const sx=w/cols,sy=h/nr,gap=N>1000?0:1;
+  const cell=k=>[(k%cols)*sx,Math.floor(k/cols)*sy];
+  g.fillStyle='#2c251c';
+  for(let k=0;k<N;k++){const [x,y]=cell(k);g.fillRect(x,y,sx-gap,sy-gap);}
+  const done=playing?Math.max(0,Math.min(comp.changes,pos-(INTRO-1))):-1;
+  const hits_=new Map();
+  comp.rows.slice(0,comp.round?-1:undefined).forEach((r,i)=>{
+    const k=rank(r),[x,y]=cell(k),n=(hits_.get(k)||0)+1;hits_.set(k,n);
+    const lit=done<0||i<=done;
+    g.fillStyle=n>1?'#e0655a':lit?`hsl(${35+190*i/comp.changes},62%,62%)`:'#4a3e2d';
+    g.fillRect(x,y,sx-gap,sy-gap);
+  });
+  if(done>=0){const [x,y]=cell(rank(comp.rows[done]));g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(x-1,y-1,sx+1,sy+1);}
+  $('taplabel').textContent=`${new Set(comp.rows.map(r=>r.join())).size} of ${N} possible rows`;
+}
+function frame(){
+  if(playing){
+    while(queue.length&&queue[0].t<=audio.currentTime)onBlow(queue.shift());
+    if(sched.row>=full.length&&!queue.length&&audio.currentTime>nextT+1){playing=false;clearInterval(timer);$('go').textContent='Look to!';}
+  }
+  if(captionUntil&&performance.now()>captionUntil){$('call').textContent=playing?'':comp.name;captionUntil=0;}
+  drawTower();drawLines();drawTapestry();
+  requestAnimationFrame(frame);
+}
+
+$('method').innerHTML=Object.keys(METHODS).map(k=>`<option>${k}</option>`).join('');
+$('method').value='Plain Bob Minor';
+$('method').onchange=()=>{$('calls').value='P';setup();};
+$('calls').oninput=setup;
+$('tries').onclick=e=>{if(e.target.dataset.t){$('calls').value=e.target.dataset.t;setup();}};
+$('bell').onchange=()=>{follow=+$('bell').value;mine=[];};
+$('go').onclick=()=>{playing?stop():start();$('go').blur();};
+$('tower').onpointerdown=pull;
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.type!=='text'){e.preventDefault();if(!e.repeat)pull();}});
+$('lines').addEventListener('wheel',e=>{if(playing)return;e.preventDefault();view=Math.max(0,Math.min(full.length-10,view+Math.sign(e.deltaY)*3));},{passive:false});
+setup();$('bell').value=1;follow=1;
+frame();
+</script>
+</body>
+</html>

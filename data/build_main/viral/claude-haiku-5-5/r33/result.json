@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r33",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0043,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 8757,
+  "cache_read_input_tokens": 9544,
+  "output_tokens": 6132
+ },
+ "seconds": 30.4,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made \"Drift\", a single-file generative art piece in index.html. Thousands of particles trace curving trails through a noise-based flow field, and the simulation is pre-run so the composition is already drawn when the page opens. Click or drag to stir the field into swirls. Controls: five colour palettes, a trail-length toggle, New field (new random seed), Freeze (or Space), and Save PNG. Press H to hide the controls. It has no dependencies and works offline. I checked it with a browser preview, which rendered cleanly with no console errors."
+}

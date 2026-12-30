@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Converter</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f2f4f7;color:#1d2433;margin:0;padding:24px}
+main{max-width:460px;margin:auto}
+section{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px #0002}
+h2{margin:0 0 12px;font-size:1.1rem}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+input,select{font:inherit;padding:8px;border:1px solid #bbc3d0;border-radius:8px;min-width:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Unit Converter</h1>
+<div id="app"></div>
+</main>
+<script>
+// factors are relative to metres and kilograms
+const linear = f => [v => v * f, b => b / f];
+const groups = {
+  Length: {Millimetres:linear(0.001), Centimetres:linear(0.01), Metres:linear(1), Kilometres:linear(1000), Inches:linear(0.0254), Feet:linear(0.3048), Yards:linear(0.9144), Miles:linear(1609.344)},
+  Weight: {Milligrams:linear(1e-6), Grams:linear(0.001), Kilograms:linear(1), Tonnes:linear(1000), Ounces:linear(0.028349523125), Pounds:linear(0.45359237), Stones:linear(6.35029318)},
+  Temperature: {Celsius:[v => v, b => b], Fahrenheit:[v => (v - 32) * 5 / 9, b => b * 9 / 5 + 32], Kelvin:[v => v - 273.15, b => b + 273.15]}
+};
+const defaults = {Length:['Metres','Feet'], Weight:['Kilograms','Pounds'], Temperature:['Celsius','Fahrenheit']};
+
+for (const [name, units] of Object.entries(groups)) {
+  const s = document.createElement('section');
+  const opts = Object.keys(units).map(u => `<option>${u}</option>`).join('');
+  s.innerHTML = `<h2>${name}</h2>
+    <div class="row"><input type="number" step="any" value="1" aria-label="${name} value"><select aria-label="${name} from unit">${opts}</select></div>
+    <div class="row"><input type="number" step="any" aria-label="${name} converted value"><select aria-label="${name} to unit">${opts}</select></div>`;
+  document.getElementById('app').append(s);
+  const [a, b] = s.querySelectorAll('input');
+  const [from, to] = s.querySelectorAll('select');
+  [from.value, to.value] = defaults[name];
+  const convert = (src, su, dst, du) => {
+    dst.value = src.value === '' ? '' : Number(units[du.value][1](units[su.value][0](Number(src.value))).toPrecision(10));
+  };
+  const forward = () => convert(a, from, b, to);
+  a.oninput = from.onchange = to.onchange = forward;
+  b.oninput = () => convert(b, to, a, from);
+  forward();
+}
+</script>
+</body>
+</html>

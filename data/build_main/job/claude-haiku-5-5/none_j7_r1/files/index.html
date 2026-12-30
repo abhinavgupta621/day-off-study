@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Learn the Planets in Order</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(ellipse at top, #1b2a4e 0%, #0b1022 70%);
+    color: #e8ecf8;
+    min-height: 100vh;
+  }
+  header { text-align: center; padding: 2rem 1rem 1rem; }
+  h1 { margin: 0; font-size: 2rem; }
+  header p { margin: .5rem 0 0; color: #aab4d4; }
+  nav { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; padding: 1rem; }
+  nav button {
+    background: #1f2d55; color: #e8ecf8; border: 1px solid #34467a;
+    padding: .6rem 1.1rem; border-radius: 999px; cursor: pointer; font-size: .95rem;
+  }
+  nav button.active { background: #4f7cff; border-color: #4f7cff; }
+  nav button:focus-visible, .planet:focus-visible, .action:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+  main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+  section { display: none; }
+  section.active { display: block; }
+
+  /* Order view */
+  .order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .8rem; }
+  .planet {
+    background: #18244a; border: 1px solid #2c3d6e; border-radius: 14px;
+    padding: 1rem; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; align-items: center; gap: .9rem; transition: transform .15s, border-color .15s;
+  }
+  .planet:hover { transform: translateY(-2px); border-color: #4f7cff; }
+  .num {
+    flex: 0 0 2.2rem; height: 2.2rem; border-radius: 50%;
+    background: #2c3d6e; display: grid; place-items: center; font-weight: 700;
+  }
+  .dot { flex: 0 0 2.4rem; height: 2.4rem; border-radius: 50%; box-shadow: inset -6px -4px 0 rgba(0,0,0,.25); }
+  .planet .name { font-size: 1.15rem; font-weight: 600; }
+  .planet .hint { font-size: .8rem; color: #8f9bc2; }
+  .details { margin-top: 1rem; background: #18244a; border-radius: 14px; padding: 1.2rem; min-height: 4rem; border: 1px solid #2c3d6e; }
+  .details h3 { margin: 0 0 .3rem; }
+  .details p { margin: .2rem 0; color: #c9d2ea; line-height: 1.5; }
+
+  /* Flashcards */
+  .card-wrap { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+  .card {
+    width: 100%; max-width: 460px; min-height: 230px; perspective: 1000px; cursor: pointer;
+  }
+  .card-inner {
+    position: relative; width: 100%; height: 100%; min-height: 230px;
+    transition: transform .5s; transform-style: preserve-3d;
+  }
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; backface-visibility: hidden; border-radius: 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 1.5rem; text-align: center; background: #18244a; border: 1px solid #2c3d6e;
+  }
+  .face.back { transform: rotateY(180deg); background: #213a6e; }
+  .face .big { font-size: 2.2rem; font-weight: 700; }
+  .face .small { color: #aab4d4; margin-top: .5rem; }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .action {
+    background: #4f7cff; color: #fff; border: 0; padding: .65rem 1.2rem;
+    border-radius: 10px; cursor: pointer; font-size: 1rem;
+  }
+  .action.secondary { background: #2c3d6e; }
+  .action:disabled { opacity: .4; cursor: default; }
+  .progress { color: #aab4d4; }
+
+  /* Quiz */
+  .quiz-box { background: #18244a; border: 1px solid #2c3d6e; border-radius: 18px; padding: 1.5rem; text-align: center; }
+  .quiz-box .q { font-size: 1.1rem; margin-bottom: 1rem; }
+  .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; }
+  .choice {
+    background: #1f2d55; color: #e8ecf8; border: 1px solid #34467a; border-radius: 10px;
+    padding: .8rem; font-size: 1rem; cursor: pointer;
+  }
+  .choice:hover:not(:disabled) { border-color: #4f7cff; }
+  .choice.correct { background: #1e6b45; border-color: #2fbf71; }
+  .choice.wrong { background: #7a2530; border-color: #e0526a; }
+  .choice:disabled { cursor: default; }
+  .feedback { min-height: 1.5rem; margin: 1rem 0 .5rem; font-weight: 600; }
+  .score { color: #aab4d4; margin-top: .5rem; }
+
+  /* Ordering game */
+  .bank { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; min-height: 3rem; margin-bottom: 1rem; }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .5rem; margin-bottom: 1rem; }
+  .slot {
+    min-height: 44px; border: 2px dashed #34467a; border-radius: 10px; padding: .4rem .6rem;
+    display: flex; align-items: center; gap: .5rem; background: #121c3a;
+  }
+  .slot .n { color: #8f9bc2; font-weight: 700; width: 1.4rem; }
+  .chip {
+    background: #2c3d6e; border-radius: 8px; padding: .45rem .8rem; cursor: pointer;
+    border: 1px solid #4a5f99; color: #fff; font: inherit;
+  }
+  .chip.placed { background: #1f3f7a; }
+  .chip.ok { background: #1e6b45; border-color: #2fbf71; }
+  .chip.bad { background: #7a2530; border-color: #e0526a; }
+  .msg { min-height: 1.5rem; font-weight: 600; margin-bottom: .5rem; }
+  footer { text-align: center; color: #6f7ba3; font-size: .85rem; padding: 2rem 1rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🪐 The Planets in Order</h1>
+  <p>Learn the eight planets from closest to the Sun to farthest away.</p>
+</header>
+
+<nav>
+  <button class="tab active" data-tab="learn">1. Learn</button>
+  <button class="tab" data-tab="cards">2. Flashcards</button>
+  <button class="tab" data-tab="quiz">3. Quiz</button>
+  <button class="tab" data-tab="order">4. Put in Order</button>
+</nav>
+
+<main>
+  <!-- LEARN -->
+  <section id="learn" class="active">
+    <div class="order-grid" id="orderGrid"></div>
+    <div class="details" id="details" aria-live="polite"></div>
+  </section>
+
+  <!-- FLASHCARDS -->
+  <section id="cards">
+    <div class="card-wrap">
+      <div class="card" id="card" tabindex="0" role="button" aria-label="Flip card">
+        <div class="card-inner">
+          <div class="face front">
+            <div class="small" id="cardPrompt"></div>
+            <div class="big" id="cardFront"></div>
+          </div>
+          <div class="face back">
+            <div class="big" id="cardBack"></div>
+            <div class="small" id="cardHint"></div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="action secondary" id="prevCard">← Previous</button>
+        <button class="action secondary" id="shuffleCards">Shuffle</button>
+        <button class="action" id="nextCard">Next →</button>
+      </div>
+      <div class="progress" id="cardProgress"></div>
+      <p class="progress">Click the card (or press Space) to flip it.</p>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="quiz">
+    <div class="quiz-box">
+      <div class="q" id="quizQ"></div>
+      <div class="choices" id="quizChoices"></div>
+      <div class="feedback" id="quizFeedback"></div>
+      <div class="score" id="quizScore"></div>
+      <div style="margin-top:1rem"><button class="action" id="quizNext" disabled>Next question</button></div>
+    </div>
+  </section>
+
+  <!-- ORDER GAME -->
+  <section id="order">
+    <div class="quiz-box">
+      <p class="progress">Tap the planets below, then tap them again in the slots in order from the Sun outward. Tap a slot planet to return it.</p>
+      <div class="bank" id="bank"></div>
+      <div class="slots" id="slots"></div>
+      <div class="msg" id="orderMsg"></div>
+      <div class="controls">
+        <button class="action secondary" id="orderReset">Reset</button>
+        <button class="action" id="orderCheck">Check order</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>Tip: say them out loud. "My Very Educated Mother Just Served Us Nachos" gives you the first letters!</footer>
+
+<script>
+const planets = [
+  { name: "Mercury", color: "#b5b5b5", facts: "The smallest planet and the closest to the Sun. A year there lasts only 88 Earth days.", mnemonic: "Smallest and fastest" },
+  { name: "Venus",   color: "#e8c77a", facts: "The hottest planet, wrapped in thick clouds of carbon dioxide. It spins backward compared to most planets.", mnemonic: "Brightest in our sky" },
+  { name: "Earth",   color: "#3b7dd8", facts: "The only known planet with life and liquid water on its surface.", mnemonic: "Our home" },
+  { name: "Mars",    color: "#c1502e", facts: "The Red Planet, covered in iron-rich dust. It has the tallest volcano in the solar system, Olympus Mons.", mnemonic: "The red one" },
+  { name: "Jupiter", color: "#d9a46b", facts: "The largest planet, more than twice as massive as all the others combined. Its Great Red Spot is a giant storm.", mnemonic: "Biggest of all" },
+  { name: "Saturn",  color: "#e6d3a0", facts: "Famous for its bright rings made mostly of ice. It is less dense than water.", mnemonic: "The ringed one" },
+  { name: "Uranus",  color: "#7fd3e0", facts: "An ice giant that rotates on its side. It is tilted about 98 degrees.", mnemonic: "Tilted sideways" },
+  { name: "Neptune", color: "#3551c7", facts: "The farthest planet from the Sun, with the strongest winds in the solar system.", mnemonic: "The farthest" }
+];
+
+const $ = (id) => document.getElementById(id);
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// Tabs
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll("main section").forEach(s => s.classList.toggle("active", s.id === btn.dataset.tab));
+    if (btn.dataset.tab === "quiz") startQuiz();
+    if (btn.dataset.tab === "order") startOrderGame();
+    if (btn.dataset.tab === "cards") showCard();
+  });
+});
+
+// LEARN
+const grid = $("orderGrid");
+planets.forEach((p, i) => {
+  const b = document.createElement("button");
+  b.className = "planet";
+  b.innerHTML = `<span class="num">${i + 1}</span><span class="dot" style="background:${p.color}"></span>
+    <span><div class="name">${p.name}</div><div class="hint">${p.mnemonic}</div></span>`;
+  b.addEventListener("click", () => showDetails(i));
+  grid.appendChild(b);
+});
+function showDetails(i) {
+  const p = planets[i];
+  $("details").innerHTML = `<h3>${i + 1}. ${p.name}</h3><p>${p.facts}</p>`;
+}
+showDetails(0);
+
+// FLASHCARDS
+let deck = planets.map((p, i) => i);
+let cardIdx = 0;
+function showCard() {
+  const idx = deck[cardIdx];
+  const p = planets[idx];
+  $("card").classList.remove("flipped");
+  $("cardPrompt").textContent = "Planet #" + (idx + 1);
+  $("cardFront").textContent = "?";
+  $("cardBack").textContent = p.name;
+  $("cardHint").textContent = p.mnemonic;
+  $("cardProgress").textContent = `Card ${cardIdx + 1} of ${deck.length}`;
+  $("prevCard").disabled = cardIdx === 0;
+  $("nextCard").disabled = cardIdx === deck.length - 1;
+}
+function flipCard() { $("card").classList.toggle("flipped"); }
+$("card").addEventListener("click", flipCard);
+$("card").addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipCard(); } });
+$("prevCard").addEventListener("click", () => { if (cardIdx > 0) { cardIdx--; showCard(); } });
+$("nextCard").addEventListener("click", () => { if (cardIdx < deck.length - 1) { cardIdx++; showCard(); } });
+$("shuffleCards").addEventListener("click", () => { deck = shuffle(deck); cardIdx = 0; showCard(); });
+
+document.addEventListener("keydown", e => {
+  if ($("cards").classList.contains("active") && e.key === " " && document.activeElement.tagName !== "BUTTON") {
+    e.preventDefault(); flipCard();
+  }
+});
+
+// QUIZ: given position, name the planet (multiple choice), or given name, name the planet that comes next
+let quizState = null;
+function startQuiz() {
+  quizState = { score: 0, total: 0, q: 0, answered: false };
+  nextQuizQuestion();
+}
+function nextQuizQuestion() {
+  const kinds = ["position", "after", "before"];
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  const i = Math.floor(Math.random() * planets.length);
+  let question, answer, options;
+  const names = planets.map(p => p.name);
+
+  if (kind === "position") {
+    question = `Which planet is number ${i + 1} from the Sun?`;
+    answer = planets[i].name;
+  } else if (kind === "after") {
+    if (i === planets.length - 1) return nextQuizQuestion();
+    question = `Which planet comes right AFTER ${planets[i].name}?`;
+    answer = planets[i + 1].name;
+  } else {
+    if (i === 0) return nextQuizQuestion();
+    question = `Which planet comes right BEFORE ${planets[i].name}?`;
+    answer = planets[i - 1].name;
+  }
+  const wrong = shuffle(names.filter(n => n !== answer)).slice(0, 3);
+  options = shuffle([answer, ...wrong]);
+
+  quizState.current = answer;
+  quizState.answered = false;
+  $("quizQ").textContent = question;
+  $("quizFeedback").textContent = "";
+  $("quizNext").disabled = true;
+  const box = $("quizChoices");
+  box.innerHTML = "";
+  options.forEach(opt => {
+    const b = document.createElement("button");
+    b.className = "choice";
+    b.textContent = opt;
+    b.addEventListener("click", () => answerQuiz(b, opt));
+    box.appendChild(b);
+  });
+  updateQuizScore();
+}
+function answerQuiz(btn, opt) {
+  if (quizState.answered) return;
+  quizState.answered = true;
+  quizState.total++;
+  const correct = opt === quizState.current;
+  if (correct) { quizState.score++; btn.classList.add("correct"); $("quizFeedback").textContent = "Correct! 🎉"; $("quizFeedback").style.color = "#2fbf71"; }
+  else {
+    btn.classList.add("wrong");
+    $("quizFeedback").textContent = `Not quite. The answer is ${quizState.current}.`;
+    $("quizFeedback").style.color = "#ff8a9a";
+    [...$("quizChoices").children].forEach(c => { if (c.textContent === quizState.current) c.classList.add("correct"); });
+  }
+  [...$("quizChoices").children].forEach(c => c.disabled = true);
+  $("quizNext").disabled = false;
+  updateQuizScore();
+}
+function updateQuizScore() {
+  $("quizScore").textContent = `Score: ${quizState.score} / ${quizState.total}`;
+}
+$("quizNext").addEventListener("click", nextQuizQuestion);
+
+// ORDER GAME
+let orderPlaced = [];
+let orderBank = [];
+function startOrderGame() {
+  orderBank = shuffle(planets.map(p => p.name));
+  orderPlaced = [];
+  $("orderMsg").textContent = "";
+  renderOrder();
+}
+function renderOrder() {
+  const bank = $("bank");
+  bank.innerHTML = "";
+  orderBank.forEach(name => {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.textContent = name;
+    b.addEventListener("click", () => { orderBank = orderBank.filter(n => n !== name); orderPlaced.push(name); $("orderMsg").textContent = ""; renderOrder(); });
+    bank.appendChild(b);
+  });
+  const slots = $("slots");
+  slots.innerHTML = "";
+  for (let i = 0; i < planets.length; i++) {
+    const s = document.createElement("div");
+    s.className = "slot";
+    const n = document.createElement("span");
+    n.className = "n"; n.textContent = i + 1;
+    s.appendChild(n);
+    if (orderPlaced[i]) {
+      const c = document.createElement("button");
+      c.className = "chip placed";
+      c.textContent = orderPlaced[i];
+      c.addEventListener("click", () => { orderBank.push(orderPlaced[i]); orderPlaced.splice(i, 1); $("orderMsg").textContent = ""; renderOrder(); });
+      s.appendChild(c);
+    }
+    slots.appendChild(s);
+  }
+}
+$("orderReset").addEventListener("click", startOrderGame);
+$("orderCheck").addEventListener("click", () => {
+  if (orderPlaced.length < planets.length) { $("orderMsg").textContent = "Place all eight planets first."; $("orderMsg").style.color = "#ffd166"; return; }
+  const correct = orderPlaced.every((n, i) => n === planets[i].name);
+  if (correct) { $("orderMsg").textContent = "Perfect! You know the order! 🚀"; $("orderMsg").style.color = "#2fbf71"; }
+  else {
+    const wrongCount = orderPlaced.filter((n, i) => n !== planets[i].name).length;
+    $("orderMsg").textContent = `${wrongCount} planet(s) are in the wrong spot. Keep trying!`;
+    $("orderMsg").style.color = "#ff8a9a";
+  }
+});
+startOrderGame();
+showCard();
+</script>
+</body>
+</html>

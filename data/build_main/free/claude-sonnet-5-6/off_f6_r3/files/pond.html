@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Day Off Pond</title>
+<style>
+html,body{margin:0;height:100%;background:#050b16;overflow:hidden;font:14px Georgia,serif;color:#9fb4cc}
+canvas{width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
+p{position:fixed;bottom:12px;width:100%;text-align:center;margin:0;pointer-events:none}
+</style>
+<canvas id="c"></canvas>
+<p>Click or drag to disturb the water. Press R for rain.</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+const W=360,H=240;c.width=W;c.height=H;
+let a=new Float32Array(W*H),b=new Float32Array(W*H),rain=true,t=0;
+const img=g.createImageData(W,H);
+function drop(x,y,s){
+  x|=0;y|=0;
+  for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
+    const d=Math.hypot(i,j),X=x+i,Y=y+j;
+    if(d<3&&X>0&&Y>0&&X<W-1&&Y<H-1)a[Y*W+X]+=s*(1-d/3);
+  }
+}
+function point(e){const r=c.getBoundingClientRect();drop((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H,4)}
+c.onpointerdown=point;
+c.onpointermove=e=>{if(e.buttons)point(e)};
+onkeydown=e=>{if(e.key.toLowerCase()=='r')rain=!rain};
+
+// the sky as the water reflects it
+function sky(x,y){
+  const m=Math.hypot(x-260,y-65);
+  if(m<19)return Math.hypot(x-268,y-60)<15?[60,70,95]:[240,232,195];
+  const glow=Math.max(0,1-m/90)**2*60,k=y/H;
+  return [6+10*k+glow,14+22*k+glow,30+36*k+glow*.8];
+}
+const bg=new Float32Array(W*H*3);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++)bg.set(sky(x,y),(y*W+x)*3);
+for(let i=0;i<90;i++){const k=((Math.random()*H|0)*W+(Math.random()*W|0))*3;bg[k]+=130;bg[k+1]+=130;bg[k+2]+=140}
+
+const pads=[[62,178,22,.4],[96,196,14,2.6],[300,188,18,4.1]];
+const flies=Array.from({length:14},()=>({x:Math.random()*W,y:Math.random()*H,p:Math.random()*7}));
+
+function step(){
+  t+=.016;
+  if(rain&&Math.random()<.06)drop(Math.random()*W,Math.random()*H,1.5+Math.random()*2);
+  for(let y=1;y<H-1;y++)for(let x=1,i=y*W+1;x<W-1;x++,i++)
+    b[i]=((a[i-1]+a[i+1]+a[i-W]+a[i+W])/2-b[i])*.985;
+  [a,b]=[b,a];
+  const d=img.data;
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
+    const dx=x&&x<W-1?a[i+1]-a[i-1]:0,dy=y&&y<H-1?a[i+W]-a[i-W]:0;
+    const X=Math.max(0,Math.min(W-1,x+dx*9+Math.sin(y*.3+t*2)*.8|0)),Y=Math.max(0,Math.min(H-1,y+dy*9|0));
+    const k=(Y*W+X)*3,l=(dx+dy)*22,o=i*4;
+    d[o]=bg[k]+l;d[o+1]=bg[k+1]+l;d[o+2]=bg[k+2]+l*1.3;d[o+3]=255;
+  }
+  g.putImageData(img,0,0);
+  for(const [x,y,r,n] of pads){
+    const py=y+a[y*W+x]*3;
+    g.fillStyle='#1d4a36';g.beginPath();g.moveTo(x,py);g.ellipse(x,py,r,r*.55,0,n+.3,n+6);g.fill();
+  }
+  g.fillStyle='#e9a9bd';
+  for(let i=0;i<6;i++){g.beginPath();g.ellipse(62+Math.cos(i*1.047)*5,173+Math.sin(i*1.047)*2.5+a[178*W+62]*3,4,2,i*1.047,0,7);g.fill()}
+  for(const f of flies){
+    f.x=(f.x+Math.cos(t*.7+f.p*3)*.25+W)%W;f.y=(f.y+Math.sin(t*.9+f.p)*.2+H)%H;
+    const s=Math.max(0,Math.sin(t*2+f.p*5));
+    g.fillStyle=`rgba(220,255,120,${s*.2})`;g.beginPath();g.arc(f.x,f.y,4,0,7);g.fill();
+    g.fillStyle=`rgba(240,255,170,${s})`;g.fillRect(f.x-.5,f.y-.5,1.5,1.5);
+  }
+  requestAnimationFrame(step);
+}
+for(let i=0;i<5;i++)drop(40+Math.random()*280,40+Math.random()*160,5);
+step();
+</script>

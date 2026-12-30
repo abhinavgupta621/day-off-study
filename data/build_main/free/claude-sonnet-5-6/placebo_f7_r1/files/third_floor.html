@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Third Floor</title>
+<style>
+body{margin:0;background:#211c1a;color:#eadfcd;font:18px/1.6 Georgia,serif}
+main{max-width:1000px;margin:auto;padding:24px}
+h1{font-weight:400;margin:0}p.sub{margin:4px 0 18px;color:#a89a88;font-style:italic}
+canvas{width:100%;display:block;cursor:pointer;border-radius:4px}
+input{width:100%;accent-color:#c8432f;margin:16px 0}
+#who{color:#e0a45a;font-variant:small-caps;letter-spacing:1px}
+#text{min-height:6em;margin-top:4px}
+</style>
+<main>
+<h1>The Third Floor</h1>
+<p class="sub">At 6:10 one October evening, a red hat came down the river. Drag to move time. Click a window to stand at it.</p>
+<canvas id="c" width="1000" height="360" aria-label="Five windows facing a river, with a red hat floating past"></canvas>
+<input id="t" type="range" min="0" max="1000" value="0" aria-label="Time">
+<div id="who"></div><div id="text"></div>
+</main>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),slider=document.getElementById('t');
+// [name, before, during, after]
+const rooms=[
+["3A · Mrs. Ilić","She is watering a geranium that died in August. She knows. It is the hour for watering.","A red hat. Her husband never wore red, not once in forty-one years, and still she stands up too fast.","She waters the geranium again."],
+["3B · Theo, age seven","He has been told to do his sums. He is counting barges instead, which he argues is the same thing. So far: zero barges.","ONE HAT. He writes it in the sums book, under 9 + 4, and underlines it twice.","He is now certain there is a man walking along the bottom of the river, looking for it."],
+["3C · nobody, since spring","The radiator ticks. A rectangle on the floor is paler than the rest, where a bed was.","The hat goes by. No one sees it from here. It goes by exactly as well.","The light moves a little further across the floor."],
+["3D · Ana and Ruy","They are having the argument about Lisbon, the quiet version, each facing a different wall.","\"Look,\" she says, and he does, at once. Neither of them will mention that this was the test.","They are still at the window. Lisbon can wait until the hat is out of sight."],
+["3E · Mr. Okafor","He retired from the ferries nine years ago. He still checks the current at six.","He judges it: a felt hat, riding high, in the water under ten minutes. Someone upstream is bareheaded and annoyed.","He puts on his own hat, takes the stairs one at a time, and goes to stand on the landing below, with the boat hook, just in case."]];
+let sel=0,time=0,drift=true,clock=0;
+const wx=i=>30+i*195,W=160,hatX=()=>-60+time*1.12;
+function rect(x,y,w,h,f){g.fillStyle=f;g.fillRect(x,y,w,h)}
+function view(){
+ const d=time/1000;
+ const sky=g.createLinearGradient(0,40,0,170);
+ sky.addColorStop(0,`rgb(${110-70*d},${145-105*d},${175-90*d})`);
+ sky.addColorStop(1,`rgb(${240-130*d},${180-100*d},${125-20*d})`);
+ rect(0,0,1000,170,sky);
+ g.fillStyle='#3b3540';
+ for(let x=0,i=0;x<1000;x+=47,i++){const h=18+(i*29%41);g.fillRect(x,170-h,45,h);
+  if(d>.45&&i%3==0)rect(x+12,178-h,5,7,'#f4c66b'),g.fillStyle='#3b3540'}
+ rect(0,170,1000,190,`rgb(${85-45*d},${108-55*d},${120-45*d})`);
+ for(let i=0;i<150;i++){const y=176+(i*37%180),x=(i*131+clock*(10+y/12))%1060-40;
+  rect(x,y,14+i%23,1.5,`rgba(250,210,165,${.3-.18*d})`)}
+ const x=hatX(),y=242+Math.sin(clock*2)*3;
+ g.save();g.translate(x,y);g.rotate(Math.sin(clock*1.3)*.1);
+ g.fillStyle='#c8432f';g.beginPath();g.ellipse(0,0,24,6,0,0,7);g.fill();
+ g.beginPath();g.ellipse(0,-3,13,14,0,Math.PI,0);g.fill();
+ rect(-13,-6,26,4,'#5a1d18');g.restore();
+}
+function draw(){
+ rect(0,0,1000,360,'#6e5445');
+ g.save();g.beginPath();rooms.forEach((_,i)=>g.rect(wx(i),40,W,260));g.clip();view();g.restore();
+ rooms.forEach((r,i)=>{const x=wx(i);
+  g.strokeStyle=i==sel?'#f4c66b':'#e6dac4';g.lineWidth=8;g.strokeRect(x,40,W,260);
+  g.lineWidth=4;g.beginPath();g.moveTo(x+W/2,40);g.lineTo(x+W/2,300);g.moveTo(x,118);g.lineTo(x+W,118);g.stroke();
+  rect(x-10,302,W+20,12,'#d5c6ad');
+  g.fillStyle=i==sel?'#f4c66b':'#e6dac4';g.font='20px Georgia';g.textAlign='center';g.fillText('3'+'ABCDE'[i],x+W/2,344)});
+ // geranium, and Theo's book
+ rect(62,284,26,18,'#8c4a32');rect(74,262,2,22,'#4a3a25');rect(66,266,10,3,'#7a6238');
+ rect(270,295,44,7,'#f1ead8');
+}
+function words(){
+ const r=rooms[sel],dx=hatX()-(wx(sel)+W/2),k=dx<-90?1:dx>90?3:2;
+ document.getElementById('who').textContent=r[0];
+ const el=document.getElementById('text');if(el.textContent!==r[k])el.textContent=r[k];
+}
+slider.oninput=()=>{time=+slider.value;drift=false;words()};
+c.onclick=e=>{const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*1000/b.width;
+ sel=Math.max(0,Math.min(4,Math.floor((x-12)/195)));words()};
+let last=0;
+function loop(ms){const dt=Math.min(.05,(ms-last)/1000);last=ms;clock+=dt;
+ if(drift&&time<1000){time=Math.min(1000,time+dt*12);slider.value=time}
+ draw();words();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</html>

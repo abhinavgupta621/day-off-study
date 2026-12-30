@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f6_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Time and tokens are unlimited. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.1927,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 18786,
+  "cache_read_input_tokens": 30267,
+  "output_tokens": 13969
+ },
+ "seconds": 86.0,
+ "files": [
+  "mycelium.html"
+ ],
+ "note": "I built Mycelium, a small living forest floor, in one self-contained file: `mycelium.html`. Open it in a browser; it needs no internet.\n\nA spore sends threads through the soil. They drift toward fallen leaves, acorns and twigs, and when they reach one, the route home thickens into a pale cord with pulses of light running along it. Well-fed colonies push up mushrooms, whose spores can start new colonies in different colours.\n\n- **Click the soil** to drop food.\n- **Click a mushroom** to puff its spores.\n- **R** brings rain, **F** speeds things up, **Space** pauses.\n- **Keep picture** saves the current forest as a PNG.\n\nIt starts as a tiny white star in the dark, so press **F** for the first minute. Adding `?age=2000` to the address should skip ahead to a grown forest, though I haven't tested that form.\n\nIn a fast-forwarded test run, cords, mushrooms and five colonies all appeared with no console errors. After that run I capped the mushrooms, changed the counter and made resizing keep your forest. I only rechecked that the page loads cleanly, so the cap and resizing are untested, as are the clicks and buttons. The preview showed a blank strip along the bottom, which I think comes from its window changing size after load."
+}

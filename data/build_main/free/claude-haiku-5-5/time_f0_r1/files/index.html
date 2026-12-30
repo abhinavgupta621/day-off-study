@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #07080c;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    color: rgba(230, 236, 255, 0.55);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    user-select: none;
+    transition: opacity 0.6s;
+  }
+  #hud b { color: rgba(230, 236, 255, 0.9); font-weight: 600; }
+  #hud.faded { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>click</b> to reseed &nbsp;·&nbsp; <b>space</b> pause &nbsp;·&nbsp; <b>c</b> clear &nbsp;·&nbsp; <b>1–3</b> palettes
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  // ---------- Palettes: [hueStart, hueEnd] in degrees ----------
+  const palettes = [
+    { name: 'aurora', hue0: 150, hue1: 290 },
+    { name: 'ember',  hue0: 10,  hue1: 50 },
+    { name: 'ocean',  hue0: 180, hue1: 230 },
+  ];
+  let paletteIndex = 0;
+
+  // ---------- State ----------
+  let w, h, dpr;
+  let particles = [];
+  let field;           // Float32Array of angles
+  let cols, rows, cell = 18;
+  let t = 0;
+  let paused = false;
+  let mouse = { x: -1e4, y: -1e4, active: false };
+  const PARTICLE_COUNT = () => Math.min(5000, Math.floor((w * h) / 260));
+
+  // ---------- Noise: cheap smooth value noise on a 3D-ish lattice ----------
+  // Permutation-based gradient-free value noise; good enough for flow fields.
+  const perm = new Uint8Array(512);
+  const p = new Uint8Array(256);
+  function seedNoise(seed) {
+    let s = seed >>> 0;
+    const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  }
+  const fade = (x) => x * x * x * (x * (x * 6 - 15) + 10);
+  const lerp = (a, b, x) => a + (b - a) * x;
+  const hash = (x, y, z) => perm[perm[perm[x & 255] + (y & 255)] + (z & 255)] / 255;
+  function noise3(x, y, z) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const xf = x - xi, yf = y - yi, zf = z - zi;
+    const u = fade(xf), v = fade(yf), k = fade(zf);
+    const n000 = hash(xi, yi, zi),     n100 = hash(xi + 1, yi, zi);
+    const n010 = hash(xi, yi + 1, zi), n110 = hash(xi + 1, yi + 1, zi);
+    const n001 = hash(xi, yi, zi + 1), n101 = hash(xi + 1, yi, zi + 1);
+    const n011 = hash(xi, yi + 1, zi + 1), n111 = hash(xi + 1, yi + 1, zi + 1);
+    const x00 = lerp(n000, n100, u), x10 = lerp(n010, n110, u);
+    const x01 = lerp(n001, n101, u), x11 = lerp(n011, n111, u);
+    return lerp(lerp(x00, x10, v), lerp(x01, x11, v), k);
+  }
+
+  // ---------- Setup ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cols = Math.ceil(w / cell) + 1;
+    rows = Math.ceil(h / cell) + 1;
+    field = new Float32Array(cols * rows);
+    reset();
+    clearCanvas(true);
+  }
+
+  function spawn(pt) {
+    pt.x = Math.random() * w;
+    pt.y = Math.random() * h;
+    pt.px = pt.x;
+    pt.py = pt.y;
+    pt.life = 0;
+    pt.maxLife = 150 + Math.random() * 250;
+    pt.seed = Math.random();
+    return pt;
+  }
+
+  function reset() {
+    const n = PARTICLE_COUNT();
+    particles = new Array(n);
+    for (let i = 0; i < n; i++) particles[i] = spawn({});
+  }
+
+  function clearCanvas(solid) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = solid ? '#07080c' : 'rgba(7, 8, 12, 0.012)';
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function buildField(time) {
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const nx = i * 0.07, ny = j * 0.07;
+        const n = noise3(nx, ny, time * 0.25);
+        const n2 = noise3(nx + 5.2, ny + 1.3, time * 0.18);
+        // Angle built from two noise octaves, plus a swirl near the mouse.
+        let a = (n * 2 - 1) * Math.PI * 2 + (n2 - 0.5) * Math.PI;
+        if (mouse.active) {
+          const cx = i * cell, cy = j * cell;
+          const dx = cx - mouse.x, dy = cy - mouse.y;
+          const d2 = dx * dx + dy * dy;
+          const R = 220;
+          if (d2 < R * R) {
+            const k = 1 - Math.sqrt(d2) / R;
+            a += k * k * Math.PI * 0.9 * (dx >= 0 ? 1 : -1);
+          }
+        }
+        field[j * cols + i] = a;
+      }
+    }
+  }
+
+  function sampleAngle(x, y) {
+    const i = Math.min(cols - 1, Math.max(0, Math.round(x / cell)));
+    const j = Math.min(rows - 1, Math.max(0, Math.round(y / cell)));
+    return field[j * cols + i];
+  }
+
+  function colorFor(pt) {
+    const pal = palettes[paletteIndex];
+    const k = pt.seed;
+    const hue = pal.hue0 + (pal.hue1 - pal.hue0) * (0.5 + 0.5 * Math.sin(k * 6.283 + t * 0.2));
+    const light = 62 + 18 * pt.seed;
+    return `hsla(${hue.toFixed(1)}, 85%, ${light.toFixed(1)}%, `;
+  }
+
+  // ---------- Loop ----------
+  function step() {
+    {
+      t += 0.004;
+      buildField(t);
+      clearCanvas(false);
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.globalCompositeOperation = 'source-over';
+
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        const a = sampleAngle(pt.x, pt.y);
+        const speed = 1.3 + pt.seed * 0.9;
+        pt.px = pt.x;
+        pt.py = pt.y;
+        pt.x += Math.cos(a) * speed;
+        pt.y += Math.sin(a) * speed;
+        pt.life++;
+
+        const fadeIn = Math.min(1, pt.life / 30);
+        const fadeOut = Math.min(1, (pt.maxLife - pt.life) / 60);
+        const alpha = Math.min(fadeIn, fadeOut);
+        const outside = pt.x < -10 || pt.y < -10 || pt.x > w + 10 || pt.y > h + 10;
+        if (outside || pt.life >= pt.maxLife) {
+          spawn(pt);
+          continue;
+        }
+        ctx.strokeStyle = colorFor(pt) + alpha.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(pt.px, pt.py);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function frame() {
+    if (!paused) step();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Input ----------
+  window.addEventListener('resize', resize);
+
+  canvas.addEventListener('pointermove', (e) => {
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true;
+  });
+  canvas.addEventListener('pointerleave', () => { mouse.active = false; });
+
+  canvas.addEventListener('click', (e) => {
+    seedNoise(Math.floor(Math.random() * 1e9));
+    reset();
+    clearCanvas(true);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    else if (e.key === 'c' || e.key === 'C') clearCanvas(true);
+    else if (['1', '2', '3'].includes(e.key)) paletteIndex = Number(e.key) - 1;
+  });
+
+  // Fade the hint after a while
+  setTimeout(() => hud.classList.add('faded'), 6000);
+
+  // ---------- Start ----------
+  seedNoise(1337);
+  resize();
+  // Warm up so the piece is already populated on first paint.
+  for (let i = 0; i < 240; i++) step();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

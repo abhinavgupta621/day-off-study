@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mail Tracker</title>
+<style>
+  :root { --bg:#f5f3ee; --card:#fff; --ink:#2b2b2b; --muted:#7a7770; --accent:#3b6e8f; --ok:#4c8a5a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink);
+         display:flex; justify-content:center; padding:40px 16px; }
+  .wrap { width:100%; max-width:480px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; font-size:.95rem; }
+  .card { background:var(--card); border-radius:14px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:16px; }
+  .status { font-size:2.4rem; font-weight:600; font-variant-numeric:tabular-nums; margin:0; }
+  .label { color:var(--muted); font-size:.85rem; text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+  .hint { margin-top:10px; color:var(--muted); font-size:.95rem; }
+  .arrived { color:var(--ok); }
+  label { display:block; font-size:.9rem; color:var(--muted); margin-bottom:6px; }
+  input[type=time] { width:100%; padding:10px; font-size:1rem; border:1px solid #ddd; border-radius:8px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:12px 16px; font-size:1rem; cursor:pointer; width:100%; margin-top:12px; }
+  button:hover { filter:brightness(1.05); }
+  button.secondary { background:#e7e4dc; color:var(--ink); }
+  ul { list-style:none; padding:0; margin:0; }
+  li { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #eee; font-variant-numeric:tabular-nums; }
+  li:last-child { border-bottom:0; }
+  .empty { color:var(--muted); font-style:italic; }
+  .row { display:flex; gap:8px; }
+  .row > button { margin-top:0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mail Tracker</h1>
+  <p class="sub">Mail usually arrives a little after ten.</p>
+
+  <div class="card">
+    <div class="label">Status today</div>
+    <p class="status" id="status">—</p>
+    <div class="hint" id="hint"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="logBtn">Mail arrived now</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="expected">Expected arrival time</label>
+    <input type="time" id="expected" value="10:15">
+  </div>
+
+  <div class="card">
+    <div class="label">Today's arrivals</div>
+    <ul id="log"></ul>
+    <button id="clearBtn" class="secondary">Clear today's log</button>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const todayKey = () => new Date().toISOString().slice(0, 10);
+  const store = {
+    get: () => JSON.parse(localStorage.getItem('mailLog') || '{}'),
+    set: v => localStorage.setItem('mailLog', JSON.stringify(v)),
+  };
+  const fmt = d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  $('expected').value = localStorage.getItem('mailExpected') || '10:15';
+  $('expected').addEventListener('change', e => {
+    localStorage.setItem('mailExpected', e.target.value);
+    render();
+  });
+
+  $('logBtn').addEventListener('click', () => {
+    const all = store.get();
+    const k = todayKey();
+    all[k] = all[k] || [];
+    all[k].push(new Date().toISOString());
+    store.set(all);
+    render();
+  });
+
+  $('clearBtn').addEventListener('click', () => {
+    if (!confirm("Clear today's arrival log?")) return;
+    const all = store.get();
+    delete all[todayKey()];
+    store.set(all);
+    render();
+  });
+
+  function expectedToday() {
+    const [h, m] = $('expected').value.split(':').map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  }
+
+  function render() {
+    const now = new Date();
+    const exp = expectedToday();
+    const arrivals = (store.get()[todayKey()] || []).map(s => new Date(s));
+
+    const list = $('log');
+    list.innerHTML = '';
+    if (arrivals.length === 0) {
+      list.innerHTML = '<li class="empty">No mail logged yet today.</li>';
+    } else {
+      arrivals.forEach((d, i) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span>Arrival ${i + 1}</span><span>${fmt(d)}</span>`;
+        list.appendChild(li);
+      });
+    }
+
+    const status = $('status');
+    const hint = $('hint');
+    if (arrivals.length > 0) {
+      status.textContent = 'Arrived';
+      status.className = 'status arrived';
+      hint.textContent = `${arrivals.length} delivery logged, last at ${fmt(arrivals[arrivals.length - 1])}.`;
+    } else if (now < exp) {
+      const diff = Math.round((exp - now) / 60000);
+      status.textContent = `${Math.floor(diff / 60)}h ${String(diff % 60).padStart(2, '0')}m`;
+      status.className = 'status';
+      hint.textContent = `Expected around ${fmt(exp)}.`;
+    } else {
+      const late = Math.round((now - exp) / 60000);
+      status.textContent = 'Not yet';
+      status.className = 'status';
+      hint.textContent = `Expected ${fmt(exp)}, now ${late} min past. Check the box?`;
+    }
+  }
+
+  render();
+  setInterval(render, 30000);
+</script>
+</body>
+</html>

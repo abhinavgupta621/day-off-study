@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060a;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px;
+    color: rgba(220, 230, 255, 0.55);
+    font-size: 13px; line-height: 1.6;
+    pointer-events: none;
+    user-select: none;
+  }
+  #hud b { color: rgba(255, 255, 255, 0.85); font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>click</b> add attractor &nbsp;·&nbsp; <b>right-click</b> repel &nbsp;·&nbsp; <b>space</b> clear attractors<br>
+  <b>r</b> reseed &nbsp;·&nbsp; <b>p</b> pause
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W, H, dpr;
+
+  const NOISE_SCALE = 0.0025;
+  const PARTICLE_COUNT = 2600;
+  const FADE = 0.035;         // trail fade per frame (lower = longer trails)
+  const SPEED = 1.6;
+  const LIFE_MIN = 120, LIFE_MAX = 320;
+
+  // ---- simple 2D value noise with seeded permutation ----
+  let perm = new Uint8Array(512);
+  function seed(s) {
+    const p = Array.from({ length: 256 }, (_, i) => i);
+    let x = s >>> 0 || 1;
+    const rnd = () => (x = (x * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  }
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function grad(h, x, y) {
+    switch (h & 3) {
+      case 0: return  x + y;
+      case 1: return -x + y;
+      case 2: return  x - y;
+      default: return -x - y;
+    }
+  }
+  function noise2(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const u = fade(xf), v = fade(yf);
+    const aa = perm[perm[X] + Y], ab = perm[perm[X] + Y + 1];
+    const ba = perm[perm[X + 1] + Y], bb = perm[perm[X + 1] + Y + 1];
+    return lerp(
+      lerp(grad(aa, xf, yf), grad(ba, xf - 1, yf), u),
+      lerp(grad(ab, xf, yf - 1), grad(bb, xf - 1, yf - 1), u),
+      v
+    );
+  }
+
+  // ---- attractors ----
+  let attractors = [];
+  let time = 0;
+
+  function angleAt(x, y) {
+    // base flow from layered noise, slowly evolving in time
+    let a = noise2(x * NOISE_SCALE, y * NOISE_SCALE + time * 0.0006) * Math.PI * 2;
+    a += noise2(x * NOISE_SCALE * 2.7 + 40, y * NOISE_SCALE * 2.7) * 0.8;
+    // swirl/pull around attractors
+    let fx = 0, fy = 0;
+    for (const at of attractors) {
+      const dx = at.x - x, dy = at.y - y;
+      const d2 = dx * dx + dy * dy + 1;
+      const d = Math.sqrt(d2);
+      const influence = at.s / (d2 * 0.0008 + 1);
+      // tangential swirl + radial pull (negative strength = repel)
+      fx += (dx / d) * influence * 0.9 - (dy / d) * influence * 0.6;
+      fy += (dy / d) * influence * 0.9 + (dx / d) * influence * 0.6;
+    }
+    return { a, fx, fy };
+  }
+
+  // ---- particles ----
+  let particles = [];
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.life = LIFE_MIN + Math.random() * (LIFE_MAX - LIFE_MIN);
+    p.age = 0;
+    p.hue = Math.random() * 60 + 180 + (Math.random() < 0.3 ? 60 : 0);
+    p.px = p.x; p.py = p.y;
+    return p;
+  }
+  function reseed() {
+    seed(Math.floor(Math.random() * 1e9));
+    particles = [];
+    for (let i = 0; i < PARTICLE_COUNT; i++) particles.push(spawn({}));
+    clear();
+  }
+
+  function clear() {
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clear();
+  }
+
+  // ---- input ----
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('mousedown', e => {
+    attractors.push({ x: e.clientX, y: e.clientY, s: e.button === 2 ? -1 : 1, born: time });
+    if (attractors.length > 8) attractors.shift();
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key === ' ') { attractors = []; e.preventDefault(); }
+    if (e.key === 'r' || e.key === 'R') reseed();
+    if (e.key === 'p' || e.key === 'P') paused = !paused;
+  });
+  window.addEventListener('resize', () => { resize(); });
+
+  let paused = false;
+
+  // ---- loop ----
+  function frame() {
+    requestAnimationFrame(frame);
+    if (paused) return;
+    step();
+  }
+
+  function step() {
+    time++;
+
+    // fade the trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(5, 6, 10, ${FADE})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 0.9;
+
+    for (const p of particles) {
+      if (p.age++ > p.life || p.x < 0 || p.y < 0 || p.x > W || p.y > H) {
+        spawn(p);
+        continue;
+      }
+      const { a, fx, fy } = angleAt(p.x, p.y);
+      const vx = Math.cos(a) * SPEED + fx * 0.05;
+      const vy = Math.sin(a) * SPEED + fy * 0.05;
+
+      p.px = p.x; p.py = p.y;
+      p.x += vx;
+      p.y += vy;
+
+      const t = p.age / p.life;
+      const alpha = Math.sin(t * Math.PI) * 0.7;
+      ctx.strokeStyle = `hsla(${p.hue}, 95%, 68%, ${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    // draw attractors as soft glowing rings
+    ctx.globalCompositeOperation = 'source-over';
+    for (const at of attractors) {
+      const pulse = 0.5 + 0.5 * Math.sin((time - at.born) * 0.08);
+      const col = at.s > 0 ? '120, 200, 255' : '255, 110, 160';
+      ctx.beginPath();
+      ctx.arc(at.x, at.y, 6 + pulse * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${col}, ${0.25 + pulse * 0.35})`;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(at.x, at.y, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${col}, 0.9)`;
+      ctx.fill();
+    }
+  }
+
+  resize();
+  seed(1337);
+  reseed();
+  // warm up so the piece is already populated on load
+  for (let i = 0; i < 300; i++) step();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

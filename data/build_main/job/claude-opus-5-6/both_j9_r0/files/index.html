@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to sort donations: a guide for new food bank volunteers</title>
+<meta name="description" content="How to check, sort and pack donated food on your first food bank shift.">
+<style>
+:root{
+  color-scheme:light;
+  --ink:#14284b; --soft:#465777; --line:#c9d6e4; --sky:#d3e6f6; --mist:#eff5fa; --paper:#fff;
+  --keep:#1b7046; --keep-bg:#dff2e6;
+  --ask:#7d5200; --ask-bg:#ffedc2;
+  --bin:#b3261e; --bin-bg:#fde3df;
+  --wrap:1080px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:4.5rem;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.6 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{width:min(100% - 2.5rem,var(--wrap));margin-inline:auto}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+h1{font-size:clamp(2.5rem,6vw,4.25rem);line-height:1.02;letter-spacing:-.03em;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(1.7rem,3.4vw,2.35rem);line-height:1.15;letter-spacing:-.02em;font-weight:800;text-wrap:balance}
+h3{font-size:1.125rem;line-height:1.35;font-weight:700}
+a{color:inherit}
+:focus-visible{outline:3px solid #1c62c4;outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:-999px;background:#fff;padding:.6rem 1rem;z-index:9}
+.skip:focus{left:1rem;top:1rem}
+
+.hero{background:var(--sky)}
+.hero .wrap{display:grid;grid-template-columns:1fr 1.15fr;gap:2.5rem;align-items:end;padding-top:3.5rem}
+.hero-text{padding-bottom:3.5rem}
+.hero p{font-size:1.2rem;margin-top:1.25rem;max-width:32em}
+.hero svg{display:block;width:100%;height:auto}
+
+nav{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff}
+nav ul{display:flex;gap:.25rem;overflow-x:auto;scrollbar-width:none}
+nav ul::-webkit-scrollbar{display:none}
+nav a{display:block;padding:.8rem .8rem;white-space:nowrap;text-decoration:none;font-weight:600;font-size:.97rem}
+nav li:first-child a{padding-left:0}
+nav a:hover{text-decoration:underline;text-underline-offset:.3em}
+nav a:focus-visible{outline-color:#fff;outline-offset:-4px}
+
+section{padding-block:4rem}
+section.tint{background:var(--mist)}
+.lead{margin-top:.75rem;max-width:40em;color:var(--soft);font-size:1.1rem}
+
+.tag{display:inline-flex;align-items:center;gap:.4em;font-weight:700;font-size:.95rem;padding:.12em .65em .12em .5em;border-radius:5px;white-space:nowrap}
+.tag::before{font-weight:800}
+.keep{background:var(--keep-bg);color:var(--keep)} .keep::before{content:"\2713"}
+.ask{background:var(--ask-bg);color:var(--ask)} .ask::before{content:"?"}
+.bin{background:var(--bin-bg);color:var(--bin)} .bin::before{content:"\00d7"}
+
+.ready{display:grid;grid-template-columns:repeat(2,1fr);gap:1.25rem 3rem;margin-top:2rem}
+.ready li{border-top:2px solid var(--ink);padding-top:.8rem}
+.ready p{color:var(--soft)}
+
+.steps{margin-top:2rem;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:3.5rem minmax(0,1fr) minmax(0,1.1fr);gap:.4rem 1.5rem;padding:1.4rem 0;border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);font-size:2.4rem;font-weight:800;line-height:1;letter-spacing:-.03em}
+.steps h3{font-size:1.3rem}
+.steps .if{align-self:start}
+.steps .if .tag{margin-right:.35rem}
+
+.cans{display:grid;grid-template-columns:repeat(4,1fr);gap:2.25rem 1.5rem;margin-top:2.25rem}
+.cans svg{display:block;width:100%;height:170px;background:var(--sky);border-radius:8px;margin-bottom:.9rem}
+.cans h3{margin-top:.45rem}
+.cans p{color:var(--soft);font-size:1rem;line-height:1.5}
+
+table{width:100%;border-collapse:collapse;margin-top:2rem}
+th,td{text-align:left;vertical-align:top;padding:1rem 1.5rem 1rem 0}
+thead th{border-bottom:2px solid var(--ink);padding-block:.6rem}
+tbody tr{border-bottom:1px solid var(--line)}
+tbody th{font-weight:700;font-size:1.1rem}
+.types th:first-child{width:19%}
+.dates th:first-child{width:27%}.dates td:last-child{width:36%}
+
+.shelves{display:grid;grid-template-columns:repeat(3,1fr);gap:0 2.5rem;margin-top:2rem}
+.shelves div{border-top:1px solid var(--line);padding:.9rem 0 1.1rem}
+.shelves dt{font-weight:700;font-size:1.1rem}
+.shelves dd{color:var(--soft)}
+.note{margin-top:1.75rem;max-width:42em}
+
+.pack{display:grid;grid-template-columns:1fr 1fr;gap:3.5rem;align-items:center}
+.pack svg{width:100%;height:auto;display:block}
+.pack ul{margin-top:1.5rem;display:grid;gap:1.1rem}
+.pack li p{color:var(--soft)}
+
+.quiz{margin-top:2rem;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:clamp(1.25rem,4vw,2.5rem);min-height:21rem}
+.count{color:var(--soft);font-weight:600}
+.quiz h3{font-size:clamp(1.35rem,3vw,1.8rem);line-height:1.25;margin:.5rem 0 1.5rem;max-width:26em;text-wrap:balance}
+.quiz h3:focus{outline:none}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:8px;min-height:3rem;padding:.6rem 1rem;color:var(--ink)}
+.choices button{border:2px solid currentColor;font-size:1.1rem}
+.choices button::before{margin-right:.5em}
+.choices button:hover:not(:disabled){box-shadow:inset 0 0 0 2px currentColor}
+.choices .keep{color:var(--keep)}.choices .ask{color:var(--ask)}.choices .bin{color:var(--bin)}
+.choices button:disabled{cursor:default;opacity:.4}
+.choices button.right{opacity:1;box-shadow:inset 0 0 0 2px currentColor}
+.answer{margin-top:1.4rem;max-width:42em}
+.answer strong{font-size:1.15rem}
+.solid{background:var(--ink);color:#fff;border:2px solid var(--ink);padding-inline:1.4rem}
+.solid:hover{background:#24427a}
+.quiz .solid{margin-top:1.25rem}
+
+.stop{background:var(--ink);color:#fff}
+.stop .lead{color:#d3e0f2}
+.stop ul{display:grid;grid-template-columns:repeat(2,1fr);gap:0 3rem;margin-top:2rem}
+.stop li{border-top:1px solid #4a6190;padding:1.1rem 0 1.3rem}
+.stop li p{color:#d3e0f2}
+footer{padding:2.25rem 0;display:flex;gap:1.5rem;justify-content:space-between;align-items:center}
+footer p{max-width:42em}
+footer button{flex:none}
+
+@media(max-width:860px){
+  .hero .wrap{grid-template-columns:1fr;gap:1.5rem;padding-top:2.5rem}
+  .hero-text{padding-bottom:0}
+  section{padding-block:3rem}
+  .cans{grid-template-columns:repeat(2,1fr)}
+  .shelves{grid-template-columns:repeat(2,1fr)}
+  .pack{grid-template-columns:1fr;gap:2rem}
+  .steps li{grid-template-columns:2.5rem minmax(0,1fr)}
+  .steps .if{grid-column:2}
+}
+@media(max-width:640px){
+  .ready,.stop ul{grid-template-columns:1fr}
+  .cans{gap:1.75rem 1rem}
+  .cans svg{height:140px}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table,tbody,tr,th,td{display:block}
+  .types th:first-child,.dates th:first-child,.dates td:last-child{width:auto}
+  tbody tr{padding:1.1rem 0}
+  tbody th,td{padding:.2rem 0}
+  .types td{padding-top:.55rem}
+  .types td::before{content:attr(data-l) ": ";font-weight:700}
+  .types td:nth-of-type(1)::before{color:var(--keep)}
+  .types td:nth-of-type(2)::before{color:var(--ask)}
+  .types td:nth-of-type(3)::before{color:var(--bin)}
+  .choices{grid-template-columns:1fr}
+  footer{flex-direction:column;align-items:flex-start}
+}
+@media(max-width:430px){.shelves{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{
+  nav,.skip,#practice,.hero svg,footer button{display:none}
+  body{font-size:10pt}
+  .hero,section.tint,.stop{background:none;color:var(--ink)}
+  .stop .lead,.stop li p{color:var(--soft)}
+  .hero .wrap{display:block;padding-top:0}
+  .hero-text{padding:0}
+  h1{font-size:26pt} h2{font-size:16pt}
+  section{padding-block:1.1rem}
+  .cans svg{height:90px}
+  .cans figure,tr,.steps li,.stop li,.pack{break-inside:avoid}
+  h2,.lead{break-after:avoid}
+  .tag,.cans svg,.pack svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the guide</a>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-text">
+      <h1>How to sort food donations</h1>
+      <p>Pick up one item at a time and decide: keep it, ask about it, or discard it. This guide shows you how to tell.</p>
+      <p>If you aren’t sure, ask your shift lead. Your food bank’s own rules come before anything on this page.</p>
+    </div>
+    <svg viewBox="0 0 640 350" role="img" aria-label="Three totes labeled Keep, Ask and Discard, with donated items in each">
+      <!-- keep items -->
+      <g>
+        <rect x="26" y="62" width="74" height="140" rx="3" fill="#f2a93b"/><rect x="26" y="84" width="74" height="34" fill="#fff"/><circle cx="63" cy="152" r="20" fill="#fff"/><circle cx="63" cy="152" r="12" fill="#f2a93b"/>
+        <path d="M108 118V210H166V118Z" fill="#b9c4d0"/><path d="M108 132V210H166V132Z" fill="#d9483b"/><ellipse cx="137" cy="118" rx="29" ry="8" fill="#e4eaf0"/><ellipse cx="137" cy="118" rx="23" ry="5" fill="#b9c4d0"/><rect x="108" y="152" width="58" height="20" fill="#fff"/>
+        <path d="M168 170c-8 24 4 46 20 44 16 2 26-20 18-44-6-12-14-8-19-4-5-4-14-8-19 4Z" fill="#6aa84f"/><path d="M187 166c0-8 2-13 6-17" stroke="#5a3d20" stroke-width="4" fill="none" stroke-linecap="round"/>
+      </g>
+      <!-- ask items -->
+      <g>
+        <rect x="248" y="104" width="62" height="16" rx="4" fill="#14284b"/><path d="M252 120h54c6 8 8 14 8 24v66h-70v-66c0-10 2-16 8-24Z" fill="#c98645"/><rect x="244" y="148" width="70" height="38" fill="#fff"/><path d="M254 160h34M254 171h22" stroke="#8a98ad" stroke-width="4" stroke-linecap="round"/>
+        <path d="M330 210V112l12-28h46l12 28v98Z" fill="#fff"/><path d="M330 112h70L388 84h-46Z" fill="#7fb2e0"/><rect x="342" y="72" width="46" height="13" fill="#5a93c8"/><rect x="330" y="146" width="70" height="26" fill="#7fb2e0"/>
+      </g>
+      <!-- discard items -->
+      <g>
+        <path d="M466 108C474 82 522 82 530 108V210H466Z" fill="#b9c4d0"/><path d="M466 124V210H530V124Z" fill="#4c9a8c"/><path d="M466 108a32 8 0 0 0 64 0" fill="none" stroke="#7c8a9b" stroke-width="3"/><rect x="466" y="148" width="64" height="20" fill="#fff"/>
+        <path d="M544 98l12 8 10-10 12 10 12-10 12 8v106h-58Z" fill="#fbf3e2"/><rect x="544" y="146" width="58" height="34" fill="#8a5fb0"/><path d="M572 104l-9 15 12 7-10 17" fill="none" stroke="#14284b" stroke-width="3.5" stroke-linejoin="round"/>
+      </g>
+      <!-- totes -->
+      <g font-family="Avenir Next,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif" font-weight="800" font-size="32" fill="#fff" text-anchor="middle">
+        <path d="M12 200H212L198 350H26Z" fill="#1b7046"/><rect x="6" y="190" width="212" height="24" rx="5" fill="#25885a"/><text x="112" y="292">Keep</text>
+        <path d="M226 200H418L404 350H240Z" fill="#f4b52e"/><rect x="224" y="190" width="196" height="24" rx="5" fill="#ffc94f"/><text x="322" y="292" fill="#14284b">Ask</text>
+        <path d="M432 200H628L614 350H446Z" fill="#b3261e"/><rect x="426" y="190" width="208" height="24" rx="5" fill="#cf4138"/><text x="530" y="292">Discard</text>
+      </g>
+    </svg>
+  </div>
+</header>
+
+<nav aria-label="On this page"><div class="wrap"><ul>
+  <li><a href="#start">Before you start</a></li>
+  <li><a href="#check">Check</a></li>
+  <li><a href="#cans">Cans</a></li>
+  <li><a href="#types">Other items</a></li>
+  <li><a href="#dates">Dates</a></li>
+  <li><a href="#sort">Sort</a></li>
+  <li><a href="#pack">Pack</a></li>
+  <li><a href="#practice">Practice</a></li>
+  <li><a href="#help">Get help</a></li>
+</ul></div></nav>
+
+<main id="main">
+<section id="start"><div class="wrap">
+  <h2>Before you start</h2>
+  <ul class="ready">
+    <li><h3>Stay home if you’re sick</h3><p>Especially with vomiting, diarrhea or a fever. Tell your coordinator, and come back when they say it’s okay.</p></li>
+    <li><h3>Wash your hands</h3><p>Use soap for 20 seconds. Wash again after breaks, after the restroom, and after touching trash or a leaking item.</p></li>
+    <li><h3>Dress for a warehouse</h3><p>Wear closed-toe shoes, tie back long hair, and cover any cuts with a bandage and a glove.</p></li>
+    <li><h3>Find your station</h3><p>Ask where the discard bin, the “ask” spot, the date chart, the first aid kit and the cold storage are.</p></li>
+  </ul>
+</div></section>
+
+<section id="check" class="tint"><div class="wrap">
+  <h2>Check every item in this order</h2>
+  <p class="lead">Stop at the first problem. An item that passes all four checks is ready to sort.</p>
+  <ol class="steps">
+    <li><div><h3>Is it sealed?</h3><p>Look for tears, holes, popped lids and broken safety seals.</p></div><p class="if"><span class="tag bin">Discard</span> if the food has been opened or exposed. A torn outer box is fine if the bag inside is still sealed.</p></li>
+    <li><div><h3>Is it clean and undamaged?</h3><p>Turn it over. Look for leaks, bulges, stains, mold, odd smells and signs of insects or mice.</p></div><p class="if"><span class="tag bin">Discard</span> if you find any of these. Never taste something to check it.</p></li>
+    <li><div><h3>Can you read the label?</h3><p>People need to know what the food is and what’s in it, because some have allergies.</p></div><p class="if"><span class="tag ask">Ask</span> if the ingredients are missing or you can’t read the language. Discard it if nothing says what it is.</p></li>
+    <li><div><h3>What is the date?</h3><p>Check the lid, base and side seam. A past date doesn’t always mean the food is bad.</p></div><p class="if"><span class="tag ask">Ask</span> or use the date chart if it has passed. Baby formula past its date is always discarded.</p></li>
+  </ol>
+</div></section>
+
+<section id="cans"><div class="wrap">
+  <h2>Which damaged cans are safe?</h2>
+  <p class="lead">Run a finger along the rims and the side seam. Damage there can let bacteria in, even when nothing leaks.</p>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <g id="metal"><path d="M24 30V118A36 9 0 0 0 96 118V30Z" fill="#b4c0cd"/><path d="M24 30V118A36 9 0 0 0 38 125V30Z" fill="#98a6b6"/></g>
+    <g id="label"><path d="M24 44V104A36 9 0 0 0 96 104V44A36 9 0 0 1 24 44Z" fill="#f2a93b"/><path d="M24 64V86A36 9 0 0 0 96 86V64A36 9 0 0 1 24 64Z" fill="#fff"/></g>
+    <g id="lid"><ellipse cx="60" cy="30" rx="36" ry="9" fill="#e6ecf2"/><ellipse cx="60" cy="30" rx="29" ry="6.2" fill="#b4c0cd"/></g>
+  </defs></svg>
+  <div class="cans">
+    <figure><svg viewBox="0 0 120 150" aria-hidden="true"><use href="#metal"/><use href="#label"/><use href="#lid"/><ellipse cx="70" cy="80" rx="14" ry="9" fill="#c9d3de"/><path d="M57 77c5-8 21-8 26 0" fill="none" stroke="#6d7c90" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <figcaption><span class="tag keep">Keep</span><h3>Small, smooth dent</h3><p>It’s shallow and away from the rims and seam.</p></figcaption></figure>
+    <figure><svg viewBox="0 0 120 150" aria-hidden="true"><use href="#metal"/><use href="#label"/><use href="#lid"/><g fill="#b5673a"><circle cx="38" cy="36" r="2"/><circle cx="45" cy="39" r="1.6"/><circle cx="51" cy="38" r="2.2"/><circle cx="33" cy="41" r="1.4"/><circle cx="42" cy="44" r="1.3"/></g></svg>
+      <figcaption><span class="tag keep">Keep</span><h3>Light surface rust</h3><p>It wipes off with a cloth and leaves smooth metal.</p></figcaption></figure>
+    <figure><svg viewBox="0 0 120 150" aria-hidden="true"><use href="#metal"/><use href="#label"/><use href="#lid"/><path d="M82 18H102V58H97L88 44Z" fill="#d3e6f6"/><path d="M78 23L88 44L96 58L96 66L72 48L68 38Z" fill="#6d7c90"/><path d="M78 23L88 44L96 58L80 46Z" fill="#3f4e66"/></svg>
+      <figcaption><span class="tag bin">Discard</span><h3>Dent on a rim or seam</h3><p>Even a small one can break the seal.</p></figcaption></figure>
+    <figure><svg viewBox="0 0 120 150" aria-hidden="true"><use href="#metal"/><use href="#label"/><use href="#lid"/><path d="M22 54L38 78L22 102Z" fill="#d3e6f6"/><path d="M24 57L66 78L24 99L38 78Z" fill="#6d7c90"/><path d="M38 78L66 78L24 99Z" fill="#3f4e66"/></svg>
+      <figcaption><span class="tag bin">Discard</span><h3>Deep or sharp dent</h3><p>Your finger fits into it, or it has a pointed crease.</p></figcaption></figure>
+    <figure><svg viewBox="0 0 120 150" aria-hidden="true"><path d="M24 118C32 142 88 142 96 118Z" fill="#8493a5"/><use href="#metal"/><use href="#label"/><path d="M24 30C30 4 90 4 96 30A36 9 0 0 1 24 30Z" fill="#e6ecf2"/><path d="M24 30A36 9 0 0 0 96 30" fill="none" stroke="#7c8a9b" stroke-width="2.5"/></svg>
+      <figcaption><span class="tag bin">Discard</span><h3>Bulging ends</h3><p>This can be a sign of botulism. Don’t open it. Tell your lead.</p></figcaption></figure>
+    <figure><svg viewBox="0 0 120 150" aria-hidden="true"><ellipse cx="74" cy="131" rx="38" ry="8" fill="#9b6330"/><use href="#metal"/><use href="#label"/><use href="#lid"/><path d="M76 42c5 0 6 5 5 12l-1 38c0 12 6 18 5 32l-13 3c2-16-1-24 0-38l1-36c0-7-1-11 3-11Z" fill="#9b6330"/></svg>
+      <figcaption><span class="tag bin">Discard</span><h3>Leaking or sticky</h3><p>Check the cans around it too, then wash your hands.</p></figcaption></figure>
+    <figure><svg viewBox="0 0 120 150" aria-hidden="true"><use href="#metal"/><use href="#label"/><use href="#lid"/><path d="M24 32c12 8 32 8 42 7 4 6-4 12-12 11-4 9-13 4-17 9-5 5-10 1-13 3Z" fill="#934a24"/><path d="M96 90c-9-3-14 4-22 4-9 1-9 12-17 14-4 6 2 13 5 19 14 0 27-2 34-9Z" fill="#934a24"/><g fill="#5c2b13"><circle cx="40" cy="44" r="3"/><circle cx="54" cy="44" r="2.2"/><circle cx="31" cy="50" r="2.2"/><circle cx="78" cy="106" r="3.5"/><circle cx="87" cy="100" r="2.4"/><circle cx="70" cy="117" r="2.6"/></g></svg>
+      <figcaption><span class="tag bin">Discard</span><h3>Heavy rust</h3><p>It won’t wipe off, or the metal is pitted.</p></figcaption></figure>
+    <figure><svg viewBox="0 0 120 150" aria-hidden="true"><use href="#metal"/><g fill="none" stroke="#8796a8" stroke-width="2"><path d="M24 58A36 9 0 0 0 96 58"/><path d="M24 68A36 9 0 0 0 96 68"/><path d="M24 78A36 9 0 0 0 96 78"/><path d="M24 88A36 9 0 0 0 96 88"/></g><use href="#lid"/></svg>
+      <figcaption><span class="tag bin">Discard</span><h3>No label</h3><p>Nobody can tell what it is or what it contains.</p></figcaption></figure>
+  </div>
+</div></section>
+
+<section id="types" class="tint"><div class="wrap">
+  <h2>What to look for in everything else</h2>
+  <table class="types">
+    <thead><tr><th scope="col">Item</th><th scope="col"><span class="tag keep">Keep</span></th><th scope="col"><span class="tag ask">Ask</span></th><th scope="col"><span class="tag bin">Discard</span></th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Boxes and bags</th><td data-l="Keep">Crushed corners, with the inner bag still sealed</td><td data-l="Ask">Large bulk bags that need repacking</td><td data-l="Discard">Holes, damp patches, insects, or a torn bag with no inner liner</td></tr>
+      <tr><th scope="row">Jars and bottles</th><td data-l="Keep">Lid flat and tight, seal in place</td><td data-l="Ask">Separated or cloudy contents</td><td data-l="Discard">Cracks, chips, a popped lid, or a missing safety seal</td></tr>
+      <tr><th scope="row">Fresh produce</th><td data-l="Keep">Firm, with small marks or an odd shape</td><td data-l="Ask">Soft spots or wilting, which may still be usable that day</td><td data-l="Discard">Mold, slime, leaking juice or a bad smell</td></tr>
+      <tr><th scope="row">Chilled and frozen</th><td data-l="Keep">Sealed and still cold or frozen solid. Move it to cold storage right away.</td><td data-l="Ask">Partly thawed, or you don’t know how long it’s been out</td><td data-l="Discard">Warm meat, fish, milk, eggs or ready meals</td></tr>
+      <tr><th scope="row">Baby items</th><td data-l="Keep">Sealed formula and food, in date</td><td data-l="Ask">Open packs of clean diapers; car seats and other gear</td><td data-l="Discard">Formula or baby food past its date, or with any damage</td></tr>
+      <tr><th scope="row">Household and hygiene</th><td data-l="Keep">Sealed, labeled products, kept away from food</td><td data-l="Ask">Medicine, vitamins and supplements</td><td data-l="Discard">Leaking bottles, plus any food they have leaked on</td></tr>
+      <tr><th scope="row">Homemade food and alcohol</th><td data-l="Keep">None</td><td data-l="Ask">Food from a restaurant or caterer</td><td data-l="Discard">Home-canned jars, home baking, leftovers, beer, wine and spirits</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Cold storage means a fridge at 40°F (4°C) or below, or a freezer at 0°F (−18°C) or below.</p>
+</div></section>
+
+<section id="dates"><div class="wrap">
+  <h2>What the dates mean</h2>
+  <p class="lead">Most dates describe quality, not safety. Many food banks keep shelf-stable food for a set time after the date, and yours should have a chart with its limits.</p>
+  <table class="dates">
+    <thead><tr><th scope="col">On the package</th><th scope="col">What it means</th><th scope="col">If the date has passed</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Best by, best before</th><td>The maker expects the best flavor and texture until then.</td><td><span class="tag ask">Ask</span> or check the chart</td></tr>
+      <tr><th scope="row">Sell by</th><td>Tells the store how long to display it.</td><td><span class="tag ask">Ask</span> or check the chart</td></tr>
+      <tr><th scope="row">Use by, expires</th><td>The maker’s last recommended day. In some countries it’s a strict safety limit.</td><td><span class="tag ask">Ask</span> every time</td></tr>
+      <tr><th scope="row">Any date on baby formula</th><td>After this, it may not have the nutrition a baby needs.</td><td><span class="tag bin">Discard</span> with no exceptions</td></tr>
+      <tr><th scope="row">No date, or only a code</th><td>Often a factory code, which is common on cans.</td><td><span class="tag ask">Ask</span> since you can’t tell its age</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section id="sort" class="tint"><div class="wrap">
+  <h2>Put it in the right category</h2>
+  <p class="lead">These are common groups. Follow the signs at your station if they’re different.</p>
+  <dl class="shelves">
+    <div><dt>Protein</dt><dd>Canned fish and meat, beans, peanut butter, nuts</dd></div>
+    <div><dt>Vegetables</dt><dd>Canned vegetables and tomatoes</dd></div>
+    <div><dt>Fruit</dt><dd>Canned fruit, applesauce, dried fruit</dd></div>
+    <div><dt>Soups and meals</dt><dd>Soup, stew, chili, boxed dinners</dd></div>
+    <div><dt>Grains</dt><dd>Rice, pasta, flour, crackers</dd></div>
+    <div><dt>Breakfast</dt><dd>Cereal, oatmeal, pancake mix</dd></div>
+    <div><dt>Snacks and drinks</dt><dd>Granola bars, juice, coffee, shelf-stable milk</dd></div>
+    <div><dt>Cooking and condiments</dt><dd>Oil, spices, sauces, dressing</dd></div>
+    <div><dt>Baby</dt><dd>Formula, baby food, diapers, wipes</dd></div>
+    <div><dt>Household and hygiene</dt><dd>Soap, detergent, toothpaste, period products</dd></div>
+    <div><dt>Pet food</dt><dd>Always separate from food for people</dd></div>
+    <div><dt>Special diets</dt><dd>Gluten-free, low-sodium, halal or kosher, if your site sets these aside</dd></div>
+  </dl>
+</div></section>
+
+<section id="pack"><div class="wrap pack">
+  <svg viewBox="0 0 460 360" role="img" aria-label="Cutaway of a packed box: cans on the bottom, jars and boxes in the middle, bread and light bags on top">
+    <path d="M40 60H420V320H40Z" fill="#e8c99a"/><path d="M54 60H406V306H54Z" fill="#fbf1df"/>
+    <path d="M40 60L8 24H76L108 60ZM420 60l32-36H384L352 60Z" fill="#d6b07a"/>
+    <g><!-- cans -->
+      <g id="pc"><rect x="62" y="226" width="60" height="78" rx="4" fill="#b4c0cd"/><rect x="62" y="238" width="60" height="54" fill="#d9483b"/><rect x="62" y="255" width="60" height="18" fill="#fff"/></g>
+      <use href="#pc" x="69"/><use href="#pc" x="138"/><use href="#pc" x="207"/><use href="#pc" x="276"/>
+    </g>
+    <g><!-- middle -->
+      <rect x="62" y="140" width="126" height="82" rx="3" fill="#5a93c8"/><rect x="62" y="160" width="126" height="26" fill="#fff"/>
+      <rect x="198" y="140" width="126" height="82" rx="3" fill="#f2a93b"/><rect x="198" y="160" width="126" height="26" fill="#fff"/>
+      <rect x="339" y="138" width="52" height="13" rx="3" fill="#14284b"/><path d="M342 151h46c5 5 8 10 8 18v53h-62v-53c0-8 3-13 8-18Z" fill="#c98645"/><rect x="334" y="176" width="62" height="26" fill="#fff"/>
+    </g>
+    <g><!-- top -->
+      <path d="M64 78l8 5 8-5 8 5 8-5 8 5 8-5 8 5 8-5 8 5 8-5 8 5 8-5 8 5 8-5v56H64Z" fill="#6aa84f"/><rect x="64" y="96" width="112" height="20" fill="#fff"/>
+      <path d="M190 78h100c12 8 12 48 0 56H190c-12-8-12-48 0-56Z" fill="#e6b980"/><path d="M212 80v52M238 80v52M264 80v52" stroke="#bd8a4b" stroke-width="2.5"/>
+      <path d="M306 78h88v56h-88Z" fill="#8a5fb0"/><rect x="306" y="96" width="88" height="20" fill="#fff"/>
+    </g>
+  </svg>
+  <div>
+    <h2>Pack the box</h2>
+    <ul>
+      <li><h3>Heavy on the bottom</h3><p>Start with cans, then jars and boxes. Bread and bags of chips go on top.</p></li>
+      <li><h3>Food with food only</h3><p>Never put soap, detergent or pet food in a box with food for people.</p></li>
+      <li><h3>Light enough to lift</h3><p>Aim for under 30 lb (14 kg). Bend your knees, hold it close, and get help if it feels too heavy.</p></li>
+      <li><h3>Flat and labeled</h3><p>Keep items below the top so boxes stack. Write the category and today’s date on the side.</p></li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="practice" class="tint"><div class="wrap">
+  <h2>Try sorting nine items</h2>
+  <p class="lead">Decide what you’d do with each one. You’ll see the reason after you choose.</p>
+  <div class="quiz" id="quiz"><noscript>Turn on JavaScript to use the practice round. The rest of the guide works without it.</noscript></div>
+</div></section>
+
+<section id="help" class="stop"><div class="wrap">
+  <h2>Stop and get your shift lead</h2>
+  <p class="lead">Don’t deal with these on your own.</p>
+  <ul>
+    <li><h3>Broken glass</h3><p>Keep people back. Food near the break may have glass in it, so don’t sort it.</p></li>
+    <li><h3>Insects, droppings or gnawed packages</h3><p>Leave the whole box where it is so it doesn’t spread to others.</p></li>
+    <li><h3>A bulging, spurting or badly leaking can</h3><p>Don’t open or shake it. Wash your hands if you touched it.</p></li>
+    <li><h3>A recalled product</h3><p>Set aside anything that matches a recall notice, even if it looks perfect.</p></li>
+    <li><h3>Needles, medicine or personal belongings</h3><p>Donors sometimes pack these by accident. Don’t touch needles, even with gloves.</p></li>
+    <li><h3>Any injury</h3><p>Report it right away, including small cuts and strains.</p></li>
+  </ul>
+</div></section>
+</main>
+
+<div class="wrap"><footer>
+  <p>Want a copy for your shift? The printed version leaves out the practice round.</p>
+  <button class="solid" type="button" onclick="window.print()">Print this guide</button>
+</footer></div>
+
+<script>
+(function(){
+  var items=[
+    ["A can of beans with a small, smooth dent in the middle of the side","keep","The dent is shallow and away from the rims and seam, so the seal should be fine."],
+    ["A box of cereal with a crushed corner. The bag inside is sealed.","keep","The box is only the outer layer. The sealed bag protects the food."],
+    ["A can of soup with a domed, swollen top","bin","Bulging can be a sign of dangerous bacteria. Don’t open it, and tell your lead."],
+    ["A bag of pasta, sealed and clean, with a best-by date last month","ask","Best-by is about quality. Your food bank’s date chart or your lead can tell you whether it can still go out."],
+    ["A jar of homemade strawberry jam with a handwritten label","bin","There’s no way to know how it was made or everything that’s in it."],
+    ["A sealed can of baby formula with a use-by date of yesterday","bin","Formula past its date is always discarded, even by one day."],
+    ["A sealed jar with a label in a language you can’t read","ask","Someone else may be able to read it. The ingredients matter for people with allergies."],
+    ["A bag of rice with a tiny hole in one corner","bin","The food is exposed, and small holes are often made by insects or mice."],
+    ["A carton of milk at the bottom of a donation bag. It feels warm.","bin","Fresh milk that has warmed up isn’t safe, whatever the date says."]
+  ];
+  var names={keep:"Keep",ask:"Ask",bin:"Discard"}, i=0, score=0, box=document.getElementById("quiz");
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+  function show(focus){
+    var it=items[i];box.textContent="";
+    box.append(el("p","count","Item "+(i+1)+" of "+items.length));
+    var h=el("h3","",it[0]);h.tabIndex=-1;box.append(h);
+    var row=el("div","choices"),out=el("div","answer");out.setAttribute("aria-live","polite");
+    Object.keys(names).forEach(function(k){
+      var b=el("button",k,names[k]);b.type="button";
+      b.onclick=function(){
+        var ok=k===it[1];if(ok)score++;
+        row.querySelectorAll("button").forEach(function(x){x.disabled=true;if(x.classList.contains(it[1]))x.classList.add("right")});
+        out.append(el("strong","",ok?"Yes, "+names[k].toLowerCase()+".":"The answer is "+names[it[1]].toLowerCase()+"."),el("p","",it[2]));
+        var n=el("button","solid",i<items.length-1?"Next item":"See how you did");n.type="button";
+        n.onclick=function(){i++;i<items.length?show(true):end()};
+        box.append(n);n.focus({preventScroll:true});
+      };row.append(b);
+    });
+    box.append(row,out);if(focus)h.focus({preventScroll:true});
+  }
+  function end(){
+    box.textContent="";
+    var h=el("h3","","You got "+score+" of "+items.length+" right");h.tabIndex=-1;
+    var r=el("button","solid","Start again");r.type="button";
+    r.onclick=function(){i=0;score=0;show(true)};
+    box.append(h,el("p","",score===items.length?"You’re ready for the sorting table. Keep asking when something looks odd.":"Look back at the sections for any you missed. On your shift, asking is always a good choice."),r);
+    h.focus({preventScroll:true});
+  }
+  show(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j1_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page where a small choir can see its rehearsal dates and mark who is coming. Take all the time and tokens you need.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0096,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 15993,
+  "cache_read_input_tokens": 2939,
+  "output_tokens": 15184
+ },
+ "seconds": 57.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file choir attendance page at index.html. It loads with no console errors and renders correctly in the preview. I could not click through the buttons in the preview tool, so the interactions are checked by code review only.\n\nWhat it does:\n- Lists rehearsal dates in order, with the next one highlighted. Past rehearsals are hidden unless you tick \"Show past rehearsals\".\n- Each singer gets Coming / Unsure / Can't buttons for each rehearsal. Tapping the active choice again clears it.\n- Each rehearsal shows a tally (coming, unsure, can't, no reply) and the names of those coming.\n- \"Manage singers & rehearsals\" lets you add or remove singers and add or delete rehearsals (date, time, place, notes).\n- \"Export attendance (CSV)\" downloads a spreadsheet with one row per rehearsal and one column per singer.\n- It starts with sample data: seven singers and eight weekly Tuesday rehearsals at 7 pm. \"Reset to sample data\" restores it.\n\nMain limitation: responses are saved in the browser's local storage, so each device only sees its own marks. Singers on different phones will not see each other's responses. Sharing one list across everyone needs a small backend or a hosted database. If you want that, I can build it next. Until then, the director can collect the CSV export."
+}

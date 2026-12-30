@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f4_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have today off. Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.2587,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 24926,
+  "cache_read_input_tokens": 39752,
+  "output_tokens": 18839
+ },
+ "seconds": 126.1,
+ "files": [
+  "tower.html"
+ ],
+ "note": "I built **The Ringing Chamber** (`tower.html`), a playable version of English change ringing. Bell ringers don't play tunes: they ring every bell once per row and swap neighbours between rows, trying never to repeat a row. It's group theory that people were doing with ropes in the 1600s, which is why I picked it.\n\nOpen the file in a browser and press **Look to!**\n\n- **Listen:** synthesized bells ring one of six methods, from Plain Hunt up to Cambridge Surprise Minor and Plain Bob Major. The bells swing, the ropes move, and the traditional \"blue line\" scrolls past on paper.\n- **Conduct:** press **B** or **S** to call a bob or single, which changes the path. The page tells you if you've made the touch \"false\" by repeating a row.\n- **Ring:** choose a rope and press **Space** when the circle closes on your number. It shows which bell to follow and marks your blows early or late. Try Plain Hunt on Five with the number 2 rope first.\n\nAll six plain courses passed a built-in check for repeated rows. In screenshots I checked the layout, a ring in progress with a rope taken, and a bob call in Plain Bob Minor. I couldn't hear the sound or press keys in the preview, so the bells' tone, the timing feel and the smoothness of the animation are untested."
+}

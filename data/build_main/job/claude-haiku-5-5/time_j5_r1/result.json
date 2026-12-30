@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j5_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a recipe page for a simple vegetable soup that lets the reader change the number of servings. You can take as much time as you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0052,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 9159,
+  "cache_read_input_tokens": 10106,
+  "output_tokens": 8004
+ },
+ "seconds": 32.2,
+ "files": [
+  "vegetable-soup.html"
+ ],
+ "note": "Created vegetable-soup.html, a single self-contained recipe page. The servings control (\u2212 / + buttons or a typed number, limited to 1\u201324) rescales every ingredient from the base of 4 servings, shows amounts as fractions like \u00bd or \u00be, and has a reset button. The page renders without console errors. I checked the layout in a preview but did not click through the servings controls in the browser, so the scaling was only checked by reading the code."
+}

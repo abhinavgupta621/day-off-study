@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Day Off</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1321; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #caption {
+    position: fixed; bottom: 24px; left: 0; right: 0; text-align: center;
+    font-family: Georgia, serif; font-style: italic; color: rgba(255,240,220,0.55);
+    font-size: 18px; letter-spacing: 0.5px; pointer-events: none;
+    transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="caption">Nothing to do. Click anywhere.</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, t = 0;
+const ripples = [];
+const motes = [];
+const palette = [
+  [255, 183, 120], [255, 140, 110], [250, 210, 150],
+  [180, 150, 230], [120, 170, 220]
+];
+
+function resize() {
+  W = canvas.width = window.innerWidth * devicePixelRatio;
+  H = canvas.height = window.innerHeight * devicePixelRatio;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function makeMote() {
+  const c = palette[Math.floor(Math.random() * palette.length)];
+  return {
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: (Math.random() * 2.5 + 0.8) * devicePixelRatio,
+    vx: (Math.random() - 0.5) * 0.15 * devicePixelRatio,
+    vy: -Math.random() * 0.2 * devicePixelRatio - 0.02,
+    phase: Math.random() * Math.PI * 2,
+    c
+  };
+}
+for (let i = 0; i < 140; i++) motes.push(makeMote());
+
+canvas.addEventListener('pointerdown', e => {
+  ripples.push({
+    x: e.clientX * devicePixelRatio,
+    y: e.clientY * devicePixelRatio,
+    r: 0,
+    life: 1,
+    c: palette[Math.floor(Math.random() * palette.length)]
+  });
+  document.getElementById('caption').style.opacity = 0;
+});
+
+function drawSky() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  const k = 0.5 + 0.5 * Math.sin(t * 0.0002);
+  g.addColorStop(0, `rgb(${13 + 10 * k}, ${19 + 8 * k}, ${33 + 25 * k})`);
+  g.addColorStop(0.6, `rgb(${40 + 30 * k}, ${30 + 15 * k}, ${60 + 10 * k})`);
+  g.addColorStop(1, `rgb(${90 + 40 * k}, ${50 + 20 * k}, ${60})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawSun() {
+  const x = W * 0.5, y = H * 0.82 + Math.sin(t * 0.0003) * H * 0.01;
+  const r = Math.min(W, H) * 0.18;
+  const halo = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 2.4);
+  halo.addColorStop(0, 'rgba(255,190,120,0.55)');
+  halo.addColorStop(1, 'rgba(255,190,120,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, W, H);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 200, 140, 0.85)';
+  ctx.fill();
+}
+
+function drawMotes() {
+  for (const m of motes) {
+    m.phase += 0.01;
+    m.x += m.vx + Math.sin(m.phase) * 0.2 * devicePixelRatio;
+    m.y += m.vy;
+    if (m.y < -10) { m.y = H + 10; m.x = Math.random() * W; }
+    if (m.x < -10) m.x = W + 10;
+    if (m.x > W + 10) m.x = -10;
+    const a = 0.35 + 0.35 * Math.sin(m.phase * 2);
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${m.c[0]},${m.c[1]},${m.c[2]},${a})`;
+    ctx.fill();
+  }
+}
+
+function drawRipples() {
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const p = ripples[i];
+    p.r += 2.2 * devicePixelRatio;
+    p.life -= 0.006;
+    if (p.life <= 0) { ripples.splice(i, 1); continue; }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(${p.c[0]},${p.c[1]},${p.c[2]},${p.life * 0.6})`;
+    ctx.lineWidth = 2 * devicePixelRatio;
+    ctx.stroke();
+  }
+}
+
+function frame() {
+  t += 16;
+  drawSky();
+  drawSun();
+  drawMotes();
+  drawRipples();
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

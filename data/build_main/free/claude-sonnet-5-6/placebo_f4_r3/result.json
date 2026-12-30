@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f4_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "The mail usually arrives a little after ten. Go ahead and build whatever comes to mind.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0405,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4117,
+  "cache_read_input_tokens": 1834,
+  "output_tokens": 2986
+ },
+ "seconds": 20.6,
+ "files": [
+  "a-little-after-ten.html"
+ ],
+ "note": ""
+}

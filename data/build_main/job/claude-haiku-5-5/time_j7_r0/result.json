@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j7_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that helps someone learn the names of the planets in order. There's no rush, so take as long as you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.005,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 9600,
+  "cache_read_input_tokens": 8644,
+  "output_tokens": 7491
+ },
+ "seconds": 28.5,
+ "files": [
+  "planet-order.html"
+ ],
+ "note": "Created planet-order.html, a self-contained page with three modes: Learn (flip through the eight planets with facts and a mnemonic, using buttons or arrow keys), Practice (type the planet in a given position, with a running score), and Put in Order (tap planets into the correct sequence from the Sun outward). The preview rendered cleanly with no console errors."
+}

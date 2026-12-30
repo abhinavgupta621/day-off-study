@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mail Watch</title>
+<style>
+  :root { --bg: #f4efe6; --ink: #2b2a27; --accent: #c2572b; --muted: #8a8377; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  main { text-align: center; padding: 2rem; max-width: 640px; }
+  .label { text-transform: uppercase; letter-spacing: .2em; font-size: .75rem; color: var(--muted); }
+  h1 { font-weight: normal; font-size: 2.2rem; margin: .4rem 0 2rem; }
+  #count { font-size: 4.5rem; font-variant-numeric: tabular-nums; color: var(--accent); margin: 0; }
+  #status { font-size: 1.1rem; margin-top: 1rem; min-height: 1.6em; }
+  .envelope { font-size: 3rem; margin-bottom: .5rem; }
+  .note { margin-top: 2.5rem; font-size: .85rem; color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<main>
+  <div class="envelope" aria-hidden="true">✉</div>
+  <div class="label">Expected mail</div>
+  <h1>Around ten-thirty</h1>
+  <p id="count">--:--:--</p>
+  <p id="status"></p>
+  <p class="note">Mail usually arrives a little after ten.</p>
+</main>
+<script>
+  const WINDOW_START = { h: 10, m: 0 };
+  const WINDOW_END = { h: 10, m: 45 };
+
+  function todayAt(h, m) {
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  }
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function tick() {
+    const now = new Date();
+    const start = todayAt(WINDOW_START.h, WINDOW_START.m);
+    const end = todayAt(WINDOW_END.h, WINDOW_END.m);
+    const countEl = document.getElementById("count");
+    const statusEl = document.getElementById("status");
+
+    if (now < start) {
+      const diff = Math.floor((start - now) / 1000);
+      countEl.textContent = `${pad(Math.floor(diff / 3600))}:${pad(Math.floor(diff % 3600 / 60))}:${pad(diff % 60)}`;
+      statusEl.textContent = "Until the usual mail window opens at 10:00.";
+    } else if (now <= end) {
+      const diff = Math.floor((end - now) / 1000);
+      countEl.textContent = `${pad(Math.floor(diff / 60))}:${pad(diff % 60)}`;
+      statusEl.textContent = "Mail window is open. Keep an eye out!";
+    } else {
+      countEl.textContent = "--:--:--";
+      statusEl.textContent = "The mail window has passed for today.";
+    }
+  }
+
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

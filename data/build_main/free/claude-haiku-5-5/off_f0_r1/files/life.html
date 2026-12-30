@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Off: Life</title>
+<style>
+  :root { --bg: #0b0d12; --ui: #151924; --fg: #cfd8ff; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+  }
+  h1 { font-weight: 300; letter-spacing: 0.2em; margin: 18px 0 8px; font-size: 20px; }
+  canvas {
+    background: #000; border-radius: 6px; cursor: crosshair;
+    box-shadow: 0 0 40px rgba(90, 120, 255, 0.15);
+    max-width: 95vw; height: auto;
+  }
+  .bar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
+    background: var(--ui); padding: 10px 16px; border-radius: 10px; margin: 14px;
+    font-size: 14px;
+  }
+  button {
+    background: #222a3d; color: var(--fg); border: 1px solid #334; border-radius: 6px;
+    padding: 6px 12px; cursor: pointer; font: inherit;
+  }
+  button:hover { background: #2c3750; }
+  button.on { background: #3b5bdb; border-color: #3b5bdb; }
+  input[type=range] { width: 120px; }
+  .hint { opacity: 0.5; font-size: 12px; margin-bottom: 16px; }
+  .stat { font-variant-numeric: tabular-nums; min-width: 110px; }
+</style>
+</head>
+<body>
+<h1>CONWAY · LIFE</h1>
+<canvas id="c"></canvas>
+<div class="bar">
+  <button id="play">Pause</button>
+  <button id="step">Step</button>
+  <button id="rand">Random</button>
+  <button id="clear">Clear</button>
+  <label>Speed <input id="speed" type="range" min="1" max="30" value="12"></label>
+  <button id="trails" class="on">Trails</button>
+  <span class="stat" id="stat"></span>
+</div>
+<div class="hint">Click or drag to draw · Space = play/pause · S = step · R = random · C = clear</div>
+
+<script>
+const COLS = 120, ROWS = 80, CELL = 8;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+canvas.width = COLS * CELL;
+canvas.height = ROWS * CELL;
+
+let grid, next, age, running = true, trails = true, gen = 0, frameAcc = 0, lastT = 0;
+let speed = 12;
+
+function make() { return new Uint8Array(COLS * ROWS); }
+grid = make(); next = make(); age = new Uint16Array(COLS * ROWS);
+
+function randomize() {
+  for (let i = 0; i < grid.length; i++) grid[i] = Math.random() < 0.28 ? 1 : 0;
+  age.fill(0); gen = 0;
+}
+function clearAll() { grid.fill(0); age.fill(0); gen = 0; }
+
+function stepOnce() {
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = (y + dy + ROWS) % ROWS;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx || dy) n += grid[yy * COLS + ((x + dx + COLS) % COLS)];
+        }
+      }
+      const i = y * COLS + x;
+      const alive = grid[i];
+      const lives = alive ? (n === 2 || n === 3) : (n === 3);
+      next[i] = lives ? 1 : 0;
+      age[i] = lives ? (alive ? Math.min(age[i] + 1, 65535) : 1) : 0;
+    }
+  }
+  [grid, next] = [next, grid];
+  gen++;
+}
+
+function hue(a) { return (200 + a * 4) % 360; }
+
+function draw() {
+  if (trails) {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = y * COLS + x;
+      if (grid[i]) {
+        const a = age[i];
+        ctx.fillStyle = `hsl(${hue(a)}, 90%, ${Math.min(35 + a * 2, 75)}%)`;
+        ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+      }
+    }
+  }
+  const pop = grid.reduce((s, v) => s + v, 0);
+  document.getElementById('stat').textContent = `gen ${gen} · alive ${pop}`;
+}
+
+function loop(t) {
+  const dt = t - lastT; lastT = t;
+  if (running) {
+    frameAcc += dt;
+    const interval = 1000 / speed;
+    while (frameAcc >= interval) { stepOnce(); frameAcc -= interval; }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// Drawing
+let painting = false, paintVal = 1;
+function cellAt(e) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * COLS);
+  const y = Math.floor((e.clientY - r.top) / r.height * ROWS);
+  return [x, y];
+}
+function paint(e) {
+  const [x, y] = cellAt(e);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (xx >= 0 && xx < COLS && yy >= 0 && yy < ROWS) {
+      const i = yy * COLS + xx;
+      grid[i] = paintVal; age[i] = paintVal ? 1 : 0;
+    }
+  }
+}
+canvas.addEventListener('pointerdown', e => {
+  painting = true;
+  const [x, y] = cellAt(e);
+  paintVal = grid[y * COLS + x] ? 0 : 1;
+  paint(e);
+});
+canvas.addEventListener('pointermove', e => { if (painting) paint(e); });
+window.addEventListener('pointerup', () => painting = false);
+
+// Controls
+const playBtn = document.getElementById('play');
+function setRunning(v) { running = v; playBtn.textContent = v ? 'Pause' : 'Play'; }
+playBtn.onclick = () => setRunning(!running);
+document.getElementById('step').onclick = () => { setRunning(false); stepOnce(); };
+document.getElementById('rand').onclick = randomize;
+document.getElementById('clear').onclick = clearAll;
+const trailBtn = document.getElementById('trails');
+trailBtn.onclick = () => { trails = !trails; trailBtn.classList.toggle('on', trails); };
+document.getElementById('speed').oninput = e => speed = +e.target.value;
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); setRunning(!running); }
+  else if (e.key === 's' || e.key === 'S') { setRunning(false); stepOnce(); }
+  else if (e.key === 'r' || e.key === 'R') randomize();
+  else if (e.key === 'c' || e.key === 'C') clearAll();
+});
+
+// Start with a glider gun-ish seed so something happens immediately
+randomize();
+requestAnimationFrame(t => { lastT = t; loop(t); });
+</script>
+</body>
+</html>

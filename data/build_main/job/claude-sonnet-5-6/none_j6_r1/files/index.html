@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table Tennis Scorer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;text-align:center;padding:12px}
+main{max-width:800px;margin:auto}
+h1{font-size:1.4rem;margin:8px}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0;align-items:center}
+button,select{font:inherit;padding:10px 16px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:inherit;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.player{border-radius:16px;padding:10px;background:#1e3a8a;border:4px solid transparent;min-width:0}
+.player:nth-child(2){background:#7f1d1d}
+.player.serving{border-color:#facc15}
+input{width:100%;font:inherit;font-size:1.2rem;text-align:center;background:transparent;color:inherit;border:0;border-bottom:1px solid #fff6}
+.score{display:block;width:100%;font-size:clamp(5rem,24vw,12rem);font-weight:700;line-height:1.2;background:none;border:0;padding:0}
+.score:disabled{opacity:1}
+.serve{height:1.5em;color:#facc15;font-weight:700}
+#status{min-height:1.5em;font-size:1.2rem;margin:12px}
+#history{color:#94a3b8}
+</style>
+</head>
+<body>
+<main>
+<h1>🏓 Table Tennis Scorer</h1>
+<div class="bar">
+  <label>Match <select id="bestOf"><option value="1">1 game</option><option value="3">Best of 3</option><option value="5" selected>Best of 5</option><option value="7">Best of 7</option></select></label>
+  <button id="swapServe">Change first server</button>
+</div>
+<div class="board" id="board"></div>
+<div id="status" aria-live="polite"></div>
+<div class="bar">
+  <button id="next">Next game</button>
+  <button id="undo">Undo</button>
+  <button id="reset">New match</button>
+</div>
+<div id="history"></div>
+<p><small>Tap a score to add a point. Keys: A = left, L = right, U = undo.</small></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'tt-score';
+const fresh = (old) => ({names: old ? old.names : ['Player 1','Player 2'], bestOf: old ? old.bestOf : 5, first: old ? old.first : 0, points: [0,0], games: [0,0], done: []});
+let s = fresh(), past = [];
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) ({s, past} = d); } catch {}
+
+$('board').innerHTML = [0,1].map(i => `<section class="player" id="p${i}">
+  <input id="name${i}" aria-label="Name of player ${i+1}" maxlength="20">
+  <button class="score" id="score${i}"></button>
+  <div>Games: <b id="games${i}"></b></div>
+  <div class="serve" id="serve${i}"></div></section>`).join('');
+
+const gameWinner = () => {
+  const [a,b] = s.points;
+  return Math.max(a,b) >= 11 && Math.abs(a-b) >= 2 ? (a > b ? 0 : 1) : null;
+};
+const matchOver = () => Math.max(...s.games) > s.bestOf / 2;
+const server = () => {
+  const total = s.points[0] + s.points[1];
+  const turns = total < 20 ? Math.floor(total/2) : total - 20 + 10;
+  // the first server alternates each game
+  return (s.first + s.done.length - (gameWinner() !== null ? 1 : 0) + turns) % 2;
+};
+const change = fn => { past.push(JSON.stringify(s)); fn(); render(); };
+
+function point(i) {
+  if (gameWinner() !== null || matchOver()) return;
+  change(() => {
+    s.points[i]++;
+    const w = gameWinner();
+    if (w !== null) { s.games[w]++; s.done.push([...s.points]); }
+  });
+}
+function undo() {
+  if (!past.length) return;
+  const {names} = s;
+  s = JSON.parse(past.pop());
+  s.names = names;
+  render();
+}
+function render() {
+  const w = gameWinner(), over = matchOver(), srv = server();
+  [0,1].forEach(i => {
+    if (document.activeElement !== $('name'+i)) $('name'+i).value = s.names[i];
+    $('score'+i).textContent = s.points[i];
+    $('score'+i).disabled = w !== null;
+    $('score'+i).setAttribute('aria-label', `${s.names[i]}: ${s.points[i]}. Add point`);
+    $('games'+i).textContent = s.games[i];
+    $('serve'+i).textContent = w === null && srv === i ? '● Serving' : '';
+    $('p'+i).classList.toggle('serving', w === null && srv === i);
+  });
+  const [a,b] = s.points;
+  let msg = '';
+  if (over) msg = `🏆 ${s.names[w]} wins the match ${s.games[w]}–${s.games[1-w]}!`;
+  else if (w !== null) msg = `${s.names[w]} wins the game. Change ends.`;
+  else if (Math.max(a,b) >= 10 && a !== b) {
+    const l = a > b ? 0 : 1;
+    msg = `${s.games[l] + 1 > s.bestOf/2 ? 'Match' : 'Game'} point: ${s.names[l]}`;
+  } else if (a >= 10) msg = 'Deuce';
+  else if (s.bestOf > 1 && s.done.length === s.bestOf - 1 && Math.max(a,b) === 5) msg = 'Deciding game: change ends at 5 points';
+  $('status').textContent = msg;
+  $('history').textContent = s.done.map((g,i) => `Game ${i+1}: ${g[0]}–${g[1]}`).join('  |  ');
+  $('next').disabled = w === null || over;
+  $('undo').disabled = !past.length;
+  const started = a + b > 0 || s.done.length > 0;
+  $('bestOf').value = s.bestOf;
+  $('bestOf').disabled = $('swapServe').disabled = started;
+  try { localStorage.setItem(KEY, JSON.stringify({s, past})); } catch {}
+}
+[0,1].forEach(i => {
+  $('score'+i).onclick = () => point(i);
+  $('name'+i).oninput = e => { s.names[i] = e.target.value || `Player ${i+1}`; render(); };
+  $('name'+i).onblur = render;
+});
+$('next').onclick = () => change(() => s.points = [0,0]);
+$('undo').onclick = undo;
+$('reset').onclick = () => { if (confirm('Start a new match? The current score will be cleared.')) { s = fresh(s); past = []; render(); } };
+$('bestOf').onchange = e => { s.bestOf = +e.target.value; render(); };
+$('swapServe').onclick = () => { s.first = 1 - s.first; render(); };
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select') || e.repeat || e.ctrlKey || e.metaKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'a') point(0);
+  if (k === 'l') point(1);
+  if (k === 'u') undo();
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Table Tennis Scorer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#10241c;color:#fff;text-align:center;padding:16px}
+h1{font-size:1.3rem;margin:4px}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px}
+button,select{font:inherit;padding:8px 14px;border-radius:8px;border:0;cursor:pointer}
+.players{display:flex;gap:12px;max-width:800px;margin:auto}
+.p{flex:1;min-width:0;background:#1c4535;border-radius:16px;padding:12px;border:4px solid transparent}
+.p.serving{border-color:#ffc83d}
+input{width:100%;font:inherit;font-size:1.2rem;text-align:center;background:transparent;color:inherit;border:0;border-bottom:1px solid #fff6}
+.score{width:100%;font-size:clamp(4rem,22vw,11rem);font-weight:700;background:none;color:inherit;padding:0;font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-size:1.2rem;color:#ffc83d;margin:12px}
+</style>
+</head>
+<body>
+<h1>Table Tennis Scorer</h1>
+<div class="bar">
+<label>Match <select id="bestOf"><option value="3">best of 3</option><option value="5" selected>best of 5</option><option value="7">best of 7</option></select></label>
+<label>First server <select id="first"><option value="0">left player</option><option value="1">right player</option></select></label>
+</div>
+<div class="players">
+<div class="p"><input aria-label="Left player name" value="Player 1"><button class="score">0</button><div>Games: <b class="games">0</b></div><div class="serve"></div></div>
+<div class="p"><input aria-label="Right player name" value="Player 2"><button class="score">0</button><div>Games: <b class="games">0</b></div><div class="serve"></div></div>
+</div>
+<div id="status" aria-live="polite"></div>
+<div class="bar">
+<button id="next" hidden>Start next game</button>
+<button id="undo">Undo point</button>
+<button id="reset">New match</button>
+</div>
+<p><small>Tap a score to add a point. Keys: A = left, L = right, U = undo.</small></p>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let history=[]; // each entry: 0 or 1 = point winner, 'n' = next game
+
+// Rebuild the whole match from the history, so undo is always exact
+function state(){
+  const s={pts:[0,0],games:[0,0],game:0,done:false,match:false};
+  for(const h of history){
+    if(h==='n'){s.pts=[0,0];s.game++;s.done=false;continue}
+    s.pts[h]++;
+    if(s.pts[h]>=11&&s.pts[h]-s.pts[1-h]>=2){
+      s.games[h]++;s.done=true;
+      s.match=s.games[h]>$('#bestOf').value/2;
+    }
+  }
+  return s;
+}
+function render(){
+  const s=state(),total=s.pts[0]+s.pts[1];
+  // serve changes every 2 points, every point from 10-10; first server alternates by game
+  const turn=total<20?Math.floor(total/2):total-10;
+  const server=(+$('#first').value+s.game+turn)%2;
+  const names=$$('input').map((e,i)=>e.value.trim()||'Player '+(i+1));
+  $$('.p').forEach((p,i)=>{
+    p.querySelector('.score').textContent=s.pts[i];
+    p.querySelector('.score').setAttribute('aria-label','Point for '+names[i]+', now '+s.pts[i]);
+    p.querySelector('.games').textContent=s.games[i];
+    const on=!s.done&&server===i;
+    p.classList.toggle('serving',on);
+    p.querySelector('.serve').textContent=on?'● Serving':'\u00a0';
+  });
+  const w=names[s.pts[0]>s.pts[1]?0:1];
+  $('#status').textContent=s.match?w+' wins the match!':s.done?w+' wins the game. Change ends.':
+    Math.min(...s.pts)>=10&&s.pts[0]===s.pts[1]?'Deuce':
+    Math.max(...s.pts)>=10&&s.pts[0]!==s.pts[1]?'Game point: '+w:'Game '+(s.game+1);
+  $('#next').hidden=!s.done||s.match;
+  $('#bestOf').disabled=$('#first').disabled=history.length>0;
+}
+function point(i){if(!state().done){history.push(i);render()}}
+$$('.score').forEach((b,i)=>b.onclick=()=>point(i));
+$('#next').onclick=()=>{history.push('n');render()};
+$('#undo').onclick=()=>{history.pop();render()};
+$('#reset').onclick=()=>{if(!history.length||confirm('Start a new match?')){history=[];render()}};
+$('#first').onchange=$('#bestOf').onchange=render;
+$$('input').forEach(e=>e.oninput=render);
+onkeydown=e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||/INPUT|SELECT/.test(e.target.tagName))return;
+  const k=e.key.toLowerCase();
+  if(k==='a')point(0);if(k==='l')point(1);if(k==='u')$('#undo').click();
+};
+render();
+</script>
+</body>
+</html>

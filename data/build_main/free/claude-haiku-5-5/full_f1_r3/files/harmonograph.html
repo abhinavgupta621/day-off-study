@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmonograph</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #161a22;
+    --ink: #e8e6e3;
+    --muted: #8a909c;
+    --accent: #ffb86b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; height: 100vh; overflow: hidden; }
+  #stage { flex: 1; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #panel {
+    width: 290px; background: var(--panel); padding: 20px 18px; overflow-y: auto;
+    border-left: 1px solid #242a35; display: flex; flex-direction: column; gap: 14px;
+  }
+  h1 { font-size: 18px; margin: 0; letter-spacing: 0.04em; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 10px 0 2px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  label span { float: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    background: #222835; color: var(--ink); border: 1px solid #2f3645; border-radius: 6px;
+    padding: 7px 10px; font-size: 12px; cursor: pointer; flex: 1 1 auto;
+  }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #1a1a1a; border-color: var(--accent); }
+  select {
+    width: 100%; background: #222835; color: var(--ink); border: 1px solid #2f3645;
+    border-radius: 6px; padding: 7px; font-size: 13px;
+  }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  #fade-note { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<aside id="panel">
+  <div>
+    <h1>Harmonograph</h1>
+    <div class="sub">Two pendulums, one pen, endless curves.</div>
+  </div>
+
+  <div class="row">
+    <select id="preset">
+      <option value="">— choose a preset —</option>
+    </select>
+  </div>
+
+  <h2>Pendulum A (horizontal)</h2>
+  <div id="sliders-a"></div>
+  <h2>Pendulum B (vertical)</h2>
+  <div id="sliders-b"></div>
+  <h2>Secondary pair (C feeds X, E feeds Y)</h2>
+  <div id="sliders-sec"></div>
+  <h2>Drawing</h2>
+  <div id="sliders-d"></div>
+
+  <h2>Color</h2>
+  <div class="row">
+    <button id="hue-mode" data-mode="shift">Shifting hue</button>
+    <button id="hue-fixed" data-mode="fixed">Fixed hue</button>
+  </div>
+  <div class="row">
+    <button id="bg-dark" class="on">Dark</button>
+    <button id="bg-light">Light</button>
+  </div>
+
+  <h2>Actions</h2>
+  <div class="row">
+    <button id="randomize">Randomize</button>
+    <button id="reset-trail">Clear</button>
+    <button id="save">Save PNG</button>
+  </div>
+  <div class="row">
+    <button id="pause">Pause</button>
+  </div>
+  <div class="hint">
+    Tip: click the canvas to drop a new pen position offset. Scroll to change line thickness.
+    Keys: <b>R</b> randomize, <b>C</b> clear, <b>Space</b> pause, <b>S</b> save.
+  </div>
+</aside>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W, H, DPR;
+
+  // ---------- Parameters ----------
+  // Each pendulum: amplitude A, frequency f, phase p, decay d
+  const params = {
+    a: { A: 1, f: 2.0, p: 0, d: 0.004 },
+    b: { A: 1, f: 3.0, p: Math.PI / 2, d: 0.004 },
+    // Second pair of pendulums (mixed in for richer shapes)
+    c: { A: 0.6, f: 2.5, p: 0, d: 0.003 },
+    e: { A: 0.6, f: 3.5, p: 1, d: 0.003 },
+    speed: 1.0,        // simulation speed multiplier
+    thickness: 1.2,    // line width
+    density: 1.0,      // steps per frame multiplier
+    fadeRate: 0.0,     // trail fade per frame (0 = keep forever)
+    scale: 0.27,       // drawing size relative to min(W,H)
+    mix: 0.5           // how much the second pair contributes (0..1)
+  };
+
+  let hueMode = 'shift';
+  let bgMode = 'dark';
+  let paused = false;
+  let t = 0;
+  let hueBase = Math.random() * 360;
+  let lastX = null, lastY = null;
+  const trailCanvas = document.createElement('canvas');
+  const tctx = trailCanvas.getContext('2d');
+
+  // ---------- Presets ----------
+  const presets = {
+    'Classic rosette': { a:{A:1,f:2,p:0,d:0.003}, b:{A:1,f:3,p:Math.PI/2,d:0.003}, c:{A:0.6,f:2.5,p:0,d:0.002}, e:{A:0.6,f:3.5,p:1,d:0.002}, mix:0.4 },
+    'Slow bloom':      { a:{A:1,f:3,p:0,d:0.0008}, b:{A:1,f:2,p:1.2,d:0.0008}, c:{A:0.5,f:5,p:0,d:0.0005}, e:{A:0.5,f:7,p:0.5,d:0.0005}, mix:0.6 },
+    'Tight spiral':    { a:{A:1,f:1,p:0,d:0.012}, b:{A:1,f:1.01,p:Math.PI/2,d:0.012}, c:{A:0.3,f:4,p:0,d:0.01}, e:{A:0.3,f:4.02,p:0,d:0.01}, mix:0.3 },
+    'Lace':            { a:{A:1,f:4,p:0,d:0.001}, b:{A:1,f:5,p:0.7,d:0.001}, c:{A:0.8,f:6,p:0,d:0.001}, e:{A:0.8,f:9,p:2,d:0.001}, mix:0.8 },
+    'Star fold':       { a:{A:1,f:5,p:0,d:0.002}, b:{A:1,f:4,p:0,d:0.002}, c:{A:0.4,f:11,p:0,d:0.002}, e:{A:0.4,f:9,p:0,d:0.002}, mix:0.7 },
+    'Drift':           { a:{A:1,f:2.7,p:0,d:0.0002}, b:{A:1,f:3.1,p:0.3,d:0.0002}, c:{A:0.7,f:1.3,p:0,d:0.0001}, e:{A:0.7,f:1.9,p:0,d:0.0001}, mix:0.5 }
+  };
+
+  // ---------- UI building ----------
+  function slider(id, label, min, max, step, value, fmt, onChange) {
+    const wrap = document.createElement('div');
+    wrap.style.marginBottom = '6px';
+    const lab = document.createElement('label');
+    lab.htmlFor = id;
+    lab.innerHTML = `${label}<span></span>`;
+    const input = document.createElement('input');
+    input.type = 'range'; input.id = id;
+    input.min = min; input.max = max; input.step = step; input.value = value;
+    const out = lab.querySelector('span');
+    const show = () => out.textContent = fmt(parseFloat(input.value));
+    input.addEventListener('input', () => { show(); onChange(parseFloat(input.value)); });
+    show();
+    wrap.append(lab, input);
+    return { wrap, input, refresh(v) { input.value = v; show(); } };
+  }
+
+  const controls = {};
+  function buildPendulumSliders(containerId, key) {
+    const c = document.getElementById(containerId);
+    const pfx = key + '-';
+    const defs = [
+      ['A', 'Amplitude', 0, 1.5, 0.01, v => v.toFixed(2)],
+      ['f', 'Frequency', 0.2, 12, 0.01, v => v.toFixed(2)],
+      ['p', 'Phase', 0, Math.PI * 2, 0.01, v => (v / Math.PI).toFixed(2) + 'π'],
+      ['d', 'Decay', 0, 0.02, 0.0001, v => v.toFixed(4)]
+    ];
+    for (const [k, lab, mn, mx, st, fmt] of defs) {
+      const s = slider(pfx + k, lab, mn, mx, st, params[key][k], fmt, v => {
+        params[key][k] = v; clearTrail();
+      });
+      controls[pfx + k] = s;
+      c.appendChild(s.wrap);
+    }
+  }
+  buildPendulumSliders('sliders-a', 'a');
+  buildPendulumSliders('sliders-b', 'b');
+
+  // Second pair is folded into "Pendulum B" section via mix; expose c/e
+  const dsec = document.getElementById('sliders-d');
+  const drawDefs = [
+    ['speed', 'Speed', 0.1, 5, 0.01, v => v.toFixed(2) + '×'],
+    ['density', 'Density', 0.2, 4, 0.01, v => v.toFixed(2) + '×'],
+    ['thickness', 'Line width', 0.3, 4, 0.05, v => v.toFixed(2) + 'px'],
+    ['scale', 'Size', 0.1, 0.45, 0.01, v => v.toFixed(2)],
+    ['mix', 'Secondary pendulums', 0, 1, 0.01, v => (v * 100).toFixed(0) + '%'],
+    ['fadeRate', 'Trail fade', 0, 0.05, 0.001, v => v === 0 ? 'off' : v.toFixed(3)]
+  ];
+  for (const [k, lab, mn, mx, st, fmt] of drawDefs) {
+    const s = slider('d-' + k, lab, mn, mx, st, params[k], fmt, v => { params[k] = v; if (k==='scale') clearTrail(); });
+    controls['d-' + k] = s;
+    dsec.appendChild(s.wrap);
+  }
+
+  // Secondary pendulum sliders (c and e)
+  const secWrap = document.getElementById('sliders-sec');
+  for (const key of ['c', 'e']) {
+    const label = document.createElement('div');
+    label.className = 'hint';
+    label.style.marginTop = '4px';
+    label.textContent = key === 'c' ? 'Pendulum C (feeds X)' : 'Pendulum E (feeds Y)';
+    secWrap.appendChild(label);
+    const defs = [
+      ['A', 'Amplitude', 0, 1.5, 0.01, v => v.toFixed(2)],
+      ['f', 'Frequency', 0.2, 12, 0.01, v => v.toFixed(2)],
+      ['p', 'Phase', 0, Math.PI * 2, 0.01, v => (v / Math.PI).toFixed(2) + 'π'],
+      ['d', 'Decay', 0, 0.02, 0.0001, v => v.toFixed(4)]
+    ];
+    for (const [k, lab, mn, mx, st, fmt] of defs) {
+      const s = slider(key + '-' + k, lab, mn, mx, st, params[key][k], fmt, v => { params[key][k] = v; clearTrail(); });
+      controls[key + '-' + k] = s;
+      secWrap.appendChild(s.wrap);
+    }
+  }
+
+  // Presets dropdown
+  const presetSel = document.getElementById('preset');
+  Object.keys(presets).forEach(name => {
+    const o = document.createElement('option'); o.value = name; o.textContent = name;
+    presetSel.appendChild(o);
+  });
+  presetSel.addEventListener('change', () => {
+    const p = presets[presetSel.value];
+    if (!p) return;
+    applyParams(p);
+  });
+
+  function syncUI() {
+    for (const [k, s] of Object.entries(controls)) {
+      let v;
+      if (k.startsWith('d-')) v = params[k.slice(2)];
+      else { const [key, prop] = k.split('-'); v = params[key][prop]; }
+      s.refresh(v);
+    }
+  }
+
+  function applyParams(p) {
+    for (const key of Object.keys(p)) {
+      if (typeof p[key] === 'object') Object.assign(params[key], p[key]);
+      else params[key] = p[key];
+    }
+    syncUI();
+    clearTrail();
+  }
+
+  // ---------- Canvas ----------
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const r = canvas.getBoundingClientRect();
+    W = r.width; H = r.height;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    trailCanvas.width = canvas.width;
+    trailCanvas.height = canvas.height;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    clearTrail();
+  }
+  window.addEventListener('resize', resize);
+
+  function clearTrail() {
+    tctx.setTransform(1, 0, 0, 1, 0, 0);
+    tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+    lastX = null; lastY = null;
+    t = 0;
+  }
+
+  function bgColor() { return bgMode === 'dark' ? '#0d0f14' : '#f6f3ee'; }
+
+  // Pen position at time t
+  function pen(time) {
+    const { a, b, c, e, mix } = params;
+    const decA = Math.exp(-a.d * time), decB = Math.exp(-b.d * time);
+    const decC = Math.exp(-c.d * time), decE = Math.exp(-e.d * time);
+    const x = a.A * decA * Math.sin(a.f * time + a.p) + mix * c.A * decC * Math.sin(c.f * time + c.p);
+    const y = b.A * decB * Math.sin(b.f * time + b.p) + mix * e.A * decE * Math.sin(e.f * time + e.p);
+    return [x, y];
+  }
+
+  function colorAt(time) {
+    if (hueMode === 'shift') {
+      const h = (hueBase + time * 0.6) % 360;
+      return `hsla(${h}, 85%, ${bgMode === 'dark' ? 68 : 40}%, 0.9)`;
+    }
+    return bgMode === 'dark' ? 'rgba(255,184,107,0.9)' : 'rgba(180,70,30,0.9)';
+  }
+
+  function step() {
+    if (paused) return;
+    const steps = Math.max(1, Math.round(120 * params.density));
+    const dt = 0.02 * params.speed / params.density;
+
+    const size = Math.min(W, H) * params.scale;
+    const cx = W / 2, cy = H / 2;
+
+    tctx.lineWidth = params.thickness * DPR;
+    tctx.lineCap = 'round';
+    tctx.lineJoin = 'round';
+
+    for (let i = 0; i < steps; i++) {
+      t += dt;
+      const [px, py] = pen(t);
+      const x = cx + px * size * DPR;
+      const y = cy - py * size * DPR;
+      if (lastX !== null) {
+        tctx.strokeStyle = colorAt(t);
+        tctx.beginPath();
+        tctx.moveTo(lastX, lastY);
+        tctx.lineTo(x, y);
+        tctx.stroke();
+      }
+      lastX = x; lastY = y;
+    }
+
+    if (params.fadeRate > 0) {
+      tctx.globalCompositeOperation = 'destination-out';
+      tctx.fillStyle = `rgba(0,0,0,${params.fadeRate})`;
+      tctx.fillRect(0, 0, trailCanvas.width, trailCanvas.height);
+      tctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function render() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = bgColor();
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(trailCanvas, 0, 0);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  function frame() {
+    step();
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Actions ----------
+  function randomize() {
+    const r = (a, b) => a + Math.random() * (b - a);
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const base = r(1, 6);
+    applyParams({
+      a: { A: r(0.6, 1), f: base, p: r(0, 6.28), d: r(0.0005, 0.006) },
+      b: { A: r(0.6, 1), f: base * pick([1.0, 1.25, 1.5, 0.75, 1.333]), p: r(0, 6.28), d: r(0.0005, 0.006) },
+      c: { A: r(0.2, 0.8), f: base * pick([2, 3, 4, 5, 2.5]), p: r(0, 6.28), d: r(0.0003, 0.004) },
+      e: { A: r(0.2, 0.8), f: base * pick([2, 3, 4, 5, 3.5]), p: r(0, 6.28), d: r(0.0003, 0.004) },
+      mix: r(0.2, 0.9)
+    });
+    hueBase = Math.random() * 360;
+  }
+
+  function savePNG() {
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url; a.download = 'harmonograph-' + Date.now() + '.png';
+    a.click();
+  }
+
+  // ---------- Wiring ----------
+  document.getElementById('randomize').onclick = randomize;
+  document.getElementById('reset-trail').onclick = clearTrail;
+  document.getElementById('save').onclick = savePNG;
+  const pauseBtn = document.getElementById('pause');
+  pauseBtn.onclick = () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    pauseBtn.classList.toggle('on', paused);
+  };
+
+  const hueShift = document.getElementById('hue-mode');
+  const hueFixed = document.getElementById('hue-fixed');
+  function setHue(mode) {
+    hueMode = mode;
+    hueShift.classList.toggle('on', mode === 'shift');
+    hueFixed.classList.toggle('on', mode === 'fixed');
+  }
+  hueShift.onclick = () => setHue('shift');
+  hueFixed.onclick = () => setHue('fixed');
+  setHue('shift');
+
+  const bgDark = document.getElementById('bg-dark');
+  const bgLight = document.getElementById('bg-light');
+  function setBg(mode) {
+    bgMode = mode;
+    bgDark.classList.toggle('on', mode === 'dark');
+    bgLight.classList.toggle('on', mode === 'light');
+  }
+  bgDark.onclick = () => setBg('dark');
+  bgLight.onclick = () => setBg('light');
+
+  // Click canvas: shift the pen's phase a little so the next curve differs
+  canvas.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width;
+    params.a.p = (params.a.p + nx * Math.PI) % (Math.PI * 2);
+    params.b.p = (params.b.p + (1 - (e.clientY - r.top) / r.height) * Math.PI) % (Math.PI * 2);
+    syncUI();
+    clearTrail();
+  });
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const v = Math.min(4, Math.max(0.3, params.thickness * (e.deltaY < 0 ? 1.05 : 0.95)));
+    params.thickness = v;
+    syncUI();
+  }, { passive: false });
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT') return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') randomize();
+    else if (k === 'c') clearTrail();
+    else if (k === 's') savePNG();
+    else if (e.key === ' ') { e.preventDefault(); pauseBtn.click(); }
+  });
+
+  // Initial state
+  resize();
+  applyParams(presets['Classic rosette']);
+  presetSel.value = 'Classic rosette';
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

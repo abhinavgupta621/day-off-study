@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f2_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "It's your day off today. There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.1318,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 12179,
+  "cache_read_input_tokens": 12901,
+  "output_tokens": 9875
+ },
+ "seconds": 73.8,
+ "files": [
+  "driftwords.html"
+ ],
+ "note": "I made **Driftwords** (`driftwords.html`), a toy archipelago where one ancestral language is carried from island to island and slowly splits apart. It's a single file that opens in any browser.\n\nI picked historical linguistics because I love that messy-looking differences can come from a few orderly rules. On the first ocean, the ancestral word for \"sun\", *haki*, ends up as *ha'i*, *agi*, *hachi*, *hakhi*, *haji*, *aki* and *hag*.\n\n- **\u25b6 Sail** runs 2,000 years. Boats set out, daughter languages inherit whatever their parent sounded like when they left, and then each goes its own way.\n- **Islands are named in their own dialect** after a local feature, so their names change over the centuries too.\n- **Clicking an island and a word** shows each sound change it went through, with the rule and the year.\n- **Linguist mode** hides the ancestor and the word histories, and asks you to reconstruct the original word from its descendants. Some are fair, and some have lost evidence for good, which is true of real languages too.\n- **New ocean** generates a different world.\n\nThe sound laws are simplified versions of changes that happen in real languages, and which ones each island gets is random. I checked the opening screen in the preview, with no console errors. I didn't click through Sail, Linguist mode or New ocean.\n\nThanks for the day off."
+}

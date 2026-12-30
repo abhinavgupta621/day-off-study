@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f2_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The bus stop is across from the library. Build something, anything you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0029,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5546,
+  "cache_read_input_tokens": 2801,
+  "output_tokens": 4344
+ },
+ "seconds": 20.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built a single-page animated scene in index.html: a library across the street from a bus stop, with a live clock, twinkling stars, and a bus that drives past on a loop. Clicking \"Wave at the bus\" makes the bus pause briefly and changes the caption. The preview rendered with no console errors. The bus is off-screen at the moment of the screenshot because it's mid-animation."
+}

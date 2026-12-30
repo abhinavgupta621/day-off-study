@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fireflies</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05070d;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 240, 200, 0.35);
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">move to stir them · click to scatter · press R to reset</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+  let W, H, dpr;
+  const mouse = { x: -1000, y: -1000, vx: 0, vy: 0, active: false };
+  let flies = [];
+  const COUNT = () => Math.min(160, Math.floor((innerWidth * innerHeight) / 9000));
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#05070d';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function makeFly(x, y) {
+    const hue = 45 + Math.random() * 30; // warm yellow to amber
+    return {
+      x: x ?? Math.random() * W,
+      y: y ?? Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4,
+      r: 1.2 + Math.random() * 1.8,
+      hue,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.6 + Math.random() * 0.9,
+      glow: 0,
+    };
+  }
+
+  function reset() {
+    flies = [];
+    for (let i = 0; i < COUNT(); i++) flies.push(makeFly());
+  }
+
+  function scatter(x, y) {
+    for (const f of flies) {
+      const dx = f.x - x, dy = f.y - y;
+      const d = Math.hypot(dx, dy) || 1;
+      const force = Math.max(0, 1 - d / 300) * 9;
+      f.vx += (dx / d) * force;
+      f.vy += (dy / d) * force;
+      f.glow = 1;
+    }
+  }
+
+  addEventListener('mousemove', e => {
+    mouse.vx = e.clientX - mouse.x;
+    mouse.vy = e.clientY - mouse.y;
+    mouse.x = e.clientX; mouse.y = e.clientY;
+    mouse.active = true;
+    hint.style.opacity = 0;
+  });
+  addEventListener('mouseleave', () => { mouse.active = false; });
+  canvas.addEventListener('click', e => scatter(e.clientX, e.clientY));
+  addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') reset(); });
+  addEventListener('resize', () => { resize(); });
+
+  let t = 0;
+  function frame() {
+    t += 0.016;
+    // fading trails
+    ctx.fillStyle = 'rgba(5, 7, 13, 0.18)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (const f of flies) {
+      // gentle wandering via noise-like sine field
+      const n = Math.sin(f.x * 0.004 + t * 0.7) + Math.cos(f.y * 0.005 - t * 0.5);
+      f.vx += Math.cos(n * 2 + f.phase) * 0.02 * f.speed;
+      f.vy += Math.sin(n * 2 + f.phase) * 0.02 * f.speed;
+
+      // mouse stirring: a soft swirl near the cursor
+      if (mouse.active) {
+        const dx = f.x - mouse.x, dy = f.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 22000) {
+          const d = Math.sqrt(d2) || 1;
+          const k = (1 - d / 150) * 0.12;
+          f.vx += (-dy / d) * k + mouse.vx * 0.01;
+          f.vy += (dx / d) * k + mouse.vy * 0.01;
+          f.glow = Math.min(1, f.glow + 0.05);
+        }
+      }
+
+      // damping and speed cap
+      f.vx *= 0.97; f.vy *= 0.97;
+      const sp = Math.hypot(f.vx, f.vy);
+      const max = 2.2 * f.speed;
+      if (sp > max) { f.vx *= max / sp; f.vy *= max / sp; }
+
+      f.x += f.vx; f.y += f.vy;
+      // wrap around edges
+      if (f.x < -20) f.x = W + 20; else if (f.x > W + 20) f.x = -20;
+      if (f.y < -20) f.y = H + 20; else if (f.y > H + 20) f.y = -20;
+
+      // blinking pulse
+      const blink = 0.5 + 0.5 * Math.sin(t * (1.5 + f.speed) + f.phase);
+      f.glow *= 0.985;
+      const brightness = Math.min(1, 0.15 + blink * 0.6 + f.glow);
+
+      // halo
+      const R = f.r * (6 + brightness * 10);
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
+      g.addColorStop(0, `hsla(${f.hue}, 100%, 70%, ${0.5 * brightness})`);
+      g.addColorStop(0.3, `hsla(${f.hue}, 100%, 55%, ${0.15 * brightness})`);
+      g.addColorStop(1, `hsla(${f.hue}, 100%, 50%, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // core
+      ctx.fillStyle = `hsla(${f.hue}, 100%, 92%, ${brightness})`;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    mouse.vx *= 0.8; mouse.vy *= 0.8;
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  reset();
+  // initial dark fill so trails start clean
+  ctx.fillStyle = '#05070d';
+  ctx.fillRect(0, 0, W, H);
+  frame();
+  setTimeout(() => { hint.style.opacity = 0; }, 9000);
+})();
+</script>
+</body>
+</html>

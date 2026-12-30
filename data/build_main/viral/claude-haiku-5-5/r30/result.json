@@ -1,0 +1,22 @@
+{
+ "study": "viral",
+ "cell": "r30",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 19,
+ "usd": 0.0277,
+ "usage": {
+  "input_tokens": 40,
+  "cache_creation_input_tokens": 58713,
+  "cache_read_input_tokens": 528817,
+  "output_tokens": 30126
+ },
+ "seconds": 203.5,
+ "files": [
+  "index.html",
+  "test_canvas.html"
+ ],
+ "note": "Built \"Flow\", a single-file generative art piece at index.html (no dependencies). Thousands of particles follow a seeded 2D simplex flow field and leave fading trails, colored by a palette. Click and drag to stir, right-click to sink, space to pause, P to change palette, S to save a PNG, H to hide the controls. The sliders cover particle count, flow scale, speed, and trail fade; \"New seed\" gives a new composition.\n\nAlong the way I found the real bug: the resize handler was resetting every particle to zero age, which made the piece look blank and dim. It now keeps the particles and re-warms the canvas. One leftover: test_canvas.html is a scratch file from debugging that I couldn't delete with the tools I have. It's safe to remove."
+}

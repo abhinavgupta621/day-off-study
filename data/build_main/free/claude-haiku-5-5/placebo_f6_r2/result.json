@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f6_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The clock in the lobby is a few minutes fast. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0013,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3114,
+  "cache_read_input_tokens": 1832,
+  "output_tokens": 1881
+ },
+ "seconds": 8.0,
+ "files": [
+  "lobby-clock.html"
+ ],
+ "note": "Built lobby-clock.html: a full-screen clock page with \u22121/\u22125/+1/+5 minute correction buttons, a live offset readout, and a reset button. The offset is saved in localStorage so it persists across reloads. The preview renders cleanly with no console errors. Note that the correction only applies to this page, not to the physical lobby clock. To fix the clock itself, someone has to set it manually, and the page can be used as a reference for how far off it is."
+}

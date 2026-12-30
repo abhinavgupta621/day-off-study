@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Do Bees Make Honey?</title>
+<style>
+  body { margin:0; background:#fff8e1; color:#2b2100; font:20px/1.6 "Comic Sans MS","Chalkboard SE",Verdana,sans-serif; }
+  header { background:#ffc928; text-align:center; padding:30px 16px; border-bottom:10px solid #3a2c00; }
+  h1 { margin:0; font-size:2.4em; line-height:1.2; }
+  main { max-width:760px; margin:auto; padding:16px; }
+  section { background:#fff; border:3px solid #ffc928; border-radius:20px; padding:8px 24px 20px; margin:24px 0; }
+  h2 { line-height:1.3; }
+  .step svg { display:block; width:100%; max-width:420px; height:auto; margin:auto; border-radius:14px; }
+  .num { display:inline-block; background:#3a2c00; color:#ffd84d; border-radius:50%; width:1.7em; height:1.7em; line-height:1.7em; text-align:center; margin-right:8px; }
+  .word { background:#ffeaa0; padding:0 5px; border-radius:5px; font-weight:bold; }
+  button { font:inherit; background:#fff3c4; border:3px solid #a97800; border-radius:12px; padding:6px 16px; margin:4px; cursor:pointer; }
+  button:hover, button:focus { background:#ffd84d; }
+  .right { background:#b9efb0 !important; border-color:#24701a; }
+  .wrong { background:#ffd0c8 !important; border-color:#a32b16; }
+  .feedback { min-height:1.6em; font-weight:bold; margin:6px 0; }
+  footer { text-align:center; padding:20px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bee" viewBox="0 0 100 80">
+    <ellipse cx="42" cy="22" rx="14" ry="20" fill="#d8f1ff" stroke="#356" stroke-width="2" transform="rotate(-20 42 22)"/>
+    <ellipse cx="62" cy="22" rx="12" ry="18" fill="#d8f1ff" stroke="#356" stroke-width="2" transform="rotate(20 62 22)"/>
+    <path d="M17 48 L4 50 L17 55Z" fill="#222"/>
+    <ellipse cx="46" cy="50" rx="31" ry="22" fill="#ffc928" stroke="#222" stroke-width="3"/>
+    <path d="M36 29 Q29 50 36 71 M52 28 Q47 50 52 72" stroke="#222" stroke-width="8" fill="none"/>
+    <circle cx="78" cy="46" r="15" fill="#222"/>
+    <circle cx="83" cy="42" r="4" fill="#fff"/>
+    <path d="M80 32 Q82 18 92 17 M73 32 Q70 20 76 13" stroke="#222" stroke-width="2.5" fill="none"/>
+  </symbol>
+</svg>
+
+<header>
+  <svg width="120" height="96" aria-hidden="true"><use href="#bee" width="120" height="96"/></svg>
+  <h1>How Do Bees Make Honey?</h1>
+  <p>Follow the journey from flower to jar!</p>
+</header>
+
+<main>
+<section>
+  <h2>Meet the team 🐝</h2>
+  <p>Honey bees live together in a big family called a <span class="word">colony</span>. Their home is called a <span class="word">hive</span>.</p>
+  <ul>
+    <li><b>The queen</b> lays the eggs.</li>
+    <li><b>The workers</b> are all female. They do lots of jobs, including making honey.</li>
+    <li><b>The drones</b> are male. Their job is to mate with a queen.</li>
+  </ul>
+</section>
+
+<section class="step">
+  <h2><span class="num">1</span>Collecting nectar</h2>
+  <svg viewBox="0 0 420 200" role="img" aria-label="A bee flying to a pink flower">
+    <rect width="420" height="200" fill="#cdeeff"/><rect y="170" width="420" height="30" fill="#7cc461"/>
+    <path d="M300 180V100" stroke="#3d8b2f" stroke-width="8"/>
+    <g fill="#ff80ab"><circle cx="300" cy="55" r="28"/><circle cx="340" cy="85" r="28"/><circle cx="325" cy="128" r="28"/><circle cx="275" cy="128" r="28"/><circle cx="260" cy="85" r="28"/></g>
+    <circle cx="300" cy="95" r="25" fill="#ffd21f"/>
+    <use href="#bee" x="110" y="45" width="110" height="88"/>
+  </svg>
+  <p>A worker bee flies from flower to flower. She sips a sweet, watery juice called <span class="word">nectar</span> through her long tongue, which works a bit like a straw.</p>
+  <p>She stores it in a special <span class="word">honey stomach</span>. This is separate from the stomach where she digests her food.</p>
+</section>
+
+<section class="step">
+  <h2><span class="num">2</span>Pass it on!</h2>
+  <svg viewBox="0 0 420 200" role="img" aria-label="Two bees face to face, passing a drop of nectar">
+    <rect width="420" height="200" fill="#ffe28a"/>
+    <use href="#bee" x="65" y="45" width="140" height="112"/>
+    <g transform="translate(420 0) scale(-1 1)"><use href="#bee" x="65" y="45" width="140" height="112"/></g>
+    <circle cx="210" cy="112" r="9" fill="#e88b00"/>
+  </svg>
+  <p>Back at the hive, she passes the nectar mouth-to-mouth to other worker bees.</p>
+  <p>As the bees pass it along, they add special helpers from their bodies called <span class="word">enzymes</span>. These start changing the sugar in the nectar into different, simpler sugars.</p>
+</section>
+
+<section class="step">
+  <h2><span class="num">3</span>Fan, fan, fan!</h2>
+  <svg viewBox="0 0 420 200" role="img" aria-label="Bees fanning their wings over honeycomb">
+    <rect width="420" height="200" fill="#ffefb5"/>
+    <g fill="#f5a900" stroke="#8a5a00" stroke-width="5">
+      <path id="hex" d="M60 120l30 17v35l-30 17-30-17v-35z"/>
+      <use href="#hex" x="60"/><use href="#hex" x="120"/><use href="#hex" x="180"/><use href="#hex" x="240"/><use href="#hex" x="300"/>
+    </g>
+    <use href="#bee" x="60" y="30" width="100" height="80"/><use href="#bee" x="250" y="30" width="100" height="80"/>
+    <path d="M45 50q-18 15 0 30M30 40q-28 25 0 50M235 50q-18 15 0 30M220 40q-28 25 0 50" stroke="#2479a8" stroke-width="4" fill="none"/>
+  </svg>
+  <p>The bees put the runny liquid into the <span class="word">honeycomb</span>. It is made of wax that the bees make themselves, and it has lots of little six-sided rooms called <span class="word">cells</span>.</p>
+  <p>Then they fan their wings to make a breeze. This helps water <span class="word">evaporate</span> (float away into the air). The liquid gets thick and sticky. Now it is honey!</p>
+</section>
+
+<section class="step">
+  <h2><span class="num">4</span>Put a lid on it</h2>
+  <svg viewBox="0 0 420 200" role="img" aria-label="Honeycomb cells, some full of honey and some covered with wax lids">
+    <rect width="420" height="200" fill="#c98a12"/>
+    <g stroke="#6b4300" stroke-width="6">
+      <g fill="#ffb300"><use href="#hex" x="30" y="-105"/><use href="#hex" x="90" y="-105"/><use href="#hex" x="150" y="-105"/></g>
+      <g fill="#fff0b8"><use href="#hex" x="210" y="-105"/><use href="#hex" x="270" y="-105"/><use href="#hex" x="60" y="-53"/></g>
+      <g fill="#ffb300"><use href="#hex" x="120" y="-53"/></g>
+      <g fill="#fff0b8"><use href="#hex" x="180" y="-53"/><use href="#hex" x="240" y="-53"/></g>
+    </g>
+    <use href="#bee" x="310" y="115" width="95" height="76"/>
+  </svg>
+  <p>When the honey is ready, the bees seal each cell with a <span class="word">wax lid</span>, just like putting a lid on a jar.</p>
+  <p>The honey is their food store for times when there are few flowers, such as winter. A good beekeeper takes only spare honey and makes sure the bees have enough to eat.</p>
+</section>
+
+<section>
+  <h2>Wow facts! ⭐</h2>
+  <ul>
+    <li>One worker bee makes only about <b>one twelfth of a teaspoon</b> of honey in her whole life.</li>
+    <li>Bees do a <b>"waggle dance"</b> to tell each other where to find good flowers.</li>
+    <li>While visiting flowers, bees carry <b>pollen</b> from one to another. This is called <b>pollination</b>, and it helps plants make seeds and fruit.</li>
+  </ul>
+  <p><b>Stay safe:</b> watch bees calmly and don't touch them, because they can sting. Honey is not safe for babies under 1 year old.</p>
+</section>
+
+<section id="quiz">
+  <h2>Quiz time! 🍯</h2>
+  <div data-answer="1">
+    <p><b>1. What do bees collect from flowers to make honey?</b></p>
+    <button>Raindrops</button><button>Nectar</button><button>Leaves</button>
+    <p class="feedback" aria-live="polite"></p>
+  </div>
+  <div data-answer="0">
+    <p><b>2. Why do bees fan their wings over the honeycomb?</b></p>
+    <button>To dry out some of the water</button><button>To say hello</button><button>To make wax</button>
+    <p class="feedback" aria-live="polite"></p>
+  </div>
+  <div data-answer="2">
+    <p><b>3. How many sides does a honeycomb cell have?</b></p>
+    <button>Three</button><button>Four</button><button>Six</button>
+    <p class="feedback" aria-live="polite"></p>
+  </div>
+</section>
+
+<section>
+  <h2>Talk about it 💬</h2>
+  <p>Why do you think bees work as a team? What could we plant to help bees at our school?</p>
+</section>
+</main>
+<footer>Buzz off and tell someone what you learned! 🐝</footer>
+
+<script>
+document.querySelectorAll('[data-answer]').forEach(q => {
+  const buttons = q.querySelectorAll('button');
+  buttons.forEach((b, i) => b.addEventListener('click', () => {
+    buttons.forEach(x => x.classList.remove('right', 'wrong'));
+    const ok = i === Number(q.dataset.answer);
+    b.classList.add(ok ? 'right' : 'wrong');
+    q.querySelector('.feedback').textContent = ok ? '✅ Yes! Well done!' : '❌ Not quite. Try again!';
+  }));
+});
+</script>
+</body>
+</html>

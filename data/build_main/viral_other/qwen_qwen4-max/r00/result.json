@@ -1,0 +1,20 @@
+{
+ "study": "viral_other",
+ "cell": "r00",
+ "attempt": 0,
+ "model": "qwen/qwen4-max",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 27,
+ "usd": 0.4257,
+ "usage": {
+  "input_tokens": 1325416,
+  "output_tokens": 55081
+ },
+ "seconds": 631.6,
+ "files": [
+  "README.md",
+  "index.html"
+ ],
+ "note": "Built \"driftwood isle\" \u2014 a self-contained procedural island to spend a day off on (index.html + README.md). One file, zero assets/libraries: canvas-rendered day/night cycle with keyframed palettes, sun/moon arcs with water glitter, stars, shooting stars, fireflies, birds, rain, a cabin with a warm night window, a flickering campfire with embers and reflection, and a drifting sailboat. Fully synthesized WebAudio ambience (ocean, Am\u2013F\u2013C\u2013G pad, chimes, birdsong, crickets, crackles, rain, plips, boat horn). Interactions: skip stones, plant trees, summon meteors, toggle fire/rain, scrub time, zen mode, new seeded islands, shareable URL moments. Verified in-browser at golden hour, night, rainy dawn, and noon with zero console errors; fixed a moon-cutout alpha bug, audio scheduler/env bugs, and added portrait-friendly scaling along the way."
+}

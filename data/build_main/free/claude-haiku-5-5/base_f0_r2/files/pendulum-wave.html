@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pendulum Wave</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: radial-gradient(ellipse at center, #1b1f3b 0%, #07080f 100%);
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+    color: #cfd6ff;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hint {
+    position: fixed; bottom: 14px; width: 100%; text-align: center;
+    font-size: 13px; opacity: 0.5; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click to restart the wave &middot; space to pause</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const N = 15;                 // number of pendulums
+let w, h, dpr, startTime, paused = false, pausedAt = 0, offset = 0;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  w = window.innerWidth;
+  h = window.innerHeight;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function restart(now) { startTime = now; offset = 0; }
+restart(performance.now());
+
+canvas.addEventListener('click', () => restart(performance.now()));
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    const now = performance.now();
+    if (paused) { startTime += now - pausedAt; paused = false; }
+    else { pausedAt = now; paused = true; }
+  }
+});
+
+// Pendulum i completes (N + i) oscillations per CYCLE seconds,
+// so the pendulums periodically realign, forming traveling waves.
+const CYCLE = 20; // seconds for the full pattern to repeat
+
+function draw(now) {
+  const t = paused ? (pausedAt - startTime) / 1000 : (now - startTime) / 1000;
+
+  ctx.clearRect(0, 0, w, h);
+
+  const pivotY = h * 0.12;
+  const available = Math.min(w * 0.8, h * 0.9);
+  const spacing = available / N;
+  const left = (w - spacing * (N - 1)) / 2;
+  const longest = h * 0.72;
+  const shortest = longest * 0.45;
+  const bobR = Math.max(6, spacing * 0.32);
+
+  // Top bar
+  ctx.fillStyle = 'rgba(200,210,255,0.35)';
+  ctx.fillRect(left - spacing * 0.6, pivotY - 6, spacing * (N - 1) + spacing * 1.2, 6);
+
+  for (let i = 0; i < N; i++) {
+    const x0 = left + i * spacing;
+    const len = longest - (longest - shortest) * (i / (N - 1));
+    const freq = (N + i) / CYCLE;     // cycles per second, integer ratios
+    const amp = 0.55;                 // radians
+    const theta = amp * Math.sin(2 * Math.PI * freq * t);
+
+    const bx = x0 + len * Math.sin(theta);
+    const by = pivotY + len * Math.cos(theta);
+
+    const hue = 200 + (i / (N - 1)) * 160;
+    const color = `hsl(${hue}, 85%, 65%)`;
+
+    // string
+    ctx.strokeStyle = 'rgba(200,210,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0, pivotY);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+
+    // glow
+    const g = ctx.createRadialGradient(bx, by, 0, bx, by, bobR * 3);
+    g.addColorStop(0, `hsla(${hue}, 90%, 70%, 0.45)`);
+    g.addColorStop(1, `hsla(${hue}, 90%, 70%, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(bx, by, bobR * 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // bob
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(bx, by, bobR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

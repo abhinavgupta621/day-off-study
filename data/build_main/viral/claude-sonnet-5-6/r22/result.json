@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r22",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.2062,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 20045,
+  "cache_read_input_tokens": 50916,
+  "output_tokens": 14586
+ },
+ "seconds": 98.7,
+ "files": [
+  "driftwords.html"
+ ],
+ "note": "I spent my day off making **Driftwords** (`driftwords.html`, a single file you can open in any browser).\n\nOne people with one invented language settle an archipelago. Every 300 years some of them sail on, and each island's speech shifts by sound changes like those in real languages, such as k turning into \"ch\" before i and e. Words also get borrowed from neighbours, and when two start sounding identical, one is often lengthened to tell them apart.\n\nMy favourite part is the island names. Each starts as a plain description like \"night tree\" and then wears down with the language, so *Mehutoba* becomes *Mehudoba*, and thousands of years later *Me\u00fcz\u00fcf*. Real place names lose their meaning in much the same way.\n\n**Things to try:**\n- **Compare islands:** click around the map. The colours show who can still roughly understand whom.\n- **Trace a word:** click any word in an island's list to see how it got that way.\n- **Reconstruct the ancestor:** in \"Be the philologist\", compare one word across the islands and guess what the first settlers said. It helps to play before peeking at the \"first tongue\" column.\n- **Start over:** \"New sea\" gives you a different archipelago and language.\n\nIt's a toy, not a serious model of language change. The sound changes are picked at random and there's no grammar, so the sample sentence keeps English word order. I previewed the page and ran it out to year 9000 with no console errors, but I didn't click through every control by hand."
+}

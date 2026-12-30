@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moths That Aren't</title>
+<style>
+body{margin:0;background:#171a22;color:#e9e1cf;font-family:Georgia,serif;text-align:center;padding:24px}
+h1{font-weight:normal;font-style:italic;margin:0}
+p.sub{opacity:.6;margin:6px 0 20px}
+#case{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px;max-width:1200px;margin:auto}
+.card{background:#ece3cc;color:#2b2620;padding:12px 14px 14px;border-radius:3px;box-shadow:0 6px 18px #0008}
+canvas{width:100%;aspect-ratio:4/3;display:block}
+h2{font-size:18px;font-style:italic;margin:4px 0}
+.card p{font-size:13px;line-height:1.45;margin:4px 0}
+.card small{opacity:.55}
+button{font:inherit;background:none;color:inherit;border:1px solid #e9e1cf88;padding:8px 20px;margin-top:22px;cursor:pointer;border-radius:3px}
+</style></head><body>
+<h1>Moths That Aren't</h1>
+<p class="sub">A cabinet of specimens never collected, because they never lived.</p>
+<div id="case"></div>
+<button id="more">Open another drawer</button>
+<script>
+let drawer = Number(location.hash.slice(1)) || 1;
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function moth(seed){
+  const r=rng(seed), R=(a,b)=>a+r()*(b-a), pick=a=>a[r()*a.length|0];
+  const card=document.createElement('div');card.className='card';
+  const c=document.createElement('canvas');c.width=600;c.height=450;
+  const g=c.getContext('2d');
+  const hue=pick([20,35,45,90,190,265,340]), sat=R(25,65), light=R(32,66);
+  const col=(dh,l,a=1)=>`hsla(${hue+dh},${sat}%,${l}%,${a})`;
+  function wing(len,ang,width,tail,hind){
+    const p=new Path2D(), ca=Math.cos(ang), sa=Math.sin(ang);
+    const q=(u,v)=>[u*ca-v*sa, u*sa+v*ca];
+    p.moveTo(0,0);
+    p.bezierCurveTo(...q(len*.35,-width*.6),...q(len*.8,-width*.65),...q(len,-width*.15));
+    p.bezierCurveTo(...q(len*1.08,width*.35),...q(len*.8,width*.7),...q(len*.6,width*.65));
+    if(hind&&tail) p.quadraticCurveTo(...q(len*(.6+tail),width*(.8+tail)),...q(len*.4,width*.55));
+    p.quadraticCurveTo(...q(len*.15,width*.45),0,0);
+    return {p,q,len,width};
+  }
+  const fore=wing(R(190,260),R(-.55,-.2),R(100,165),0,false);
+  const hl=R(120,185), hind=wing(hl,R(.45,.85),R(95,145),r()<.35?R(.25,.55):0,true);
+  const bands=1+(r()*4|0), eye=r()<.6, veins=5+(r()*5|0);
+  function paint(w,dh,l,hasEye){
+    const bs=Array.from({length:bands},()=>[R(.3,1),R(5,20),R(-40,40),r()<.5?18:84]);
+    const specks=Array.from({length:1400},()=>[R(0,w.len*1.1),R(-w.width,w.width),r()]);
+    const es=R(16,32), eu=R(.55,.7);
+    return side=>{
+      g.save();g.scale(side,1);g.translate(8,0);
+      const gr=g.createRadialGradient(0,0,10,0,0,w.len);
+      gr.addColorStop(0,col(dh-15,l*.6));gr.addColorStop(.6,col(dh,l));gr.addColorStop(1,col(dh+20,Math.min(l*1.25,82)));
+      g.shadowColor='#0004';g.shadowBlur=12;g.shadowOffsetY=7;g.fillStyle=gr;g.fill(w.p);
+      g.shadowColor='transparent';g.save();g.clip(w.p);
+      for(const [u,t,dv,bl] of bs){g.beginPath();g.arc(0,0,w.len*u,-3.2,3.2);g.lineWidth=t;g.setLineDash([40+Math.abs(dv),3]);g.strokeStyle=col(dv,bl,.45);g.stroke()}
+      g.setLineDash([]);g.strokeStyle=col(0,15,.3);g.lineWidth=1.5;
+      for(let i=0;i<veins;i++){const v=(i/(veins-1)-.5)*w.width*1.5;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(...w.q(w.len*.5,v*.3),...w.q(w.len*1.1,v));g.stroke()}
+      for(const [u,v,s] of specks){g.fillStyle=s<.5?'#0003':'#fff3';g.fillRect(...w.q(u,v),2,2)}
+      if(hasEye){const [x,y]=w.q(w.len*eu,w.width*.05);
+        [[1,col(0,12)],[.78,col(40,72)],[.52,col(180,28)],[.25,'#111']].forEach(([k,f])=>{g.beginPath();g.arc(x,y,es*k,0,7);g.fillStyle=f;g.fill()});
+        g.beginPath();g.arc(x-es*.15,y-es*.15,es*.1,0,7);g.fillStyle='#fff';g.fill()}
+      g.restore();g.restore();
+    };
+  }
+  const ph=paint(hind,R(-30,30),light*R(.8,1.15),eye), pf=paint(fore,0,light,eye&&r()<.3);
+  g.translate(300,205);
+  for(const s of [-1,1]) ph(s);
+  for(const s of [-1,1]) pf(s);
+  const feather=r()<.5, al=R(90,140), spread=R(35,85);
+  g.strokeStyle=col(0,18);g.lineCap='round';
+  for(const s of [-1,1]){
+    const P0=[s*6,-52],P1=[s*15,-52-al*.8],P2=[s*spread,-52-al*.85];
+    g.lineWidth=2.5;g.beginPath();g.moveTo(...P0);g.quadraticCurveTo(...P1,...P2);g.stroke();
+    if(feather) for(let t=.2;t<1;t+=.06){
+      const x=(1-t)**2*P0[0]+2*(1-t)*t*P1[0]+t*t*P2[0], y=(1-t)**2*P0[1]+2*(1-t)*t*P1[1]+t*t*P2[1], n=14*Math.sin(t*3);
+      g.lineWidth=1.3;g.beginPath();g.moveTo(x-n,y-n*.3);g.lineTo(x,y+5);g.lineTo(x+n,y-n*.3);g.stroke()}
+    else{g.fillStyle=col(0,18);g.beginPath();g.arc(...P2,4.5,0,7);g.fill()}
+  }
+  const blob=(y,rx,ry,l)=>{g.beginPath();g.ellipse(0,y,rx,ry,0,0,7);g.fillStyle=col(0,l);g.fill()};
+  const fat=R(12,21);
+  blob(45,fat,70,light*.6);
+  for(let y=0;y<100;y+=15){g.strokeStyle=col(30,75,.5);g.lineWidth=3;g.beginPath();const w=fat*Math.sqrt(1-((y-45)/70)**2);g.moveTo(-w,y);g.quadraticCurveTo(0,y+7,w,y);g.stroke()}
+  blob(-18,fat+5,30,light*.45);blob(-48,13,13,22);
+  for(let i=0;i<500;i++){g.strokeStyle=col(20,R(35,85),.5);g.lineWidth=1;const a=R(0,7),d=Math.sqrt(r()),x=Math.cos(a)*(fat+5)*d,y=-18+Math.sin(a)*30*d;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*7,y+Math.sin(a)*7);g.stroke()}
+  g.fillStyle='#999';g.beginPath();g.arc(0,-18,6,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(-2,-20,2,0,7);g.fill();
+
+  const genus=pick(['Noct','Vesper','Lumin','Umbr','Somn','Cinder','Pallid','Brum'])+pick(['ula','ix','ara','opsis','ella','ia']);
+  const species=pick(['oblivi','marginal','lanterni','quiet','teacup','postscript','nebul','attic'])+pick(['ana','ensis','ifera','ata']);
+  const where=pick(['the backs of seldom-opened atlases','stairwells with one working bulb','the fog over allotment sheds','closed seaside arcades','the linings of winter coats','libraries just after closing']);
+  const habit=pick(['Feeds on the last line of unfinished letters.','Flies only when someone nearby is trying to remember a name.','Mistakes the kettle light for a small, personal moon.','Its wingbeat sounds like a page deciding whether to turn.','Sleeps through most of Tuesday.','Drinks condensation from the inside of spectacles.','Gathers, silently, wherever an apology is overdue.']);
+  const h=document.createElement('h2');h.textContent=genus+' '+species;
+  const d=document.createElement('p');d.textContent=`Found in ${where}. ${habit}`;
+  const s=document.createElement('small');s.textContent=`No. ${seed} · wingspan ${Math.round(fore.len*.28)} mm`;
+  card.append(c,h,d,s);return card;
+}
+function open(){
+  const el=document.getElementById('case');el.replaceChildren();
+  for(let i=0;i<8;i++) el.append(moth((drawer-1)*8+i+1));
+}
+document.getElementById('more').onclick=()=>{drawer++;location.hash=drawer;open();scrollTo(0,0)};
+open();
+</script></body></html>

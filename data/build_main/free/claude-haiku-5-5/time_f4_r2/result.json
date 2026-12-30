@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f4_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.006,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 11503,
+  "cache_read_input_tokens": 13180,
+  "output_tokens": 8925
+ },
+ "seconds": 36.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built Orbits, a single-file gravity sandbox at index.html. Drag to launch bodies with velocity set by the drag, and bodies merge on collision. It includes presets (a sun with orbiting planets, or a random system), adjustable gravity, mass and trail length, pause/clear/trails toggles, keyboard shortcuts, right-click removal, and touch support. The preview renders with no console errors and the bodies move. The trails were not visible in the captured frames, so I did not confirm that feature visually."
+}

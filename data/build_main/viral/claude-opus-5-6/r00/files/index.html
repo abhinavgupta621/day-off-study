@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eight Shafts: a loom that checks its own cloth</title>
+<style>
+:root{
+  --board:#cbd6d7; --paper:#f1f5f4; --ink:#15262d; --soft:#42565e; --rule:#9db0b3; --mark:#a51d40;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--board);color:var(--ink);
+  font:16px/1.45 "Gill Sans","Gill Sans MT",Cabin,Candara,"Trebuchet MS",sans-serif;}
+main,header,footer{max-width:1340px;margin:0 auto;padding:0 24px}
+header{padding-top:20px;display:flex;gap:6px 28px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:30px;line-height:1.1;margin:0;font-weight:600}
+header p{margin:0;color:var(--soft);max-width:68ch}
+h2{font-size:23px;line-height:1.15;margin:0 0 6px;font-weight:600}
+h3{font-size:16px;margin:0 0 8px;font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+
+#swatches{display:flex;gap:8px;overflow-x:auto;padding:16px 4px 10px;margin:0 -4px}
+#swatches button{flex:1 0 96px;background:none;border:0;padding:0 0 3px;text-align:left;font-size:14px;line-height:1.2;
+  border-bottom:3px solid transparent}
+#swatches canvas{display:block;width:100%;height:auto;margin-bottom:4px}
+#swatches button:hover{border-color:var(--rule)}
+#swatches button[aria-pressed=true]{border-color:var(--mark)}
+
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.btn{background:var(--paper);border:1px solid var(--soft);border-radius:3px;padding:6px 13px;min-height:36px}
+.btn:hover{background:#fff;border-color:var(--ink)}
+.btn.main{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.main:hover{background:#29424c}
+.btn[aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+
+.work{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+#loom{display:block;cursor:crosshair;touch-action:manipulation}
+aside section{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--rule)}
+aside section:last-child{border:0}
+aside p{margin:0 0 10px}
+#verdict p{margin:0 0 10px}
+div>#verdict{margin:16px 0}
+#verdict.loose h2{color:var(--mark)}
+#why{min-height:7.3em;margin:0}
+dl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:0}
+dt{color:var(--soft)} dd{margin:0;text-align:right}
+label{display:block;margin-bottom:8px}
+[hidden]{display:none!important}
+input[type=range]{width:100%;accent-color:var(--mark);height:28px;margin:0}
+#yarns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+#yarns button{height:38px;border:1px solid rgba(21,38,45,.45);border-radius:3px;padding:0}
+#yarns button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+#yarns button:focus-visible{outline-color:var(--mark)}
+.row{display:flex;gap:8px}
+.row .btn{flex:1}
+.step{display:grid;grid-template-columns:1fr 36px 34px 36px;align-items:center;text-align:center;margin-bottom:5px}
+.step span:first-child{text-align:left}
+.step button{height:34px;border:1px solid var(--soft);background:var(--paper);border-radius:3px;font-size:18px;line-height:1}
+.step button:hover{background:#fff}
+output{font-variant-numeric:tabular-nums}
+
+footer{padding-top:30px;padding-bottom:56px}
+.notes{border-top:1px solid var(--rule);padding-top:26px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
+.notes p{margin:0 0 10px;max-width:60ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-width:940px){
+  .work{grid-template-columns:minmax(0,1fr);gap:22px}
+  .notes{grid-template-columns:minmax(0,1fr);gap:18px}
+  #why{min-height:0}
+}
+@media (max-width:560px){
+  main,header,footer{padding-left:14px;padding-right:14px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Eight Shafts</h1>
+  <p>Edit the draft around the edge and the cloth changes. Some drafts look like cloth but aren't, and this loom can tell.</p>
+</header>
+<main>
+  <div id="swatches" role="group" aria-label="Sample drafts"></div>
+  <div class="work">
+    <div>
+      <div class="tools">
+        <button class="btn main" id="weave">Weave it</button>
+        <button class="btn" id="turn" aria-pressed="false">Turn over</button>
+        <button class="btn" id="random">Random draft</button>
+        <button class="btn" id="aswrit" title="Copy the threading into the treadling">Treadle as threaded</button>
+        <button class="btn" id="undo" disabled>Undo</button>
+        <button class="btn" id="link">Copy link</button>
+        <button class="btn" id="save">Save picture</button>
+      </div>
+      <div id="bench"><canvas id="loom" tabindex="0" role="application" aria-label="Weaving draft. Arrow keys move, space changes the square." aria-describedby="why"></canvas></div>
+    </div>
+    <aside>
+      <section id="verdict" aria-live="polite">
+        <h2 id="vh"></h2>
+        <p id="vp"></p>
+        <label id="liftbox" hidden>Slide the layers apart
+          <input type="range" id="lift" min="0" max="100" value="0"></label>
+        <dl><dt>Longest warp float</dt><dd id="fw"></dd><dt>Longest weft float</dt><dd id="ff"></dd></dl>
+      </section>
+      <section><h3>Why this thread is on top</h3><p id="why"></p></section>
+      <section>
+        <h3>Yarn: <span id="yname"></span></h3>
+        <div id="yarns" role="group" aria-label="Yarn colours"></div>
+        <p>Pick a yarn, then paint the strip above the threading or beside the treadling.</p>
+        <div class="row"><button class="btn" id="allwarp">Dye all warp</button><button class="btn" id="allweft">Dye all weft</button></div>
+      </section>
+      <section><h3>Threads before repeating</h3><div id="steps"></div></section>
+    </aside>
+  </div>
+</main>
+<footer>
+  <div class="notes">
+    <div><h3>Reading a draft</h3>
+      <p>Each warp thread (an end) hangs on one of eight shafts; the threading along the top says which. Each pass of the weft (a pick) presses one treadle; the treadling down the side says which. The tie-up in the corner says which shafts each treadle lifts.</p>
+      <p>Where a lifted end meets a pick, warp shows. Everywhere else, weft shows. Dark squares are one repeat; paler ones are copies of it.</p></div>
+    <div><h3>When cloth isn't cloth</h3>
+      <p>Draw an arrow from the upper thread to the lower one at every crossing. If you can follow arrows from any thread to any other, the fabric is locked. If you can't, some group of threads lies entirely above the rest and can be lifted off.</p>
+      <p>The loom runs that check after every edit. C. R. J. Clapham described the problem in 1980, in a paper called <i>When a fabric hangs together</i>.</p></div>
+    <div><h3>Things to try</h3>
+      <p>Open Double cloth and slide the layers apart. Then change one square in the four-by-four corner its tie-up uses. Eight of the sixteen lock the two cloths together; the other eight don't.</p>
+      <p>Compare that with Exchange, which is also two layers. They swap places at the edge of each block, so neither can leave.</p>
+      <p>Log cabin is plain weave throughout. Only the colour order changes.</p></div>
+  </div>
+</footer>
+<div class="sr" id="say" role="status"></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const S=8, MAXR=48;
+const YARN=[['Undyed','#e8e1cf'],['Weld','#dbb233'],['Madder','#b4402f'],['Cochineal','#8d204c'],['Woad','#7ea4ba'],
+            ['Indigo','#23426f'],['Walnut','#6d4d36'],['Orchil','#7d5b90'],['Green','#4d6d3d'],['Iron black','#25252c']];
+const rep=(a,n)=>Array.from({length:a.length*n},(_,i)=>a[i%a.length]);
+const mask=a=>a.reduce((m,s)=>m|1<<(s-1),0);
+const cyc=(offs,n)=>Array.from({length:S},(_,j)=>j<n?offs.reduce((m,o)=>m|1<<((j+o)%n),0):0);
+const z=a=>a.map(v=>v-1);
+const pad=a=>a.concat(Array(S-a.length).fill(0));
+const st=[1,2,3,4,5,6,7,8], pt=[...st,7,6,5,4,3,2];
+const wav=[1,2,3,4,5,6,7,8,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8];
+
+/* thread: shaft per end; tie: bitmask of shafts per treadle; tread: treadle per pick; wc/fc: yarn per end/pick */
+const PRESETS=[
+ ['Goose eye',{thread:z(pt),tie:cyc([0,1,2,5],8),tread:z(pt),wc:[0],fc:[5]}],
+ ['Plain weave',{thread:z([1,2]),tie:pad([1,2]),tread:z([1,2]),wc:[1],fc:[2]}],
+ ['Log cabin',{thread:z([1,2]),tie:pad([1,2]),tread:z([1,2]),wc:[...rep([9,0],5),...rep([0,9],5)],fc:[...rep([9,0],5),...rep([0,9],5)]}],
+ ['Houndstooth',{thread:z([1,2,3,4]),tie:cyc([0,1],4),tread:z([1,2,3,4]),wc:[3,3,3,3,0,0,0,0],fc:[3,3,3,3,0,0,0,0]}],
+ ['Herringbone',{thread:z([1,2,3,4,1,2,3,4,2,1,4,3,2,1,4,3]),tie:cyc([0,1],4),tread:z([1,2,3,4]),wc:[6],fc:[0]}],
+ ['Satin',{thread:z(st),tie:Array.from({length:8},(_,j)=>255^(1<<(j*3%8))),tread:z(st),wc:[7],fc:[1]}],
+ ['Ripple twill',{thread:z(wav),tie:cyc([0,1,2,4],8),tread:z(st),wc:[4],fc:[8]}],
+ ['Double cloth',{thread:z([1,3,2,4]),tie:pad([mask([1]),mask([1,2,3]),mask([2]),mask([1,2,4])]),tread:z([1,2,3,4]),wc:[5,1],fc:[5,1]}],
+ ['Triple cloth',{thread:z([1,3,5,2,4,6]),tie:pad([[1],[1,2,3],[1,2,3,4,5],[2],[1,2,4],[1,2,3,4,6]].map(mask)),tread:z([1,2,3,4,5,6]),wc:[2,0,5],fc:[2,0,5]}],
+ ['Exchange',{thread:z([...rep([1,3,2,4],3),...rep([5,7,6,8],3)]),
+   tie:[[1,5,7,8],[1,2,3,7],[2,6,7,8],[1,2,4,8],[1,3,4,5],[3,5,6,7],[2,3,4,6],[4,5,6,8]].map(mask),
+   tread:z([...rep([1,2,3,4],3),...rep([5,6,7,8],3)]),wc:[8,0],fc:[8,0]}],
+];
+const clone=d=>JSON.parse(JSON.stringify(d));
+const up=(d,x,y)=>(d.tie[d.tread[y%d.tread.length]]>>d.thread[x%d.thread.length])&1;
+
+/* ---------- structure: strongly connected pieces, bottom to top ---------- */
+function analyse(d){
+  const n=d.thread.length,m=d.tread.length,N=n+m;
+  const below=v=>{const r=[];
+    if(v<n){for(let y=0;y<m;y++)if(up(d,v,y))r.push(n+y);}
+    else for(let x=0;x<n;x++)if(!up(d,x,v-n))r.push(x);
+    return r;};
+  const idx=Array(N).fill(-1),low=Array(N).fill(0),on=Array(N).fill(false),comp=Array(N).fill(-1),stack=[],pieces=[];
+  let k=0;
+  (function all(){
+    const visit=v=>{
+      idx[v]=low[v]=k++;stack.push(v);on[v]=true;
+      for(const w of below(v)){
+        if(idx[w]<0){visit(w);low[v]=Math.min(low[v],low[w]);}
+        else if(on[w])low[v]=Math.min(low[v],idx[w]);
+      }
+      if(low[v]===idx[v]){const p=[];let w;
+        do{w=stack.pop();on[w]=false;comp[w]=pieces.length;p.push(w);}while(w!==v);
+        pieces.push(p);} // Tarjan emits sinks first: the lowest piece comes out first
+    };
+    for(let v=0;v<N;v++)if(idx[v]<0)visit(v);
+  })();
+  const cloths=pieces.filter(p=>p.some(v=>v<n)&&p.some(v=>v>=n)).length;
+  const run=(len,f)=>{let best=0,c=0;for(let i=0;i<len*2;i++){c=i&&f(i%len)===f((i-1)%len)?c+1:1;best=Math.max(best,c);}
+    return best>=len*2?Infinity:best;};
+  let fw=0,ff=0;
+  for(let x=0;x<n;x++)fw=Math.max(fw,run(m,y=>up(d,x,y)));
+  for(let y=0;y<m;y++)ff=Math.max(ff,run(n,x=>up(d,x,y)));
+  return{n,m,comp,count:pieces.length,cloths,loose:pieces.length-cloths,
+    looseWarp:pieces.some(p=>p.every(v=>v<n)),looseWeft:pieces.some(p=>p.every(v=>v>=n)),fw,ff};
+}
+
+/* ---------- yarn ---------- */
+const sprites=new Map();
+function strand(col,warp,dive0,dive1,under,c){
+  const key=[col,warp,dive0,dive1,under,c].join();
+  let s=sprites.get(key);if(s)return s;
+  if(sprites.size>2500)sprites.clear();
+  s=document.createElement('canvas');s.width=s.height=c;
+  const g=s.getContext('2d');
+  if(!warp){g.translate(0,c);g.rotate(-Math.PI/2);} // draw every strand as if vertical
+  const a=warp?dive0:dive0,b=dive1,m=c*.045,w=c-2*m,r=c*.3;
+  g.beginPath();
+  g.roundRect(m,a?c*.02:-1,w,c+(a?-c*.02:1)+(b?-c*.02:1),[a?r:0,a?r:0,b?r:0,b?r:0]);
+  g.clip();
+  g.fillStyle=YARN[col][1];g.fillRect(0,0,c,c);
+  g.lineWidth=Math.max(1,c*.07);
+  for(const [st,o] of [['rgba(0,0,0,.17)',0],['rgba(255,255,255,.15)',c*.12]]){
+    g.strokeStyle=st;g.beginPath();
+    for(let i=-1;i<3;i++){const y=i*c/2+o;g.moveTo(0,y+c*.42);g.lineTo(c,y);}
+    g.stroke();
+  }
+  let q=g.createLinearGradient(m,0,c-m,0);
+  q.addColorStop(0,'rgba(0,0,0,.36)');q.addColorStop(.3,'rgba(255,255,255,.12)');
+  q.addColorStop(.48,'rgba(255,255,255,.17)');q.addColorStop(1,'rgba(0,0,0,.42)');
+  g.fillStyle=q;g.fillRect(0,0,c,c);
+  if(a){q=g.createLinearGradient(0,0,0,c*.45);q.addColorStop(0,'rgba(0,0,0,.42)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,c,c);}
+  if(b){q=g.createLinearGradient(0,c,0,c*.55);q.addColorStop(0,'rgba(0,0,0,.42)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,c,c);}
+  if(under){g.fillStyle='rgba(0,0,0,.48)';g.fillRect(0,0,c,c);}
+  sprites.set(key,s);return s;
+}
+function newCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+
+/* Each separable piece gets its own transparent sheet, so sliding them apart shows what is really there. */
+function sheets(d,info,W,H,c,back){
+  const K=Math.min(info.count,6);
+  const lay=v=>{let k=info.comp[v];if(back)k=info.count-1-k;return Math.max(0,k-(info.count-K));};
+  const ex=x=>back?W-1-x:x;
+  const wl=x=>lay(ex(x)%info.n), fl=y=>lay(info.n+y%info.m);
+  const wup=(x,y)=>back?!up(d,ex(x),y):!!up(d,ex(x),y);
+  const warpUnder=(x,y)=>wl(x)===fl(y)&&!wup(x,y), weftUnder=(x,y)=>wl(x)===fl(y)&&wup(x,y);
+  const out=Array.from({length:K},()=>newCanvas(W*c,H*c)),g=out.map(o=>o.getContext('2d'));
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const a=wl(x),b=fl(y),wu=warpUnder(x,y),fu=weftUnder(x,y);
+    const drawW=()=>g[a].drawImage(strand(d.wc[ex(x)%d.wc.length],true,!wu&&y>0&&warpUnder(x,y-1),!wu&&y<H-1&&warpUnder(x,y+1),wu,c),x*c,y*c);
+    // horizontal strands are rotated a quarter turn anticlockwise, so "start" is the left end
+    const drawF=()=>g[b].drawImage(strand(d.fc[y%d.fc.length],false,!fu&&x>0&&weftUnder(x-1,y),!fu&&x<W-1&&weftUnder(x+1,y),fu,c),x*c,y*c);
+    if(wu){drawW();drawF();}else{drawF();drawW();}
+  }
+  return out;
+}
+function stack(list,lift,into){
+  const w=list[0].width,h=list[0].height,o=into&&into.width===w&&into.height===h?into:newCanvas(w,h),g=o.getContext('2d');
+  g.shadowColor='transparent';g.fillStyle='#1a2b32';g.fillRect(0,0,w,h);
+  list.forEach((s,i)=>{
+    const t=list.length>1?lift*i/(list.length-1):0;
+    if(t>0){g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=14*Math.min(1,lift*4);g.shadowOffsetX=-3;g.shadowOffsetY=-3;}
+    g.drawImage(s,Math.round(t*w*.62),Math.round(t*h*.5));
+  });
+  g.shadowColor='transparent';
+  return o;
+}
+
+/* ---------- state ---------- */
+let D=clone(PRESETS[0][1]),chosen=0,yarn=2,back=false,lift=0,info,layers,face,bare,cur=null,weaving=null;
+let W=60,H=40,u=26,dpr=2,G={};
+const past=[];
+const cv=$('loom'),cx=cv.getContext('2d');
+
+function remember(){past.push(JSON.stringify([D,chosen]));if(past.length>200)past.shift();$('undo').disabled=false;}
+
+function encode(d){return 't='+d.thread.map(v=>v+1).join('')+'&u='+d.tie.map(v=>v.toString(16).padStart(2,'0')).join('')
+  +'&p='+d.tread.map(v=>v+1).join('')+'&w='+d.wc.join('')+'&f='+d.fc.join('');}
+function decode(s){
+  const q=new URLSearchParams(s.replace(/^#/,'')),g=k=>q.get(k)||'';
+  const ok=/^[1-8]{1,48}$/,col=/^[0-9]{1,48}$/;
+  if(!ok.test(g('t'))||!ok.test(g('p'))||!/^[0-9a-f]{16}$/.test(g('u'))||!col.test(g('w'))||!col.test(g('f')))return null;
+  const n=s=>[...s].map(Number);
+  return{thread:z(n(g('t'))),tread:z(n(g('p'))),tie:g('u').match(/../g).map(h=>parseInt(h,16)),wc:n(g('w')),fc:n(g('f'))};
+}
+let urlTimer;
+function saveUrl(){clearTimeout(urlTimer);urlTimer=setTimeout(()=>{try{history.replaceState(null,'','#'+encode(D));}catch(e){}},300);}
+
+/* ---------- layout & drawing ---------- */
+function measure(){
+  const box=$('bench').clientWidth;
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  u=Math.round((box>520?12.5:10)*dpr);
+  const cell=u/dpr;
+  W=Math.max(16,Math.floor((box-36)/cell)-S-1);
+  H=Math.max(34,Math.min(60,Math.floor((innerHeight-60)/cell)-9));
+  const p=v=>Math.round(v*dpr);
+  G={top:p(20),ty:p(20)+u+p(4),cy:0,tx:W*u+p(6),fx:0,w:0,h:0,p};
+  G.cy=G.ty+S*u+p(6);G.fx=G.tx+S*u+p(4);G.w=G.fx+u+p(23);G.h=G.cy+H*u;
+  cv.width=G.w;cv.height=G.h;cv.style.width=G.w/dpr+'px';cv.style.height=G.h/dpr+'px';
+}
+function rebuild(){
+  info=analyse(D);
+  if(info.count<2)lift=0;
+  layers=sheets(D,info,W,H,u,back);
+  bare=newCanvas(W*u,u);const g=bare.getContext('2d');
+  for(let x=0;x<W;x++)g.drawImage(strand(D.wc[x%D.wc.length],true,false,false,false,u),x*u,0);
+  face=stack(layers,lift,face);
+  report();draw();saveUrl();
+}
+function draw(){
+  const g=cx,p=G.p;
+  g.clearRect(0,0,G.w,G.h);
+  const pick=weaving?Math.min(H-1,Math.floor(weaving.p)):-1, tr=y=>D.tread[y%D.tread.length], sh=x=>D.thread[x%D.thread.length];
+  const lifted=pick>=0?D.tie[tr(pick)]:0;
+  // paper
+  g.fillStyle='#f1f5f4';
+  g.fillRect(0,G.ty,W*u,S*u);g.fillRect(G.tx,G.ty,S*u,S*u);g.fillRect(G.tx,G.cy,S*u,H*u);
+  // rules
+  g.fillStyle='#bccaca';
+  for(let i=0;i<=S;i++){g.fillRect(0,G.ty+i*u,W*u,1);g.fillRect(G.tx,G.ty+i*u,S*u,1);g.fillRect(G.tx+i*u,G.ty,1,S*u);g.fillRect(G.tx+i*u,G.cy,1,H*u);}
+  for(let x=0;x<=W;x++)g.fillRect(x*u,G.ty,1,S*u);
+  for(let y=0;y<=H;y++)g.fillRect(G.tx,G.cy+y*u,S*u,1);
+  const cell=(x,y,c)=>{g.fillStyle=c;g.fillRect(x+1,y+1,u-1,u-1);};
+  const INK='#15262d',PALE='#8a9da2',RED='#a51d40';
+  for(let x=0;x<W;x++){
+    cell(x*u,G.ty+(S-1-sh(x))*u,lifted>>sh(x)&1?RED:x<D.thread.length?INK:PALE);
+    cell(x*u,G.top,YARN[D.wc[x%D.wc.length]][1]);
+  }
+  for(let y=0;y<H;y++){
+    cell(G.tx+tr(y)*u,G.cy+y*u,y===pick?RED:y<D.tread.length?INK:PALE);
+    cell(G.fx,G.cy+y*u,YARN[D.fc[y%D.fc.length]][1]);
+  }
+  for(let t=0;t<S;t++)for(let s=0;s<S;s++)if(D.tie[t]>>s&1)
+    cell(G.tx+t*u,G.ty+(S-1-s)*u,pick>=0&&tr(pick)===t?RED:INK);
+  // end-of-repeat marks on the colour strips
+  g.fillStyle=INK;
+  if(D.wc.length<W)g.fillRect(D.wc.length*u-p(1),G.top-p(3),p(2),u+p(5));
+  if(D.fc.length<H)g.fillRect(G.fx-p(2),G.cy+D.fc.length*u-p(1),u+p(5),p(2));
+  // labels
+  g.fillStyle='#42565e';g.font=p(13)+'px "Gill Sans","Gill Sans MT",Cabin,Candara,"Trebuchet MS",sans-serif';g.textBaseline='alphabetic';
+  g.fillText('Threading',0,p(13));g.fillText('Tie-up',G.tx,p(13)+u);
+  g.save();g.translate(G.fx+u+p(9),G.cy);g.rotate(Math.PI/2);g.fillText('Treadling',0,0);g.restore();
+  // cloth
+  if(!weaving)g.drawImage(face,0,G.cy);
+  else{
+    const c0=G.cy,fell=c0+pick*u,q=weaving.p-pick,right=pick%2===0;
+    g.fillStyle='#1a2b32';g.fillRect(0,c0,W*u,H*u);
+    for(let y=pick;y<H;y++)g.drawImage(bare,0,c0+y*u);
+    // shed: lowered ends fall into shadow just below the fell
+    const sh0=Math.min(5,H-pick)*u,grad=g.createLinearGradient(0,fell,0,fell+sh0);
+    grad.addColorStop(0,'rgba(10,20,25,.72)');grad.addColorStop(1,'rgba(10,20,25,0)');g.fillStyle=grad;
+    for(let x=0;x<W;x++)if(!(lifted>>sh(x)&1))g.fillRect(x*u,fell,u,sh0);
+    if(pick)g.drawImage(face,0,0,W*u,pick*u,0,c0,W*u,pick*u);
+    const len=Math.max(1,Math.round(W*u*Math.min(1,q*1.15))),sx=right?0:W*u-len;
+    g.drawImage(face,sx,pick*u,len,u,sx,fell,len,u);
+    const nose=right?len:W*u-len,L=u*2.6;
+    g.save();g.beginPath();g.rect(0,c0,W*u,H*u);g.clip();
+    g.translate(nose,fell+u*.5);g.fillStyle='#c79a5e';g.strokeStyle='#4b3115';g.lineWidth=p(1);
+    g.beginPath();g.moveTo(-L,0);g.quadraticCurveTo(0,-u*1.15,L,0);g.quadraticCurveTo(0,u*1.15,-L,0);g.fill();g.stroke();
+    g.fillStyle=YARN[D.fc[pick%D.fc.length]][1];g.beginPath();g.ellipse(0,0,u*1.05,u*.3,0,0,7);g.fill();g.stroke();g.restore();
+  }
+  // cursor
+  if(cur&&!weaving){
+    const h=where(cur.col,cur.row);if(!h)return;
+    const box=(x,y,w=u,hh=u)=>{g.strokeStyle='#fff';g.lineWidth=p(4);g.strokeRect(x,y,w,hh);g.strokeStyle=RED;g.lineWidth=p(2);g.strokeRect(x,y,w,hh);};
+    if(h.r==='cloth'){
+      const x=back?W-1-h.x:h.x;
+      box(h.x*u,G.cy+h.y*u);
+      box(x*u,G.ty+(S-1-sh(x))*u);box(G.tx+tr(h.y)*u,G.cy+h.y*u);box(G.tx+tr(h.y)*u,G.ty+(S-1-sh(x))*u);
+    }else if(h.r==='thread')box(h.x*u,G.ty+(S-1-h.s)*u);
+    else if(h.r==='tie')box(G.tx+h.t*u,G.ty+(S-1-h.s)*u);
+    else if(h.r==='tread')box(G.tx+h.t*u,G.cy+h.y*u);
+    else if(h.r==='wc')box(h.x*u,G.top);
+    else if(h.r==='fc')box(G.fx,G.cy+h.y*u);
+  }
+}
+
+/* The keyboard and pointer share one grid: columns = ends, treadles, colour; rows = colour, shafts, picks. */
+function where(col,row){
+  if(col<0||row<0||col>W+S||row>S+H)return null;
+  const part=col<W?0:col<W+S?1:2;
+  if(row===0)return part===0?{r:'wc',x:col}:null;
+  if(row<=S){const s=S-row;return part===0?{r:'thread',x:col,s}:part===1?{r:'tie',t:col-W,s}:null;}
+  const y=row-S-1;
+  return part===0?{r:'cloth',x:col,y}:part===1?{r:'tread',t:col-W,y}:{r:'fc',y};
+}
+function gridAt(e){
+  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*G.w/b.width,y=(e.clientY-b.top)*G.h/b.height;
+  const col=x<W*u?Math.floor(x/u):x<G.tx?-1:x<G.tx+S*u?W+Math.floor((x-G.tx)/u):x>=G.fx&&x<G.fx+u?W+S:-1;
+  const row=y<G.top?-1:y<G.top+u?0:y<G.ty?-1:y<G.ty+S*u?1+Math.floor((y-G.ty)/u):y<G.cy?-1:S+1+Math.floor((y-G.cy)/u);
+  return where(col,row)?{col,row}:null;
+}
+const listed=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+function explain(){
+  const h=cur&&where(cur.col,cur.row),el=$('why');
+  if(!h){el.textContent='Point at the cloth and the loom will trace that crossing back through the draft.';return;}
+  const shafts=t=>{const a=[];for(let s=0;s<S;s++)if(D.tie[t]>>s&1)a.push(s+1);
+    return a.length?`lifts shaft${a.length>1?'s':''} ${listed(a)}`:'lifts nothing';};
+  if(h.r==='cloth'){
+    const x=back?W-1-h.x:h.x,s=D.thread[x%D.thread.length],t=D.tread[h.y%D.tread.length],w=!!up(D,x,h.y);
+    el.textContent=`End ${x+1} hangs on shaft ${s+1}. Pick ${h.y+1} presses treadle ${t+1}, which ${shafts(t)}. So this end is ${w?'up':'down'}, and `+
+      (back?`from the back you see ${w?'weft':'warp'}.`:`you see ${w?'warp':'weft'}.`)+(lift>0?' (Before the layers were moved.)':'');
+  }else if(h.r==='thread')el.textContent=`Threading. End ${h.x+1} is on shaft ${D.thread[h.x%D.thread.length]+1}. Click to hang it on shaft ${h.s+1}.`;
+  else if(h.r==='tie')el.textContent=`Tie-up. Treadle ${h.t+1} ${shafts(h.t)}. Click to ${D.tie[h.t]>>h.s&1?'untie':'tie'} shaft ${h.s+1}.`;
+  else if(h.r==='tread')el.textContent=`Treadling. Pick ${h.y+1} presses treadle ${D.tread[h.y%D.tread.length]+1}. Click to press treadle ${h.t+1} instead.`;
+  else{const w=h.r==='wc',i=w?h.x:h.y,a=w?D.wc:D.fc;el.textContent=`${w?'End':'Pick'} ${i+1} is ${YARN[a[i%a.length]][0].toLowerCase()}. Click to change it to ${YARN[yarn][0].toLowerCase()}.`;}
+}
+function report(){
+  const i=info,ok=i.count===1;
+  $('verdict').className=ok?'':'loose';
+  let h,t;
+  if(ok){h='It holds together';t='Every thread is locked in by the others, so nothing can be lifted away.';}
+  else if(!i.loose){h=`It comes apart into ${i.cloths} cloths`;t='They are woven at the same time and never lock to each other. Each one is sound alone.';}
+  else if(!i.cloths){h='Nothing is woven';t='The threads only lie across one another. Tie some shafts to the treadles in use.';}
+  else{const who=i.looseWarp&&i.looseWeft?'Some ends and some picks are':i.looseWarp?'Some warp ends are':'Some weft picks are';
+    h='It falls apart';t=`${who} never caught${i.cloths>1?`, and the rest splits into ${i.cloths} cloths`:', so they lift straight off'}.`;}
+  const long=Math.max(i.fw,i.ff);
+  if(ok&&long>=6)t+=' The long floats give it a sheen, and will snag.';
+  if($('vh').textContent!==h)$('vh').textContent=h;
+  if($('vp').textContent!==t)$('vp').textContent=t;
+  $('liftbox').hidden=ok;$('lift').value=Math.round(lift*100);
+  const f=(v,w)=>v===Infinity?'never caught':`${v} ${w}${v>1?'s':''}`;
+  $('fw').textContent=f(i.fw,'pick');$('ff').textContent=f(i.ff,'end');
+  document.querySelectorAll('#swatches button').forEach((b,k)=>b.setAttribute('aria-pressed',k===chosen));
+  for(const k of ['thread','tread','wc','fc'])$('n-'+k).textContent=D[k].length;
+  explain();
+}
+
+/* ---------- editing ---------- */
+let paintVal=null;
+function apply(h,first){
+  let arr,i,v;
+  if(h.r==='thread'){arr=D.thread;i=h.x%arr.length;v=h.s;}
+  else if(h.r==='tread'){arr=D.tread;i=h.y%arr.length;v=h.t;}
+  else if(h.r==='wc'){arr=D.wc;i=h.x%arr.length;v=yarn;}
+  else if(h.r==='fc'){arr=D.fc;i=h.y%arr.length;v=yarn;}
+  else if(h.r==='tie'){arr=D.tie;i=h.t;if(first)paintVal=!(arr[i]>>h.s&1);v=paintVal?arr[i]|1<<h.s:arr[i]&~(1<<h.s);}
+  else return;
+  if(arr[i]===v)return;
+  if(!gestureSaved){remember();gestureSaved=true;}
+  arr[i]=v;chosen=-1;rebuild();
+}
+let gesture=null,gestureSaved=false;
+function edit(grid){const h=where(grid.col,grid.row);if(!h)return;gestureSaved=false;apply(h,true);return h.r;}
+cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||e.button)return;
+  const g=gridAt(e);if(!g)return;cur=g;gesture=edit(g);
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+});
+cv.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch')return;
+  const g=gridAt(e);
+  if((g&&cur&&g.col===cur.col&&g.row===cur.row)||(!g&&!cur))return;
+  cur=g;
+  if(gesture&&g){const h=where(g.col,g.row);if(h.r===gesture)apply(h,false);}
+  explain();if(!weaving)draw();
+});
+for(const n of ['pointerup','pointercancel'])cv.addEventListener(n,()=>{gesture=null;});
+cv.addEventListener('pointerleave',()=>{if(!gesture){cur=null;explain();if(!weaving)draw();}});
+let lastType='mouse';
+cv.addEventListener('pointerup',e=>{lastType=e.pointerType;});
+cv.addEventListener('click',e=>{if(lastType!=='touch')return;const g=gridAt(e);if(g){cur=g;edit(g);explain();if(!weaving)draw();}});
+cv.addEventListener('keydown',e=>{
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(mv){
+    e.preventDefault();
+    if(!cur)cur={col:0,row:S};
+    else{const n={col:cur.col+mv[0],row:cur.row+mv[1]};if(where(n.col,n.row))cur=n;}
+    explain();$('say').textContent=$('why').textContent;if(!weaving)draw();
+  }else if((e.key===' '||e.key==='Enter')&&cur){e.preventDefault();edit(cur);explain();$('say').textContent=$('why').textContent;}
+});
+cv.addEventListener('blur',()=>{cur=null;explain();if(!weaving)draw();});
+
+function load(d,k){remember();D=clone(d);chosen=k;lift=0;setBack(false);rebuild();}
+function setBack(b){back=b;$('turn').setAttribute('aria-pressed',b);$('turn').textContent=b?'Showing the back':'Turn over';}
+
+/* ---------- weaving ---------- */
+let raf=0;
+function weave(msPerPick){
+  stop(true);lift=0;setBack(false);cur=null;rebuild();
+  weaving={p:0,ms:msPerPick,last:performance.now()};$('weave').textContent='Skip to the end';
+  const tick=t=>{
+    if(!weaving)return;
+    const dt=Math.min(60,Math.max(0,t-weaving.last));weaving.last=t;
+    weaving.p+=dt/(weaving.ms*(1+1.6*Math.max(0,1-weaving.p/6))); // the first few picks go slowly
+    if(weaving.p>=H){stop();return;}
+    draw();raf=requestAnimationFrame(tick);
+  };
+  raf=requestAnimationFrame(tick);
+}
+function stop(quiet){cancelAnimationFrame(raf);weaving=null;$('weave').textContent='Weave it';if(!quiet)draw();}
+
+/* ---------- random drafts, kept only if they'd make usable cloth ---------- */
+function randomDraft(){
+  const R=n=>Math.floor(Math.random()*n),pickOf=a=>a[R(a.length)];
+  for(let tries=0;tries<400;tries++){
+    const n=pickOf([4,8,8]),base=Array.from({length:n},(_,i)=>i);
+    const point=[...base,...base.slice(1,-1).reverse()];
+    const orders=[base,point,point,[...base,...base,...point.slice(n-1)],
+      base.flatMap(v=>[v,v]).concat(base),[...base,...base.map(v=>(n-1-v+n/2)%n)],[...point,...point.slice(0,n/2),...point.slice(0,n/2).reverse()]];
+    const offs=base.filter(()=>Math.random()<.5);
+    if(!offs.length||offs.length===n)continue;
+    const thread=pickOf(orders).slice(0,MAXR),tread=(Math.random()<.6?thread:pickOf(orders)).slice(0,MAXR);
+    const light=pickOf([0,0,1,4]),dark=pickOf([2,3,5,6,7,8,9]),third=pickOf([1,2,4,7,8]);
+    const stripe=pickOf([null,null,[light,light,light,light,dark,dark,dark,dark],[...Array(8).fill(light),dark,dark,third,third,dark,dark]]);
+    const d={thread:[...thread],tread:[...tread],tie:cyc(offs,n),wc:stripe||[light],fc:stripe&&Math.random()<.6?[...stripe]:[dark]};
+    const a=analyse(d);
+    if(a.count===1&&a.fw<=5&&a.ff<=5)return d;
+  }
+  return PRESETS[1][1];
+}
+
+/* ---------- controls ---------- */
+$('weave').onclick=()=>weaving?stop():weave(130);
+$('turn').onclick=()=>{stop(true);setBack(!back);rebuild();};
+$('random').onclick=()=>{stop(true);load(randomDraft(),-1);};
+$('aswrit').onclick=()=>{remember();D.tread=[...D.thread];chosen=-1;rebuild();};
+$('undo').onclick=()=>{if(!past.length)return;[D,chosen]=JSON.parse(past.pop());$('undo').disabled=!past.length;rebuild();};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click();}});
+$('lift').oninput=e=>{if(weaving)stop(true);lift=e.target.value/100;face=stack(layers,lift,face);draw();};
+$('allwarp').onclick=()=>{remember();D.wc=[yarn];chosen=-1;rebuild();};
+$('allweft').onclick=()=>{remember();D.fc=[yarn];chosen=-1;rebuild();};
+function flash(b,msg){const o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent=msg;$('say').textContent=msg;clearTimeout(b.t);b.t=setTimeout(()=>b.textContent=o,1800);}
+$('link').onclick=async e=>{const b=e.currentTarget,url=location.href.split('#')[0]+'#'+encode(D);
+  try{await navigator.clipboard.writeText(url);flash(b,'Link copied');}
+  catch(_){try{history.replaceState(null,'',url);}catch(e){}flash(b,'Copy it from the address bar');}};
+$('save').onclick=()=>face.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cloth.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);});
+
+function setYarn(i){yarn=i;$('yname').textContent=YARN[i][0];document.querySelectorAll('#yarns button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));}
+YARN.forEach(([n,c],i)=>{const b=document.createElement('button');b.style.background=c;b.title=n;b.setAttribute('aria-label',n);b.onclick=()=>setYarn(i);$('yarns').append(b);});
+for(const [k,n] of [['thread','Threading'],['tread','Treadling'],['wc','Warp colours'],['fc','Weft colours']]){
+  const d=document.createElement('div');d.className='step';
+  d.innerHTML=`<span>${n}</span><button aria-label="${n}: one fewer">−</button><output id="n-${k}"></output><button aria-label="${n}: one more">+</button>`;
+  const go=v=>{const a=D[k],m=a.length+v;if(m<1||m>MAXR)return;remember();D[k]=Array.from({length:m},(_,i)=>a[i%a.length]);chosen=-1;rebuild();};
+  const [m,p]=d.querySelectorAll('button');m.onclick=()=>go(-1);p.onclick=()=>go(1);
+  $('steps').append(d);
+}
+PRESETS.forEach(([name,d],k)=>{
+  const b=document.createElement('button'),w=30,h=17,c=8,a=analyse(d);
+  const pic=stack(sheets(d,a,w,h,c,false),a.count>1?.62:0),o=newCanvas(w*c,h*c),g=o.getContext('2d'),t=8;
+  // pinked edges, as cut for a sample book
+  g.beginPath();g.moveTo(0,0);
+  for(let x=0;x<w*c;x+=t){g.lineTo(x+t/2,t/2);g.lineTo(x+t,0);}
+  for(let y=0;y<h*c;y+=t){g.lineTo(w*c-t/2,y+t/2);g.lineTo(w*c,y+t);}
+  for(let x=w*c;x>0;x-=t){g.lineTo(x-t/2,h*c-t/2);g.lineTo(x-t,h*c);}
+  for(let y=h*c;y>0;y-=t){g.lineTo(t/2,y-t/2);g.lineTo(0,y-t);}
+  g.clip();g.drawImage(pic,0,0);
+  b.append(o,name);b.onclick=()=>{stop(true);load(d,k);};$('swatches').append(b);
+});
+
+function fit(){const w=W,h=H,o=u;measure();if(w!==W||h!==H||o!==u||!layers)cur=null;rebuild();}
+let sizeTimer,lastW=innerWidth;
+addEventListener('resize',()=>{if(innerWidth===lastW&&innerWidth<940)return;lastW=innerWidth;clearTimeout(sizeTimer);sizeTimer=setTimeout(fit,120);});
+addEventListener('hashchange',()=>{const d=decode(location.hash);if(d&&encode(d)!==encode(D)){stop(true);load(d,-1);}});
+
+// on narrow screens the verdict and its slider belong beside the cloth they describe
+const narrow=matchMedia('(max-width:940px)');
+function place(){if(narrow.matches)$('bench').before($('verdict'));else document.querySelector('aside').prepend($('verdict'));}
+narrow.addEventListener('change',place);place();
+
+setYarn(2);
+const shared=decode(location.hash);
+if(shared){D=shared;chosen=PRESETS.findIndex(p=>encode(p[1])===encode(shared));}
+fit();
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)weave(55);
+</script>
+</body>
+</html>

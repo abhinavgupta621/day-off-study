@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spoke &amp; Chain | Bicycle Repair Shop</title>
+  <meta name="description" content="Spoke & Chain is an independent bicycle repair shop. Tune-ups, flat fixes, brake and gear adjustments, wheel truing and e-bike service. Prices and opening hours.">
+  <style>
+    :root {
+      --ink: #1f2623;
+      --muted: #5d6763;
+      --paper: #f6f3ec;
+      --card: #ffffff;
+      --accent: #d9622b;
+      --accent-dark: #b44d1c;
+      --moss: #2f4a3c;
+      --line: #e2ddd1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: "Georgia", "Times New Roman", serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.6;
+    }
+
+    h1, h2, h3 {
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+
+    a { color: var(--accent-dark); }
+
+    .wrap {
+      width: min(1080px, 92%);
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      background: var(--moss);
+      color: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 0;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .logo {
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-weight: 800;
+      font-size: 1.35rem;
+      text-decoration: none;
+      color: #fff;
+    }
+
+    .logo span { color: #f2a06f; }
+
+    nav a {
+      color: #e6ece9;
+      text-decoration: none;
+      margin-left: 1.25rem;
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-size: 0.95rem;
+    }
+
+    nav a:hover { color: #f2a06f; }
+
+    /* Hero */
+    .hero {
+      background:
+        linear-gradient(rgba(31, 38, 35, 0.72), rgba(31, 38, 35, 0.72)),
+        repeating-linear-gradient(
+          45deg,
+          #2f4a3c 0 18px,
+          #34533f 18px 36px
+        );
+      color: #fff;
+      padding: 6rem 0 5rem;
+    }
+
+    .hero .eyebrow {
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      font-size: 0.85rem;
+      color: #f2a06f;
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 6vw, 4rem);
+      max-width: 14ch;
+      margin-bottom: 1.25rem;
+    }
+
+    .hero p.lead {
+      font-size: 1.2rem;
+      max-width: 52ch;
+      color: #dfe7e3;
+      margin-bottom: 2rem;
+    }
+
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      padding: 0.85rem 1.5rem;
+      border-radius: 4px;
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-weight: 700;
+      text-decoration: none;
+      margin-right: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .btn:hover { background: var(--accent-dark); }
+
+    .btn.ghost {
+      background: transparent;
+      border: 2px solid #fff;
+    }
+
+    .btn.ghost:hover { background: #fff; color: var(--moss); }
+
+    .status {
+      display: inline-block;
+      margin-top: 1.5rem;
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-size: 0.95rem;
+      background: rgba(255,255,255,0.12);
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+    }
+
+    .status strong { color: #9be0b3; }
+    .status strong.closed { color: #f7a9a9; }
+
+    /* Sections */
+    section { padding: 4.5rem 0; }
+
+    section h2 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      margin-bottom: 0.5rem;
+    }
+
+    .section-intro {
+      color: var(--muted);
+      max-width: 60ch;
+      margin-bottom: 2.5rem;
+    }
+
+    /* Services */
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 1.6rem;
+    }
+
+    .card .icon {
+      font-size: 1.8rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .card h3 {
+      font-size: 1.15rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    /* Prices */
+    .prices {
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .price-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 1.02rem;
+    }
+
+    .price-table caption {
+      text-align: left;
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-weight: 700;
+      font-size: 1.1rem;
+      padding: 0.5rem 0 0.75rem;
+      color: var(--moss);
+    }
+
+    .price-table th,
+    .price-table td {
+      text-align: left;
+      padding: 0.9rem 0.5rem;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    .price-table th {
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .price-table td.amount {
+      white-space: nowrap;
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .price-table th.amount-head { text-align: right; }
+
+    .price-table td small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .price-note {
+      margin-top: 1.5rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .price-cols {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 3rem;
+    }
+
+    @media (min-width: 860px) {
+      .price-cols { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* Hours & visit */
+    .split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2.5rem;
+    }
+
+    @media (min-width: 860px) {
+      .split { grid-template-columns: 1fr 1fr; }
+    }
+
+    .hours-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+
+    .hours-table td {
+      padding: 0.8rem 1.1rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .hours-table tr:last-child td { border-bottom: none; }
+
+    .hours-table td:last-child {
+      text-align: right;
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-weight: 700;
+    }
+
+    .hours-table tr.today td {
+      background: #fbe9dc;
+    }
+
+    .hours-table tr.closed td:last-child {
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .visit-info p { margin-bottom: 1rem; }
+
+    .visit-info .label {
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.15rem;
+    }
+
+    /* Contact / CTA */
+    .cta {
+      background: var(--moss);
+      color: #fff;
+      text-align: center;
+      padding: 4.5rem 0;
+    }
+
+    .cta h2 { color: #fff; }
+
+    .cta p {
+      color: #dfe7e3;
+      max-width: 52ch;
+      margin: 0 auto 2rem;
+      font-size: 1.1rem;
+    }
+
+    .cta .btn { margin: 0 0.4rem 0.5rem; }
+
+    footer {
+      background: var(--ink);
+      color: #aab4af;
+      font-size: 0.9rem;
+      padding: 1.75rem 0;
+      text-align: center;
+    }
+
+    footer a { color: #f2a06f; }
+
+    @media (max-width: 640px) {
+      nav a { margin-left: 0.9rem; }
+      .hero { padding: 4.5rem 0 3.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="wrap">
+      <a href="#top" class="logo">Spoke <span>&amp;</span> Chain</a>
+      <nav>
+        <a href="#services">Services</a>
+        <a href="#prices">Prices</a>
+        <a href="#hours">Hours</a>
+        <a href="#visit">Visit</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- Hero -->
+    <div class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Independent bike repair since 2009</p>
+        <h1>Fast, honest repairs for every kind of bike.</h1>
+        <p class="lead">
+          Flat fixes while you wait, full tune-ups, and careful work on gears, brakes and wheels.
+          We tell you what needs doing before we touch anything.
+        </p>
+        <a class="btn" href="#visit">Book a repair</a>
+        <a class="btn ghost" href="#prices">See prices</a>
+        <br>
+        <span class="status" id="status">Checking opening hours…</span>
+      </div>
+    </div>
+
+    <!-- Services -->
+    <section id="services">
+      <div class="wrap">
+        <h2>Services</h2>
+        <p class="section-intro">
+          Whether your bike is a daily commuter, a weekend road machine or an e-bike that needs some attention,
+          our mechanics work on all makes and models.
+        </p>
+
+        <div class="services-grid">
+          <div class="card">
+            <div class="icon">🛠️</div>
+            <h3>Tune-ups</h3>
+            <p>A complete check and adjustment: gears, brakes, wheels, bearings and lubrication, so your bike rides like new.</p>
+          </div>
+          <div class="card">
+            <div class="icon">🔧</div>
+            <h3>Flats &amp; punctures</h3>
+            <p>Tube and tyre swaps, patches and tyre inspection. Most are done while you wait.</p>
+          </div>
+          <div class="card">
+            <div class="icon">⚙️</div>
+            <h3>Gears &amp; drivetrain</h3>
+            <p>Indexing, cable replacement, chain and cassette swaps, and derailleur alignment for crisp shifting.</p>
+          </div>
+          <div class="card">
+            <div class="icon">🛑</div>
+            <h3>Brakes</h3>
+            <p>Pad replacement, cable and hydraulic bleeds, and adjustments for rim and disc brakes.</p>
+          </div>
+          <div class="card">
+            <div class="icon">🎡</div>
+            <h3>Wheel truing</h3>
+            <p>We straighten wobbly wheels, re-tension spokes and check hubs and bearings.</p>
+          </div>
+          <div class="card">
+            <div class="icon">🔋</div>
+            <h3>E-bike service</h3>
+            <p>Motor and battery checks, software updates where available, and safe brake and drivetrain work.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prices -->
+    <section id="prices" class="prices">
+      <div class="wrap">
+        <h2>Prices</h2>
+        <p class="section-intro">
+          Fixed prices for common jobs. We will always quote before starting anything beyond the job you asked for.
+          Parts are extra and listed at cost, with no markup.
+        </p>
+
+        <div class="price-cols">
+          <table class="price-table">
+            <caption>Repairs &amp; adjustments</caption>
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th class="amount-head">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Flat repair (tube or tubeless plug)<small>Labour only, tube extra</small></td>
+                <td class="amount">$20</td>
+              </tr>
+              <tr>
+                <td>Brake adjustment<small>Rim or disc, per bike</small></td>
+                <td class="amount">$25</td>
+              </tr>
+              <tr>
+                <td>Gear indexing / adjustment</td>
+                <td class="amount">$30</td>
+              </tr>
+              <tr>
+                <td>Chain replacement<small>Labour only, chain extra</small></td>
+                <td class="amount">$25</td>
+              </tr>
+              <tr>
+                <td>Wheel truing</td>
+                <td class="amount">$30</td>
+              </tr>
+              <tr>
+                <td>Tyre fitting<small>Per tyre, tyre supplied by you</small></td>
+                <td class="amount">$15</td>
+              </tr>
+              <tr>
+                <td>Bike fitting<small>Basic saddle and bar setup</small></td>
+                <td class="amount">$40</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <table class="price-table">
+            <caption>Full services</caption>
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th class="amount-head">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Basic tune-up<small>Safety check, gears, brakes, lube</small></td>
+                <td class="amount">$75</td>
+              </tr>
+              <tr>
+                <td>Full tune-up<small>Basic plus wheels, bearings, headset</small></td>
+                <td class="amount">$120</td>
+              </tr>
+              <tr>
+                <td>Complete strip-down overhaul<small>Every bearing and cable renewed as needed</small></td>
+                <td class="amount">from $250</td>
+              </tr>
+              <tr>
+                <td>E-bike service<small>Drivetrain, brakes, motor and battery check</small></td>
+                <td class="amount">$130</td>
+              </tr>
+              <tr>
+                <td>Pre-ride safety check<small>Ten-minute look-over before a trip</small></td>
+                <td class="amount">$15</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="price-note">
+          Prices include VAT. Parts are charged separately at the price we pay for them.
+          Ask us for a written quote before any work starts.
+        </p>
+      </div>
+    </section>
+
+    <!-- Hours & visit -->
+    <section id="hours">
+      <div class="wrap split">
+        <div>
+          <h2>Opening hours</h2>
+          <p class="section-intro">Drop in during opening hours, or book a slot to make sure your bike gets seen the same day.</p>
+          <table class="hours-table" id="hours-table">
+            <tr data-day="1"><td>Monday</td><td>9:00 – 18:30</td></tr>
+            <tr data-day="2"><td>Tuesday</td><td>9:00 – 18:30</td></tr>
+            <tr data-day="3"><td>Wednesday</td><td>9:00 – 18:30</td></tr>
+            <tr data-day="4"><td>Thursday</td><td>9:00 – 18:30</td></tr>
+            <tr data-day="5"><td>Friday</td><td>9:00 – 18:30</td></tr>
+            <tr data-day="6"><td>Saturday</td><td>9:00 – 16:00</td></tr>
+            <tr data-day="0" class="closed"><td>Sunday</td><td>Closed</td></tr>
+          </table>
+          <p class="price-note">Bank holidays: closed, or check our social pages for reduced hours.</p>
+        </div>
+
+        <div id="visit" class="visit-info">
+          <h2>Visit us</h2>
+          <p class="section-intro">Right by the canal, with bike stands out front and a waiting area with coffee.</p>
+
+          <p class="label">Address</p>
+          <p>14 Mill Lane, Riverside<br>Your City, AB1 2CD</p>
+
+          <p class="label">Phone</p>
+          <p><a href="tel:+440000000000">01234 567 890</a></p>
+
+          <p class="label">Email</p>
+          <p><a href="mailto:hello@spokeandchain.example">hello@spokeandchain.example</a></p>
+
+          <p class="label">Getting here</p>
+          <p>Five minutes' walk from Riverside station. Bike parking is available on-site.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <div class="cta">
+      <div class="wrap">
+        <h2>Ready when you are.</h2>
+        <p>Call ahead or just roll in. Most jobs are ready the same day.</p>
+        <a class="btn" href="tel:+440000000000">Call 01234 567 890</a>
+        <a class="btn ghost" href="mailto:hello@spokeandchain.example">Email us</a>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>&copy; <span id="year"></span> Spoke &amp; Chain Bicycle Repairs. All rights reserved.</p>
+      <p>14 Mill Lane, Riverside · <a href="#top">Back to top</a></p>
+    </div>
+  </footer>
+
+  <script>
+    // Set the copyright year
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Hours: highlight today's row and show open/closed status
+    (function () {
+      const hours = {
+        0: null,               // Sunday closed
+        1: [9 * 60, 18 * 60 + 30],
+        2: [9 * 60, 18 * 60 + 30],
+        3: [9 * 60, 18 * 60 + 30],
+        4: [9 * 60, 18 * 60 + 30],
+        5: [9 * 60, 18 * 60 + 30],
+        6: [9 * 60, 16 * 60]
+      };
+
+      const now = new Date();
+      const day = now.getDay();
+      const minutes = now.getHours() * 60 + now.getMinutes();
+
+      document.querySelectorAll('#hours-table tr').forEach(row => {
+        if (Number(row.dataset.day) === day) row.classList.add('today');
+      });
+
+      const status = document.getElementById('status');
+      const today = hours[day];
+      const fmt = m => {
+        const h = Math.floor(m / 60);
+        const mm = String(m % 60).padStart(2, '0');
+        return h + ':' + mm;
+      };
+
+      if (today && minutes >= today[0] && minutes < today[1]) {
+        status.innerHTML = '<strong>Open now</strong> · closes ' + fmt(today[1]);
+      } else if (today && minutes < today[0]) {
+        status.innerHTML = '<strong class="closed">Closed</strong> · opens today at ' + fmt(today[0]);
+      } else {
+        status.innerHTML = '<strong class="closed">Closed</strong> · see opening hours below';
+      }
+    })();
+  </script>
+</body>
+</html>

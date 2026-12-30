@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slow Garden</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #0b0f1a; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #cfd8e8; user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 16px; font-size: 13px; line-height: 1.5;
+    background: rgba(10,14,24,0.55); backdrop-filter: blur(6px);
+    padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);
+    transition: opacity 1.2s ease; max-width: 280px;
+  }
+  #hud b { color: #fff; font-weight: 600; }
+  #hud.faded { opacity: 0; pointer-events: none; }
+  #clock {
+    position: fixed; right: 18px; top: 14px; font-size: 13px; opacity: 0.6;
+    font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
+  }
+  button {
+    background: rgba(255,255,255,0.08); color: #cfd8e8; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; margin-top: 6px;
+  }
+  button:hover { background: rgba(255,255,255,0.16); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="clock"></div>
+<div id="hud">
+  <b>Slow Garden</b><br>
+  Click to plant a seed. Drag to sow along a path.<br>
+  Space: pause time &nbsp;·&nbsp; R: new garden<br>
+  <button id="reset">Start over</button>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const clockEl = document.getElementById('clock');
+  const hud = document.getElementById('hud');
+
+  let W, H, DPR;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildStatic();
+  }
+
+  // ---------- Time of day ----------
+  // A full day lasts ~2 minutes of real time by default.
+  const DAY_SECONDS = 120;
+  let dayT = 0.3;      // 0..1, 0 = midnight, 0.5 = noon
+  let paused = false;
+  let lastTs = performance.now();
+  let wind = 0;
+
+  function skyColors(t) {
+    // Keyframes: [time, top color, horizon color]
+    const keys = [
+      [0.00, [8, 11, 26],    [22, 22, 48]],
+      [0.22, [18, 22, 48],   [30, 30, 62]],
+      [0.27, [60, 60, 110],  [240, 150, 120]],   // dawn
+      [0.33, [110, 160, 220],[250, 210, 170]],
+      [0.50, [96, 165, 235], [188, 224, 250]],   // noon
+      [0.70, [100, 130, 200],[250, 180, 140]],
+      [0.76, [50, 40, 95],   [220, 110, 110]],   // dusk
+      [0.84, [18, 22, 48],   [40, 38, 70]],
+      [1.00, [8, 11, 26],    [22, 22, 48]],
+    ];
+    let i = 0;
+    while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+    const a = keys[i], b = keys[i + 1];
+    const k = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
+    const lerp = (x, y) => x + (y - x) * k;
+    const mix = (p, q) => `rgb(${p.map((v, j) => Math.round(lerp(v, q[j]))).join(',')})`;
+    return { top: mix(a[1], b[1]), horizon: mix(a[2], b[2]) };
+  }
+
+  function sunPos(t) {
+    // sun travels across the sky during the day
+    const ang = (t - 0.25) * Math.PI * 2; // rises at ~0.25
+    return { x: W * 0.5 + Math.cos(ang + Math.PI) * W * 0.42, y: H * 0.78 - Math.sin(ang) * H * 0.62, up: Math.sin(ang) > -0.05 };
+  }
+
+  function moonPos(t) {
+    const p = sunPos(t + 0.5);
+    return { x: p.x, y: p.y, up: !p.up ? true : false };
+  }
+
+  // ---------- Static layers (sky gradient is dynamic; hills cached) ----------
+  let hillLayers = [];
+  let stars = [];
+  function buildStatic() {
+    hillLayers = [];
+    const layers = 3;
+    for (let l = 0; l < layers; l++) {
+      const pts = [];
+      const base = H * (0.72 + l * 0.08);
+      const amp = H * (0.05 + (layers - l) * 0.015);
+      const seed = Math.random() * 1000;
+      for (let x = 0; x <= W + 40; x += 20) {
+        const y = base
+          + Math.sin(x * 0.004 + seed) * amp
+          + Math.sin(x * 0.011 + seed * 2) * amp * 0.35
+          + Math.sin(x * 0.027 + seed * 3) * amp * 0.1;
+        pts.push([x, y]);
+      }
+      hillLayers.push({ pts, shade: 0.55 - l * 0.12 });
+    }
+    stars = [];
+    for (let i = 0; i < 180; i++) {
+      stars.push({ x: Math.random() * W, y: Math.random() * H * 0.7, r: Math.random() * 1.2 + 0.2, p: Math.random() * Math.PI * 2 });
+    }
+  }
+
+  // ---------- Plants ----------
+  // Each plant: a seed that germinates, grows a recursive branching tree
+  // with a grow-progress factor. Branch geometry is generated once per plant.
+  const plants = [];
+  const MAX_PLANTS = 60;
+
+  function makePlant(x, y, opts = {}) {
+    const hue = opts.hue ?? (90 + Math.random() * 70); // greens-to-gold
+    return {
+      x, y,
+      age: 0,
+      growRate: 0.35 + Math.random() * 0.25,  // per second, progress 0->1
+      progress: 0,
+      height: (opts.height ?? 40 + Math.random() * 70) * (0.8 + 0.4 * (y / H)),
+      sway: Math.random() * Math.PI * 2,
+      swayAmt: 0.6 + Math.random() * 0.6,
+      hue,
+      leafSat: 45 + Math.random() * 25,
+      branchiness: 0.6 + Math.random() * 0.25,
+      depth: 6 + Math.floor(Math.random() * 2),
+      seedR: 2.2,
+      // trunk structure filled in on first draw
+      tree: null,
+      bloom: Math.random() < 0.35 ? { hue: [330, 20, 50, 280][Math.floor(Math.random()*4)] } : null,
+      fallen: [],
+    };
+  }
+
+  function buildTree(p) {
+    // Generate branches as a flat list so drawing is cheap.
+    const branches = [];
+    const rand = (a, b) => a + Math.random() * (b - a);
+    function grow(x, y, angle, len, depth, width) {
+      const x2 = x + Math.sin(angle) * len;
+      const y2 = y - Math.cos(angle) * len;
+      branches.push({ x1: x, y1: y, x2, y2, w: width, d: depth });
+      if (depth <= 0 || len < 2) {
+        // leaf cluster at tips
+        branches[branches.length - 1].leaf = true;
+        return;
+      }
+      const spread = 0.35 + rand(0, 0.35);
+      const shrink = p.branchiness + rand(-0.08, 0.08);
+      const n = Math.random() < 0.25 ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        const offset = n === 2 ? (i === 0 ? -spread : spread) : (i - 1) * spread * 1.1;
+        grow(x2, y2, angle + offset + rand(-0.12, 0.12), len * shrink, depth - 1, Math.max(0.5, width * 0.7));
+      }
+    }
+    grow(0, 0, rand(-0.08, 0.08), p.height * 0.32, p.depth, 3.2);
+    p.tree = branches;
+  }
+
+  function drawPlant(p, t, dt, daylight) {
+    // Growth
+    if (p.progress < 1) p.progress = Math.min(1, p.progress + p.growRate * dt);
+    p.age += dt;
+    if (!p.tree && p.progress > 0.02) buildTree(p);
+
+    const g = p.progress;
+    // Seed or sprout
+    if (g < 0.05) {
+      ctx.fillStyle = `hsla(${p.hue}, 40%, 55%, 0.9)`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.seedR * (0.5 + g * 10), 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    if (!p.tree) return;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const gust = wind * p.swayAmt;
+    const sway = Math.sin(t * 0.7 + p.sway) * 0.025 + gust;
+
+    // Draw branches in order; partially grow the last ones
+    const total = p.tree.length;
+    const visible = Math.max(1, Math.floor(total * Math.pow(g, 0.7)));
+    ctx.lineCap = 'round';
+    for (let i = 0; i < visible; i++) {
+      const b = p.tree[i];
+      // apply sway: higher points move more
+      const sx1 = b.x1 + swayFor(b.y1, sway, p);
+      const sx2 = b.x2 + swayFor(b.y2, sway, p);
+      ctx.strokeStyle = b.d <= 1
+        ? `hsl(${p.hue}, ${p.leafSat}%, ${28 + daylight * 12}%)`
+        : `hsl(25, 22%, ${20 + daylight * 18}%)`;
+      ctx.lineWidth = Math.max(0.6, b.w);
+      ctx.beginPath();
+      ctx.moveTo(sx1, b.y1);
+      ctx.lineTo(sx2, b.y2);
+      ctx.stroke();
+
+      if (b.leaf && g > 0.8) {
+        const k = Math.min(1, (g - 0.8) / 0.2);
+        const r = 2.2 + k * 2.4;
+        ctx.fillStyle = `hsla(${p.hue + 10}, ${p.leafSat + 10}%, ${40 + daylight * 14}%, ${0.55 + 0.35 * k})`;
+        ctx.beginPath(); ctx.arc(sx2, b.y2, r, 0, Math.PI * 2); ctx.fill();
+        if (p.bloom && k > 0.6) {
+          ctx.fillStyle = `hsla(${p.bloom.hue}, 80%, ${65 + daylight * 10}%, 0.9)`;
+          ctx.beginPath(); ctx.arc(sx2 + 1.5, b.y2 - 1, 1.6, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function swayFor(y, sway, p) {
+    // y is negative upward; more sway the higher it is
+    const h = -y;
+    return Math.sin(sway * 1.0) * h * 0.25 + sway * h * 0.2;
+  }
+
+  // ---------- Drifting fireflies at night ----------
+  const flies = [];
+  for (let i = 0; i < 40; i++) {
+    flies.push({
+      x: Math.random(), y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.02, vy: (Math.random() - 0.5) * 0.02,
+      ph: Math.random() * Math.PI * 2,
+    });
+  }
+
+  // ---------- Particles (pollen / leaves) ----------
+  const motes = [];
+  function spawnMote() {
+    motes.push({
+      x: -10, y: Math.random() * H * 0.8,
+      vy: 4 + Math.random() * 8,
+      life: 0, max: 8 + Math.random() * 6,
+      r: 0.8 + Math.random() * 1.6,
+      ph: Math.random() * 10,
+    });
+  }
+
+  // ---------- Input ----------
+  let pointerDown = false;
+  let lastPlant = 0;
+  function tryPlant(x, y) {
+    // Seeds only go into the ground band, so trees never float in the sky
+    y = Math.min(H * 0.94, Math.max(H * 0.8, y));
+    const now = performance.now();
+    if (plants.length >= MAX_PLANTS) plants.shift();
+    if (now - lastPlant < 60) return;
+    lastPlant = now;
+    plants.push(makePlant(x, y));
+    // little burst of pollen
+    for (let i = 0; i < 4; i++) {
+      motes.push({ x, y: y - 10, vy: -6 - Math.random() * 6, life: 0, max: 1.5, r: 1.2, ph: Math.random() * 6, burst: true, vx: (Math.random() - 0.5) * 60 });
+    }
+  }
+  canvas.addEventListener('pointerdown', e => {
+    pointerDown = true;
+    tryPlant(e.clientX, e.clientY);
+    hud.classList.add('faded');
+  });
+  window.addEventListener('pointerup', () => pointerDown = false);
+  canvas.addEventListener('pointermove', e => {
+    if (pointerDown) tryPlant(e.clientX, e.clientY);
+    // wind follows mouse horizontal position slightly
+  });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 'r' || e.key === 'R') reset();
+  });
+  document.getElementById('reset').addEventListener('click', e => { e.stopPropagation(); reset(); });
+
+  function reset() {
+    plants.length = 0;
+    motes.length = 0;
+    for (let i = 0; i < 6; i++) {
+      const p = makePlant(W * (0.1 + i * 0.16 + Math.random() * 0.05), H * (0.86 + Math.random() * 0.06), { height: 60 + Math.random() * 60 });
+      p.progress = 0.35 + Math.random() * 0.3; // starter garden begins partly grown
+      plants.push(p);
+    }
+  }
+
+  // ---------- Main loop ----------
+  const DAY_PER_SEC = 1 / DAY_SECONDS;
+  let motTimer = 0;
+
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (!paused) dayT = (dayT + dt * DAY_PER_SEC) % 1;
+
+    // Wind: slow noise + gusts
+    wind = Math.sin(ts * 0.00027) * 0.03 + Math.sin(ts * 0.00071 + 1.3) * 0.015 + (Math.random() - 0.5) * 0.002;
+
+    const sky = skyColors(dayT);
+    const daylight = Math.max(0, Math.sin((dayT - 0.25) * Math.PI * 2) * 0.5 + 0.5);
+    const night = 1 - Math.min(1, daylight * 1.6);
+
+    // Sky
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, sky.top);
+    g.addColorStop(0.75, sky.horizon);
+    g.addColorStop(1, sky.horizon);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars
+    if (night > 0.05) {
+      for (const s of stars) {
+        const tw = 0.6 + 0.4 * Math.sin(ts * 0.002 + s.p);
+        ctx.fillStyle = `rgba(255,255,255,${(night * tw * 0.9).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Sun / moon
+    const sun = sunPos(dayT);
+    if (sun.up) {
+      const glow = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, 120);
+      glow.addColorStop(0, 'rgba(255,230,170,0.55)');
+      glow.addColorStop(1, 'rgba(255,230,170,0)');
+      ctx.fillStyle = glow; ctx.fillRect(sun.x - 120, sun.y - 120, 240, 240);
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath(); ctx.arc(sun.x, sun.y, 22, 0, Math.PI * 2); ctx.fill();
+    } else {
+      const m = moonPos(dayT);
+      ctx.fillStyle = '#e9ecf7';
+      ctx.beginPath(); ctx.arc(m.x, m.y, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = sky.horizon;
+      ctx.beginPath(); ctx.arc(m.x + 6, m.y - 4, 13, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Hills (back to front), tinted by daylight
+    hillLayers.forEach((layer, li) => {
+      const shade = layer.shade;
+      const r = Math.round(lerpN(30, 60, daylight) * shade + 10 * (1 - shade));
+      const gg = Math.round(lerpN(40, 110, daylight) * shade + 20 * (1 - shade));
+      const b = Math.round(lerpN(50, 80, daylight) * shade + 30 * (1 - shade));
+      ctx.fillStyle = `rgb(${r},${gg},${b})`;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      layer.pts.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Ground / foreground
+    const gnd = ctx.createLinearGradient(0, H * 0.82, 0, H);
+    gnd.addColorStop(0, `rgb(${Math.round(lerpN(20, 50, daylight))},${Math.round(lerpN(40, 100, daylight))},${Math.round(lerpN(30, 60, daylight))})`);
+    gnd.addColorStop(1, `rgb(${Math.round(lerpN(8, 25, daylight))},${Math.round(lerpN(18, 50, daylight))},${Math.round(lerpN(14, 30, daylight))})`);
+    ctx.fillStyle = gnd;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 30) ctx.lineTo(x, H * 0.9 + Math.sin(x * 0.01) * 4);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Plants
+    const ts2 = ts / 1000;
+    for (const p of plants) drawPlant(p, ts2, paused ? 0 : dt, daylight);
+
+    // Fireflies
+    if (night > 0.2) {
+      for (const f of flies) {
+        f.ph += dt * 2;
+        f.x += f.vx * dt + Math.sin(f.ph * 0.3) * 0.0005;
+        f.y += f.vy * dt + Math.cos(f.ph * 0.4) * 0.0005;
+        if (f.x < 0) f.x += 1; if (f.x > 1) f.x -= 1;
+        if (f.y < 0.3) f.y = 0.3; if (f.y > 0.92) f.y = 0.92;
+        const a = (Math.sin(f.ph) * 0.5 + 0.5) * night;
+        ctx.fillStyle = `rgba(255,240,150,${(a * 0.9).toFixed(3)})`;
+        ctx.shadowColor = 'rgba(255,240,150,0.8)';
+        ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(f.x * W, f.y * H, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // Motes (drifting pollen)
+    motTimer += dt;
+    if (motTimer > 0.4 && daylight > 0.2 && !paused) { motTimer = 0; spawnMote(); }
+    for (let i = motes.length - 1; i >= 0; i--) {
+      const m = motes[i];
+      m.life += dt;
+      if (m.burst) {
+        m.x += (m.vx || 0) * dt; m.y += m.vy * dt; m.vy *= 0.94;
+      } else {
+        m.x += (30 + wind * 800) * dt;
+        m.y += Math.sin(m.life * 1.3 + m.ph) * 8 * dt + 2 * dt;
+      }
+      if (m.life > m.max || m.x > W + 20) { motes.splice(i, 1); continue; }
+      const a = Math.min(1, m.life * 2) * Math.max(0, 1 - m.life / m.max) * (0.4 + daylight * 0.4);
+      ctx.fillStyle = `rgba(255,250,220,${a.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Clock
+    const hours = Math.floor(dayT * 24);
+    const mins = Math.floor((dayT * 24 - hours) * 60);
+    clockEl.textContent = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}  ·  ${plants.length} plants${paused ? '  ·  paused' : ''}`;
+
+    requestAnimationFrame(frame);
+  }
+
+  function lerpN(a, b, t) { return a + (b - a) * t; }
+
+  // Auto-fade HUD after a while
+  setTimeout(() => hud.classList.add('faded'), 9000);
+
+  window.addEventListener('resize', resize);
+  resize();
+  reset();
+  requestAnimationFrame(t => { lastTs = t; frame(t); });
+})();
+</script>
+</body>
+</html>

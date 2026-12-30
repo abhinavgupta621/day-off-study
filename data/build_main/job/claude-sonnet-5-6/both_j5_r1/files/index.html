@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Vegetable Soup</title>
+<style>
+  :root { --ink:#26301f; --muted:#5f6a55; --accent:#b4491f; --paper:#fffdf7; --bg:#eef0e4; --line:#dcdfce; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.6 system-ui, sans-serif; }
+  main { max-width:760px; margin:32px auto; background:var(--paper); padding:40px; border-radius:16px; }
+  h1, h2 { font-family:Georgia, serif; line-height:1.2; }
+  h1 { margin:0 0 8px; font-size:2.4rem; }
+  h2 { border-bottom:2px solid var(--line); padding-bottom:6px; margin-top:32px; }
+  .intro, .note { color:var(--muted); }
+  .servings { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--bg); padding:14px 18px; border-radius:12px; }
+  .servings label { font-weight:600; margin-right:auto; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--accent); background:#fff; color:var(--accent); border-radius:8px; min-width:42px; height:42px; }
+  button:disabled { opacity:.35; cursor:default; }
+  input[type=number] { font:inherit; width:72px; height:42px; text-align:center; border:1px solid var(--line); border-radius:8px; }
+  ul.ingredients { list-style:none; padding:0; }
+  .ingredients li { border-bottom:1px solid var(--line); }
+  .ingredients label { display:flex; gap:12px; padding:8px 0; cursor:pointer; }
+  .ingredients input:checked + span { text-decoration:line-through; opacity:.5; }
+  li::marker { color:var(--accent); font-weight:700; }
+  ol li { margin-bottom:12px; }
+  @media (max-width:600px) { main { margin:0; border-radius:0; padding:22px; } h1 { font-size:1.9rem; } }
+  @media print { body, main { background:#fff; margin:0; padding:0; } button { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Simple Vegetable Soup</h1>
+  <p class="intro">A light, hearty soup made with everyday vegetables. About 15 minutes of chopping and 30 minutes on the stove.</p>
+
+  <div class="servings">
+    <label for="servings">Servings</label>
+    <button type="button" id="minus" aria-label="Fewer servings">−</button>
+    <input type="number" id="servings" min="1" max="24" step="1" value="4" inputmode="numeric">
+    <button type="button" id="plus" aria-label="More servings">+</button>
+  </div>
+  <p class="note" id="pot" aria-live="polite"></p>
+
+  <h2>Ingredients</h2>
+  <ul class="ingredients" id="ingredients"></ul>
+
+  <h2>Method</h2>
+  <ol>
+    <li>Chop the onion, carrots, celery and potatoes into bite-sized pieces, about 1.5&nbsp;cm (½&nbsp;in). Mince the garlic. Cut the green beans into short lengths.</li>
+    <li>Warm the olive oil in the pot over medium heat. Cook the onion, carrots and celery with a pinch of the salt for 6–8 minutes, until the onion is soft.</li>
+    <li>Stir in the garlic and thyme and cook for 1 minute.</li>
+    <li>Add the potatoes, tomatoes, stock, bay leaf and the rest of the salt. Bring to a boil, then lower the heat and simmer, partly covered, for 15 minutes.</li>
+    <li>Add the green beans and simmer for 8–10 minutes, until all the vegetables are tender.</li>
+    <li>Remove the bay leaf. Add the pepper, taste, and add more salt if needed. Serve hot.</li>
+  </ol>
+  <p class="note">Cooking times are for about 4 servings. Larger batches take longer to come to a boil and larger amounts of onion take longer to soften, so go by texture. Leftovers keep in the fridge for 3–4 days.</p>
+</main>
+
+<script>
+const BASE = 4;
+// qty is the amount for BASE servings
+const items = [
+  { qty:2,    unit:'tbsp', name:'olive oil' },
+  { qty:1,    one:'medium onion', many:'medium onions' },
+  { qty:2,    one:'medium carrot', many:'medium carrots' },
+  { qty:2,    one:'celery stalk', many:'celery stalks' },
+  { qty:2,    one:'garlic clove', many:'garlic cloves' },
+  { qty:2,    one:'medium potato', many:'medium potatoes' },
+  { qty:150,  unit:'g', name:'green beans' },
+  { qty:400,  unit:'g', name:'canned chopped tomatoes' },
+  { qty:1000, unit:'ml', name:'low-sodium vegetable stock' },
+  { qty:1,    unit:'tsp', name:'dried thyme' },
+  { qty:1,    one:'bay leaf', many:'bay leaves' },
+  { qty:1,    unit:'tsp', name:'salt, to start' },
+  { qty:0.5,  unit:'tsp', name:'black pepper' }
+];
+
+// Round to amounts a cook can measure: quarters for spoons and vegetables, 5 for g/ml
+function format(n, unit) {
+  if (unit === 'g' || unit === 'ml') return String(Math.round(n / 5) * 5);
+  const step = unit ? 8 : 4;               // eighths of a spoon, quarters of a vegetable
+  const r = Math.max(1, Math.round(n * step)) / step;
+  const whole = Math.floor(r);
+  const frac = {0.125:'⅛',0.25:'¼',0.375:'⅜',0.5:'½',0.625:'⅝',0.75:'¾',0.875:'⅞'}[r - whole] || '';
+  return (whole || '') + frac;
+}
+
+const list = document.getElementById('ingredients');
+const spans = items.map(() => {
+  const li = document.createElement('li');
+  li.innerHTML = '<label><input type="checkbox"><span></span></label>';
+  list.appendChild(li);
+  return li.querySelector('span');
+});
+
+const input = document.getElementById('servings');
+const minus = document.getElementById('minus');
+const plus = document.getElementById('plus');
+let servings = BASE;
+
+function render() {
+  items.forEach((it, i) => {
+    const n = it.qty * servings / BASE;
+    spans[i].textContent = it.unit
+      ? `${format(n, it.unit)} ${it.unit} ${it.name}`
+      : `${format(n)} ${n > 1 ? it.many : it.one}`;
+  });
+  const litres = Math.ceil(servings * 0.6 + 0.5);  // room for soup plus headspace
+  document.getElementById('pot').textContent = `Use a pot that holds at least ${litres} litres.`;
+  minus.disabled = servings <= 1;
+  plus.disabled = servings >= 24;
+}
+
+function set(v) {
+  servings = Math.min(24, Math.max(1, Math.round(v)));
+  input.value = servings;
+  render();
+}
+minus.onclick = () => set(servings - 1);
+plus.onclick = () => set(servings + 1);
+// update while typing, tidy up the field when done
+input.oninput = () => {
+  const v = Number(input.value);
+  if (Number.isInteger(v) && v >= 1 && v <= 24) { servings = v; render(); }
+};
+input.onchange = () => set(input.value === '' ? servings : Number(input.value));
+render();
+</script>
+</body>
+</html>

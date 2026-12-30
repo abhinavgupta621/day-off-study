@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Stone, Left Alone</title>
+<style>
+  body{margin:0;background:#1d211d;color:#d9d6c8;font:16px/1.55 Georgia,serif;display:flex;flex-wrap:wrap;gap:36px;justify-content:center;align-items:flex-start;padding:24px}
+  canvas{width:min(540px,94vw);height:auto;border-radius:6px;cursor:crosshair}
+  aside{width:300px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 4px;font-size:28px}
+  #year{font-size:52px;margin:14px 0 0;font-variant-numeric:tabular-nums}
+  .dim{color:#989a8a;font-size:14px}
+  button,textarea,select{font:inherit;font-size:14px;background:#2b312b;color:inherit;border:1px solid #535c50;border-radius:4px;padding:5px 12px}
+  button{cursor:pointer}
+  textarea{width:100%;box-sizing:border-box;resize:none;text-transform:uppercase;text-align:center}
+  .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+  .book{border-top:1px solid #454d42;margin-top:18px;padding-top:12px;min-height:74px}
+</style>
+</head>
+<body>
+<canvas id="c" width="600" height="740" aria-label="A carved standing stone slowly being colonised by lichen"></canvas>
+<aside>
+  <h1>A Stone, Left Alone</h1>
+  <div class="dim">Someone cut some words and walked away. Everything after that is slow.</div>
+  <div id="year"></div>
+  <div class="dim">years since the carving</div>
+  <div class="row">
+    <button id="play">Pause</button>
+    <select id="speed" aria-label="Speed"><option value="0.25">slowly</option><option value="1" selected>a year at a time</option><option value="4">in a hurry</option></select>
+    <button id="new">New stone</button>
+  </div>
+  <textarea id="words" rows="4" maxlength="80" aria-label="Words to carve">we were here
+and it was
+a fine morning</textarea>
+  <div class="row"><button id="carve">Carve these instead</button></div>
+  <div class="book" id="dating"></div>
+  <div class="book" id="look"><span class="dim">Point at a patch to see who lives there. Click bare rock and a spore lands.</span></div>
+</aside>
+<script>
+const W=600,H=740,N=W*H;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let seed=7;
+const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hash=(x,y)=>{let h=Math.imul(x,374761393)+Math.imul(y,668265263)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
+function noise(x,y){const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);
+  const a=hash(i,j),b=hash(i+1,j),c=hash(i,j+1),d=hash(i+1,j+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const fbm=(x,y)=>noise(x,y)*.55+noise(x*2.1,y*2.1)*.28+noise(x*4.3,y*4.3)*.17;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+const SPECIES=[
+ {name:'Map lichen',latin:'Rhizocarpon geographicum',rate:.34,col:[180,188,62],note:'Where two meet, each draws a black border, like countries.'},
+ {name:'Rim lichen',latin:'Lecanora',rate:.46,col:[184,190,172],note:'The little brown cups are where its spores are made.'},
+ {name:'Sunburst lichen',latin:'Xanthoria parietina',rate:.62,col:[221,151,36],note:'Fond of the places where birds sit.'},
+ {name:'Black tar lichen',latin:'Verrucaria',rate:.28,col:[55,56,50],note:'Easy to mistake for a stain.'},
+ {name:'Cushion moss',latin:'Grimmia pulvinata',rate:.3,col:[78,104,38],note:'Not a lichen. It likes the damp foot and the letter grooves.'}
+];
+
+const inside=new Uint8Array(N),carve=new Float32Array(N),height=new Float32Array(N),rock=new Float32Array(N*3),
+  owner=new Int32Array(N),born=new Float32Array(N),back=new Uint8ClampedArray(N*4);
+let colonies=[],front=[],year=0,playing=true,dirty=true,acc=0,hover=0;
+const img=ctx.createImageData(W,H);
+
+function halfWidth(y){ if(y<70)return 0; const r=205; if(y<70+r){const d=(70+r-y)/r;return r*Math.sqrt(1-d*d)} return r+(y-70-r)*.035}
+
+function makeStone(){
+  const ox=rnd()*900,oy=rnd()*900;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x, edge=halfWidth(y)+(fbm(x/28+ox,y/28+oy)-.5)*22;
+    inside[i]=Math.abs(x-300)<edge&&y<690?1:0;
+    const big=fbm(x/110+ox,y/110+oy),mid=fbm(x/22+oy,y/22+ox),grain=hash(x+(ox|0),y);
+    const bevel=clamp((edge-Math.abs(x-300))/38,0,1);
+    height[i]=Math.sqrt(bevel*(2-bevel))*13+big*16+mid*4+grain*.7;
+    let v=112+(big-.5)*60+(mid-.5)*34+(grain-.5)*30;
+    if(grain>.975)v+=45; if(grain<.03)v-=40;
+    rock[i*3]=v+5;rock[i*3+1]=v+1;rock[i*3+2]=v-6;
+    // sky, hill and turf behind
+    const t=y/H, hill=505+Math.sin(x/130+1)*24+fbm(x/40,3)*18;
+    let c=[166-t*-40,180+t*28,184+t*14];
+    const cl=(fbm(x/150+5,y/55)-.5)*50; c=c.map(q=>q+cl);
+    if(y>hill)c=[96+fbm(x/9,y/5)*30-t*20,112+fbm(x/11,y/4)*34-t*22,82+fbm(x/8,y/8)*20-t*18];
+    if(y>660){const s=clamp(1-Math.hypot((x-325)/290,(y-688)/30),0,1);c=c.map(q=>q*(1-s*.6))}
+    back.set([c[0],c[1],c[2],255],i*4);
+  }
+}
+
+function cut(){
+  carve.fill(0);
+  const o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');
+  const lines=$('words').value.toUpperCase().split('\n').filter(s=>s.trim()).slice(0,4);
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.filter='blur(1.4px)';
+  lines.forEach((s,k)=>{let size=42;do{g.font=`bold ${size}px Georgia,serif`;size--}while(g.measureText(s).width>330&&size>10);
+    g.fillText(s,300,330+(k-(lines.length-1)/2)*62)});
+  const d=g.getImageData(0,0,W,H).data;
+  for(let i=0;i<N;i++)carve[i]=d[i*4+3]/255;
+}
+
+function colonise(i,id){owner[i]=id;born[i]=year;front.push(i)}
+function land(x,y,type){
+  const i=(y|0)*W+(x|0);
+  if(!inside[i]||owner[i])return;
+  colonies.push({type,born:year,area:1,x:x|0,y:y|0,vigor:.8+rnd()*.35});
+  colonise(i,colonies.length);
+}
+function pick(x,y){
+  const r=rnd();
+  if(y>600&&r<.6)return 4;
+  if(y<190&&r<.55)return 2;
+  return r<.45?0:r<.77?1:r<.87?3:r<.95?2:4;
+}
+function spores(){
+  if(year<6)return;
+  if(rnd()<.34){const x=90+rnd()*420,y=70+rnd()*620;land(x,y,pick(x,y))}
+  if(rnd()<.025&&year>20)land(260+rnd()*90,80+rnd()*30,2);
+  if(rnd()<.05&&year>45)land(100+rnd()*400,640+rnd()*48,4);
+}
+
+const DIRS=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,.45],[1,-1,.45],[-1,1,.45],[1,1,.45]];
+function step(){
+  year++;spores();
+  const old=front;front=[];
+  for(const i of old){
+    const id=owner[i];if(!id)continue;
+    const c=colonies[id-1],s=SPECIES[c.type],x=i%W,y=i/W|0;
+    let open=false;
+    for(const [dx,dy,w] of DIRS){
+      const j=(y+dy)*W+x+dx;
+      if(!inside[j]||owner[j]===id)continue;
+      const other=owner[j];
+      // patchiness of the rock makes ragged edges
+      let p=.27*s.rate*c.vigor*w*(.25+1.5*noise((x+dx)/13+c.type*31,(y+dy)/13));
+      const damp=y+(fbm(x/45,y/45)-.5)*150>600||carve[j]>.3;
+      if(c.type===4)p*=damp?1.2:.05;
+      else p*=1-carve[j]*.85;
+      if(other){ // only a few can climb over a neighbour
+        const t=colonies[other-1].type;
+        if(!(c.type===4&&t!==4&&damp) && !(c.type===2&&t===3))continue;
+        p*=.12;
+      }
+      open=true;
+      if(rnd()<p){if(other)colonies[other-1].area--;c.area++;colonise(j,id)}
+    }
+    if(open)front.push(i);
+  }
+  // old hearts crumble, leaving bare rock for newcomers
+  for(let k=0;k<1600;k++){
+    const i=rnd()*N|0,id=owner[i];if(!id)continue;
+    const c=colonies[id-1];
+    if(c.type!==4&&year-born[i]>190&&noise(i%W/19,(i/W|0)/19+year/900)>.6){
+      for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+        const j=i+dy*W+dx;
+        if(owner[j]===id&&dx*dx+dy*dy<=9+hash(j,year)*5){owner[j]=0;c.area--;
+          for(const [ax,ay] of DIRS){const n=j+ax+ay*W;if(owner[n])front.push(n)}}
+      }
+    }
+  }
+  if(front.length>60000)front=[...new Set(front)];
+  dirty=true;
+}
+
+function surface(i){ // height including letters and growth
+  const wear=1/(1+year/1100);
+  let h=height[i]-carve[i]*7*wear;
+  const id=owner[i];
+  if(id){const t=colonies[id-1].type,x=i%W,y=i/W|0;
+    h+=t===4?Math.min(7,(year-born[i])/9)+noise(x/4,y/4)*5 : t===3?.3 : 1+noise(x/3,y/3)*1.8;}
+  return h;
+}
+const S=new Float32Array(N);
+function render(){
+  const d=img.data;d.set(back);
+  for(let i=0;i<N;i++)S[i]=inside[i]?surface(i):0;
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+    const i=y*W+x;if(!inside[i])continue;
+    let r=rock[i*3],g=rock[i*3+1],b=rock[i*3+2];
+    const weather=Math.min(1,year/120)*fbm(x/34,y/90)*.35;
+    r*=1-weather*.7;g*=1-weather*.6;b*=1-weather*.7;
+    const id=owner[i];
+    if(id){
+      const c=colonies[id-1],t=c.type,age=year-born[i];
+      let [cr,cg,cb]=SPECIES[t].col;
+      const gr=noise(x/3.2+id,y/3.2),sp=hash(x,y+id);
+      let m=(gr-.5)*55+(sp-.5)*18,a=.96;
+      const rim=owner[i-2]!==id||owner[i+2]!==id||owner[i-2*W]!==id||owner[i+2*W]!==id;
+      if(t===0){ // cracked areoles and black margins
+        if(noise(x/3,y/3+id*7)>.74){cr=72;cg=78;cb=34}
+        if(rim){cr=24;cg=25;cb=20;m*=.3}
+      } else if(t===1){
+        if(noise(x/2.6+40,y/2.6)>.76&&age>14){cr=124;cg=88;cb=62}
+        if(rim){cr+=30;cg+=32;cb+=30}
+      } else if(t===2){
+        const lobe=noise(x/2.4,y/2.4+id);
+        if(age>35){cr-=28;cg-=22}
+        if(lobe>.72){cr=184;cg=92;cb=20}
+        if(rim){cr+=22;cg+=36;cb+=12}
+      } else if(t===3){a=.72+gr*.2;m*=.5}
+      else {m=(noise(x/2,y/2)-.5)*80;if(hash(x*3,y)>.96){cr+=60;cg+=60}}
+      if(t!==4){const fade=noise(x/17,y/17+id);m+=(fade-.5)*30}
+      r+=(cr+m-r)*a;g+=(cg+m-g)*a;b+=(cb+m-b)*a;
+    }
+    // light from upper left
+    const nx=S[i-1]-S[i+1],ny=S[i-W]-S[i+W];
+    let l=clamp(1+(-nx*.6-ny*.8)*.13,.45,1.5);
+    l*=1-carve[i]*(id?.4:.44)/(1+year/1800);
+    l*=1.07-(x-90)/1900-Math.max(0,y-600)/420;
+    if(id&&id===hover)l*=1.28;
+    const k=i*4;d[k]=r*l;d[k+1]=g*l;d[k+2]=b*l;
+  }
+  ctx.putImageData(img,0,0);
+  grass();
+}
+function grass(){
+  for(let k=0;k<900;k++){
+    const x=hash(k,1)*W,y=672+hash(k,2)*75,len=12+hash(k,3)*34,bend=(hash(k,4)-.5)*22;
+    ctx.strokeStyle=`hsl(${72+hash(k,5)*32},${24+hash(k,6)*22}%,${18+hash(k,7)*28}%)`;
+    ctx.lineWidth=1+hash(k,8)*1.6;ctx.beginPath();ctx.moveTo(x,y+8);
+    ctx.quadraticCurveTo(x,y-len*.6,x+bend,y-len);ctx.stroke();
+  }
+}
+
+// lichenometry: the largest map lichen dates the surface
+function report(){
+  $('year').textContent=year;
+  let best=0;for(const c of colonies)if(c.type===0&&c.area>best)best=c.area;
+  const dia=2*Math.sqrt(best/Math.PI);
+  $('dating').innerHTML=dia<8?'<b>Field notebook</b><br><span class="dim">No map lichen large enough to measure yet.</span>':
+   `<b>Field notebook</b><br>Largest map lichen: ${dia.toFixed(0)} mm across.<br>A visiting geologist would guess the stone was cut about <b>${Math.round(dia/.3/10)*10}</b> years ago.<br><span class="dim">Assumes 0.3 mm of new width a year. Crowding and crumbling will fool her.</span>`;
+}
+
+function at(e){const r=cv.getBoundingClientRect();return[clamp((e.clientX-r.left)*W/r.width|0,0,W-1),clamp((e.clientY-r.top)*H/r.height|0,0,H-1)]}
+cv.onpointermove=e=>{
+  const [x,y]=at(e),id=owner[y*W+x];
+  if(id!==hover){hover=id;dirty=true}
+  if(id){const c=colonies[id-1],s=SPECIES[c.type];
+    $('look').innerHTML=`<b>${s.name}</b> <i class="dim">${s.latin}</i><br>Arrived in year ${c.born}. ${s.note}`}
+};
+cv.onclick=e=>{const [x,y]=at(e);land(x,y,pick(x,y));dirty=true};
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Resume'};
+function reset(newRock){
+  if(newRock){seed=Math.random()*1e9|0;makeStone()}
+  owner.fill(0);colonies=[];front=[];year=0;hover=0;cut();dirty=true;
+}
+$('new').onclick=()=>reset(true);
+$('carve').onclick=()=>reset(false);
+
+makeStone();reset(false);
+for(let i=0;i<90;i++)step(); // open on a young stone
+let last=0;
+function frame(t){
+  const dt=Math.min(100,t-last);last=t;
+  if(playing&&year<1500){acc+=dt/1000*5*$('speed').value;let n=0;while(acc>=1&&n++<8){step();acc--}}
+  if(dirty){render();report();dirty=false}
+  requestAnimationFrame(frame);
+}
+render();report();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

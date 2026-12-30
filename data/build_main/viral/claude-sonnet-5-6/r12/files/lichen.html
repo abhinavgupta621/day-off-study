@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Slow Clock: a lichen survey</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#1d211d;color:#ddd8c6;font:16px/1.5 Georgia,'Times New Roman',serif}
+  main{display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:20px;flex-wrap:wrap}
+  #stone{width:min(600px,calc((100vh - 40px)*.75),100%);aspect-ratio:3/4;touch-action:none;cursor:crosshair;border-radius:6px}
+  aside{width:400px;max-width:100%}
+  h1{font-weight:normal;font-style:italic;margin:0;font-size:32px}
+  p{margin:10px 0}
+  .dim{color:#99a08e;font-size:14px}
+  button{font:inherit;font-size:15px;background:#2d332c;color:inherit;border:1px solid #59614f;border-radius:4px;padding:4px 11px;cursor:pointer}
+  button:hover:not(:disabled){background:#3b4338}
+  button.on{background:#c9c46a;color:#1d211d;border-color:#c9c46a}
+  button:disabled{opacity:.4;cursor:default}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  input[type=range]{width:100%;accent-color:#c9c46a}
+  #msg{min-height:48px;color:#e6dfa0}
+  #chart{width:100%;background:#e9e3cf;border-radius:4px}
+  .big{font-size:24px}
+</style>
+</head>
+<body>
+<main>
+<canvas id="stone" width="600" height="800" aria-label="A gravestone covered in lichen"></canvas>
+<aside>
+  <h1>The Slow Clock</h1>
+  <p class="dim">A map lichen widens by less than a millimetre a year. Geologists use that to date rockfalls and glacial moraines.</p>
+  <div class="row"><button id="tabWatch" class="on">Watch it grow</button><button id="tabSurvey">Survey the churchyard</button></div>
+
+  <section id="watch">
+    <p><span class="big" id="yr"></span><br><span class="dim" id="when"></span></p>
+    <input id="slider" type="range" min="0" max="500" value="140" aria-label="Years since the stone was raised">
+    <div class="row"><button id="play">Let time run</button><button id="again">Another stone</button></div>
+    <p class="dim"><b style="color:#c4cc55">Map lichen</b>: yellow-green, black-edged, very slow.<br>
+    <b style="color:#c3c8bc">Rim lichen</b>: pale grey with brown cups.<br>
+    <b style="color:#e8a02c">Sunburst lichen</b>: orange, quick, likes the top where birds perch.<br>
+    Hold the pointer still over the stone to look through a hand lens.</p>
+  </section>
+
+  <section id="survey" hidden>
+    <p>One stone here has lost its date. Measure the <b>widest map lichen</b> on the dated stones by dragging across it, then do the same on the worn one.</p>
+    <div class="row" id="stones"></div>
+    <p id="msg" role="status"></p>
+    <canvas id="chart" width="800" height="520" aria-label="Lichen diameter plotted against stone age"></canvas>
+    <div class="row"><button id="reveal" disabled>Check the parish register</button><button id="newyard">New churchyard</button></div>
+  </section>
+</aside>
+</main>
+<script>
+"use strict";
+const W=600,H=800,N=W*H;
+const cv=document.getElementById('stone'),g=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const NOW=new Date().getFullYear();
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(x,y,s){let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,982451653)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296}
+function noise(x,y,s){const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);
+  const a=hash(i,j,s),b=hash(i+1,j,s),c=hash(i,j+1,s),d=hash(i+1,j+1,s);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+
+/* scattered points, one per grid cell: returns distance to the nearest, to the second, and a random tag */
+function cells(x,y,s,size){const i=Math.floor(x/size),j=Math.floor(y/size);let a=1e9,b=1e9,tag=0;
+  for(let v=j-1;v<=j+1;v++)for(let u=i-1;u<=i+1;u++){
+    const d=Math.hypot(x-(u+hash(u,v,s))*size,y-(v+hash(u,v,s+1))*size);
+    if(d<a){b=a;a=d;tag=hash(u,v,s+2)}else if(d<b)b=d}
+  return[a,b,tag]}
+
+/* k: diameter in mm after one year of growth; diameter = k * years^0.85 */
+const SPECIES=[
+  {name:'map lichen',k:.72,lag:8},
+  {name:'rim lichen',k:1.05,lag:12},
+  {name:'sunburst lichen',k:1.15,lag:5},
+  {name:'black speckle',k:.11,lag:3}
+];
+
+function stonePath(c){c.beginPath();c.moveTo(62,752);c.lineTo(62,250);c.bezierCurveTo(62,190,100,178,140,170);
+  c.bezierCurveTo(170,75,235,45,300,45);c.bezierCurveTo(365,45,430,75,460,170);
+  c.bezierCurveTo(500,178,538,190,538,250);c.lineTo(538,752);c.closePath()}
+
+const work=document.createElement('canvas');work.width=W;work.height=H;
+const wg=work.getContext('2d',{willReadFrequently:true});
+
+/* Everything about a stone is worked out once. Each pixel remembers the year
+   lichen first reaches it, so showing any year afterwards is cheap. */
+function makeStone(o){
+  const R=rng(o.seed),s=o.seed&0xffff;
+  wg.clearRect(0,0,W,H);wg.fillStyle='#fff';stonePath(wg);wg.fill();
+  const inside=new Uint8Array(N),m=wg.getImageData(0,0,W,H).data;
+  for(let i=0;i<N;i++)inside[i]=m[i*4+3]>127;
+
+  wg.clearRect(0,0,W,H);wg.textAlign='center';
+  const line=(t,y,size,sp=1)=>{wg.font=`${size}px Georgia, serif`;wg.letterSpacing=sp+'px';wg.fillText(t,300,y,420)};
+  line('✦',140,34);line('SACRED',220,30,8);line('TO THE MEMORY OF',258,21,3);
+  line(o.name,340,46,3);line(o.trade,385,22,2);
+  if(o.year!==null)line('WHO DIED '+o.year,455,30,2);
+  line(o.verse,560,22);line(o.verse2,592,22);
+  const txt=wg.getImageData(0,0,W,H).data;
+  const mask=new Float32Array(N);
+  for(let i=0;i<N;i++)mask[i]=txt[i*4+3]/255;
+  if(o.year===null){ // the date has worn to a few shallow pits
+    for(let y=430;y<466;y++)for(let x=160;x<440;x++){
+      const n=noise(x/7,y/5,s+9);if(n>.68)mask[y*W+x]=(n-.68)*1.6}
+  }
+
+  const tone=[[128,125,115],[142,128,108],[112,117,116]][o.seed%3];
+  const base=new Uint8ClampedArray(N*3),groove=new Float32Array(N);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x;
+    let v=(noise(x/90,y/90,s)-.5)*34+(noise(x/17,y/17,s+1)-.5)*22+(hash(x,y,s+2)-.5)*30;
+    v-=Math.max(0,noise(x/25,y/190,s+3)-.55)*55; // rain streaks
+    const f=hash(x>>1,y>>1,s+4);if(f>.975)v+=32;else if(f<.03)v-=30;
+    const edge=inside[i]&&(!inside[i-7]||!inside[i-7*W])?28:inside[i]&&(!inside[i+9]||!inside[i+9*W])?-34:0;
+    for(let c=0;c<3;c++)base[i*3+c]=tone[c]+v+edge;
+    const a=mask[i];
+    if(a>0){let d=-38*a;
+      if((mask[i-2*W-2]||0)<.5)d-=42*a;
+      else if((mask[i+2*W+2]||0)<.5)d+=82*a;
+      groove[i]=d}
+  }
+
+  const colonies=[];
+  const add=(sp,x,y,birth)=>colonies.push({sp,x,y,birth,p:[R()*7,R()*7,R()*7]});
+  const spot=(y0=60,y1=740)=>{let x,y;do{x=62+R()*476;y=y0+R()*(y1-y0)}while(!inside[(y|0)*W+(x|0)]);return[x,y]};
+  // a few early settlers, kept apart so that one of them can grow unhindered
+  [[175,665],[420,515],[190,300],[405,200]].forEach(([x,y],i)=>
+    add(0,x+(R()-.5)*60,y+(R()-.5)*50,i*5+R()*7));
+  for(let i=0;i<34;i++)add(0,...spot(),35+R()*440);
+  for(let i=0;i<24;i++)add(1,...spot(),45+R()*420);
+  for(let i=0;i<8;i++)add(2,...spot(50,215),30+R()*330);
+  for(let i=0;i<70;i++)add(3,...spot(),R()*480);
+
+  const arrive=new Float32Array(N).fill(1e9),owner=new Int16Array(N).fill(-1),dist=new Float32Array(N);
+  colonies.forEach((c,id)=>{
+    const sp=SPECIES[c.sp],reach=sp.k*Math.pow(520,.85)/2*1.35;
+    for(let y=Math.max(0,c.y-reach|0);y<Math.min(H,c.y+reach);y++)
+    for(let x=Math.max(0,c.x-reach|0);x<Math.min(W,c.x+reach);x++){
+      const i=y*W+x;if(!inside[i])continue;
+      const dx=x-c.x,dy=y-c.y,d=Math.hypot(dx,dy);if(d>reach)continue;
+      const th=Math.atan2(dy,dx);
+      const wob=1+.09*Math.sin(2*th+c.p[0])+.06*Math.sin(5*th+c.p[1])+.04*Math.sin(9*th+c.p[2]);
+      const de=Math.max(0,d/wob+(noise(x/6,y/6,s+id)-.5)*Math.min(7,d*.5));
+      let t=c.birth+sp.lag+Math.pow(2*de/sp.k,1/.85);
+      if(mask[i]>.4)t+=45; // slow to creep into fresh-cut letters
+      if(t<arrive[i]){arrive[i]=t;owner[i]=id;dist[i]=d}
+    }
+  });
+  const border=new Uint8Array(N);
+  for(let i=W+1;i<N-W-1;i++){const a=owner[i];if(a<0)continue;
+    for(const j of[i-1,i+1,i-W,i+W]){const b=owner[j];if(b>=0&&b!==a){border[i]=1;break}}}
+
+  // lichen colours, fixed per pixel
+  const skin=new Uint8ClampedArray(N*3);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,id=owner[i];if(id<0)continue;
+    const sp=colonies[id].sp,n=noise(x/3.2,y/3.2,s+7),n2=noise(x/11,y/11,s+8),grain=(hash(x,y,s+5)-.5)*26;
+    let c;
+    if(sp===0){
+      c=[179+n2*32,188+n2*22,68+n2*14];
+      const[f1,f2,tag]=cells(x,y,s+11,7);
+      if(f2-f1<1.1||tag<.09)c=[40,41,29]; // black ground between the tiles
+      else if(tag>.75)c=[157+n2*25,166+n2*20,61];
+    }else if(sp===1){
+      c=[180+n2*24,186+n2*20,170+n2*22];
+      const[f1,,tag]=cells(x,y,s+12,9);
+      if(dist[i]<24+n2*14&&tag>.3&&f1<3.6)c=f1<2.3?[112,76,54]:[226,228,214];
+      else if(n<.3)c=[150,158,143];
+    }else if(sp===2){
+      c=[212+n2*30,128+n*55,30+n*12];
+      if(noise(x/3,y/3,s+13)>.72&&dist[i]<18)c=[176,84,22];
+    }else c=[45+n*25,45+n*25,39+n*20];
+    for(let k=0;k<3;k++)skin[i*3+k]=c[k]+grain;
+  }
+  return{...o,inside,base,skin,groove,colonies,arrive,owner,border};
+}
+
+const img=g.createImageData(W,H),frame=document.createElement('canvas');
+frame.width=W;frame.height=H;const fg=frame.getContext('2d');
+
+function paint(st,age){
+  const d=img.data,{inside,base,skin,groove,arrive,owner,border,colonies}=st;
+  const wear=Math.exp(-age/650);
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
+    const p=i*4;
+    if(!inside[i]){d[p+3]=0;continue}
+    let r=base[i*3],gr=base[i*3+1],b=base[i*3+2],shade=groove[i]*wear;
+    const since=age-arrive[i];
+    if(since>0){
+      const sp=colonies[owner[i]].sp;
+      r=skin[i*3];gr=skin[i*3+1];b=skin[i*3+2];
+      if(sp===0&&(since<5||border[i])){r=30;gr=32;b=24}
+      else if(border[i]){r*=.65;gr*=.65;b*=.65}
+      else if(since<7){r=(r+base[i*3])/2+12;gr=(gr+base[i*3+1])/2+12;b=(b+base[i*3+2])/2+8}
+      shade*=.85; // lichen follows the relief, so the letters survive under it
+    }
+    d[p]=r+shade;d[p+1]=gr+shade;d[p+2]=b+shade;d[p+3]=255;
+  }
+  wg.putImageData(img,0,0);
+
+  const sky=fg.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#8f9d9b');sky.addColorStop(1,'#414c3b');
+  fg.fillStyle=sky;fg.fillRect(0,0,W,H);
+  fg.fillStyle='rgba(0,0,0,.28)';fg.beginPath();fg.ellipse(325,752,285,24,0,0,7);fg.fill();
+  fg.drawImage(work,0,0);
+  const R=rng(st.seed+1);
+  fg.lineCap='round';
+  for(let i=0;i<1100;i++){
+    const x=R()*W,y=742+R()*R()*70,h=10+R()*34;
+    fg.strokeStyle=`hsl(${75+R()*35} ${24+R()*20}% ${18+R()*22}%)`;fg.lineWidth=1+R()*2;
+    fg.beginPath();fg.moveTo(x,y+14);fg.quadraticCurveTo(x,y-h/3,x+(R()-.5)*24,y-h*.6);fg.stroke();
+  }
+}
+
+const NAMES=['ANN PEVERELL','JOHN ASHCOMBE','MARTHA QUILL','ELIAS THORNE','SUSANNA REED','THOMAS WYATT','HANNAH LOCKE','ROBERT FENN'];
+const TRADES=['of this parish','miller','beloved wife','mason','schoolmistress','beekeeper','clockmaker','ferryman'];
+const VERSES=[['The hours I kept so carefully','are kept by other things.'],['Tread softly, friend, and do not mind','the moss upon my name.'],['I mended every clock but one.','It runs here on the stone.'],['What rain unwrites of me above','the green writes down again.']];
+const pick=(a,R)=>a[R()*a.length|0];
+function options(seed,year){const R=rng(seed),v=pick(VERSES,R),n=R()*8|0;
+  return{seed,year,name:NAMES[n],trade:pick(TRADES,R),verse:v[0],verse2:v[1]}}
+const newSeed=()=>Math.random()*1e9|0;
+
+let mode='watch',watchStone,yard,cur=0,drag=null,shown=null,lens=null,playing=false,revealed=false;
+
+function currentStone(){return mode==='watch'?watchStone:yard[cur].stone}
+function currentAge(){return mode==='watch'?+$('slider').value:yard[cur].age}
+function repaint(){paint(currentStone(),currentAge());overlay();
+  if(mode==='watch'){const a=currentAge();$('yr').textContent=a+(a===1?' year':' years')+' in the weather';
+    $('when').textContent='The year is '+(NOW-140+a)+'.'}}
+
+function overlay(){
+  g.drawImage(frame,0,0);
+  const l=drag||(mode==='survey'?shown:null);
+  if(l){
+    const len=Math.hypot(l.x1-l.x0,l.y1-l.y0),a=Math.atan2(l.y1-l.y0,l.x1-l.x0);
+    g.save();g.translate(l.x0,l.y0);g.rotate(a);
+    g.fillStyle='#f4efda';g.fillRect(0,-4,len,8);g.fillStyle='#222';
+    for(let m=0;m<=len;m+=5)g.fillRect(m,-4,1,m%10?3:6);
+    g.fillRect(-1,-12,2,24);g.fillRect(len-1,-12,2,24);g.restore();
+    const tx=Math.min(540,Math.max(50,(l.x0+l.x1)/2)),ty=Math.max(30,(l.y0+l.y1)/2-22);
+    g.fillStyle='#1d211d';g.fillRect(tx-38,ty-16,76,24);g.fillStyle='#fff';g.font='17px Georgia';g.textAlign='center';
+    g.fillText(Math.round(len)+' mm',tx,ty+2);
+  }
+  if(lens&&!drag){
+    const{x,y}=lens,r=75,cy=y>190?y-105:y+105;
+    g.save();g.beginPath();g.arc(x,cy,r,0,7);g.clip();g.imageSmoothingEnabled=false;
+    g.drawImage(frame,x-25,y-25,50,50,x-r,cy-r,r*2,r*2);g.restore();
+    g.strokeStyle='#c9b071';g.lineWidth=6;g.beginPath();g.arc(x,cy,r,0,7);g.stroke();
+  }
+}
+
+const pos=e=>{const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height}};
+let lensTimer;
+cv.onpointerdown=e=>{clearTimeout(lensTimer);lens=null;if(mode!=='survey')return;
+  const p=pos(e);drag={x0:p.x,y0:p.y,x1:p.x,y1:p.y};cv.setPointerCapture(e.pointerId);overlay()};
+cv.onpointermove=e=>{const p=pos(e);clearTimeout(lensTimer);lens=null;
+  if(drag){drag.x1=p.x;drag.y1=p.y}else lensTimer=setTimeout(()=>{lens=p;overlay()},350);
+  overlay()};
+cv.onpointerleave=()=>{clearTimeout(lensTimer);lens=null;overlay()};
+cv.onpointercancel=()=>{drag=null;overlay()};
+cv.onpointerup=()=>{if(!drag)return;const l=drag;drag=null;measure(l)};
+
+/* A measurement only counts if it lies across a single map lichen. */
+function measure(l){
+  const len=Math.hypot(l.x1-l.x0,l.y1-l.y0);
+  if(len<6){overlay();return}
+  const {stone,age}=yard[cur],hits={};let total=0,bare=0;
+  for(let t=.04;t<.97;t+=1/len){
+    const i=Math.round(l.y0+(l.y1-l.y0)*t)*W+Math.round(l.x0+(l.x1-l.x0)*t);total++;
+    if(stone.arrive[i]<age){const id=stone.owner[i];hits[id]=(hits[id]||0)+1}else bare++;
+  }
+  const best=Object.entries(hits).sort((a,b)=>b[1]-a[1])[0];
+  shown=l;
+  if(!best||bare/total>.25)say('Much of that line is bare stone. Keep the ruler on the lichen, edge to edge.');
+  else if(stone.colonies[best[0]].sp!==0)say(`That is ${SPECIES[stone.colonies[best[0]].sp].name}. Look for yellow-green with a black edge.`);
+  else if(best[1]/total<.8)say('That crosses more than one lichen. The black lines mark where neighbours meet.');
+  else{
+    const d=Math.round(len),y=yard[cur];
+    if(y.d===null||d>y.d){y.d=d;say(`${d} mm entered in your notebook. Is there a wider one on this stone?`)}
+    else say(`${d} mm. Your widest here is still ${y.d} mm.`);
+    update();
+  }
+  overlay();
+}
+const say=t=>$('msg').textContent=t;
+
+function fit(){
+  const p=yard.filter(y=>!y.mystery&&y.d!==null);
+  if(p.length<3)return null;
+  const mx=p.reduce((s,q)=>s+q.age,0)/p.length,my=p.reduce((s,q)=>s+q.d,0)/p.length;
+  const sxx=p.reduce((s,q)=>s+(q.age-mx)**2,0),m=p.reduce((s,q)=>s+(q.age-mx)*(q.d-my),0)/sxx,c=my-m*mx;
+  if(m<=0)return{bad:true};
+  const sd=Math.sqrt(p.reduce((s,q)=>s+(q.d-c-m*q.age)**2,0)/(p.length-2));
+  return{m,c,err:Math.max(10,Math.round(sd/m))};
+}
+
+function update(){
+  const f=fit(),myst=yard.find(y=>y.mystery);
+  const c=$('chart').getContext('2d'),X=a=>70+a/400*700,Y=d=>450-d/160*420;
+  c.clearRect(0,0,800,520);c.font='22px Georgia';c.fillStyle='#333';c.strokeStyle='#c5bda3';c.lineWidth=1;
+  c.textAlign='center';
+  for(let a=0;a<=400;a+=100){c.fillText(a,X(a),480);c.beginPath();c.moveTo(X(a),30);c.lineTo(X(a),450);c.stroke()}
+  c.fillText('age of stone (years)',420,510);c.textAlign='right';
+  for(let d=0;d<=160;d+=40){c.fillText(d,60,Y(d)+7);c.beginPath();c.moveTo(70,Y(d));c.lineTo(770,Y(d));c.stroke()}
+  c.textAlign='left';c.fillText('widest map lichen (mm)',84,54);
+  c.save();c.beginPath();c.rect(70,30,700,420);c.clip();
+  let est=null;
+  if(f&&!f.bad){
+    c.strokeStyle='#6c7a2c';c.lineWidth=3;c.beginPath();c.moveTo(X(0),Y(f.c));c.lineTo(X(400),Y(f.c+400*f.m));c.stroke();
+    if(myst.d!==null){
+      est=Math.max(0,Math.round((myst.d-f.c)/f.m));
+      c.fillStyle='rgba(180,90,30,.2)';c.fillRect(X(est-f.err),30,X(est+f.err)-X(est-f.err),420);
+      c.strokeStyle='#a4521c';c.setLineDash([8,6]);c.beginPath();c.moveTo(70,Y(myst.d));c.lineTo(X(est),Y(myst.d));c.lineTo(X(est),450);c.stroke();c.setLineDash([]);
+    }
+  }
+  const dot=(a,d,col)=>{c.fillStyle=col;c.beginPath();c.arc(X(a),Y(d),9,0,7);c.fill()};
+  yard.forEach(y=>{if(!y.mystery&&y.d!==null)dot(y.age,y.d,'#333')});
+  if(revealed&&myst.d!==null)dot(myst.age,myst.d,'#c0391b');
+  c.restore();
+
+  const b=$('stones');b.replaceChildren();
+  yard.forEach((y,i)=>{const e=document.createElement('button');
+    e.textContent=(y.mystery?(revealed?NOW-y.age:'Worn stone'):NOW-y.age)+(y.d!==null?` · ${y.d} mm`:'');
+    e.className=i===cur?'on':'';e.onclick=()=>{cur=i;shown=null;say('');update();repaint()};b.append(e)});
+  $('reveal').disabled=est===null||revealed;
+  if(revealed){
+    const truth=NOW-myst.age,guess=NOW-est,off=Math.abs(truth-guess);
+    say(`The register says ${truth}. Your lichen said ${guess}, ${off===0?'exactly right':off+(off===1?' year':' years')+' out'}. ${off<=f.err?'That is within your own margin of error.':'Lichens are individuals; try to find a wider one.'}`);
+  }else if(f&&f.bad)say('Your figures have lichen shrinking with age. Look again for wider ones on the older stones.');
+  else if(est!==null)say(`Your estimate: raised about ${NOW-est}, give or take ${f.err} years.`);
+}
+
+function newYard(){
+  const R=rng(newSeed());
+  const list=[45,115,190,265,345].map(a=>({age:a+(R()*30-15|0),mystery:false,d:null}));
+  const m={age:80+(R()*230|0),mystery:true,d:null};
+  list.push(m);
+  list.forEach(y=>y.stone=makeStone(options(newSeed(),y.mystery?null:NOW-y.age)));
+  yard=list;cur=0;shown=null;revealed=false;
+  say('Start with any dated stone. Three or more will give you a line.');
+}
+
+function setMode(m){
+  mode=m;shown=null;stop();
+  $('watch').hidden=m!=='watch';$('survey').hidden=m!=='survey';
+  $('tabWatch').className=m==='watch'?'on':'';$('tabSurvey').className=m==='survey'?'on':'';
+  if(m==='survey'){if(!yard)newYard();update()}
+  repaint();
+}
+function stop(){playing=false;$('play').textContent='Let time run'}
+function tick(){if(!playing)return;const s=$('slider');s.value=+s.value+2;repaint();
+  if(+s.value>=500)stop();else requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(playing)return stop();if(+$('slider').value>=500)$('slider').value=0;
+  playing=true;$('play').textContent='Pause';tick()};
+$('slider').oninput=()=>{stop();repaint()};
+function freshWatch(){const seed=newSeed();watchStone=makeStone(options(seed,NOW-140))}
+$('again').onclick=()=>{freshWatch();repaint()};
+$('tabWatch').onclick=()=>setMode('watch');
+$('tabSurvey').onclick=()=>setMode('survey');
+$('newyard').onclick=()=>{newYard();update();repaint()};
+$('reveal').onclick=()=>{revealed=true;update()};
+
+freshWatch();repaint();
+if(location.hash==='#survey')setMode('survey');
+</script>
+</body>
+</html>

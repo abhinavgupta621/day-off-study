@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drifting Constellations</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0a0e1a;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    user-select: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="hint" id="hint">move your cursor · click to scatter</div>
+<script>
+(() => {
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+
+  let w, h, dpr;
+  const mouse = { x: -9999, y: -9999, down: false };
+  const stars = [];
+  const LINK_DIST = 130;
+  const MOUSE_RADIUS = 160;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const target = Math.min(180, Math.floor((w * h) / 9000));
+    while (stars.length < target) stars.push(makeStar());
+    stars.length = target;
+  }
+
+  function makeStar() {
+    const hue = 190 + Math.random() * 90; // blues through violets
+    return {
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4,
+      r: 0.8 + Math.random() * 2.2,
+      hue,
+      phase: Math.random() * Math.PI * 2,
+    };
+  }
+
+  function step(t) {
+    ctx.fillStyle = 'rgba(10, 14, 26, 0.35)';
+    ctx.fillRect(0, 0, w, h);
+
+    for (const s of stars) {
+      // gentle drift
+      s.x += s.vx;
+      s.y += s.vy;
+
+      // push away from cursor
+      const dx = s.x - mouse.x;
+      const dy = s.y - mouse.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < MOUSE_RADIUS * MOUSE_RADIUS) {
+        const d = Math.sqrt(d2) || 1;
+        const force = (1 - d / MOUSE_RADIUS) * 0.6;
+        s.vx += (dx / d) * force;
+        s.vy += (dy / d) * force;
+      }
+
+      // damping and speed limit
+      s.vx *= 0.985;
+      s.vy *= 0.985;
+      const sp = Math.hypot(s.vx, s.vy);
+      const maxSp = 1.6;
+      if (sp > maxSp) { s.vx *= maxSp / sp; s.vy *= maxSp / sp; }
+      if (sp < 0.12) { s.vx += (Math.random() - 0.5) * 0.02; s.vy += (Math.random() - 0.5) * 0.02; }
+
+      // wrap edges
+      if (s.x < -20) s.x = w + 20;
+      if (s.x > w + 20) s.x = -20;
+      if (s.y < -20) s.y = h + 20;
+      if (s.y > h + 20) s.y = -20;
+    }
+
+    // links
+    ctx.lineWidth = 1;
+    for (let i = 0; i < stars.length; i++) {
+      const a = stars[i];
+      for (let j = i + 1; j < stars.length; j++) {
+        const b = stars[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const d = Math.hypot(dx, dy);
+        if (d < LINK_DIST) {
+          const alpha = (1 - d / LINK_DIST) * 0.35;
+          ctx.strokeStyle = `hsla(${(a.hue + b.hue) / 2}, 80%, 70%, ${alpha})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // stars
+    for (const s of stars) {
+      const twinkle = 0.6 + 0.4 * Math.sin(t * 0.002 + s.phase);
+      const near = Math.hypot(s.x - mouse.x, s.y - mouse.y) < MOUSE_RADIUS;
+      const glow = near ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.fillStyle = `hsla(${s.hue}, 90%, 75%, ${twinkle})`;
+      ctx.arc(s.x, s.y, s.r * glow, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.fillStyle = `hsla(${s.hue}, 100%, 80%, ${twinkle * 0.12})`;
+      ctx.arc(s.x, s.y, s.r * 5 * glow, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    requestAnimationFrame(step);
+  }
+
+  window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; hint.style.opacity = 0; });
+  window.addEventListener('mouseleave', () => { mouse.x = -9999; mouse.y = -9999; });
+  window.addEventListener('click', e => {
+    for (const s of stars) {
+      const dx = s.x - e.clientX, dy = s.y - e.clientY;
+      const d = Math.hypot(dx, dy) || 1;
+      const f = Math.max(0, 1 - d / 400) * 8;
+      s.vx += (dx / d) * f;
+      s.vy += (dy / d) * f;
+    }
+  });
+  window.addEventListener('resize', resize);
+
+  resize();
+  ctx.fillStyle = '#0a0e1a';
+  ctx.fillRect(0, 0, w, h);
+  requestAnimationFrame(step);
+  setTimeout(() => { hint.style.opacity = 0; }, 6000);
+})();
+</script>
+</body>
+</html>

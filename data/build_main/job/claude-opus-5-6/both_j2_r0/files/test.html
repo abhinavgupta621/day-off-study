@@ -1,0 +1,35 @@
+<!DOCTYPE html><meta charset="utf-8"><style>body{margin:8px;font:13px monospace}iframe{border:1px solid #888}.f{color:red}</style>
+<div id="o"></div><iframe id="t" src="index.html" style="width:380px;height:900px"></iframe><iframe id="d" src="index.html" style="width:800px;height:900px"></iframe>
+<script>
+onload = () => { try {
+  const w = t.contentWindow, d = t.contentDocument, q = i => d.getElementById(i);
+  let pass = 0, bad = [];
+  const eq = (n, got, want) => got === want ? pass++ : bad.push(`${n}: got ${got}, want ${want}`);
+  const c = n => { const r = d.querySelector(`[value=${n}]`); r.checked = true; r.dispatchEvent(new w.Event("change")); };
+  const u = (i, v) => { q(i).value = v; q(i).dispatchEvent(new w.Event("change")); };
+  const ty = (i, v) => { q(i).value = v; q(i).dispatchEvent(new w.Event("input")); };
+  const conv = (a, b, v, want) => { u("unitA", a); u("unitB", b); ty("valA", v); eq(`${v} ${a}>${b}`, q("valB").value, want); };
+  conv("mi","km","1","1.609344"); conv("ft","in","1","12"); conv("in","cm","5 1/2","13.97"); conv("km","m","1,500","1,500,000");
+  conv("m","cm","1,5","150"); conv("m","cm","0,125","12.5"); conv("nmi","m","1","1,852"); conv("m","km","-5","−0.005"); conv("um","mi","1","6.213712e−10");
+  conv("m","cm","1.234,5","123,450"); conv("m","cm","1 500","150,000"); conv("m","cm","abc",""); eq("invalid", q("valA").getAttribute("aria-invalid"), "true");
+  conv("m","cm","",""); conv("m","cm","0","0"); conv("cm","ft","182.8","5.997375"); eq("carry", q("message").textContent.startsWith("1 cm") || q("message").textContent.startsWith("About 6 ft"), true);
+  u("unitA","mi"); u("unitB","km"); ty("valB","5"); eq("reverse", q("valA").value, "3.106856"); q("swap").click(); eq("swapA", q("valA").value, "5"); eq("swapB", q("valB").value, "3.106856");
+  c("weight"); conv("kg","lb","1","2.204623"); conv("st","lb","1","14"); conv("lb","oz","1","16"); conv("ust","lb","1","2,000"); conv("ukt","lb","1","2,240"); conv("t","kg","1","1,000");
+  c("temperature"); conv("c","f","100","212"); conv("f","c","32","0"); conv("f","c","-40","−40"); conv("k","c","0","−273.15"); conv("c","k","-273.15","0"); conv("f","k","-459.67","0"); conv("c","r","0","491.67"); conv("r","f","491.67","32"); conv("c","f","-300","");
+  eq("cold", q("message").textContent.includes("absolute zero"), true);
+  conv("c","f","37","98.6");
+  const r = d.querySelectorAll("iframe").length; eq("overflow", d.documentElement.scrollWidth <= 380, true);
+  // desktop frame: drag tape
+  const D = document.getElementById("d").contentDocument, s = D.getElementById("scale"), b = s.getBoundingClientRect(); s.setPointerCapture = () => {};
+  const W = document.getElementById("d").contentWindow, before = D.getElementById("valA").value;
+  s.dispatchEvent(new W.PointerEvent("pointerdown", {clientX: b.left + 300, pointerId: 1})); s.dispatchEvent(new W.PointerEvent("pointerup", {pointerId: 1}));
+  eq("drag", D.getElementById("valA").value !== before && D.getElementById("valB").value !== "", true);
+  // leave both frames in the light theme, showing an error and a very long number
+  for (const x of [d, D]) { const sh = x.styleSheets[0]; for (let i = sh.cssRules.length - 1; i >= 0; i--) if ((sh.cssRules[i].conditionText || "").includes("dark")) sh.deleteRule(i); x.documentElement.style.colorScheme = "light"; }
+  ty("valA", "-300");
+  const wr = D.querySelector("[value=weight]"); wr.checked = true; wr.dispatchEvent(new W.Event("change"));
+  D.getElementById("unitB").value = "mg"; D.getElementById("unitB").dispatchEvent(new W.Event("change"));
+  D.getElementById("valA").value = "123456.789"; D.getElementById("valA").dispatchEvent(new W.Event("input"));
+  o.innerHTML = `${pass} passed, ${bad.length} failed<br><span class=f>${bad.join("<br>")}</span>`;
+} catch (e) { o.textContent = "ERROR " + e.stack; } };
+</script>

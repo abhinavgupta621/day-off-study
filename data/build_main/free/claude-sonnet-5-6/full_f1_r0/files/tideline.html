@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tideline</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#d9c49c;font-family:Georgia,'Times New Roman',serif;color:#3b2f22}
+  #beach{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  header{position:fixed;left:22px;bottom:16px;pointer-events:none}
+  h1{margin:0;font-weight:normal;font-style:italic;font-size:30px}
+  header p{margin:2px 0 0;font-size:14px;opacity:.75}
+  nav{position:fixed;right:18px;bottom:18px;display:flex;gap:8px}
+  button{font:14px Georgia,serif;background:#fbf4e4;border:1px solid #a98e66;color:#3b2f22;border-radius:20px;padding:7px 15px;cursor:pointer}
+  button:hover{background:#fff}
+  #card,#box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fbf5e8;border-radius:6px;box-shadow:0 20px 60px #3b2f2266;display:none;max-width:96vw;max-height:96vh;overflow:auto;padding:22px}
+  #card{width:760px}
+  #card.on{display:flex;gap:20px;flex-wrap:wrap}
+  #view{width:400px;height:400px;max-width:100%;cursor:grab;touch-action:none}
+  #info{flex:1;min-width:260px}
+  h2{margin:0;font-style:italic;font-weight:normal;font-size:25px}
+  #note{font-size:14.5px;line-height:1.5}
+  label{display:grid;grid-template-columns:92px 1fr 40px;align-items:center;font-size:13px;margin:5px 0;gap:6px}
+  input[type=range]{width:100%;accent-color:#9a5b3c}
+  .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  #box{width:700px}
+  #box.on{display:block}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:14px}
+  .spec{border:1px solid #d8c7a5;background:#f3e9d2;text-align:center;font-size:12px;font-style:italic;cursor:pointer;padding:6px}
+  .spec canvas{width:110px;height:110px}
+</style>
+</head>
+<body>
+<canvas id="beach"></canvas>
+<header><h1>Tideline</h1><p>Pick up anything that catches your eye.</p></header>
+<nav>
+  <button id="tide">Wait for the next tide</button>
+  <button id="open">Shell box (<span id="count">0</span>)</button>
+  <button id="sound">Sound: off</button>
+</nav>
+<div id="card">
+  <canvas id="view" width="600" height="600"></canvas>
+  <div id="info">
+    <h2 id="name"></h2>
+    <p id="note"></p>
+    <div id="sliders"></div>
+    <div class="row">
+      <button id="keep">Keep it</button>
+      <button id="close">Put it back</button>
+    </div>
+    <p style="font-size:12px;opacity:.65">Drag the shell to turn it. Move the sliders to see what else it might have been.</p>
+  </div>
+</div>
+<div id="box">
+  <h2>The shell box</h2>
+  <div id="grid"></div>
+  <div class="row"><button id="shut">Close the lid</button></div>
+</div>
+
+<script>
+"use strict";
+const TAU=Math.PI*2, $=id=>document.getElementById(id);
+function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- species ---------- */
+// W: widening per turn. T: slide down the axis. D: distance of tube from axis. S: tube elongation.
+const KINDS=[
+ {k:'whelk',     W:2.0, T:1.7, D:1.0, A:.95, S:1.25,tilt:.35,canal:.8, ribs:0, amp:0,  cords:18,camp:.018,spine:0},
+ {k:'auger',     W:1.23,T:4.8, D:1.0, A:.95, S:1.5, tilt:.25,canal:0,  ribs:0, amp:0,  cords:6, camp:.035,spine:0},
+ {k:'cone',      W:1.45,T:1.1, D:.75, A:.62, S:3.0, tilt:.32,canal:0,  ribs:0, amp:0,  cords:0, camp:0,   spine:0},
+ {k:'top shell', W:1.38,T:1.7, D:1.0, A:1.0, S:.95, tilt:-.5,canal:0,  ribs:0, amp:0,  cords:9, camp:.05, spine:0},
+ {k:'moon snail',W:2.9, T:.95, D:.85, A:.9,  S:1.05,tilt:.4, canal:0,  ribs:0, amp:0,  cords:0, camp:0,   spine:0},
+ {k:'ammonite',  W:2.1, T:0,   D:1.35,A:.82, S:1.0, tilt:0,  canal:0,  ribs:24,amp:.09,cords:0, camp:0,   spine:0},
+ {k:'wentletrap',W:1.45,T:3.4, D:1.1, A:.82, S:1.05,tilt:0,  canal:0,  ribs:11,amp:.19,cords:0, camp:0,   spine:0},
+ {k:'murex',     W:2.0, T:1.9, D:1.0, A:.85, S:1.15,tilt:.3, canal:1.6,ribs:3, amp:.07,cords:11,camp:.035,spine:.8},
+ {k:'turban',    W:2.0, T:1.0, D:1.0, A:1.0, S:1.0, tilt:0,  canal:0,  ribs:0, amp:0,  cords:13,camp:.06, spine:0},
+];
+const PALETTES=[ // ground, mark, lining
+ [[238,222,192],[128,66,38],[232,178,160]],
+ [[245,236,220],[196,104,60],[240,190,150]],
+ [[212,196,170],[74,58,66],[190,170,190]],
+ [[247,240,232],[176,120,128],[244,200,196]],
+ [[196,170,128],[82,52,30],[222,196,170]],
+ [[222,226,214],[76,104,104],[196,200,212]],
+ [[243,214,150],[150,62,34],[246,222,196]],
+ [[250,246,238],[206,184,150],[238,214,200]],
+];
+const PATTERNS=['tents','spiral bands','growth stripes','spots','zigzags','plain'];
+const GENUS=['Mare','Litto','Spiro','Nauti','Vesper','Halo','Cora','Sabli','Umbo','Pelago','Murmu','Crepu'];
+const GEN2=['conus','spira','helix','cina','tella','nassa','turris','lina','volva','trochus'];
+const SP=['dormiens','tardigrada','matutina','errans','silentium','crepuscularis','feriata','otiosa','lenta','serena','vagabunda','sabulosa','memorabilis','pluvialis'];
+
+function newShell(seed){
+  const r=rng(seed), base=KINDS[r()*KINDS.length|0], j=a=>1+(r()-.5)*a, pick=a=>a[r()*a.length|0];
+  const p=Object.assign({},base);
+  p.W=1+(base.W-1)*j(.3); p.T=base.T*j(.3); p.S=base.S*j(.2); p.D=base.D*j(.08);
+  p.ribs=Math.round(base.ribs*j(.4)); p.cords=Math.round(base.cords*j(.5));
+  p.pal=r()*PALETTES.length|0;
+  p.pat=pick(PATTERNS);
+  if(p.k==='cone'&&r()<.6)p.pat='tents';
+  if(p.k==='wentletrap'){p.pat='plain';p.pal=pick([7,3,5])}
+  p.seed=seed; p.left=r()<.03; p.size=.7+r()*.6;
+  p.name=pick(GENUS)+pick(GEN2)+' '+pick(SP);
+  return p;
+}
+
+/* ---------- pigment: a mantle edge writing its diary ---------- */
+function paint(p){
+  const r=rng(p.seed^99), turns=turnsOf(p), tw=Math.ceil(turns*220), th=128;
+  const [g,m]=PALETTES[p.pal], data=new Uint8ClampedArray(tw*th*3), mark=new Float32Array(tw*th);
+  if(p.pat==='tents'){
+    // a row of cells along the lip, updated as the shell grows
+    const n=64; let row=Array.from({length:n},()=>r()<.12?1:0);
+    for(let x=0;x<tw;x+=2){
+      for(let y=0;y<th;y++){const v=row[y>>1]; mark[y*tw+x]=mark[y*tw+x+1]=v}
+      row=row.map((c,i)=>{const l=row[(i+n-1)%n],q=row[(i+1)%n];return r()<.004?1:l^(c|q)});
+    }
+  }else{
+    const nb=3+(r()*5|0), bands=Array.from({length:nb},()=>[r(),.012+r()*.06,.4+r()*.6]);
+    const freq=9+(r()*24|0), zz=3+(r()*4|0), dots=8+(r()*8|0), rows=5+(r()*5|0);
+    for(let x=0;x<tw;x++)for(let y=0;y<th;y++){
+      const u=x/220, v=y/th; let k=0;
+      if(p.pat==='spiral bands'){for(const [c,w,s] of bands){const d=Math.abs(v-c);if(d<w)k=Math.max(k,s*(Math.sin(u*120)>-.7?1:.35))}}
+      else if(p.pat==='growth stripes'){const s=Math.sin(TAU*(u*freq+.25*Math.sin(v*TAU*2)));k=s>.45?.85:0}
+      else if(p.pat==='spots'){const gy=Math.floor(v*rows),fx=(u*dots+(gy%2)*.5)%1-.5,fy=(v*rows)%1-.5;k=fx*fx+fy*fy<.085?1:0}
+      else if(p.pat==='zigzags'){const tri=Math.abs((v*zz*2)%2-1);k=((u*freq*.6+tri*.9)%1)<.28?.9:0}
+      mark[y*tw+x]=k;
+    }
+  }
+  for(let x=0;x<tw;x++)for(let y=0;y<th;y++){
+    const i=y*tw+x;
+    const line=.5+.5*Math.sin(x*.9+Math.sin(x*.137)*3); // fine growth lines
+    const blot=Math.sin(x*.021+y*.05)*Math.sin(x*.009-y*.08);
+    const k=mark[i]*(.85+.15*blot), sh=.94+.06*line+.03*blot+(r()-.5)*.04;
+    for(let c=0;c<3;c++)data[i*3+c]=(g[c]+(m[c]-g[c])*k)*sh;
+  }
+  return {data,tw,th};
+}
+
+/* ---------- geometry ---------- */
+function turnsOf(p){return Math.max(2,Math.min(11,Math.log(45)/Math.log(p.W)))}
+function build(p,detail=1){
+  const turns=turnsOf(p), N=Math.ceil(turns*96*detail), M=Math.round(72*detail), n=(N+1)*(M+1);
+  const P=new Float32Array(n*3), Nm=new Float32Array(n*3), UV=new Float32Array(n*2);
+  const ct=Math.cos(p.tilt), st=Math.sin(p.tilt);
+  for(let i=0;i<=N;i++){
+    const t=i/N*turns, th=(t-turns)*TAU, s=Math.pow(p.W,t-turns);
+    for(let j=0;j<=M;j++){
+      const f=j/M*TAU-Math.PI;
+      let a=Math.cos(f)*p.A, b=Math.sin(f)*p.A*p.S;
+      if(Math.sin(f)<0) b*=1+p.canal*.55*Math.pow(-Math.sin(f),10);
+      let rx=a*ct-b*st, ry=a*st+b*ct;
+      let bump=1;
+      if(p.ribs) bump+=p.amp*Math.pow(.5+.5*Math.cos(t*p.ribs*TAU),p.k==='wentletrap'?8:2)*2;
+      if(p.cords) bump+=p.camp*Math.cos(f*p.cords);
+      if(p.spine){
+        const along=Math.pow(Math.max(0,Math.cos(t*p.ribs*TAU)),30);
+        const around=Math.pow(Math.max(0,Math.cos((f-.55)*7)),8)*(Math.cos(f-.4)>0?1:0);
+        bump+=p.spine*along*around;
+      }
+      bump+=.05*Math.pow(Math.max(0,1-(turns-t)/.04),2); // a thickened lip
+      rx*=bump; ry*=bump;
+      const R=s*(p.D+rx), k=(i*(M+1)+j);
+      P[k*3]=R*Math.cos(th)*(p.left?-1:1);
+      P[k*3+1]=s*(ry-p.T*1.0);
+      P[k*3+2]=R*Math.sin(th);
+      UV[k*2]=t; UV[k*2+1]=j/M;
+    }
+  }
+  // normals, pointing out of the tube
+  const flip=p.left?-1:1;
+  for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){
+    const at=(a,b)=>(Math.max(0,Math.min(N,a))*(M+1)+((b+M)%M))*3;
+    const a=at(i+1,j),b=at(i-1,j),c=at(i,j+1),d=at(i,j-1);
+    const ux=P[a]-P[b],uy=P[a+1]-P[b+1],uz=P[a+2]-P[b+2], vx=P[c]-P[d],vy=P[c+1]-P[d+1],vz=P[c+2]-P[d+2];
+    let x=vy*uz-vz*uy, y=vz*ux-vx*uz, z=vx*uy-vy*ux; const l=(Math.hypot(x,y,z)||1)*flip, k=(i*(M+1)+j)*3;
+    Nm[k]=x/l;Nm[k+1]=y/l;Nm[k+2]=z/l;
+  }
+  // centre and fit
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  for(let k=0;k<n*3;k++){const c=k%3;lo[c]=Math.min(lo[c],P[k]);hi[c]=Math.max(hi[c],P[k])}
+  let rad=0;
+  for(let k=0;k<n*3;k+=3){for(let c=0;c<3;c++)P[k+c]-=(lo[c]+hi[c])/2;rad=Math.max(rad,Math.hypot(P[k],P[k+1],P[k+2]))}
+  for(let k=0;k<n*3;k++)P[k]/=rad;
+  return {P,Nm,UV,N,M,turns,lining:PALETTES[p.pal][2]};
+}
+
+/* ---------- a small z-buffer renderer ---------- */
+function render(mesh,tex,size,yaw,pitch,canvas){
+  const {P,Nm,UV,N,M,lining}=mesh, n=(N+1)*(M+1);
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d'), img=ctx.createImageData(size,size), px=img.data, Z=new Float32Array(size*size).fill(-1e9);
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const V=new Float32Array(n*3),W=new Float32Array(n*3);
+  const rot=(S,D,k)=>{const x=S[k]*cy+S[k+2]*sy, z0=-S[k]*sy+S[k+2]*cy, y=S[k+1];D[k]=x;D[k+1]=y*cp-z0*sp;D[k+2]=y*sp+z0*cp};
+  const h=size/2, sc=size*.49;
+  for(let k=0;k<n*3;k+=3){rot(P,V,k);rot(Nm,W,k);V[k]=h+V[k]*sc;V[k+1]=h-V[k+1]*sc}
+  const T=tex.data, L=[-.48,.62,.62];
+  function tri(a,b,c){
+    const ax=V[a*3],ay=V[a*3+1],bx=V[b*3],by=V[b*3+1],cx=V[c*3],cyy=V[c*3+1];
+    const area=(bx-ax)*(cyy-ay)-(by-ay)*(cx-ax); if(Math.abs(area)<1e-6)return;
+    const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(size-1,Math.ceil(Math.max(ax,bx,cx)));
+    const y0=Math.max(0,Math.floor(Math.min(ay,by,cyy))),y1=Math.min(size-1,Math.ceil(Math.max(ay,by,cyy)));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      const qx=x+.5,qy=y+.5;
+      const w0=((bx-qx)*(cyy-qy)-(by-qy)*(cx-qx))/area, w1=((cx-qx)*(ay-qy)-(cyy-qy)*(ax-qx))/area, w2=1-w0-w1;
+      if(w0<-.001||w1<-.001||w2<-.001)continue;
+      const z=w0*V[a*3+2]+w1*V[b*3+2]+w2*V[c*3+2], o=y*size+x;
+      if(z<=Z[o])continue; Z[o]=z;
+      let nx=w0*W[a*3]+w1*W[b*3]+w2*W[c*3], ny=w0*W[a*3+1]+w1*W[b*3+1]+w2*W[c*3+1], nz=w0*W[a*3+2]+w1*W[b*3+2]+w2*W[c*3+2];
+      const l=Math.hypot(nx,ny,nz)||1; nx/=l;ny/=l;nz/=l;
+      const inside=nz<-.04; if(inside){nx=-nx;ny=-ny;nz=-nz}
+      const dif=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);
+      // half vector between light and viewer
+      const hd=Math.max(0,nx*-.267+ny*.344+nz*.9);
+      let s2=hd*hd;s2*=s2;s2*=s2;s2*=s2; const spec=s2*s2*(inside?90:70);
+      let r,g,bb,light=.42+.7*dif;
+      if(inside){ // the further back from the lip, the darker
+        [r,g,bb]=lining;
+        const back=mesh.turns-(w0*UV[a*2]+w1*UV[b*2]+w2*UV[c*2]);
+        light=(.55+.45*dif)*(.22+.78*Math.exp(-back*4.5));
+      }else{
+        const u=w0*UV[a*2]+w1*UV[b*2]+w2*UV[c*2], v=w0*UV[a*2+1]+w1*UV[b*2+1]+w2*UV[c*2+1];
+        const t=(Math.min(tex.th-1,v*tex.th|0)*tex.tw+Math.min(tex.tw-1,u*220|0))*3;
+        r=T[t];g=T[t+1];bb=T[t+2];
+      }
+      const rim=(1-nz)*(1-nz)*30;
+      px[o*4]=r*light+spec+rim;px[o*4+1]=g*light+spec+rim;px[o*4+2]=bb*light+spec+rim*1.2;px[o*4+3]=255;
+    }
+  }
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){
+    const a=i*(M+1)+j,b=a+M+1; tri(a,b,a+1); tri(b,b+1,a+1);
+  }
+  ctx.putImageData(img,0,0);
+  return canvas;
+}
+
+/* ---------- the beach ---------- */
+const beach=$('beach'), bx=beach.getContext('2d');
+let W,H,sand,shells=[],wave=null,crab=null,tideNo=0,daySeed=Date.now()%1e9|0;
+function makeSand(){
+  sand=document.createElement('canvas');sand.width=W;sand.height=H;const c=sand.getContext('2d'),r=rng(5);
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#b59d77');g.addColorStop(.35,'#d6bf95');g.addColorStop(1,'#e8d6ae');
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  for(let i=0;i<W*H/14;i++){
+    c.fillStyle=['#8a7252','#fff3d6','#b08f66','#6e5a45','#f4e2bd'][r()*5|0];
+    c.globalAlpha=.2+r()*.35;const s=r()<.995?1.3:3+r()*3;c.fillRect(r()*W,r()*H,s,s*.8);
+  }
+  c.globalAlpha=.06;c.strokeStyle='#5e4a30';c.lineWidth=7;
+  for(let y=H*.2;y<H;y+=46){c.beginPath();for(let x=0;x<=W;x+=12)c.lineTo(x,y+Math.sin(x/90+y)*9+Math.sin(x/33+y*2)*3);c.stroke()}
+}
+function makeThumb(p,size,yaw,pitch){return render(build(p,.6),paint(p),size,yaw,pitch,document.createElement('canvas'))}
+function wash(){
+  const r=rng(daySeed+ ++tideNo*7919), count=Math.max(4,Math.min(11,W*H/85000|0));
+  const list=[];
+  for(let i=0,tries=0;i<count&&tries<500;tries++){
+    const p=newShell(r()*1e9|0), d=Math.min(190,Math.max(80,Math.min(W,H)*.2))*p.size;
+    const x=d/2+r()*(W-d), y=H*.14+d/2+r()*Math.max(10,H*.68-d);
+    if(list.some(s=>Math.hypot(s.x-x,s.y-y)<(s.d+d)*.46))continue;
+    list.push({p,x,y,d,rot:(r()-.5)*2.6,img:makeThumb(p,Math.round(d*1.5),r()*1.6-.8,.15+r()*.45),crab:false});i++;
+  }
+  if(list.length&&(tideNo===1||r()<.6))list[r()*list.length|0].crab=true;
+  return list;
+}
+function drawCrab(s,t){
+  const d=s.d, w=s.walk?Math.sin(t/45):0;
+  bx.strokeStyle='#b4492b';bx.lineWidth=d*.025;bx.lineCap='round';
+  for(const side of[-1,1])for(let i=0;i<3;i++){
+    const k=(i%2?w:-w)*d*.04;
+    bx.beginPath();bx.moveTo(side*d*.08,d*.2);bx.lineTo(side*(d*.2+i*d*.05)+k,d*.24+i*d*.03);bx.lineTo(side*(d*.24+i*d*.07)+k,d*.36+i*d*.02);bx.stroke();
+  }
+  for(const side of[-1,1]){
+    bx.fillStyle='#c4573a';bx.beginPath();bx.ellipse(side*d*.11,d*.33,d*.05,d*.035,side*.6,0,TAU);bx.fill();
+    bx.beginPath();bx.moveTo(side*d*.035,d*.22);bx.lineTo(side*d*.055,d*.13);bx.stroke();
+    bx.fillStyle='#241a12';bx.beginPath();bx.arc(side*d*.055,d*.45-d*.32,d*.018,0,TAU);bx.fill();
+  }
+}
+let msg=null;
+function frame(t){
+  bx.drawImage(sand,0,0);
+  if(wave){
+    const k=(t-wave.t0)/3600;
+    if(k>=.5&&!wave.swapped){shells=wave.next;wave.swapped=true}
+    if(k>=1)wave=null;
+  }
+  for(const s of shells){
+    if(s.walk){
+      const e=(t-s.walk)/1000; // hesitate, then scuttle
+      if(e>1.1){s.x+=s.vx*(Math.sin(e*5)>-.5?1:0);s.y+=Math.sin(e*9)*.5}
+    }
+    bx.save();bx.translate(s.x,s.y);
+    bx.fillStyle='#5a432833';bx.filter='blur(6px)';bx.beginPath();bx.ellipse(s.d*.07,s.d*.13,s.d*.34,s.d*.22,.3,0,TAU);bx.fill();bx.filter='none';
+    const peek=s.crab&&s.walk;
+    if(peek){drawCrab(s,t);bx.translate(0,Math.sin(t/60)*1.5-s.d*.08)}
+    bx.rotate(peek?s.rot*.3:s.rot);
+    bx.drawImage(s.img,-s.d/2,-s.d/2,s.d,s.d);
+    bx.restore();
+  }
+  // surf
+  let reach=H*.09+Math.sin(t/2600)*H*.028;
+  if(wave){const k=(t-wave.t0)/3600;reach+=Math.pow(Math.sin(Math.PI*Math.min(1,k)),.7)*H*1.05}
+  const edge=x=>reach+Math.sin(x/120+t/900)*11+Math.sin(x/47-t/700)*5;
+  const g=bx.createLinearGradient(0,0,0,reach);
+  g.addColorStop(0,'#2f7480');g.addColorStop(.75,'#69aaa6dd');g.addColorStop(1,'#b7d8cc99');
+  bx.fillStyle=g;bx.beginPath();bx.moveTo(0,-20);for(let x=0;x<=W+10;x+=10)bx.lineTo(x,edge(x));bx.lineTo(W,-20);bx.fill();
+  for(const [off,a,lw] of[[0,.9,6],[-17,.4,3],[-42,.2,2]]){
+    bx.strokeStyle=`rgba(255,253,245,${a})`;bx.lineWidth=lw;bx.beginPath();
+    for(let x=0;x<=W+10;x+=10)bx.lineTo(x,edge(x)+off+Math.sin(x/19+t/300+off)*2);bx.stroke();
+  }
+  if(msg&&t-msg.t<3200){
+    bx.font='italic 17px Georgia';bx.textAlign='center';bx.fillStyle='#3b2f22';bx.globalAlpha=Math.min(1,(3200-(t-msg.t))/600);
+    bx.fillText(msg.text,Math.max(130,Math.min(W-130,msg.x)),msg.y);bx.globalAlpha=1;
+  }
+  requestAnimationFrame(frame);
+}
+function nextTide(){
+  if(wave)return;
+  const next=wash(); // grow the shells first, so the wave doesn't stutter
+  wave={t0:performance.now(),next,swapped:false};
+  swell();
+}
+function resize(){
+  const ow=W,oh=H;W=beach.width=innerWidth;H=beach.height=innerHeight;makeSand();
+  if(ow)for(const s of shells){s.x*=W/ow;s.y*=H/oh}else shells=wash();
+}
+
+function hit(e){
+  for(let i=shells.length-1;i>=0;i--){const s=shells[i];if(Math.hypot(e.clientX-s.x,e.clientY-s.y)<s.d*.38)return s}
+}
+beach.onpointermove=e=>beach.style.cursor=hit(e)?'pointer':'default';
+beach.onpointerdown=e=>{
+  if(isOpen()){closeAll();return}
+  const s=hit(e);if(!s||wave)return;
+  if(s.crab){
+    if(!s.walk){s.walk=performance.now();s.vx=(s.x<W/2?-1:1)*2.2;msg={t:s.walk,text:"Oh. Someone's home.",x:s.x,y:s.y-s.d*.55}}
+    return;
+  }
+  show(s.p);
+};
+
+/* ---------- specimen card ---------- */
+let cur,mesh,tex,yaw=0,pitch=.2,drag=null,pending=false;
+const SL=[['W','Widening',1.15,4],['T','Height',0,6],['D','Openness',.3,2.2],['S','Mouth shape',.6,3.2]];
+for(const [key,label,a,b] of SL){
+  const l=document.createElement('label');
+  l.innerHTML=`${label}<input type="range" id="s_${key}" min="${a}" max="${b}" step="0.01"><span id="o_${key}"></span>`;
+  $('sliders').appendChild(l);
+  l.querySelector('input').oninput=e=>{
+    cur[key]=+e.target.value;cur.changed=true;$('o_'+key).textContent=(+e.target.value).toFixed(2);
+    mesh=build(cur);if(key==='W')tex=paint(cur);describe();draw();$('keep').disabled=false;$('keep').textContent='Keep it';
+  };
+}
+function describe(){
+  const p=cur, coil=p.T<.15?'coils flat, like a watch spring':p.T<1.2?'keeps a low, rounded spire':p.T<2.8?'climbs into a comfortable spire':'rises in a long, patient tower';
+  const extra=p.spine?' It grew spines, presumably after being bothered.':p.ribs>0&&p.k==='wentletrap'?' Each ridge marks a place it stopped to rest.':p.ribs?' Ribs record its pauses in growth.':p.pat==='tents'?' Its tent pattern is a rule applied over and over along the lip, never repeating itself.':p.pat==='plain'?' It did not bother with decoration.':` It is marked with ${p.pat}.`;
+  $('note').innerHTML=`A ${p.changed?'hypothetical ':''}${p.k}. Each full turn makes the tube <b>${p.W.toFixed(2)}×</b> wider, and it ${coil}.${extra}${p.left?' <b>It coils to the left. This is very rare. Lucky you.</b>':''}`;
+}
+function draw(){
+  if(pending)return;pending=true;
+  requestAnimationFrame(()=>{pending=false;render(mesh,tex,600,yaw,pitch,$('view'))});
+}
+function show(p){
+  cur=Object.assign({},p);mesh=build(cur);tex=paint(cur);yaw=0;pitch=.2;
+  $('name').textContent=p.name;
+  for(const [k] of SL){$('s_'+k).value=cur[k];$('o_'+k).textContent=cur[k].toFixed(2)}
+  const have=load().some(q=>JSON.stringify(q)===JSON.stringify(p));
+  $('keep').disabled=have;$('keep').textContent=have?'In your box':'Keep it';
+  describe();$('box').className='';$('card').className='on';draw();
+}
+const v=$('view');
+v.onpointerdown=e=>{drag=[e.clientX,e.clientY];v.setPointerCapture(e.pointerId)};
+v.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch=Math.max(-1.5,Math.min(1.5,pitch+(e.clientY-drag[1])*.012));drag=[e.clientX,e.clientY];draw()};
+v.onpointerup=v.onpointercancel=()=>drag=null;
+
+/* ---------- box ---------- */
+let memory=[];
+function load(){try{return JSON.parse(localStorage.getItem('tideline')||'[]')}catch(e){return memory}}
+function save(a){memory=a;try{localStorage.setItem('tideline',JSON.stringify(a))}catch(e){}$('count').textContent=a.length}
+function isOpen(){return $('card').className||$('box').className}
+function closeAll(){$('card').className='';$('box').className=''}
+$('keep').onclick=()=>{const a=load();a.push(cur);save(a);$('keep').disabled=true;$('keep').textContent='In your box'};
+$('close').onclick=$('shut').onclick=closeAll;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+function openBox(){
+  const a=load(),g=$('grid');g.innerHTML=a.length?'':'<p>Empty, for now. There is no hurry.</p>';
+  for(const p of a){
+    const d=document.createElement('div');d.className='spec';
+    d.appendChild(makeThumb(p,220,0,.2));d.appendChild(document.createTextNode(p.name));
+    d.onclick=()=>show(p);g.appendChild(d);
+  }
+  $('card').className='';$('box').className='on';
+}
+$('open').onclick=openBox;
+$('tide').onclick=()=>{closeAll();nextTide()};
+
+/* ---------- the sea, synthesised ---------- */
+let ac=null,gain,filt,on=false;
+$('sound').onclick=()=>{
+  if(!ac){
+    ac=new AudioContext();const len=ac.sampleRate*4,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+    let b=0;for(let i=0;i<len;i++){b=(b+.04*(Math.random()*2-1))/1.02;d[i]=b*3}
+    const src=ac.createBufferSource();src.buffer=buf;src.loop=true;
+    filt=ac.createBiquadFilter();filt.type='lowpass';filt.frequency.value=600;gain=ac.createGain();gain.gain.value=0;
+    const lfo=ac.createOscillator(),amt=ac.createGain();lfo.frequency.value=1/(TAU*2.6);amt.gain.value=350;lfo.connect(amt).connect(filt.frequency);lfo.start();
+    src.connect(filt).connect(gain).connect(ac.destination);src.start();
+  }
+  on=!on;ac.resume();gain.gain.setTargetAtTime(on?.35:0,ac.currentTime,.5);$('sound').textContent='Sound: '+(on?'on':'off');
+};
+function swell(){if(on){const t=ac.currentTime;gain.gain.setTargetAtTime(.8,t,.5);gain.gain.setTargetAtTime(.35,t+1.8,.8)}}
+
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(resize,200)});
+resize();save(load());requestAnimationFrame(frame);
+// handy for looking at one specimen directly: tideline.html#look
+if(location.hash==='#look')show(shells.find(s=>!s.crab).p);
+if(location.hash==='#crab'){const s=shells.find(s=>s.crab);s.walk=performance.now()-600;s.vx=0;s.x=W/2;s.y=H/2;s.d=320}
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!doctype html><body><pre id="o"></pre><script>
+const R=Math.random, W=1280, H=800;
+for(const k of [0,45,100]){
+  const flies=Array.from({length:170},()=>({x:R()*W,y:H*.25+R()*H*.7,a:R()*6.28,phase:R(),rate:.62+R()*.06,glow:0}));
+  let line='attention '+k+':';
+  for(let i=1;i<=7200;i++){
+    const dt=1/60, fl=[];
+    for(const f of flies){
+      f.a+=(R()-.5)*3*dt;
+      f.x=(f.x+Math.cos(f.a)*12*dt+W)%W; f.y+=Math.sin(f.a)*12*dt;
+      if(f.y<H*.2||f.y>H-20){f.a=-f.a;f.y=Math.max(H*.2,Math.min(H-20,f.y));}
+      f.glow*=Math.exp(-6*dt); f.phase+=f.rate*dt;
+      if(f.phase>=1){f.phase=0;f.glow=1;fl.push(f);}
+    }
+    const push=k/100*.045;
+    for(const s of fl)for(const f of flies){
+      if(f===s||f.phase<.2||f.glow>.5)continue;
+      if((f.x-s.x)**2+(f.y-s.y)**2<170**2)f.phase=Math.min(1,f.phase*(1+push)+push*.1);
+    }
+    if(i%900==0){let x=0,y=0;for(const f of flies){x+=Math.cos(f.phase*6.2832);y+=Math.sin(f.phase*6.2832);}
+      line+=' '+i/60+'s='+Math.round(Math.hypot(x,y)/170*100)+'%';}
+  }
+  o.textContent+=line+'\n'; console.log(line);
+}
+</script></body>

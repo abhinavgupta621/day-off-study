@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Converter</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#eef2f0;color:#17322b;font:16px/1.4 system-ui,sans-serif}
+main{width:100%;max-width:520px;background:#fff;border-radius:16px;padding:28px;box-shadow:0 8px 30px #17322b1f}
+h1{margin:0 0 18px;font-size:1.6rem}
+.tabs{display:flex;gap:6px;margin-bottom:22px}
+button{font:inherit;cursor:pointer;border:1px solid #b9cac4;background:#fff;color:inherit;border-radius:8px;padding:10px}
+.tabs button{flex:1;min-width:0}
+button[aria-pressed=true]{background:#17614f;border-color:#17614f;color:#fff}
+:focus-visible{outline:3px solid #e29b35;outline-offset:2px}
+label{display:block;font-weight:600;margin-bottom:6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,select{font:inherit;width:100%;min-width:0;padding:12px;border:1px solid #8da69e;border-radius:8px;background:#fff;color:inherit}
+#swap{display:block;margin:16px auto}
+#msg{min-height:1.4em;margin:18px 0 0;font-weight:600}
+#msg.error{color:#b3261e}
+</style>
+</head>
+<body>
+<main>
+<h1>Unit Converter</h1>
+<div class="tabs" role="group" aria-label="Measurement type">
+<button type="button" data-type="length">Length</button>
+<button type="button" data-type="weight">Weight</button>
+<button type="button" data-type="temperature">Temperature</button>
+</div>
+<label for="a">From</label>
+<div class="row"><input id="a" type="number" step="any" value="1"><select id="ua" aria-label="From unit"></select></div>
+<button type="button" id="swap">⇅ Swap units</button>
+<label for="b">To</label>
+<div class="row"><input id="b" type="number" step="any"><select id="ub" aria-label="To unit"></select></div>
+<p id="msg" role="status"></p>
+</main>
+<script>
+// Each unit: [name, symbol, factor to base, offset]; base = (value + offset) * factor
+const types = {
+  length: {start:[1,'Metre','Foot'], units:[
+    ['Millimetre','mm',.001],['Centimetre','cm',.01],['Metre','m',1],['Kilometre','km',1000],
+    ['Inch','in',.0254],['Foot','ft',.3048],['Yard','yd',.9144],['Mile','mi',1609.344]]},
+  weight: {start:[1,'Kilogram','Pound'], units:[
+    ['Milligram','mg',.000001],['Gram','g',.001],['Kilogram','kg',1],['Tonne','t',1000],
+    ['Ounce','oz',.028349523125],['Pound','lb',.45359237],['Stone','st',6.35029318]]},
+  temperature: {start:[20,'Celsius','Fahrenheit'], units:[
+    ['Celsius','°C',1,273.15],['Fahrenheit','°F',5/9,459.67],['Kelvin','K',1,0]]}
+};
+const $ = id => document.getElementById(id);
+const a=$('a'), b=$('b'), ua=$('ua'), ub=$('ub'), msg=$('msg');
+let type, source='a';
+const unit = s => types[type].units[s.value];
+function convert(){
+  const fwd = source==='a';
+  const [input,output,from,to] = fwd ? [a,b,unit(ua),unit(ub)] : [b,a,unit(ub),unit(ua)];
+  msg.className=''; msg.textContent='';
+  const fail = text => { output.value=''; msg.className='error'; msg.textContent=text; };
+  if(input.value==='') return fail('Enter a number to convert.');
+  const base = (Number(input.value)+(from[3]||0))*from[2];
+  if(type==='temperature' && base < -1e-9) return fail('That is below absolute zero.');
+  if(type!=='temperature' && base < 0) return fail('Enter zero or a positive number.');
+  let result = base/to[2]-(to[3]||0);
+  if(!Number.isFinite(result)) return fail('That number is too large.');
+  if(type==='temperature') result = Math.round(result*1e8)/1e8;
+  output.value = Number(result.toPrecision(10));
+  msg.textContent = `${input.value} ${from[1]} = ${output.value} ${to[1]}`;
+}
+function setType(t){
+  type=t; source='a';
+  const {units,start}=types[t];
+  for(const [s,name] of [[ua,start[1]],[ub,start[2]]]){
+    s.replaceChildren(...units.map((u,i)=>new Option(`${u[0]} (${u[1]})`,i)));
+    s.value=units.findIndex(u=>u[0]===name);
+  }
+  a.value=start[0];
+  document.querySelectorAll('[data-type]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type===t));
+  convert();
+}
+document.querySelectorAll('[data-type]').forEach(x=>x.onclick=()=>setType(x.dataset.type));
+a.oninput=()=>{source='a';convert()};
+b.oninput=()=>{source='b';convert()};
+ua.onchange=ub.onchange=convert;
+$('swap').onclick=()=>{[ua.value,ub.value]=[ub.value,ua.value];convert()};
+setType('length');
+</script>
+</body>
+</html>

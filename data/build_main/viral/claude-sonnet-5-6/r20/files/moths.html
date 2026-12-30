@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Sheet and the Lamp</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#070a12;font-family:"Iowan Old Style",Palatino,Georgia,serif;color:#e9e2cc}
+  canvas#sky{display:block;width:100%;height:100%;cursor:crosshair}
+  header{position:fixed;left:20px;top:16px;pointer-events:none}
+  h1{font-weight:400;font-style:italic;font-size:24px;margin:0 0 4px}
+  #clock{font-size:14px;opacity:.75}
+  #bar{position:fixed;right:16px;top:16px;display:flex;gap:8px}
+  button{font:inherit;font-size:14px;background:#151a27;color:#e9e2cc;border:1px solid #4a4f61;border-radius:3px;padding:7px 12px;cursor:pointer}
+  button:hover{border-color:#e9e2cc}
+  .veil{position:fixed;inset:0;background:#05070ccc;display:none;align-items:center;justify-content:center;padding:16px}
+  .veil.on{display:flex}
+  .page{background:#ece3c9;color:#2c261c;border-radius:3px;box-shadow:0 20px 60px #000a;max-height:92vh;overflow:auto;padding:24px 28px;box-sizing:border-box}
+  .page button{background:transparent;color:#2c261c;border-color:#8a7d60;margin-right:8px}
+  #card{width:460px;max-width:100%}
+  #card canvas{display:block;width:100%;height:auto}
+  h2{font-weight:400;margin:4px 0;font-size:24px}
+  .latin{font-style:italic;opacity:.75;margin-bottom:10px}
+  .facts{font-size:13px;letter-spacing:.02em;border-top:1px solid #b9ac8a;border-bottom:1px solid #b9ac8a;padding:6px 0;margin-bottom:10px}
+  p{line-height:1.45;margin:0 0 14px}
+  #book{width:860px;max-width:100%}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin:16px 0}
+  .entry{text-align:center;font-size:13px;cursor:pointer}
+  .entry canvas{width:100%;height:auto}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<header><h1>The Sheet and the Lamp</h1><div id="clock"></div></header>
+<div id="bar">
+  <button id="bBook">Notebook (0)</button>
+  <button id="bPace">Hurry the night</button>
+</div>
+<div class="veil" id="vCard"><div class="page" id="card">
+  <canvas id="plate" width="808" height="600"></canvas>
+  <h2 id="cName"></h2><div class="latin" id="cLatin"></div>
+  <div class="facts" id="cFacts"></div>
+  <p id="cNote"></p>
+  <button id="bKeep">Sketch into notebook</button><button id="bClose">Let it be</button>
+</div></div>
+<div class="veil" id="vBook"><div class="page" id="book">
+  <h2>Field notebook</h2>
+  <div id="summary"></div>
+  <div id="grid"></div>
+  <button id="bShut">Back to the sheet</button><button id="bNew">Another night, another valley</button>
+</div></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=(r,a)=>a[r()*a.length|0];
+const between=(r,a,b)=>a+(b-a)*r();
+
+/* ---------- species ---------- */
+const PALETTES=[
+ // ground, shade, mark, accent, words
+ ["#a8977a","#6d5b43","#2f261c","#e3d6b4","bark-brown"],
+ ["#c9c6bb","#8c8b86","#33332f","#f0eee4","ash-grey"],
+ ["#d9b25f","#a9702e","#4d2c14","#f4e0a0","ochre"],
+ ["#9aa878","#5f7248","#26321f","#d8dfb0","lichen-green"],
+ ["#b87d6a","#7d4338","#361a17","#e9bfa6","brick-rose"],
+ ["#efe9da","#c9bfa8","#4a4238","#d8a840","chalk-white"],
+ ["#6e6a7c","#423e52","#19172a","#c3bcd4","slate-violet"],
+ ["#d98ba0","#a9b865","#5a3040","#f3d8b8","pink-and-olive"],
+ ["#4b4038","#2b231f","#0f0c0a","#c96a2c","sooty"]
+];
+const HIND=["#e08a2e","#c8402c","#e6c23a","#cfc4a8","#8d8272","#5d74a8"];
+const FIRST=["Ferryman's","Widow's","Lesser","Greater","Orchard","Saltmarsh","Chapel","Miller's","Drowsy","Quaker","Hollow","Bramble","Candle","Parson's","Sleepless","Frosted","Lantern","Tithe","Clouded","Scrivener's","Peat","Hushed"];
+const LAST=["Underwing","Carpet","Footman","Ermine","Dagger","Prominent","Wainscot","Pug","Thorn","Drab","Brocade","Tussock","Emerald","Rustic","Sallow","Beauty"];
+const GEN=["Noct","Vesper","Umbr","Lychn","Crepus","Selen","Somn","Lucern","Trist","Mell"];
+const GEN2=["ella","ia","ura","ophora","odes","aria","iptera","ina"];
+const SPP=["vigilans","obscura","mendax","paludis","tacita","ferrea","serotina","dubia","lucivaga","pallens","errabunda","quieta","cineraria","nivalis"];
+const HABIT=[
+ "Rests with wings pressed flat and resents being moved.",
+ "Arrives fast, circles twice, then behaves as though it had been here all along.",
+ "Often walks the last yard to the lamp instead of flying.",
+ "Shivers its wings for a full minute before taking off.",
+ "Tends to settle low, near the hem of the sheet.",
+ "Will climb onto an offered finger without much debate.",
+ "Seen most on warm, overcast nights with no moon.",
+ "Feigns death when breathed on, rather unconvincingly.",
+ "The adults do not feed; they have only the one errand.",
+ "Drinks at overripe blackberries and is not quite steady afterwards."];
+const FOOD=["blackthorn","old-man's-beard","sheep's sorrel","alder","wall lichens","bedstraw","goat willow","bilberry","dock","ivy blossom","reed stems","hawthorn"];
+
+function species(seed){
+  const r=rng(seed);
+  const pal=pick(r,PALETTES);
+  const s={seed,pal,
+    span:Math.round(between(r,18,30)+Math.pow(r(),3)*60),
+    fw:{len:between(r,.85,1),tip:between(r,-.62,-.22),width:between(r,.34,.62),hook:r()<.2?between(r,.05,.13):0,scallop:r()<.3?between(r,.012,.03):0},
+    hw:{len:between(r,.55,.75),drop:between(r,.25,.55),round:between(r,.8,1.15),tail:r()<.09?between(r,.25,.55):0},
+    bright:r()<.3?pick(r,HIND):null,
+    bands:2+(r()*3|0),jag:r()<.5?between(r,.02,.07):between(r,0,.012),
+    eye:r()<.16, spot:r()<.65, speckle:Math.round(between(r,100,800)),
+    feather:r()<.3, fur:between(r,.6,1.3),
+    peak:between(r,0,8),
+    rarity:r()<.2?.12:r()<.55?.45:1,
+  };
+  s.name=pick(r,FIRST)+" "+(s.eye?"Argus":s.hw.tail?"Swallowtail":pick(r,LAST));
+  s.latin=pick(r,GEN)+pick(r,GEN2)+" "+pick(r,SPP);
+  const feats=[];
+  feats.push(`${/^[aeiou]/.test(pal[4])?"An":"A"} ${pal[4]} moth`+(s.bands>3?" closely banded across the forewing":" with a few broad cross-lines"));
+  if(s.bright)feats.push("hiding vivid hindwings that flash when it is disturbed");
+  if(s.eye)feats.push("with staring eyespots");
+  if(s.feather)feats.push("and feathered antennae");
+  s.note=feats.join(", ")+". "+pick(r,HABIT)+" Its caterpillar is found on "+pick(r,FOOD)+".";
+  return s;
+}
+
+/* ---------- drawing a moth ---------- */
+function forePath(s){
+  const f=s.fw,p=new Path2D(),tx=f.len,ty=f.tip;
+  p.moveTo(.04,-.12);
+  p.bezierCurveTo(.3,-.28+ty*.4,.62*tx,ty-.12,tx,ty);
+  const bx=.6*f.len, by=ty+f.width+.12;
+  const n=10;
+  for(let i=1;i<=n;i++){
+    const t=i/n,u=1-t;
+    const cx=tx-f.hook*2.2, cy=ty+f.width*.55;
+    const x=u*u*tx+2*u*t*cx+t*t*bx, y=u*u*ty+2*u*t*cy+t*t*by;
+    if(f.scallop){const m=(i-.5)/n,v=1-m;
+      p.quadraticCurveTo(v*v*tx+2*v*m*cx+m*m*bx+f.scallop*2,v*v*ty+2*v*m*cy+m*m*by+f.scallop,x,y);
+    } else p.lineTo(x,y);
+  }
+  p.quadraticCurveTo(.25,by*.8,.04,.1);
+  p.closePath();return p;
+}
+function hindPath(s){
+  const h=s.hw,p=new Path2D(),L=h.len,d=h.drop;
+  p.moveTo(.04,-.03);
+  p.bezierCurveTo(.3,-.08,L*.9,-.02,L,d*.45);
+  p.bezierCurveTo(L*1.02*h.round,d*.95,L*.8,d+.12,L*.55,d+.17);
+  if(h.tail){p.quadraticCurveTo(L*.6,d+.2+h.tail*.6,L*.62,d+.2+h.tail);p.quadraticCurveTo(L*.4,d+.3+h.tail*.5,L*.37,d+.2)}
+  p.bezierCurveTo(L*.2,d+.2,.05,d*.6,.03,.14);
+  p.closePath();return p;
+}
+function crossLine(g,x,r,jag,y0,y1){
+  g.beginPath();
+  const slope=between(r,-.3,.15),bow=between(r,-.12,.18);
+  for(let i=0;i<=24;i++){
+    const t=i/24,y=y0+(y1-y0)*t;
+    const px=x+slope*(t-.5)+bow*Math.sin(t*Math.PI)+(i%2?jag:-jag)*r()*1.4;
+    i?g.lineTo(px,y):g.moveTo(px,y);
+  }
+}
+function paintWing(g,s,path,hind){
+  const r=rng(s.seed*(hind?7:3)+11);
+  const [ground,shade,mark,accent]=s.pal;
+  const base=hind&&s.bright?s.bright:ground;
+  g.save();g.fillStyle=base;g.fill(path);g.clip(path);
+  let gr=g.createRadialGradient(0,0,0,0,0,1.1);
+  gr.addColorStop(0,shade);gr.addColorStop(.45,shade+"00");gr.addColorStop(.8,shade+"22");gr.addColorStop(1,shade+"dd");
+  g.globalAlpha=hind&&s.bright?.45:1;g.fillStyle=gr;g.fillRect(-.2,-1.2,1.6,2.4);g.globalAlpha=1;
+  // clouds
+  for(let i=0;i<9;i++){
+    const x=between(r,.1,1),y=hind?between(r,0,.7):between(r,-.6,.25),R=between(r,.05,.2);
+    const c=pick(r,[shade,accent,mark]);
+    gr=g.createRadialGradient(x,y,0,x,y,R);gr.addColorStop(0,c+(hind?"40":"88"));gr.addColorStop(1,c+"00");
+    g.fillStyle=gr;g.fillRect(x-R,y-R,R*2,R*2);
+  }
+  // cross lines
+  const n=hind?(s.bright?1:2):s.bands;
+  for(let i=0;i<n;i++){
+    const x=hind?between(r,.35,.55)+i*.12:.18+(i+between(r,.1,.8))*(.68/n);
+    const seed=r()*1e9|0, j=s.jag;
+    g.lineWidth=hind&&s.bright?.085:between(r,.012,.036);
+    g.strokeStyle=mark;g.globalAlpha=hind?.7:.85;
+    crossLine(g,x,rng(seed),j,-1,.9);g.stroke();
+    if(!hind){g.lineWidth=.009;g.strokeStyle=accent;crossLine(g,x+.03,rng(seed),j,-1,.9);g.stroke()}
+  }
+  g.globalAlpha=1;
+  // speckle
+  for(let i=0;i<s.speckle;i++){
+    g.fillStyle=r()<.65?mark:accent;g.globalAlpha=between(r,.15,.6);
+    g.fillRect(between(r,0,1.1),between(r,-.8,.9),between(r,.004,.012),between(r,.003,.008));
+  }
+  g.globalAlpha=1;
+  // veins
+  g.strokeStyle=mark;g.lineWidth=.0045;g.globalAlpha=.3;
+  for(let i=0;i<7;i++){
+    const a=hind?-.05+i*.22:s.fw.tip-.25+i*.19;
+    g.beginPath();g.moveTo(.04,0);g.quadraticCurveTo(.45,a*.35,1.15,a*1.25);g.stroke();
+  }
+  g.globalAlpha=1;
+  if(!hind&&s.spot){
+    const x=.5,y=s.fw.tip*.5;
+    g.fillStyle=accent;g.strokeStyle=mark;g.lineWidth=.014;
+    g.beginPath();g.ellipse(x,y,.042,.07,-.5,0,TAU);g.fill();g.stroke();
+    g.beginPath();g.arc(x-.17,y+.06,.028,0,TAU);g.fill();g.stroke();
+  }
+  if(s.eye&&(hind||s.seed%3===0)){
+    const x=hind?s.hw.len*.58:.66,y=hind?s.hw.drop*.62:s.fw.tip*.5+.1,R=.11;
+    [[R,mark],[R*.78,accent],[R*.58,"#20242e"],[R*.3,"#080808"]].forEach(([q,c])=>{g.fillStyle=c;g.beginPath();g.arc(x,y,q,0,TAU);g.fill()});
+    g.fillStyle="#fff";g.beginPath();g.arc(x-.022,y-.022,.012,0,TAU);g.fill();
+  }
+  g.restore();
+  g.strokeStyle=mark;g.lineWidth=.007;g.globalAlpha=.55;g.stroke(path);
+  // fringe
+  g.setLineDash([.004,.008]);g.lineWidth=.028;g.strokeStyle=shade;g.stroke(path);g.setLineDash([]);g.globalAlpha=1;
+}
+/* open: 1 = spread like a museum specimen, 0 = folded at rest */
+function drawMoth(g,s,open){
+  const fore=forePath(s),hind=hindPath(s);
+  for(const side of [-1,1]){
+    g.save();g.scale(side,1);
+    g.save();g.translate(0,.02);g.rotate((1-open)*1.1);g.scale(.35+.65*open,.45+.55*open);paintWing(g,s,hind,true);g.restore();
+    g.save();g.translate(0,-.05);g.rotate((1-open)*1.3);g.scale(.8+.2*open,.8+.2*open);paintWing(g,s,fore,false);g.restore();
+    g.restore();
+  }
+  const [ground,shade,mark,accent]=s.pal, r=rng(s.seed+99);
+  // abdomen & thorax
+  g.fillStyle=shade;g.beginPath();g.ellipse(0,.19,.05*s.fur,.24,0,0,TAU);g.fill();
+  g.strokeStyle=mark;g.lineWidth=.008;
+  for(let i=0;i<6;i++){const y=.08+i*.052,w=.048*s.fur*(1-i*.1);g.beginPath();g.moveTo(-w,y);g.quadraticCurveTo(0,y+.022,w,y);g.stroke()}
+  g.fillStyle=ground;g.beginPath();g.ellipse(0,-.07,.072*s.fur,.12,0,0,TAU);g.fill();
+  g.lineWidth=.005;
+  for(let i=0;i<220;i++){
+    const a=r()*TAU,q=Math.sqrt(r()),x=Math.cos(a)*q*.072*s.fur,y=-.07+Math.sin(a)*q*.13;
+    g.strokeStyle=pick(r,[shade,ground,accent,mark]);
+    g.beginPath();g.moveTo(x,y);g.lineTo(x*1.25,y+.025);g.stroke();
+  }
+  g.fillStyle=shade;g.beginPath();g.arc(0,-.2,.044,0,TAU);g.fill();
+  for(const side of [-1,1]){
+    g.fillStyle="#100d0a";g.beginPath();g.arc(side*.035,-.205,.019,0,TAU);g.fill();
+    const P0=[side*.025,-.23],C=[side*.12,-.55],P1=[side*.36,-.62];
+    g.strokeStyle=mark;g.lineWidth=.01;g.beginPath();g.moveTo(...P0);g.quadraticCurveTo(...C,...P1);g.stroke();
+    if(s.feather){
+      g.lineWidth=.005;
+      for(let i=2;i<22;i++){
+        const t=i/23,u=1-t,x=u*u*P0[0]+2*u*t*C[0]+t*t*P1[0],y=u*u*P0[1]+2*u*t*C[1]+t*t*P1[1];
+        const l=.065*Math.sin(t*Math.PI);
+        g.beginPath();g.moveTo(x-side*l*.3,y-l);g.lineTo(x,y);g.lineTo(x+side*l,y+l*.5);g.stroke();
+      }
+    }
+  }
+}
+function sprite(s,open,px){
+  const c=document.createElement("canvas");c.width=c.height=px;
+  const g=c.getContext("2d");g.translate(px/2,px/2);g.scale(px/2.4,px/2.4);
+  drawMoth(g,s,open);return c;
+}
+
+/* ---------- the night ---------- */
+let valley,pool,moths=[],book=[],seen=new Set(),hour=0,pace=1,spawnIn=.5,arrivals=0,current=null,dawnShown=false;
+const cv=$("sky"),g=cv.getContext("2d");
+let W,H,sheet,lamp,stars=[];
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2);
+  const oldSheet=sheet;
+  W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+  const sw=Math.min(W*.78,920),sh=Math.min(H*.64,560);
+  sheet={x:(W-sw)/2,y:H*.2,w:sw,h:sh};
+  lamp={x:W/2,y:sheet.y-24};
+  const r=rng(5);stars=Array.from({length:130},()=>[r()*W,r()*H*.7,r()*1.3,r()*TAU]);
+  if(oldSheet)for(const m of moths)for(const k of ["x","tx","sx"]){
+    m[k]=sheet.x+(m[k]-oldSheet.x)/oldSheet.w*sheet.w;
+    const y=k.replace("x","y");m[y]=sheet.y+(m[y]-oldSheet.y)/oldSheet.h*sheet.h;
+  }
+}
+function newValley(){
+  valley=(Math.random()*1e6|0)+1;
+  pool=Array.from({length:36},(_,i)=>species(valley*101+i*7919));
+  moths=[];book=[];seen=new Set();hour=0;arrivals=0;spawnIn=.3;dawnShown=false;
+  $("bBook").textContent="Notebook (0)";
+  for(let i=0;i<6;i++){const m=spawn();m.state="rest";m.x=m.tx;m.y=m.ty;m.open=.55}
+}
+function choose(){
+  const weights=pool.map(s=>s.rarity*(.08+Math.exp(-((s.peak-hour)**2)/3)));
+  let t=Math.random()*weights.reduce((a,b)=>a+b,0);
+  for(let i=0;i<pool.length;i++){t-=weights[i];if(t<=0)return pool[i]}
+  return pool[0];
+}
+function spawn(){
+  const s=choose();arrivals++;seen.add(s.seed);
+  const size=Math.max(30,Math.min(W,sheet.w*1.4)/1000*(48+s.span*1.35));
+  let tx,ty;
+  for(let i=0;i<30;i++){
+    tx=sheet.x+size/2+Math.random()*(sheet.w-size);
+    ty=sheet.y+size/2+Math.random()*(sheet.h-size);
+    if(moths.every(o=>Math.hypot(o.tx-tx,o.ty-ty)>(o.size+size)*.42))break;
+  }
+  const side=Math.random()<.5?-60:W+60, y=Math.random()*H;
+  const m={s,size,tx,ty,x:side,y,sx:side,sy:y,t:0,dur:2.5+Math.random()*3,state:"in",open:1,
+    ang:(Math.random()-.5)*1.4,stay:25+Math.random()*60,ph:Math.random()*TAU,
+    flat:sprite(s,1,256),folded:sprite(s,.4,256)};
+  moths.push(m);return m;
+}
+function update(dt,now){
+  if(hour<8){
+    hour=Math.min(8,hour+dt*pace/50);
+    spawnIn-=dt*pace;
+    if(spawnIn<=0){if(moths.length<18)spawn();spawnIn=1.5+Math.random()*4}
+  }
+  for(const m of moths){
+    if(m.state==="in"){
+      m.t+=dt/m.dur;
+      const t=Math.min(1,m.t),e=1-(1-t)**2,w=(1-t)*Math.min(1,t*4);
+      // spiral past the lamp on the way to the cloth
+      const u=1-e;
+      m.x=u*u*m.sx+2*u*e*lamp.x+e*e*m.tx+Math.sin(now*5+m.ph)*70*w;
+      m.y=u*u*m.sy+2*u*e*lamp.y+e*e*m.ty+Math.cos(now*6.3+m.ph)*60*w;
+      m.open=.65+.35*Math.abs(Math.sin(now*19+m.ph));
+      if(t>=1){m.state="rest";m.open=.55}
+    }else if(m.state==="rest"){
+      m.stay-=dt*pace;
+      if(Math.random()<dt*.04)m.shiver=.8;
+      m.shiver=Math.max(0,(m.shiver||0)-dt);
+      if(m.stay<0||hour>=8){m.state="out";m.t=0;m.vx=(Math.random()-.5)*220;m.vy=-60-Math.random()*140}
+    }else{
+      m.t+=dt;
+      m.x+=(m.vx+Math.sin(now*7+m.ph)*120)*dt;m.y+=(m.vy+Math.cos(now*8+m.ph)*100)*dt;
+      m.open=.6+.4*Math.abs(Math.sin(now*19+m.ph));
+    }
+  }
+  moths=moths.filter(m=>!(m.state==="out"&&m.t>8));
+  if(hour>=8&&!dawnShown&&!moths.length){dawnShown=true;openBook()}
+}
+const mix=(a,b,t)=>`rgb(${a.map((v,i)=>v+(b[i]-v)*t|0)})`;
+function scene(now){
+  const dawn=Math.max(0,(hour-6)/2);
+  let gr=g.createLinearGradient(0,0,0,H);
+  gr.addColorStop(0,mix([5,8,18],[58,78,120],dawn));
+  gr.addColorStop(.8,mix([14,22,34],[205,140,120],dawn));
+  g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.fillStyle="#dfe6ff";
+  for(const [x,y,r,p] of stars){g.globalAlpha=(.4+.3*Math.sin(now+p))*(1-dawn);g.fillRect(x,y,r,r)}
+  g.globalAlpha=1;
+  // hills and grass
+  g.fillStyle=mix([6,11,14],[35,42,40],dawn);
+  g.beginPath();g.moveTo(0,H);for(let x=0;x<=W+20;x+=20)g.lineTo(x,H*.77+Math.sin(x*.006+valley)*30+Math.sin(x*.017)*12);g.lineTo(W,H);g.fill();
+  const {x,y,w,h}=sheet;
+  g.strokeStyle="#35291d";g.lineWidth=9;g.lineCap="round";
+  for(const px of [x-12,x+w+12]){g.beginPath();g.moveTo(px,H);g.lineTo(px,y-20);g.stroke()}
+  g.strokeStyle="#8b8069";g.lineWidth=1.5;g.beginPath();g.moveTo(x-12,y-12);g.quadraticCurveTo(W/2,y+4,x+w+12,y-12);g.stroke();
+  // sheet
+  const cloth=new Path2D();
+  cloth.moveTo(x,y-9);cloth.quadraticCurveTo(W/2,y+6,x+w,y-9);
+  cloth.quadraticCurveTo(x+w-8,y+h/2,x+w+4,y+h);
+  for(let i=1;i<=6;i++)cloth.quadraticCurveTo(x+w-(i-.5)*w/6,y+h+(i%2?14:-6),x+w-i*w/6,y+h);
+  cloth.quadraticCurveTo(x+8,y+h/2,x,y-9);
+  g.fillStyle="#646a72";g.fill(cloth);
+  g.save();g.clip(cloth);
+  const flick=1+Math.sin(now*13)*.006+Math.sin(now*31)*.004;
+  gr=g.createRadialGradient(lamp.x,lamp.y,0,lamp.x,lamp.y,w*.68*flick);
+  gr.addColorStop(0,"#f6f2dc");gr.addColorStop(.35,"#cfd0c4ee");gr.addColorStop(1,"#4a536600");
+  g.fillStyle=gr;g.fillRect(x-20,y-20,w+40,h+50);
+  // creases
+  for(let i=1;i<9;i++){
+    const cx=x+w*i/9;
+    const c=g.createLinearGradient(cx-22,0,cx+22,0);
+    c.addColorStop(0,"#0000");c.addColorStop(.5,i%2?"#00000014":"#ffffff14");c.addColorStop(1,"#0000");
+    g.fillStyle=c;g.fillRect(cx-22,y-20,44,h+50);
+  }
+  g.restore();
+}
+function lampDraw(){
+  g.globalCompositeOperation="lighter";
+  let gr=g.createRadialGradient(lamp.x,lamp.y,0,lamp.x,lamp.y,130);
+  gr.addColorStop(0,"#b9c8ffaa");gr.addColorStop(.15,"#8fa0ff33");gr.addColorStop(1,"#0000");
+  g.fillStyle=gr;g.fillRect(lamp.x-130,lamp.y-130,260,260);
+  g.globalCompositeOperation="source-over";
+  g.fillStyle="#f4f6ff";g.beginPath();g.ellipse(lamp.x,lamp.y,9,13,0,0,TAU);g.fill();
+  g.fillStyle="#2a2a2e";g.fillRect(lamp.x-11,lamp.y-20,22,8);
+}
+function mothDraw(m){
+  g.save();g.translate(m.x,m.y);
+  const flying=m.state!=="rest";
+  g.rotate(flying?m.ang*.4:m.ang);
+  const S=m.size*1.2;
+  if(!flying){g.shadowColor="#0008";g.shadowBlur=7;g.shadowOffsetX=(m.x-lamp.x)*.025;g.shadowOffsetY=6}
+  if(flying)g.scale(m.open,1);
+  else if(m.shiver)g.scale(1+Math.sin(m.shiver*80)*.035,1);
+  g.drawImage(flying?m.flat:m.folded,-S/2,-S/2,S,S);
+  g.restore();
+}
+let last=performance.now();
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  const paused=$("vCard").classList.contains("on")||$("vBook").classList.contains("on");
+  if(!paused)update(dt,t/1000);
+  scene(t/1000);
+  moths.filter(m=>m.state==="rest").forEach(mothDraw);
+  lampDraw();
+  moths.filter(m=>m.state!=="rest").forEach(mothDraw);
+  const mins=21*60+hour*60|0;
+  $("clock").textContent=`${String((mins/60|0)%24).padStart(2,"0")}:${String(mins%60).padStart(2,"0")} · ${hour>=8?"dawn":arrivals+" visitors"} · click a resting moth`;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- card & notebook ---------- */
+function showCard(s,time){
+  current={s,time};
+  const c=$("plate"),p=c.getContext("2d");
+  p.clearRect(0,0,c.width,c.height);
+  p.save();p.translate(c.width/2,c.height*.54);p.scale(355,355);drawMoth(p,s,1);p.restore();
+  $("cName").textContent=s.name;$("cLatin").textContent=s.latin;
+  const clock=(21+Math.round(s.peak))%24;
+  $("cFacts").textContent=`Wingspan ${s.span} mm · ${s.rarity<.2?"scarce":s.rarity<.5?"local":"common"} · flies most around ${String(clock).padStart(2,"0")}:00 · noted ${time}`;
+  $("cNote").textContent=s.note;
+  const have=book.some(e=>e.s.seed===s.seed);
+  $("bKeep").textContent=have?"Already sketched ✓":"Sketch into notebook";$("bKeep").disabled=have;
+  $("vCard").classList.add("on");
+}
+function openBook(){
+  const grid=$("grid");grid.textContent="";
+  for(const e of book){
+    const d=document.createElement("div");d.className="entry";
+    d.appendChild(sprite(e.s,1,360));
+    const n=document.createElement("div");n.textContent=e.s.name;d.appendChild(n);
+    const l=document.createElement("div");l.className="latin";l.textContent=e.s.latin+", "+e.time;d.appendChild(l);
+    d.onclick=()=>{$("vBook").classList.remove("on");showCard(e.s,e.time)};
+    grid.appendChild(d);
+  }
+  $("summary").textContent=(hour>=8?"Morning. You fold the sheet. ":"")+
+    `${arrivals} visitors of ${seen.size} kinds so far; ${book.length} sketched.`+(book.length?"":" The pages are still blank.");
+  $("vBook").classList.add("on");
+}
+cv.addEventListener("click",e=>{
+  let best=null,bd=1e9;
+  for(const m of moths){
+    const d=Math.hypot(m.x-e.clientX,m.y-e.clientY);
+    if(m.state==="rest"&&d<m.size*.6&&d<bd){best=m;bd=d}
+  }
+  if(best)showCard(best.s,$("clock").textContent.slice(0,5));
+});
+const close=()=>{$("vCard").classList.remove("on");$("vBook").classList.remove("on")};
+$("bClose").onclick=close;$("bShut").onclick=close;
+$("bKeep").onclick=()=>{book.push({...current});$("bBook").textContent=`Notebook (${book.length})`;close()};
+$("bBook").onclick=openBook;
+$("bPace").onclick=()=>{pace=pace===1?6:1;$("bPace").textContent=pace===1?"Hurry the night":"Slow down"};
+$("bNew").onclick=()=>{close();newValley()};
+addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+addEventListener("resize",resize);
+resize();newValley();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

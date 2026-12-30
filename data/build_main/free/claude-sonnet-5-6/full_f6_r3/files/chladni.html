@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand &amp; Stillness</title>
+<style>
+  body{margin:0;background:#15120f;color:#d9cfc0;font:15px/1.5 Georgia,serif;display:flex;flex-wrap:wrap;gap:32px;justify-content:center;align-items:center;min-height:100vh;padding:20px;box-sizing:border-box}
+  canvas{width:min(92vw,86vh,600px);aspect-ratio:1;border-radius:4px;box-shadow:0 20px 60px #000a;cursor:crosshair;touch-action:none}
+  aside{width:270px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 6px;font-size:28px}
+  p{color:#998e7f;margin:6px 0 16px}
+  #modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  button{font:inherit;background:none;color:inherit;border:1px solid #4a4137;border-radius:3px;padding:5px;cursor:pointer}
+  button:hover{border-color:#b9975b}
+  button[aria-pressed=true]{background:#b9975b;color:#15120f;border-color:#b9975b}
+  .row{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+  .row button{padding:5px 11px}
+  #read{margin-top:14px;font-variant-numeric:tabular-nums}
+  small{display:block;color:#746b60;margin-top:14px}
+</style>
+<canvas id="c" width="600" height="600" aria-label="Sand on a vibrating plate"></canvas>
+<aside>
+  <h1>Sand &amp; Stillness</h1>
+  <p>The plate shakes. The sand flees the motion and settles where nothing moves. Pick a mode, or click the plate to pour more.</p>
+  <div id="modes"></div>
+  <div class="row">
+    <button id="flip">Sign: −</button>
+    <button id="sound" aria-pressed="false">Sound</button>
+    <button id="tour" aria-pressed="true">Wander</button>
+    <button id="reset">Scatter</button>
+  </div>
+  <div id="read"></div>
+  <small>An idealised model: the shapes are sums of cosines, a close cousin of a real plate's modes, not an exact solution. Pitch rises with m² + n².</small>
+</aside>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),S=600,PI=Math.PI;
+const modes=[[1,2],[1,3],[2,3],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[2,7],[5,6],[3,7],[4,7],[1,8],[5,8],[7,8]];
+let m=3,n=5,sign=-1,idx=7,since=0,tour=true,audio,osc,gain,on=false;
+const N=14000,X=new Float32Array(N),Y=new Float32Array(N);
+let pour=0;
+const scatter=()=>{for(let i=0;i<N;i++){X[i]=Math.random();Y[i]=Math.random()}};
+const u=(x,y)=>(Math.cos(n*PI*x)*Math.cos(m*PI*y)+sign*Math.cos(m*PI*x)*Math.cos(n*PI*y))/2;
+const freq=()=>(m*m+n*n)*11;
+const box=document.getElementById('modes');
+modes.forEach(([a,b],i)=>{const e=document.createElement('button');e.textContent=a+'·'+b;e.onclick=()=>{setTour(false);pick(i)};box.append(e)});
+function pick(i){idx=i;[m,n]=modes[i];since=0;[...box.children].forEach((e,j)=>e.setAttribute('aria-pressed',j===i));update()}
+function update(){
+  document.getElementById('read').textContent=`m = ${m}, n = ${n} · ${freq()} Hz`;
+  if(osc)osc.frequency.setTargetAtTime(freq(),audio.currentTime,.08);
+}
+function setTour(v){tour=v;since=0;document.getElementById('tour').setAttribute('aria-pressed',v)}
+document.getElementById('tour').onclick=()=>setTour(!tour);
+document.getElementById('reset').onclick=scatter;
+document.getElementById('flip').onclick=e=>{sign=-sign;e.target.textContent='Sign: '+(sign<0?'−':'+');since=0};
+document.getElementById('sound').onclick=e=>{
+  if(!audio){audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();gain.gain.value=0;osc.connect(gain).connect(audio.destination);osc.frequency.value=freq();osc.start()}
+  audio.resume();on=!on;gain.gain.setTargetAtTime(on?.07:0,audio.currentTime,.05);e.target.setAttribute('aria-pressed',on);
+};
+let down=null;
+const at=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+c.onpointerdown=e=>{down=at(e);c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(down)down=at(e)};
+c.onpointerup=c.onpointercancel=()=>down=null;
+const clamp=v=>v<0?-v:v>1?2-v:v;
+function step(){
+  for(let i=0;i<N;i++){
+    const x=X[i],y=Y[i],v=u(x,y),h=.001;
+    const s=Math.abs(v)*.022+.0028;
+    // jitter, plus a gentle (capped) Newton step toward the nearest still line
+    const dx=(u(x+h,y)-v)/h,dy=(u(x,y+h)-v)/h,k=Math.max(-.002,Math.min(.002,.08*v/(dx*dx+dy*dy+4)**.5));
+    const d=Math.sqrt(dx*dx+dy*dy)+1e-6;
+    X[i]=clamp(x+(Math.random()-.5)*s-k*dx/d);
+    Y[i]=clamp(y+(Math.random()-.5)*s-k*dy/d);
+  }
+  if(down)for(let k=0;k<60;k++){
+    const i=pour++%N,r=Math.random()*.035,t=Math.random()*2*PI;
+    X[i]=clamp(Math.min(1,Math.max(0,down[0]+r*Math.cos(t))));
+    Y[i]=clamp(Math.min(1,Math.max(0,down[1]+r*Math.sin(t))));
+  }
+}
+function draw(){
+  g.fillStyle='#27231f';g.fillRect(0,0,S,S);
+  g.fillStyle='#ead9b5';
+  for(let i=0;i<N;i++)g.fillRect(X[i]*(S-2),Y[i]*(S-2),1.7,1.7);
+}
+scatter();pick(idx);
+for(let k=0;k<500;k++)step(); // begin with a figure already formed
+(function loop(){
+  step();step();draw();
+  if(tour&&++since>600)pick((idx+1)%modes.length);
+  requestAnimationFrame(loop);
+})();
+</script>
+</html>

@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>The drawer (spoilers: all 48)</title><body style="margin:0;background:#eee5cf"><iframe id="f" src="moths.html" style="display:none"></iframe><canvas id="c" width="1280" height="900" style="width:100%"></canvas>
+<script>
+document.getElementById("f").onload=e=>{const w=e.target.contentWindow;w.eval(`(()=>{const g=parent.document.getElementById("c").getContext("2d");g.font="italic 12px Georgia,serif";g.textAlign="center";g.fillStyle="#2d261c";
+SPECIES.forEach((s,i)=>{const x=(i%8)*160+80,y=Math.floor(i/8)*150+65;g.save();g.translate(x,y);drawMoth(g,s,68,1,0);g.restore();g.fillText(s.common,x,y+75)})})()`)};
+</script></body>

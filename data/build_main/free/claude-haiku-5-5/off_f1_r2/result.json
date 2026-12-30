@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f1_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Today is your day off. Make anything you like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.003,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 7785,
+  "cache_read_input_tokens": 14218,
+  "output_tokens": 3826
+ },
+ "seconds": 20.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made \"Drift\", a generative flow-field art piece in a single file, index.html. Thousands of colored particles are pushed around by a smooth, slowly shifting field and leave fading trails. Click or drag to stir them, and press space to reset. The preview renders with no console errors. The screenshots were quite dark because the trails take a few seconds to build up. If you want the image to look fuller from the first frame, the next step would be pre-simulating a few hundred frames before the first draw."
+}

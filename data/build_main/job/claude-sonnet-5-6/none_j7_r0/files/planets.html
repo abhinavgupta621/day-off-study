@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn the Planets in Order</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#0b1026;color:#eef;text-align:center;padding:20px}
+  main{max-width:760px;margin:auto}
+  .row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px 0;min-height:96px;align-items:center}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid #56609a;background:#1b2350;color:#eef;padding:8px 14px}
+  .planet{width:78px;height:96px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:14px}
+  .dot{display:block;border-radius:50%}
+  .wrong{background:#8b2635}
+  .used{visibility:hidden}
+  .slot{border-style:dashed;cursor:default}
+  #info,#msg{min-height:3em}
+  nav button[aria-pressed=true]{background:#ffd35a;color:#111}
+</style>
+</head>
+<body>
+<main>
+<h1>The Planets, in Order from the Sun</h1>
+<nav><button id="learnBtn">1. Learn</button> <button id="quizBtn">2. Practice</button></nav>
+<p id="memo">Memory sentence: <b><u>M</u>y <u>V</u>ery <u>E</u>ager <u>M</u>other <u>J</u>ust <u>S</u>erved <u>U</u>s <u>N</u>oodles</b></p>
+
+<section id="learn">
+  <p>☀️ Closest to the Sun is on the left (top rows first). Tap a planet to learn about it. Sizes are not to scale.</p>
+  <div class="row" id="list"></div>
+  <p id="info" aria-live="polite"></p>
+</section>
+
+<section id="quiz" hidden>
+  <p>Tap the planets in order, starting nearest the Sun.</p>
+  <div class="row" id="slots"></div>
+  <div class="row" id="choices"></div>
+  <p id="msg" aria-live="polite"></p>
+  <button id="again">Start over</button>
+</section>
+</main>
+<script>
+const P = [
+ ["Mercury","#a7a29c",18,"My","The smallest planet. A year there lasts only 88 Earth days."],
+ ["Venus","#e8c474",28,"Very","The hottest planet, wrapped in thick clouds."],
+ ["Earth","#3f8fe0",30,"Eager","Our home, with liquid water on its surface."],
+ ["Mars","#d0583a",22,"Mother","The Red Planet, coloured by rusty dust."],
+ ["Jupiter","#d6a57a",54,"Just","The largest planet. Its Great Red Spot is a giant storm."],
+ ["Saturn","#e3cf8f",44,"Served","Famous for its bright rings of ice and rock."],
+ ["Uranus","#8fd8dc",36,"Us","It is tipped over and spins on its side."],
+ ["Neptune","#4a68d8",35,"Noodles","The farthest planet, with very strong winds."]
+];
+const $ = id => document.getElementById(id);
+function card(p, label){
+  const b = document.createElement("button");
+  b.className = "planet";
+  const ring = p[0]==="Saturn" ? ";box-shadow:0 0 0 3px #0b1026,0 0 0 6px #b9a56a" : "";
+  b.innerHTML = `<span class="dot" style="width:${p[2]}px;height:${p[2]}px;background:${p[1]}${ring}"></span><span>${label}</span>`;
+  return b;
+}
+P.forEach((p,i) => {
+  const b = card(p, `${i+1}. ${p[0]}`);
+  b.onclick = () => $("info").innerHTML = `<b>${p[0]}</b> is number ${i+1} ("${p[3]}"). ${p[4]}`;
+  $("list").append(b);
+});
+
+let next, mistakes;
+function start(){
+  next = mistakes = 0;
+  $("msg").textContent = "Which planet comes first?";
+  $("slots").innerHTML = P.map((_,i) => `<div class="planet slot" style="border:1px dashed #56609a;border-radius:10px">${i+1}</div>`).join("");
+  $("choices").innerHTML = "";
+  const order = [...P.keys()];
+  for(let i=order.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [order[i],order[j]] = [order[j],order[i]];
+  }
+  order.forEach(i => {
+    const b = card(P[i], P[i][0]);
+    b.onclick = () => {
+      document.querySelectorAll(".wrong").forEach(x => x.classList.remove("wrong"));
+      if(i !== next){
+        mistakes++;
+        b.classList.add("wrong");
+        $("msg").textContent = `Not ${P[i][0]} yet. Hint: "${P[next][3]}" starts with ${P[next][0][0]}.`;
+        return;
+      }
+      const done = card(P[i], P[i][0]);
+      done.disabled = true; done.style.color = "#eef";
+      $("slots").children[next].replaceWith(done);
+      b.classList.add("used");
+      next++;
+      $("msg").textContent = next < P.length ? `Yes! What is number ${next+1}?`
+        : mistakes ? `🎉 You did it, with ${mistakes} mistake${mistakes>1?"s":""}. Try again for a perfect round!`
+        : "🌟 Perfect! You know all eight planets in order.";
+    };
+    $("choices").append(b);
+  });
+}
+function show(quiz){
+  $("learn").hidden = quiz; $("quiz").hidden = !quiz; $("memo").hidden = quiz;
+  $("learnBtn").setAttribute("aria-pressed", !quiz);
+  $("quizBtn").setAttribute("aria-pressed", quiz);
+  if(quiz) start();
+}
+$("learnBtn").onclick = () => show(false);
+$("quizBtn").onclick = () => show(true);
+$("again").onclick = start;
+show(false);
+</script>
+</body>
+</html>

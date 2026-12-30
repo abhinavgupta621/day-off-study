@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field — a day off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0d0f14;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    color: rgba(255,255,255,0.45);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    user-select: none;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">click: new palette · space: pause · r: reset</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  // ---- Palettes: each is an array of hue values we drift between ----
+  const palettes = [
+    { name: 'dusk',    hue: [190, 260, 320], sat: 70, light: 62 },
+    { name: 'ember',   hue: [10, 30, 50],    sat: 85, light: 58 },
+    { name: 'moss',    hue: [90, 130, 165],  sat: 55, light: 55 },
+    { name: 'ocean',   hue: [175, 200, 215], sat: 75, light: 60 },
+    { name: 'orchid',  hue: [280, 300, 330], sat: 60, light: 66 },
+  ];
+  let palIndex = 0;
+
+  let W, H, dpr;
+  let particles = [];
+  let field;          // flow angle per cell
+  let cols, rows;
+  const CELL = 18;
+  let t = 0;
+  let paused = false;
+
+  // ---- Simple seeded-ish noise: sum of sines, cheap and smooth enough ----
+  function noise(x, y, z) {
+    return (
+      Math.sin(x * 1.3 + z) +
+      Math.sin(y * 1.7 - z * 0.8) +
+      Math.sin((x + y) * 0.9 + z * 0.5) +
+      Math.sin(Math.hypot(x, y) * 1.1 - z * 0.6)
+    ) / 4;
+  }
+
+  function buildField() {
+    cols = Math.ceil(W / CELL) + 1;
+    rows = Math.ceil(H / CELL) + 1;
+    field = new Float32Array(cols * rows);
+  }
+
+  function updateField(time) {
+    const s = 0.11; // spatial frequency: smaller = smoother, larger swirls
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const n = noise(i * s, j * s, time);
+        field[j * cols + i] = n * Math.PI * 2;
+      }
+    }
+  }
+
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.age = 0;
+    p.life = 120 + Math.random() * 220;
+    p.hueIdx = Math.floor(Math.random() * 3);
+    p.jitter = Math.random() * 6.28;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    buildField();
+    const count = Math.floor((W * H) / 900);
+    particles = Array.from({ length: Math.min(count, 2600) }, () => {
+      const p = {};
+      spawn(p);
+      p.age = Math.random() * p.life; // stagger so they don't all die together
+      return p;
+    });
+    fillBackground(1);
+  }
+
+  function fillBackground(alpha) {
+    ctx.fillStyle = `rgba(13, 15, 20, ${alpha})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function colorFor(p) {
+    const pal = palettes[palIndex];
+    const h = pal.hue[p.hueIdx];
+    const drift = Math.sin(t * 0.3 + p.jitter) * 10;
+    return `hsla(${h + drift}, ${pal.sat}%, ${pal.light}%, 0.55)`;
+  }
+
+  function step() {
+    if (!paused) {
+      t += 0.012;
+      updateField(t);
+
+      // gentle fade so trails persist
+      fillBackground(0.06);
+
+      ctx.lineWidth = 1.2;
+      for (const p of particles) {
+        const i = Math.min(cols - 1, Math.max(0, Math.floor(p.x / CELL)));
+        const j = Math.min(rows - 1, Math.max(0, Math.floor(p.y / CELL)));
+        const a = field[j * cols + i];
+
+        const nx = p.x + Math.cos(a) * 1.4;
+        const ny = p.y + Math.sin(a) * 1.4;
+
+        ctx.strokeStyle = colorFor(p);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+
+        p.x = nx;
+        p.y = ny;
+        p.age++;
+
+        if (p.age > p.life || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+          spawn(p);
+        }
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  canvas.addEventListener('click', () => {
+    palIndex = (palIndex + 1) % palettes.length;
+    fillBackground(1);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 'r' || e.key === 'R') { resize(); }
+  });
+
+  window.addEventListener('resize', resize);
+
+  resize();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where the Sand Rests</title>
+<style>
+  :root{--bg:#100e0c;--ink:#e9dfcb;--dim:#95897a;--brass:#c79a52;--line:#332c25}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 30% 20%,#211b16,var(--bg) 65%) fixed;color:var(--ink);
+    font:15px/1.5 Georgia,"Iowan Old Style",serif;min-height:100vh}
+  main{max-width:1180px;margin:auto;padding:28px 24px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:36px;align-items:start}
+  .stage{position:sticky;top:20px}
+  .frame{padding:12px;border-radius:6px;background:linear-gradient(145deg,#7a5a2e,#3a2a16 40%,#8d6b38);box-shadow:0 30px 60px #000a}
+  canvas#plate{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;border-radius:2px}
+  .caption{display:flex;justify-content:space-between;margin-top:12px;color:var(--dim);font-style:italic}
+  .caption b{color:var(--ink);font-weight:normal;font-style:normal}
+  h1{font-weight:normal;font-size:34px;margin:0 0 6px;line-height:1.15}
+  p{margin:0 0 18px;color:var(--dim)}
+  h2{font-size:13px;font-weight:normal;font-style:italic;color:var(--brass);margin:22px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+  #chart{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  #chart button{padding:2px;aspect-ratio:1;line-height:0}
+  #chart canvas{width:100%;height:100%}
+  button{font:inherit;color:var(--ink);background:#181411;border:1px solid var(--line);border-radius:3px;cursor:pointer;padding:5px 12px}
+  button:hover{border-color:var(--dim)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  button[aria-pressed=true]{border-color:var(--brass);background:#3a2c18}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  input[type=range]{width:100%;accent-color:var(--brass)}
+  .ends{display:flex;justify-content:space-between;color:var(--dim);font-size:13px}
+  small{display:block;color:var(--dim);margin-top:20px;font-size:12.5px}
+  @media(max-width:860px){main{grid-template-columns:1fr;padding:16px}.stage{position:static}}
+</style>
+</head>
+<body>
+<main>
+  <section class="stage">
+    <div class="frame"><canvas id="plate" aria-label="Sand on a vibrating plate"></canvas></div>
+    <div class="caption"><span id="name"></span><span id="settle"></span></div>
+  </section>
+  <aside>
+    <h1>Where the Sand Rests</h1>
+    <p>Set a plate ringing and the sand is thrown off wherever the metal moves. It collects along the places that stay still. Choose a figure, then drag a finger through it and watch it heal.</p>
+
+    <h2>Figures, from low pitch to high</h2>
+    <div id="chart"></div>
+
+    <h2>Balance between the two waves</h2>
+    <input id="mix" type="range" min="-90" max="90" value="-45" aria-label="Balance between the two waves">
+    <div class="ends"><span>mirror</span><span>difference</span><span>first</span><span>sum</span><span>mirror</span></div>
+
+    <h2>At the bench</h2>
+    <div class="row">
+      <button id="sound" aria-pressed="false">Sound</button>
+      <button id="tour" aria-pressed="false">Wander</button>
+      <button id="lines" aria-pressed="false">Show still lines</button>
+      <button id="scatter">Scatter sand</button>
+      <button id="pour">Smooth plate</button>
+    </div>
+    <small>This is an idealised model. Each figure mixes two cosine standing waves, cos(nπx)·cos(mπy) and its mirror image. A real free plate bends in more complicated ways, so its figures and pitches differ somewhat from these.</small>
+  </aside>
+</main>
+<script>
+"use strict";
+const PI=Math.PI, $=id=>document.getElementById(id);
+const cv=$('plate'), ctx=cv.getContext('2d');
+const S=760; cv.width=cv.height=S;
+const N=26000;
+const px=new Float32Array(N), py=new Float32Array(N), tone=new Float32Array(N);
+let m=3,n=5, ca=Math.SQRT1_2, cb=-Math.SQRT1_2, showLines=false, finger=null, lineLayer=null;
+
+function scatter(){for(let i=0;i<N;i++){px[i]=Math.random();py[i]=Math.random();tone[i]=.65+Math.random()*.35}}
+function u(x,y,M=m,L=n,a=ca,b=cb){
+  return a*Math.cos(L*PI*x)*Math.cos(M*PI*y)+b*Math.cos(M*PI*x)*Math.cos(L*PI*y);
+}
+
+// plate surface: dark brushed steel
+const base=ctx.createImageData(S,S);
+(function(){
+  let streak=0;
+  for(let y=0;y<S;y++){
+    for(let x=0;x<S;x++){
+      streak=streak*.96+(Math.random()-.5)*1.6;
+      const d=Math.hypot(x-S*.35,y-S*.25)/S, v=34-d*19+streak+(Math.random()-.5)*3, i=(y*S+x)*4;
+      base.data[i]=v+1;base.data[i+1]=v;base.data[i+2]=v+1;base.data[i+3]=255;
+    }
+  }
+})();
+const frame=ctx.createImageData(S,S);
+
+function step(){
+  const kn=n*PI,km=m*PI, speed=.016/Math.sqrt((m+n)/8);
+  for(let i=0;i<N;i++){
+    let x=px[i],y=py[i];
+    const cnx=Math.cos(kn*x),cmx=Math.cos(km*x),cny=Math.cos(kn*y),cmy=Math.cos(km*y);
+    const w=ca*cnx*cmy+cb*cmx*cny, amp=Math.abs(w);
+    // gradient of w, to nudge grains downhill in vibration energy
+    const gx=-ca*kn*Math.sin(kn*x)*cmy-cb*km*Math.sin(km*x)*cny;
+    const gy=-ca*km*cnx*Math.sin(km*y)-cb*kn*cmx*Math.sin(kn*y);
+    // Newton-like step toward the nearest still line, capped, never overshooting
+    const g2=gx*gx+gy*gy+30, k=.07*w/g2;
+    const hop=amp*speed+.00045;
+    x+=(Math.random()-.5)*hop*2-k*gx;
+    y+=(Math.random()-.5)*hop*2-k*gy;
+    if(finger){
+      const dx=x-finger.x,dy=y-finger.y,d=Math.hypot(dx,dy);
+      if(d<.055&&d>0){x=finger.x+dx/d*.056;y=finger.y+dy/d*.056}
+    }
+    px[i]=x<0?-x:x>1?2-x:x;
+    py[i]=y<0?-y:y>1?2-y:y;
+  }
+}
+
+function draw(){
+  const d=frame.data; d.set(base.data);
+  for(let i=0;i<N;i++){
+    const x=Math.min(S-2,px[i]*S|0), y=Math.min(S-2,py[i]*S|0), t=tone[i];
+    let j=(y*S+x)*4;
+    for(let q=0;q<4;q++){
+      const o=j+(q&1)*4+(q>>1)*S*4, a=q===0?.85:.35;
+      d[o]  +=(240*t-d[o])*a;
+      d[o+1]+=(222*t-d[o+1])*a;
+      d[o+2]+=(184*t-d[o+2])*a;
+    }
+  }
+  ctx.putImageData(frame,0,0);
+  if(showLines){
+    if(!lineLayer) lineLayer=contour(S,m,n,ca,cb,'#e0694a');
+    ctx.drawImage(lineLayer,0,0);
+  }
+}
+
+// zero crossings of the wave, drawn as pixels
+function contour(size,M,L,a,b,colour){
+  const c=document.createElement('canvas');c.width=c.height=size;
+  const g=c.getContext('2d'), sign=new Int8Array((size+1)*(size+1));
+  for(let y=0;y<=size;y++)for(let x=0;x<=size;x++)
+    sign[y*(size+1)+x]=u((x+.013)/size,(y+.007)/size,M,L,a,b)>0?1:-1;
+  g.fillStyle=colour; const w=size>200?2:1;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const k=y*(size+1)+x;
+    if(sign[k]!==sign[k+1]||sign[k]!==sign[k+size+1]) g.fillRect(x,y,w,w);
+  }
+  return c;
+}
+
+const hz=()=>27.5*(m*m+n*n);
+let audio=null,osc,gain,soundOn=false;
+function tune(){
+  if(!audio)return;
+  osc.frequency.setTargetAtTime(hz(),audio.currentTime,.06);
+  gain.gain.setTargetAtTime(soundOn?.09*Math.min(1,Math.sqrt(300/hz())):0,audio.currentTime,.08);
+}
+
+const figures=[];
+for(let a=1;a<=7;a++)for(let b=a+1;b<=8;b++)figures.push([a,b]);
+figures.sort((p,q)=>(p[0]**2+p[1]**2)-(q[0]**2+q[1]**2)||p[0]-q[0]);
+const buttons=figures.map(([a,b])=>{
+  const el=document.createElement('button');
+  el.title=el.ariaLabel=`Figure ${a} · ${b}`;
+  el.appendChild(contour(88,a,b,Math.SQRT1_2,-Math.SQRT1_2,'#d9c9a6'));
+  el.onclick=()=>{stopTour();choose(a,b)};
+  $('chart').appendChild(el);return el;
+});
+
+function choose(a,b){
+  m=a;n=b;lineLayer=null;
+  buttons.forEach((el,i)=>el.setAttribute('aria-pressed',figures[i][0]===a&&figures[i][1]===b));
+  $('name').innerHTML=`Figure <b>${a} · ${b}</b>, about <b>${Math.round(hz())} Hz</b>`;
+  tune();
+}
+$('mix').oninput=e=>{const t=e.target.value*PI/180;ca=Math.cos(t);cb=Math.sin(t);lineLayer=null};
+
+let tourTimer=0;
+function stopTour(){clearInterval(tourTimer);tourTimer=0;$('tour').setAttribute('aria-pressed',false)}
+$('tour').onclick=()=>{
+  if(tourTimer)return stopTour();
+  const next=()=>{const i=figures.findIndex(f=>f[0]===m&&f[1]===n);choose(...figures[(i+1)%figures.length])};
+  next();tourTimer=setInterval(next,6000);$('tour').setAttribute('aria-pressed',true);
+};
+$('sound').onclick=e=>{
+  if(!audio){
+    audio=new (window.AudioContext||window.webkitAudioContext)();
+    osc=audio.createOscillator();gain=audio.createGain();gain.gain.value=0;
+    osc.connect(gain).connect(audio.destination);osc.frequency.value=hz();osc.start();
+  }
+  audio.resume();soundOn=!soundOn;e.target.setAttribute('aria-pressed',soundOn);tune();
+};
+$('lines').onclick=e=>{showLines=!showLines;e.target.setAttribute('aria-pressed',showLines)};
+$('scatter').onclick=scatter;
+$('pour').onclick=()=>{
+  const side=Math.ceil(Math.sqrt(N));
+  for(let i=0;i<N;i++){px[i]=(i%side+Math.random())/side;py[i]=(Math.floor(i/side)+Math.random())/side}
+};
+
+function point(e){const r=cv.getBoundingClientRect();finger={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);point(e)};
+cv.onpointermove=e=>{if(finger)point(e)};
+cv.onpointerup=cv.onpointercancel=()=>finger=null;
+
+let count=0;
+function settled(){
+  // share of sampled grains lying where the plate barely moves
+  let c=0,t=0;
+  for(let i=0;i<N;i+=13){t++;if(Math.abs(u(px[i],py[i]))<.08)c++}
+  $('settle').textContent=`${Math.round(c/t*100)}% of grains at rest`;
+}
+function loop(){
+  step();draw();
+  if(count++%15===0)settled();
+  requestAnimationFrame(loop);
+}
+scatter();choose(3,5);
+for(let i=0;i<90;i++)step(); // open with the figure already forming
+loop();
+</script>
+</body>
+</html>

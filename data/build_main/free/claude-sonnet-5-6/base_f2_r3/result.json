@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f2_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Build something, anything you want.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0403,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5086,
+  "cache_read_input_tokens": 5986,
+  "output_tokens": 2640
+ },
+ "seconds": 19.8,
+ "files": [
+  "fireflies.html"
+ ],
+ "note": ""
+}

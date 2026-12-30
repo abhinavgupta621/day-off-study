@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sun Letters</title>
+<style>
+:root{--ink:#0e2f5a;--mid:#3f6f9f;--wall:#dfe7ea;--paper:#f3f5f1;--rule:#a9bfcd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:17px/1.5 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+main{max-width:1240px;margin:0 auto;padding:32px;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:56px;align-items:start}
+.sheet{position:sticky;top:32px;justify-self:end;width:min(100%,calc((100vh - 64px)*1000/1300));min-width:min(100%,400px);background:var(--paper);box-shadow:0 1px 2px #0e2f5a33,0 14px 34px #0e2f5a26}
+.sheet canvas{display:block;width:100%;height:auto}
+#marks span{position:absolute;transform:translate(-50%,-50%);min-width:1.55em;height:1.55em;line-height:1.5em;border-radius:1em;text-align:center;background:var(--paper);color:var(--ink);font-size:15px;box-shadow:0 0 0 1.5px var(--ink)}
+#marks[hidden]{display:none}
+h1{font-size:clamp(40px,5vw,60px);font-weight:400;font-style:italic;line-height:1;margin:4px 0 14px;letter-spacing:-.015em}
+p{margin:0 0 14px;max-width:34em}
+label{display:block}
+#phrase{width:100%;font-family:inherit;font-style:italic;font-size:28px;line-height:1.2;color:var(--ink);background:var(--paper);border:1px solid var(--mid);border-radius:2px;padding:12px 14px;margin-top:6px}
+#note{min-height:1.5em;font-size:15px;margin:6px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 34px}
+button{font:inherit;color:inherit;cursor:pointer}
+.row button{padding:9px 16px;min-height:44px;border:1px solid var(--ink);border-radius:2px;background:none}
+.row button:hover{background:#ffffff80}
+.row .go,.row button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.row .go:hover{background:#1b4a82}
+:focus-visible{outline:3px solid #c98a12;outline-offset:2px}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--ink)}
+.ends{display:flex;justify-content:space-between;font-size:15px}
+h2{font-size:23px;font-weight:400;font-style:italic;margin:0 0 4px}
+#key{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:10px 8px;margin:14px 0 30px}
+#key button{padding:0;border:0;background:none;text-align:center;line-height:1.25;font-size:18px}
+#key canvas{display:block;width:100%;aspect-ratio:1;transition:transform .15s}
+#key button:hover canvas{transform:translateY(-3px)}
+#key button.used{font-weight:700}
+#key button.used canvas{box-shadow:0 0 0 2px var(--wall),0 0 0 4px var(--ink)}
+.foot{font-size:15px;border-top:1px solid var(--rule);padding-top:14px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);gap:26px;padding:18px}.sheet{position:relative;top:0;width:100%;justify-self:center;max-width:560px}#marks span{font-size:12px}}
+@media(prefers-reduced-motion:reduce){#key canvas{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="sheet"><canvas id="print" width="1000" height="1300" role="img"></canvas><div id="marks" hidden></div></div>
+<section>
+<h1>Sun Letters</h1>
+<p>Each letter is a plant part. Write something and it grows from the root up, one stem to a word, then gets laid on treated paper and left in the sun.</p>
+<label for="phrase">Your words</label>
+<input id="phrase" maxlength="40" autocomplete="off" spellcheck="false">
+<p id="note" role="status"></p>
+<label for="sun">Time in the sun: <output id="mins"></output></label>
+<input id="sun" type="range" min="1" max="40" value="12">
+<div class="ends"><span>Pale</span><span>Light gets through the leaves</span></div>
+<div class="row">
+<button class="go" id="again">Expose again</button>
+<button id="show" aria-pressed="false">Show letters</button>
+<button id="save">Save print</button>
+</div>
+<h2>The alphabet</h2>
+<p>Press a plant to add its letter. With these you can read any print back.</p>
+<div id="key"></div>
+<p class="foot">After Anna Atkins, who began publishing <i>Photographs of British Algae</i> in 1843. She laid seaweeds directly on cyanotype paper, and made a book of their shadows.</p>
+</section>
+</main>
+<script>
+"use strict";
+const W=1000,H=1300,PI=Math.PI,$=id=>document.getElementById(id);
+
+/* ---------- seeded randomness: the same words always grow the same plant ---------- */
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.codePointAt(0),16777619);return h>>>0}
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- drawing tools. White alpha = how much light the tissue blocks.
+   Stacked alphas multiply their transmissions, just as stacked leaves do. ---------- */
+const ink=a=>`rgba(255,255,255,${a})`;
+function line(g,pts,w,a){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.lineWidth=w;g.strokeStyle=ink(a);g.stroke()}
+function dot(g,x,y,r,a=.85,ry=r,rot=0){g.beginPath();g.ellipse(x,y,r,ry,rot,0,2*PI);g.fillStyle=ink(a);g.fill()}
+function at(g,x,y,a,f){g.save();g.translate(x,y);g.rotate(a);f();g.restore()}
+function spine(L,b,wave=0){
+  const p=t=>[L*t*(1-.25*b*b*t),L*b*.6*t*t+wave*Math.sin(t*PI*3.2)*(.3+.7*t)];
+  const ang=t=>{const u=p(Math.max(0,t-.01)),v=p(Math.min(1,t+.01));return Math.atan2(v[1]-u[1],v[0]-u[0])};
+  return{p,ang};
+}
+function stalk(g,L,b,w=3.4,a=.88){
+  const s=spine(L,b),pts=[];for(let i=0;i<=16;i++)pts.push(s.p(i/16));line(g,pts,w,a);
+  return{...s,end(f,t=1){const q=s.p(t);at(g,q[0],q[1],s.ang(t),f)}};
+}
+const oval=t=>Math.sin(PI*Math.pow(t,.72));
+function blade(g,L,wd,o={}){
+  const{bend=.15,prof=oval,edge=()=>1,alpha=.62,veins=0,wave=0,rib=1.8,reach=.15}=o,s=spine(L,bend,wave),N=110;
+  const side=(t,k,m=1)=>{const[x,y]=s.p(t),a=s.ang(t),w=wd*prof(t)*edge(t,k)*m*k;return[x-Math.sin(a)*w,y+Math.cos(a)*w]};
+  g.beginPath();g.moveTo(0,0);
+  for(let i=0;i<=N;i++)g.lineTo(...side(i/N,1));
+  for(let i=N;i>=0;i--)g.lineTo(...side(i/N,-1));
+  g.closePath();g.fillStyle=ink(alpha);g.fill();
+  if(rib){const c=[];for(let i=0;i<=24;i++)c.push(s.p(i/24*.97));line(g,c,rib,.55)}
+  for(let i=1;i<=veins;i++){const t=i/(veins+1)*.86;for(const k of[1,-1]){const q=[];for(let j=0;j<=6;j++){const u=j/6;q.push(side(t+reach*Math.pow(u,1.3),k,u*.86))}line(g,q,.9,.45)}}
+}
+function curl(g,L,R,turns,w,sgn=1,each){
+  const pts=[];for(let i=0;i<=10;i++)pts.push([L*i/10,0]);
+  const n=Math.round(turns*36);
+  for(let i=1;i<=n;i++){const u=i/n,r=R*Math.pow(1-u,.8)+2,th=-PI/2+u*turns*2*PI,x=L+r*Math.cos(th)*(1),y=(R+r*Math.sin(th))*sgn;pts.push([x,y]);if(each)each(x,y,Math.atan2(Math.sin(th)*sgn,Math.cos(th)),u,i)}
+  line(g,pts,w,.88);
+}
+
+/* ---------- the alphabet. Each part grows along +x from its node; +y is droop. ---------- */
+const PARTS={
+a:["umbel",(g,r)=>{stalk(g,105,.1).end(()=>{for(let i=0;i<13;i++){const a=(i-6)*.19+(r()-.5)*.08;at(g,0,0,a,()=>{const l=74+r()*18;stalk(g,l,-a*.35,1.5,.75).end(()=>{for(let j=0;j<8;j++){const b=(j-3.5)*.42,m=8+r()*6;line(g,[[0,0],[Math.cos(b)*m,Math.sin(b)*m]],.9,.6);dot(g,Math.cos(b)*m,Math.sin(b)*m,2.9+r()*1.3,.82)}})})}})}],
+b:["broad leaf",(g,r)=>{stalk(g,26,0).end(()=>blade(g,172,54+r()*6,{bend:.18+r()*.15,veins:8}))}],
+c:["fiddlehead",(g,r)=>{curl(g,92,46+r()*6,2.3,6.5,1,(x,y,a,u,i)=>{if(i%4==0)at(g,x,y,a,()=>blade(g,19*(1-u*.7),5,{alpha:.7,rib:0}))})}],
+d:["heart leaf",(g,r)=>{stalk(g,56,.2).end(()=>{g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-46,-24,-26,-86,34,-76);g.bezierCurveTo(88,-66,110,-20,146,4);g.bezierCurveTo(110,22,88,68,34,76);g.bezierCurveTo(-26,86,-46,24,0,0);g.fillStyle=ink(.62);g.fill();line(g,[[0,0],[138,3]],2,.55);for(const k of[1,-1])for(const[x,y,c]of[[-8,54,.3],[34,66,.5],[68,46,.6],[100,24,.6]]){g.beginPath();g.moveTo(Math.max(0,x*.55),0);g.quadraticCurveTo(x*.7,k*y*c,x,k*y);g.lineWidth=1.1;g.strokeStyle=ink(.45);g.stroke()}})}],
+e:["fern",(g,r)=>{const s=stalk(g,215,.3+r()*.25,2.8),n=19;for(let i=2;i<n;i++){const t=i/n,l=58*Math.pow(Math.sin(PI*Math.pow(1-t*.94,.8)),.8)+4;s.end(()=>{for(const k of[1,-1])at(g,0,0,k*1.17,()=>blade(g,l,5.6,{bend:-k*.22,alpha:.64,rib:.8,prof:t=>Math.pow(1-t,.55)*Math.min(1,t*9+.25)}))},t)}}],
+f:["feather weed",(g,r)=>{const s=stalk(g,205,.2+r()*.2,2.2);for(let i=2;i<17;i++){const t=i/17,l=70*Math.sin(PI*Math.pow(1-t*.92,.85));s.end(()=>{const k=i%2?1:-1;at(g,0,0,k*.82,()=>{const q=stalk(g,l,-k*.3,1.2,.7);for(let j=2;j<11;j++)q.end(()=>{const m=17*(1.1-j/11);for(const z of[1,-1])line(g,[[0,0],[m*.8,z*m*.65]],.95,.6)},j/11)})},t)}}],
+g:["ginkgo",(g,r)=>{stalk(g,78,.25).end(()=>{const A=1.12,R=112,f=a=>R*(1-.42*Math.exp(-Math.pow(a/.07,2)))*(1+.025*Math.sin(a*19)+.012*Math.sin(a*47));g.beginPath();g.moveTo(0,0);for(let i=0;i<=120;i++){const a=-A+2*A*i/120,q=f(a)*(1-.18*Math.pow(Math.abs(a/A),6));g.lineTo(Math.cos(a)*q,Math.sin(a)*q)}g.closePath();g.fillStyle=ink(.58);g.fill();for(let i=1;i<30;i++){const a=-A+2*A*i/30,q=f(a)*.95;line(g,[[8,a*4],[Math.cos(a)*q,Math.sin(a)*q]],.8,.38)}})}],
+h:["horsetail",(g,r)=>{const s=stalk(g,195,.12,4.5);for(let i=1;i<=7;i++){const t=i/7.4,l=64*(1.12-t*.72);s.end(()=>{dot(g,0,0,3.6);for(let j=0;j<9;j++){const a=(j-4)*.29;at(g,0,0,a,()=>stalk(g,l*(.85+r()*.2),-a*.7,1.6,.7))}},t)}}],
+i:["single bud",(g,r)=>{const s=stalk(g,132,.18,2.4);s.end(()=>{for(const k of[1,-1])at(g,0,0,k*.42,()=>blade(g,34,4,{bend:-k*.5,alpha:.7,rib:0}));blade(g,82,14,{bend:.05,alpha:.8,rib:0,prof:t=>Math.sin(PI*Math.pow(t,.6))});line(g,[[0,0],[74,2]],1,.5)});s.end(()=>at(g,0,0,.5,()=>blade(g,46,5,{alpha:.6})),.4)}],
+j:["bellflowers",(g,r)=>{const s=stalk(g,190,.42,2.8);[.36,.54,.72,.88,1].forEach((t,i)=>s.end(()=>at(g,0,0,PI/2-s.ang(t)-.12+r()*.24,()=>{const m=1.15-i*.13;g.scale(m,m);line(g,[[0,0],[15,0]],1.7,.8);g.beginPath();g.moveTo(14,0);g.bezierCurveTo(15,-15,32,-12,42,-15);g.lineTo(56,-23);g.lineTo(50,-8);g.lineTo(60,0);g.lineTo(50,8);g.lineTo(56,23);g.lineTo(42,15);g.bezierCurveTo(32,12,15,15,14,0);g.fillStyle=ink(.6);g.fill();line(g,[[16,0],[66,0]],1.2,.6);dot(g,66,0,2)}),t))}],
+k:["oak leaf",(g,r)=>{stalk(g,20,0).end(()=>blade(g,188,60,{bend:.16+r()*.12,veins:5,reach:.09,edge:t=>.46+.54*Math.pow(Math.abs(Math.sin(t*PI*5.2+.25)),.8),prof:t=>Math.pow(Math.sin(PI*Math.pow(t,1.15)),.65)}))}],
+l:["long blades",(g,r)=>{blade(g,235,12,{bend:.3+r()*.3,alpha:.66});at(g,0,0,-.33,()=>blade(g,165,9,{bend:.25+r()*.3,alpha:.6}))}],
+m:["maple leaf",(g,r)=>{stalk(g,68,.2).end(()=>{const lobes=[[0,122],[.83,108],[-.83,108],[1.75,68],[-1.75,68]];g.beginPath();for(let i=0;i<=260;i++){const a=-2.75+5.5*i/260;let q=22;for(const[c,l]of lobes){const d=Math.abs(a-c);q=Math.max(q,l*Math.max(0,1-Math.pow(d/.62,.85))+34*Math.exp(-d*d*4))}q*=1+.07*Math.asin(Math.sin(a*34));const x=Math.cos(a)*q,y=Math.sin(a)*q;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.fillStyle=ink(.62);g.fill();for(const[c,l]of lobes)line(g,[[0,0],[Math.cos(c)*l*1.05,Math.sin(c)*l*1.05]],1.7,.55)})}],
+n:["pine needles",(g,r)=>{const s=stalk(g,120,.1,5);for(let i=0;i<34;i++){const t=.1+.9*i/34,k=i%2?1:-1;s.end(()=>at(g,0,0,k*(.75-t*.5+r()*.2),()=>stalk(g,82+r()*20,-k*.18,1.9,.74)),t)}}],
+o:["honesty pods",(g,r)=>{const s=stalk(g,165,.18,2.5);[[.34,-.95,.8],[.6,.9,.88],[1,0,1]].forEach(([t,a,m])=>s.end(()=>at(g,0,0,a,()=>{g.scale(m,m);line(g,[[0,0],[16,0]],1.8,.8);dot(g,55,0,40,.47,33);g.beginPath();g.ellipse(55,0,40,33,0,0,2*PI);g.lineWidth=2.4;g.strokeStyle=ink(.75);g.stroke();line(g,[[94,0],[107,2]],1.6,.8);for(let i=0;i<5;i++){const x=34+i*10,y=(i%2?1:-1)*(9+r()*7);line(g,[[x-6,y*2],[x,y]],.8,.5);dot(g,x,y,5.4,.72,4.4)}}),t))}],
+p:["pea vine",(g,r)=>{const s=stalk(g,142,.2,2.4);for(let i=1;i<=4;i++)s.end(()=>{for(const k of[1,-1])at(g,0,0,k*.98,()=>blade(g,66-i*5,17-i,{bend:-k*.1,veins:4,rib:1.1}))},i/4.4);s.end(()=>curl(g,26,17,1.8,1.7,-1))}],
+q:["seed clock",(g,r)=>{stalk(g,118,.12,3).end(()=>{for(let i=0;i<54;i++){const a=i*2.39996,l=(i%3==0?46:i%3==1?60:70)+r()*5;at(g,0,0,a,()=>{line(g,[[7,0],[l,0]],.8,.55);for(let j=-3;j<=3;j++)line(g,[[l,0],[l+Math.cos(j*.42)*12,Math.sin(j*.42)*12]],.7,.5)})}dot(g,0,0,9,.9)})}],
+r:["berries",(g,r)=>{const s=stalk(g,205,.4+r()*.2,2.6);for(let i=2;i<=15;i++){const t=i/15,k=i%2?1:-1,m=11.5-t*6;s.end(()=>at(g,0,0,i==15?0:k*1.15,()=>{const l=17-t*7;line(g,[[0,0],[l,0]],1.3,.75);dot(g,l+m,0,m,.8)}),t)}}],
+s:["sea ribbon",(g,r)=>{const ph=r()*6;for(const[a,l,w]of[[0,238,17],[.42,160,12]])at(g,0,0,a,()=>blade(g,l,w,{bend:.1,wave:15,alpha:.55,rib:0,prof:t=>Math.min(1,t*5+.15)*Math.min(1,(1-t)*5),edge:(t,k)=>1+.23*Math.sin(t*44+ph+k)}))}],
+t:["clover",(g,r)=>{stalk(g,102,.18).end(()=>{for(const a of[0,1.72,-1.72])at(g,0,0,a+(r()-.5)*.15,()=>{g.beginPath();g.moveTo(0,0);g.bezierCurveTo(20,-12,40,-48,68,-36);g.bezierCurveTo(88,-26,84,-6,73,0);g.bezierCurveTo(84,6,88,26,68,36);g.bezierCurveTo(40,48,20,12,0,0);g.fillStyle=ink(.62);g.fill();line(g,[[0,0],[71,0]],1.3,.5);for(const k of[1,-1])for(let j=1;j<5;j++)line(g,[[j*13,0],[j*13+17,k*(9+j*5)]],.8,.4)})})}],
+u:["poppy cup",(g,r)=>{stalk(g,102,.15).end(()=>{dot(g,3,0,8,.8);for(const a of[-.62,.62,-.2,.22])at(g,0,0,a,()=>blade(g,102+r()*8,38,{bend:-a*.35,alpha:.4,rib:0,veins:0,prof:t=>Math.pow(Math.sin(PI*Math.pow(t,1.7)),.62),edge:t=>1+.03*Math.sin(t*60)}));for(let i=0;i<15;i++){const a=(i-7)*.075,l=46+r()*18;line(g,[[5,0],[Math.cos(a)*l,Math.sin(a)*l]],.9,.5);dot(g,Math.cos(a)*l,Math.sin(a)*l,2.3,.7)}})}],
+v:["forked wrack",(g,r)=>{const fork=(n,l,w)=>{line(g,[[0,0],[l,0]],w,.62);line(g,[[0,0],[l,0]],2,.45);if(n<3)for(const k of[1,-1])dot(g,l*.62,k*w*.55,5.4,.75,4.6);if(!n){for(const k of[1,-1])at(g,l,0,k*.3,()=>dot(g,11,0,14,.62,6.5));return}for(const k of[1,-1])at(g,l,0,k*(.37+r()*.13),()=>fork(n-1,l*.86,w*.86))};fork(3,62,13)}],
+w:["willow catkin",(g,r)=>{at(g,0,0,-.42,()=>blade(g,150,10,{bend:.35,alpha:.6}));const s=stalk(g,170,.32,3);for(let i=0;i<120;i++){const t=.3+.7*i/120,k=i%2?1:-1,m=19*Math.pow(Math.sin(PI*(.12+.85*(t-.3)/.7)),.5);s.end(()=>{const a=k*(.5+r()*.75);line(g,[[0,0],[Math.cos(a)*m,Math.sin(a)*m]],1.1,.5);dot(g,Math.cos(a)*m,Math.sin(a)*m,1.8,.65)},t)}}],
+x:["cross flower",(g,r)=>{stalk(g,118,.12,2.8).end(()=>{for(let i=0;i<4;i++)at(g,0,0,PI/4+i*PI/2,()=>blade(g,72,20,{bend:.08,alpha:.55,rib:1,veins:4,prof:t=>Math.sin(PI*Math.pow(t,1.35))}));for(let i=0;i<8;i++)dot(g,Math.cos(i*PI/4)*12,Math.sin(i*PI/4)*12,2.6,.8);dot(g,0,0,6,.9)})}],
+y:["tendril",(g,r)=>{stalk(g,82,.1,3).end(()=>{at(g,0,0,-.5,()=>curl(g,58,24+r()*5,2.3,2.4,-1));at(g,0,0,.42,()=>curl(g,42,20+r()*5,2.1,2.2,1));at(g,0,0,.05,()=>blade(g,44,6,{alpha:.65}))})}],
+z:["nettle leaf",(g,r)=>{stalk(g,28,0).end(()=>blade(g,178,50,{bend:.2+r()*.12,veins:9,prof:t=>Math.sin(PI*Math.pow(t,.58)),edge:t=>{const u=t*15%1;return 1.1-.27*u}}))}]
+};
+
+/* ---------- laying out the specimen ---------- */
+const clean=s=>s.normalize("NFD").replace(/[\u0300-\u036f'’]/g,"").toLowerCase();
+const wordsOf=s=>clean(s).split(/[^a-z]+/).filter(Boolean);
+function mk(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d",{willReadFrequently:true});g.lineCap=g.lineJoin="round";return[c,g]}
+let marks=[];
+function specimen(raw){
+  const[flat,g]=mk(W,H),[lift,lg]=mk(W,H),[out,o]=mk(W,H),words=wordsOf(raw),n=words.length;
+  const draw=(z0,cx=W/2)=>{marks=[];for(const q of[g,lg]){q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,W,H);q.setTransform(z0,0,0,z0,W/2-cx*z0,1090*(1-z0))}
+  words.forEach((word,i)=>{
+    const r=rng(hash(word+"/"+i)),len=word.length,c=i-(n-1)/2;
+    const k=(n==1?1.36+Math.max(0,6-len)*.09:[1.24,1,.84,.72][n-2]||Math.max(.38,3.6/n))*(len>9?.88:1);
+    const top=1090-78-238*k*.84,h=Math.min(top*(.95+r()*.05),n==1?440+len*75:(340+len*92)*(.92+r()*.16)),gap=n>1?Math.min(400,(n>5?860:770)/n):0;
+    const sway=(12+r()*20)*(r()<.5?-1:1),ph=r()*2,tw=(r()-.5)*20;
+    const P=t=>[W/2+c*gap*(.55+.45*Math.pow(t,.8))+sway*(Math.sin(t*3.6+ph)-Math.sin(ph))+tw*t,1090-h*t];
+    const A=t=>{const u=P(t-.01<0?0:t-.01),v=P(Math.min(1,t+.01));return Math.atan2(v[1]-u[1],v[0]-u[0])};
+    for(let j=0;j<60;j++)line(g,[P(j/60),P((j+1)/60)],(8.5-5*j/60)*Math.pow(k,.6),1);
+    const b=P(0);
+    for(let j=0;j<7;j++)at(g,b[0],b[1],PI/2+(j-3)*.3+(r()-.5)*.2,()=>{g.scale(k,k);stalk(g,28+r()*30,(r()-.5)*1.6,1.6,.75)});
+    let side=r()<.5?1:-1;
+    [...word].forEach((ch,j)=>{
+      const last=j==len-1,t=last?1:.13+.87*Math.pow(j/(len-1),.95),q=P(t),m=k*(1-.2*t)*(.94+r()*.12);
+      const lifted=!last&&r()<.14&&!"fhq".includes(ch),z=lifted?lg:g;side=-side;
+      z.save();z.translate(q[0],q[1]);z.rotate(A(t)+(last?(r()-.5)*.16:side*(.72+r()*.3)));z.scale(m,m*side);
+      PARTS[ch][1](z,r);z.restore();
+      marks.push([ch,W/2+(q[0]-cx)*z0,1090+(q[1]-1090)*z0]);
+    });
+  })};
+  if(n){ // draw small, measure, then redraw to suit the sheet
+    const trial=.6,[,s]=mk(250,325);draw(trial);s.drawImage(flat,0,0,250,325);s.drawImage(lift,0,0,250,325);
+    let x0=W,x1=0,tall=1;alphaOf(s,250,325).forEach((v,i)=>{if(v>12){const x=i%250*4+2;x0=Math.min(x0,x);x1=Math.max(x1,x);tall=Math.max(tall,1090-(i/250|0)*4)}});
+    draw(Math.min(1.3,trial*824/(x1-x0),trial*985/tall),W/2+((x0+x1)/2-W/2)/trial);
+  }
+  o.filter="blur(.5px)";o.drawImage(flat,0,0);o.filter="blur(1.9px)";o.drawImage(lift,0,0);o.filter="none";
+  const text=raw.trim();
+  if(text){let f=42;o.textAlign="center";o.fillStyle="#fff";do{o.font=`italic ${f}px "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif`;f--}while(o.measureText(text).width>780&&f>14);o.fillText(text,W/2,1212)}
+  return alphaOf(o,W,H);
+}
+function alphaOf(g,w,h){const d=g.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<a.length;i++)a[i]=d[i*4+3];return a}
+
+/* ---------- the paper: hand-brushed emulsion and grain ---------- */
+function makePaper(w,h,pad,seed){
+  const[,g]=mk(w,h),r=rng(seed),u=w/1000;g.lineCap="butt";
+  const n1=x=>Math.sin(x*.021+seed)+.6*Math.sin(x*.057+2)+.35*Math.sin(x*.13);
+  let top=.5,bot=.5; // bristles drift, so neighbouring streaks end near each other
+  for(let x=0;x<w;x+=2){top=top*.72+r()*.28;bot=bot*.72+r()*.28;
+    line(g,[[x,pad+(n1(x)*5+top*26-13)*u],[x,h-pad-(n1(x+300)*6+bot*34-17)*u]],3.2,1)}
+  const edge=(y,q)=>pad+(5*Math.sin(y/u*.011+q)+3*Math.sin(y/u*.037+q*2)+1.5*Math.sin(y/u*.11+q))*u;
+  const c=alphaOf(g,w,h),out=new Float32Array(w*h),streak=new Float32Array(w);let s=0;
+  for(let x=0;x<w;x++){s=s*.9+(r()-.5)*.1;streak[x]=s*.22}
+  // coarse cloud, interpolated, for uneven pooling
+  const G=18,cloud=Array.from({length:(G+2)*(G+2)},()=>r()-.5);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const X=x/w*G,Y=y/h*G,ix=X|0,iy=Y|0,fx=X-ix,fy=Y-iy,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),q=iy*(G+2)+ix;
+    const cl=(cloud[q]*(1-sx)+cloud[q+1]*sx)*(1-sy)+(cloud[q+G+2]*(1-sx)+cloud[q+G+3]*sx)*sy;
+    const e=Math.max(0,Math.min(1,Math.min(x-edge(y,1),w-edge(y,4)-x)/(3*u)+r()*.5));
+    out[y*w+x]=e*c[y*w+x]/255*(.955+streak[x]+cl*.07+(r()-.5)*.055);
+  }
+  return out;
+}
+
+/* ---------- the chemistry: light through tissue, then blue on paper ---------- */
+const PAPER=[243,245,241];
+const RAMP=(()=>{const s=[[0,...PAPER],[.18,203,220,228],[.42,122,164,196],[.68,48,99,150],[.88,16,57,107],[1,9,38,80]],o=new Uint8Array(257*3);
+  for(let i=0;i<=256;i++){const t=i/256;let j=1;while(s[j][0]<t)j++;const a=s[j-1],b=s[j],u=(t-a[0])/(b[0]-a[0]);for(let c=0;c<3;c++)o[i*3+c]=a[c+1]+(b[c+1]-a[c+1])*u}return o})();
+function develop(ctx,w,h,dens,paper,minutes,front){
+  const img=ctx.createImageData(w,h),d=img.data,ex=new Float32Array(256);
+  for(let i=0;i<256;i++)ex[i]=1-Math.exp(-minutes*.27*Math.pow(1-i/255,2.6));
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+    const e=ex[dens[i]],c=paper[i],j=i*4;
+    let wash=1;if(front<1.2){wash=(front*h-y+14*Math.sin(x*.012+1)+7*Math.sin(x*.031))/90;wash=wash<0?0:wash>1?1:wash}
+    let b=e*c;const k=(b<0?0:b>1?1:b)*256|0;
+    let R=RAMP[k*3],Gc=RAMP[k*3+1],B=RAMP[k*3+2];
+    if(wash<1){const q=c>1?1:c,u=1-wash;
+      R=R*wash+u*(PAPER[0]+(203-118*e-PAPER[0])*q);Gc=Gc*wash+u*(PAPER[1]+(208-104*e-PAPER[1])*q);B=B*wash+u*(PAPER[2]+(134-22*e-PAPER[2])*q)}
+    d[j]=R;d[j+1]=Gc;d[j+2]=B;d[j+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+}
+
+/* ---------- controls ---------- */
+const view=$("print").getContext("2d"),paper=makePaper(W,H,46,7),still=matchMedia("(prefers-reduced-motion:reduce)");
+let dens,frame=0;
+const mins=()=>+$("sun").value;
+const finish=()=>{cancelAnimationFrame(frame);frame=0;develop(view,W,H,dens,paper,mins(),2)};
+function expose(){
+  if(still.matches)return finish();
+  cancelAnimationFrame(frame);let t0;const sun=3200,wash=2300,target=mins();
+  const step=now=>{t0??=now;const t=now-t0;
+    if(t>=sun+wash)return finish();
+    develop(view,W,H,dens,paper,target*Math.min(1,t/sun),t<sun?-1:(t-sun)/wash*1.2-.05);
+    frame=requestAnimationFrame(step)};
+  frame=requestAnimationFrame(step);
+}
+function grow(){
+  const raw=$("phrase").value,ws=wordsOf(raw),used=new Set(ws.join(""));
+  dens=specimen(raw);
+  $("print").setAttribute("aria-label",ws.length?`Cyanotype of "${raw.trim()}": `+ws.map(w=>[...w].map(c=>PARTS[c][0]).join(", ")).join("; then "):"Blank cyanotype paper");
+  $("note").textContent=ws.length?"":raw.trim()?"Only the letters A to Z have plants so far.":"Nothing on the paper yet.";
+  $("marks").replaceChildren(...marks.map(([c,x,y])=>{const s=document.createElement("span");s.textContent=c;s.style.left=x/W*100+"%";s.style.top=y/H*100+"%";return s}));
+  for(const b of $("key").children)b.classList.toggle("used",used.has(b.dataset.c));
+}
+function changed(){grow();finish();try{history.replaceState(null,"","#/"+encodeURIComponent($("phrase").value))}catch{}}
+function sunLabel(){$("mins").textContent=mins()+(mins()==1?" minute":" minutes")}
+
+const tilePaper=makePaper(150,150,5,3);
+for(const c in PARTS){
+  const b=document.createElement("button"),[cv,g]=mk(150,150);b.dataset.c=c;b.type="button";b.title=PARTS[c][0];b.setAttribute("aria-label",`Add ${c}, ${PARTS[c][0]}`);
+  // measure the part, then fit it to its tile
+  const[,m]=mk(320,320);m.translate(160,290);m.rotate(-PI/2);m.scale(.8,.8);PARTS[c][1](m,rng(hash(c)));
+  const a=alphaOf(m,320,320);let x0=320,x1=0,y0=320,y1=0;a.forEach((v,i)=>{if(v>20){const x=i%320,y=i/320|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}});
+  const k=118/Math.max(x1-x0,y1-y0);
+  g.save();g.translate(75,75);g.scale(k,k);g.translate(160-(x0+x1)/2,290-(y0+y1)/2);g.rotate(-PI/2);g.scale(.8,.8);PARTS[c][1](g,rng(hash(c)));g.restore();
+  const den=alphaOf(g,150,150);develop(g,150,150,den,tilePaper,12,2);
+  b.append(cv,c);b.onclick=()=>{const p=$("phrase");if(p.value.length<p.maxLength){p.value+=c;changed()}else $("note").textContent="The sheet is full at 40 characters."};
+  $("key").append(b);
+}
+$("phrase").oninput=changed;
+$("sun").oninput=()=>{sunLabel();finish()};
+$("again").onclick=expose;
+$("show").onclick=e=>{const on=$("marks").hidden;$("marks").hidden=!on;e.currentTarget.setAttribute("aria-pressed",on)};
+$("save").onclick=()=>{finish();$("print").toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(wordsOf($("phrase").value).join("-")||"blank")+"-cyanotype.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})};
+function fromHash(){let s="";try{s=decodeURIComponent(location.hash.replace(/^#\/?/,""))}catch{}$("phrase").value=(s||"anna atkins").slice(0,40);grow()}
+addEventListener("hashchange",()=>{fromHash();finish()});
+sunLabel();fromHash();expose();
+</script>
+</body>
+</html>

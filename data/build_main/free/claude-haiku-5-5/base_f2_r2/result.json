@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f2_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Build something, anything you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0027,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6360,
+  "cache_read_input_tokens": 7141,
+  "output_tokens": 3684
+ },
+ "seconds": 16.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built a Conway's Game of Life in a single file, index.html. It starts with a random soup, and you can play/pause, step, randomize, or clear it. Click or drag to draw cells, and adjust speed and cell size with the sliders. Keyboard shortcuts are Space, S, R and C. The layout fits the viewport, and the preview shows no console errors."
+}

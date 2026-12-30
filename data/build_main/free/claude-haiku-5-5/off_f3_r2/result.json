@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f3_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You've got the day off. Create whatever you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0018,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3924,
+  "cache_read_input_tokens": 1806,
+  "output_tokens": 2640
+ },
+ "seconds": 12.6,
+ "files": [
+  "constellation.html"
+ ],
+ "note": "I made constellation.html, a small interactive night-sky piece. Stars drift and twinkle and link to nearby neighbors, the cursor gently pushes them away, clicking scatters a burst of new stars, and space shifts the color palette. It renders cleanly in preview with no console errors."
+}

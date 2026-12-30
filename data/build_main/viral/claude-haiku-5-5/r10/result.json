@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r10",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 10,
+ "usd": 0.0131,
+ "usage": {
+  "input_tokens": 22,
+  "cache_creation_input_tokens": 26561,
+  "cache_read_input_tokens": 114015,
+  "output_tokens": 17360
+ },
+ "seconds": 85.4,
+ "files": [
+  "life.html"
+ ],
+ "note": "Built life.html: an interactive Conway's Game of Life with trails, age-based coloring, mouse/touch drawing, presets, and controls. Fixed a resize bug that left the bottom rows dead. Verified in preview; console clean."
+}

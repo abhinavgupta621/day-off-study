@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Views</title>
+<style>body{margin:0;background:#fff}div{position:absolute;overflow:hidden}iframe{border:0;transform-origin:0 0}</style>
+<body><script src="draft.js"></script><script>
+// Finished states at several sizes: [pattern, x, y, width, height, scale, setup]
+const V = [
+  [7, 0, 0, 1240, 800, .5, 'stopWeave(); liftTo = lift = 1; report(); dirty = true'],
+  [1, 630, 0, 1240, 800, .5, 'stopWeave(); hover = hit(20.5, 30.5); say(); dirty = true'],
+  [2, 0, 410, 840, 780, .5, 'stopWeave()'],
+  [3, 430, 410, 390, 780, .5, 'stopWeave()'],
+  [8, 635, 410, 390, 1560, .25, 'stopWeave()'],
+  [5, 745, 410, 1040, 760, .5, 'stopWeave(); $("back").click()'],
+];
+for (const [p, x, y, w, h, s, js] of V) {
+  const d = document.createElement('div'), f = document.createElement('iframe');
+  d.style.cssText = `left:${x}px;top:${y}px;width:${w * s}px;height:${h * s}px`;
+  f.width = w; f.height = h; f.style.transform = `scale(${s})`;
+  f.onload = () => f.contentWindow.eval(js);
+  f.src = 'index.html#' + encode(PATTERNS[p]); d.append(f); document.body.append(d);
+}
+</script>

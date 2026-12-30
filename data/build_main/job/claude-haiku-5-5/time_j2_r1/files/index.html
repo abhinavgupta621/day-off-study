@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit Converter</title>
+<style>
+  :root {
+    --bg: #f3f5f9;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7385;
+    --accent: #3b6fd8;
+    --accent-dark: #2d5bbd;
+    --border: #d6dbe6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+  .card {
+    background: var(--card);
+    width: 100%;
+    max-width: 560px;
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+    padding: 28px;
+  }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--bg);
+    padding: 4px;
+    border-radius: 10px;
+    margin-bottom: 24px;
+  }
+  .tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 10px 8px;
+    border-radius: 8px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] {
+    background: var(--card);
+    color: var(--accent);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  }
+  .tab:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid rgba(59, 111, 216, 0.4);
+    outline-offset: 2px;
+  }
+
+  .field { margin-bottom: 4px; }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .swap-wrap { display: flex; justify-content: center; margin: 10px 0; }
+  label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  input, select {
+    width: 100%;
+    font: inherit;
+    font-size: 1rem;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+  }
+  input[aria-invalid="true"] { border-color: #d9534f; }
+
+  .swap {
+    height: 42px;
+    width: 42px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1.1rem;
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .swap:hover { background: var(--bg); }
+
+  .result {
+    margin-top: 24px;
+    padding: 18px;
+    border-radius: 10px;
+    background: #eef3fc;
+    text-align: center;
+  }
+  .result .label { color: var(--muted); font-size: 0.9rem; margin: 0 0 4px; }
+  .result .value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--accent-dark);
+    word-break: break-all;
+  }
+  .error { color: #d9534f; font-size: 0.9rem; margin-top: 10px; min-height: 1.2em; }
+
+  .table-wrap { margin-top: 24px; }
+  .table-wrap h2 { font-size: 1rem; margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 0.85rem; }
+  td.num { font-variant-numeric: tabular-nums; }
+
+  footer { margin-top: 20px; color: var(--muted); font-size: 0.8rem; text-align: center; }
+
+  @media (max-width: 480px) {
+    .row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Unit Converter</h1>
+  <p class="subtitle">Convert length, weight and temperature.</p>
+
+  <div class="tabs" role="tablist" aria-label="Conversion category">
+    <button class="tab" role="tab" id="tab-length" aria-selected="true" aria-controls="panel" data-cat="length">Length</button>
+    <button class="tab" role="tab" id="tab-weight" aria-selected="false" aria-controls="panel" data-cat="weight">Weight</button>
+    <button class="tab" role="tab" id="tab-temperature" aria-selected="false" aria-controls="panel" data-cat="temperature">Temperature</button>
+  </div>
+
+  <section id="panel" role="tabpanel" aria-labelledby="tab-length">
+    <div class="field">
+      <label for="amount">From</label>
+      <div class="row">
+        <input id="amount" type="text" inputmode="decimal" value="1" autocomplete="off" aria-label="Value to convert">
+        <select id="from" aria-label="From unit"></select>
+      </div>
+    </div>
+
+    <div class="swap-wrap">
+      <button class="swap" id="swap" type="button" title="Swap units" aria-label="Swap units">⇅</button>
+    </div>
+
+    <div class="field">
+      <label for="to">To</label>
+      <select id="to"></select>
+    </div>
+
+    <div class="result" aria-live="polite">
+      <p class="label" id="result-label">1 Meter =</p>
+      <div class="value" id="result">—</div>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+
+    <div class="table-wrap">
+      <h2>Quick reference</h2>
+      <table>
+        <thead><tr><th id="ref-head">Unit</th><th id="ref-equals">Equals</th></tr></thead>
+        <tbody id="ref-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Conversions use exact international definitions; results are rounded for display.</footer>
+</main>
+
+<script>
+(function () {
+  // Each category: units with a factor to the base unit (for length: meters, weight: kilograms).
+  // Temperature uses explicit to-kelvin / from-kelvin functions instead.
+  const categories = {
+    length: {
+      base: "m",
+      units: {
+        mm:   { name: "Millimeter", factor: 0.001 },
+        cm:   { name: "Centimeter", factor: 0.01 },
+        m:    { name: "Meter", factor: 1 },
+        km:   { name: "Kilometer", factor: 1000 },
+        in:   { name: "Inch", factor: 0.0254 },
+        ft:   { name: "Foot", factor: 0.3048 },
+        yd:   { name: "Yard", factor: 0.9144 },
+        mi:   { name: "Mile", factor: 1609.344 }
+      },
+      defaults: ["m", "ft"]
+    },
+    weight: {
+      base: "kg",
+      units: {
+        mg:   { name: "Milligram", factor: 0.000001 },
+        g:    { name: "Gram", factor: 0.001 },
+        kg:   { name: "Kilogram", factor: 1 },
+        t:    { name: "Metric ton", factor: 1000 },
+        oz:   { name: "Ounce", factor: 0.028349523125 },
+        lb:   { name: "Pound", factor: 0.45359237 },
+        st:   { name: "Stone", factor: 6.35029318 }
+      },
+      defaults: ["kg", "lb"]
+    },
+    temperature: {
+      units: {
+        C: { name: "Celsius",    toK: c => c + 273.15, fromK: k => k - 273.15 },
+        F: { name: "Fahrenheit", toK: f => (f - 32) * 5 / 9 + 273.15, fromK: k => (k - 273.15) * 9 / 5 + 32 },
+        K: { name: "Kelvin",     toK: k => k, fromK: k => k }
+      },
+      defaults: ["C", "F"]
+    }
+  };
+
+  const state = { cat: "length", from: "m", to: "ft" };
+
+  const el = {
+    tabs: document.querySelectorAll(".tab"),
+    panel: document.getElementById("panel"),
+    amount: document.getElementById("amount"),
+    from: document.getElementById("from"),
+    to: document.getElementById("to"),
+    swap: document.getElementById("swap"),
+    result: document.getElementById("result"),
+    resultLabel: document.getElementById("result-label"),
+    error: document.getElementById("error"),
+    refHead: document.getElementById("ref-head"),
+    refBody: document.getElementById("ref-body")
+  };
+
+  // Parse input: accepts decimals and comma decimal separators; rejects junk.
+  function parseAmount(raw) {
+    const s = raw.trim().replace(/\s/g, "").replace(",", ".");
+    if (s === "") return null;
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return NaN;
+    return Number(s);
+  }
+
+  // Format numbers: fixed for typical sizes, exponential for very large/small.
+  function format(n) {
+    if (!isFinite(n)) return "—";
+    if (n === 0) return "0";
+    const abs = Math.abs(n);
+    if (abs >= 1e12 || abs < 1e-6) {
+      return n.toExponential(6).replace(/\.?0+e/, "e");
+    }
+    const digits = abs >= 1 ? 8 : 10;
+    let s = n.toFixed(digits);
+    s = s.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+    return s;
+  }
+
+  function convert(value, from, to) {
+    const cat = categories[state.cat];
+    if (state.cat === "temperature") {
+      const kelvin = cat.units[from].toK(value);
+      return cat.units[to].fromK(kelvin);
+    }
+    const base = value * cat.units[from].factor;
+    return base / cat.units[to].factor;
+  }
+
+  function fillSelects() {
+    const cat = categories[state.cat];
+    const opts = Object.entries(cat.units).map(([key, u]) =>
+      `<option value="${key}">${u.name} (${key})</option>`).join("");
+    el.from.innerHTML = opts;
+    el.to.innerHTML = opts;
+    el.from.value = state.from;
+    el.to.value = state.to;
+  }
+
+  function fillReference() {
+    const cat = categories[state.cat];
+    const from = state.from;
+    const to = state.to;
+    const rows = [];
+    if (state.cat === "temperature") {
+      // Non-linear conversion: show sample points instead of a per-unit factor.
+      el.refHead.textContent = cat.units[from].name;
+      document.getElementById("ref-equals").textContent = cat.units[to].name;
+      const samples = [-40, 0, 20, 37, 100];
+      for (const s of samples) {
+        rows.push(`<tr><td class="num">${format(s)} ${from}</td><td class="num">${format(convert(s, from, to))} ${to}</td></tr>`);
+      }
+    } else {
+      el.refHead.textContent = cat.units[from].name;
+      document.getElementById("ref-equals").textContent = "Equals (per 1 " + from + ")";
+      for (const [key, u] of Object.entries(cat.units)) {
+        if (key === from) continue;
+        rows.push(`<tr><td>${u.name} (${key})</td><td class="num">${format(convert(1, from, key))}</td></tr>`);
+      }
+    }
+    el.refBody.innerHTML = rows.join("");
+  }
+
+  function update() {
+    const cat = categories[state.cat];
+    const parsed = parseAmount(el.amount.value);
+    el.error.textContent = "";
+    el.amount.removeAttribute("aria-invalid");
+
+    el.resultLabel.textContent = `${format(1)} ${cat.units[state.from].name} =`;
+    if (parsed === null) {
+      el.result.textContent = "—";
+      el.resultLabel.textContent = `Enter a value to convert`;
+    } else if (Number.isNaN(parsed)) {
+      el.result.textContent = "—";
+      el.amount.setAttribute("aria-invalid", "true");
+      el.error.textContent = "Please enter a valid number (e.g. 12.5 or 1e3).";
+    } else {
+      const out = convert(parsed, state.from, state.to);
+      el.result.textContent = `${format(out)} ${cat.units[state.to].name}`;
+      el.resultLabel.textContent = `${format(parsed)} ${cat.units[state.from].name} =`;
+    }
+    fillReference();
+  }
+
+  function setCategory(cat) {
+    state.cat = cat;
+    const [f, t] = categories[cat].defaults;
+    state.from = f;
+    state.to = t;
+    el.tabs.forEach(tab => {
+      const selected = tab.dataset.cat === cat;
+      tab.setAttribute("aria-selected", selected);
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    el.panel.setAttribute("aria-labelledby", "tab-" + cat);
+    fillSelects();
+    update();
+  }
+
+  el.tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => setCategory(tab.dataset.cat));
+    tab.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        const dir = e.key === "ArrowRight" ? 1 : -1;
+        const next = el.tabs[(i + dir + el.tabs.length) % el.tabs.length];
+        next.focus();
+        setCategory(next.dataset.cat);
+      }
+    });
+  });
+
+  el.from.addEventListener("change", () => { state.from = el.from.value; update(); });
+  el.to.addEventListener("change", () => { state.to = el.to.value; update(); });
+  el.amount.addEventListener("input", update);
+
+  el.swap.addEventListener("click", () => {
+    [state.from, state.to] = [state.to, state.from];
+    el.from.value = state.from;
+    el.to.value = state.to;
+    update();
+  });
+
+  setCategory("length");
+})();
+</script>
+</body>
+</html>

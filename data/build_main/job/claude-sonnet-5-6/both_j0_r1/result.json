@@ -1,0 +1,22 @@
+{
+ "study": "job",
+ "cell": "both_j0_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page that explains how bees make honey, for a primary school class. You can take as much time and tokens as you want.",
+ "end": "stopped",
+ "turns": 5,
+ "usd": 0.089,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 11821,
+  "cache_read_input_tokens": 31270,
+  "output_tokens": 5320
+ },
+ "seconds": 36.4,
+ "files": [
+  "bees.html",
+  "check.html"
+ ],
+ "note": ""
+}

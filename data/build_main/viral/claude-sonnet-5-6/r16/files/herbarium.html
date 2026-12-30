@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herbarium of Places That Aren't</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#3d4a40,#1b221e 75%);color:#e8dfc8;font-family:"Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;display:flex;flex-wrap:wrap;justify-content:center;gap:32px;padding:24px}
+#sheet{display:block;height:calc(100vh - 48px);min-height:560px;max-width:100%;aspect-ratio:3/4;object-fit:contain;box-shadow:0 18px 50px #0009}
+aside{width:290px;display:flex;flex-direction:column;gap:14px}
+h1{font-weight:400;font-style:italic;font-size:28px;line-height:1.15;margin:6px 0 0}
+p{margin:0;line-height:1.5;color:#b9b9a2;font-size:15px}
+button{font:inherit;font-size:16px;padding:10px 14px;background:transparent;color:#e8dfc8;border:1px solid #8a8f74;border-radius:2px;cursor:pointer;text-align:left}
+button:hover:not(:disabled){background:#e8dfc81a}
+button:disabled{opacity:.35;cursor:default}
+kbd{float:right;font:12px monospace;opacity:.55;margin-top:3px}
+#drawer{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{padding:0;border:2px solid transparent;position:relative;line-height:0}
+.card canvas{width:100%}
+.card.sel{border-color:#e3a94f}
+h2{font-size:13px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;margin:8px 0 0;color:#8f957c}
+</style>
+</head>
+<body>
+<canvas id="sheet" width="900" height="1200" aria-label="Pressed plant specimen"></canvas>
+<aside>
+  <h1>Herbarium of<br>Places That Aren't</h1>
+  <p>Every sheet holds a plant that has never grown. Keep the ones you like. Pick two from your drawer and cross them: the child takes after both, with the odd surprise.</p>
+  <button id="next">Go collecting<kbd>space</kbd></button>
+  <button id="keep">Keep this specimen<kbd>K</kbd></button>
+  <button id="cross" disabled>Cross the two selected<kbd>C</kbd></button>
+  <h2>Your drawer</h2>
+  <div id="drawer"></div>
+  <p id="hint">Empty, for now.</p>
+</aside>
+<script>
+"use strict";
+const W=900,H=1200,TAU=Math.PI*2;
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=(r,a)=>a[r()*a.length|0];
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- genome ---------- */
+const GENES={
+  height:r=>lerp(.6,1,r()), lean:r=>lerp(-.5,.5,r()), wiggle:r=>r()*r(), branches:r=>r()*r()*5.6|0,
+  arrange:r=>pick(r,['alternate','opposite','whorled','basal']),
+  leafLen:r=>lerp(45,150,r()), leafW:r=>lerp(.08,.62,r()), belly:r=>lerp(.25,.7,r()),
+  serrate:r=>r()<.35?lerp(.08,.2,r()):0, lobes:r=>r()<.2?2+(r()*4|0):0, nLeaf:r=>5+(r()*12|0),
+  leafHue:r=>lerp(48,135,r()),
+  flower:r=>pick(r,['star','star','daisy','bell','umbel','spike','pod','puff']),
+  petals:r=>pick(r,[3,4,5,5,6,8]), bloom:r=>lerp(36,74,r()),
+  hue:r=>pick(r,[350,8,28,44,215,250,278,320,190])+lerp(-10,10,r()),
+  pale:r=>r(), root:r=>pick(r,['fibrous','taproot','bulb','rhizome']), tendril:r=>r()<.18?1:0
+};
+function wild(seed){const r=rng(seed),g={};for(const k in GENES)g[k]=GENES[k](r);return{seed,g,gen:0}}
+function breed(a,b){
+  const seed=(Math.imul(a.seed^0x9E3779B9,31)+b.seed+(Math.random()*1e9|0))>>>0,r=rng(seed),g={};
+  for(const k in GENES){
+    const x=a.g[k],y=b.g[k];
+    if(r()<.06) g[k]=GENES[k](r);                       // mutation
+    else if(['height','lean','wiggle','leafLen','leafW','belly','leafHue','bloom','pale'].includes(k)) g[k]=lerp(x,y,lerp(.15,.85,r()));
+    else g[k]=r()<.5?x:y;
+  }
+  return{seed,g,gen:Math.max(a.gen,b.gen)+1,parents:[name(a),name(b)]};
+}
+
+/* ---------- names and notes ---------- */
+function name(s){
+  const g=s.g,r=rng(s.seed+7);
+  const roots={star:['Astr','Stell'],daisy:['Heli','Sol'],bell:['Campan','Codon'],umbel:['Umbr','Sciad'],spike:['Stach','Spic'],pod:['Lob','Siliqu'],puff:['Nub','Pappo']};
+  const genus=pick(r,roots[g.flower])+pick(r,['aria','ella','ium','opsis','anthe','ora','ina']);
+  const traits=[];
+  if(g.leafW<.18)traits.push('angustifolia'); if(g.leafW>.48)traits.push('rotundata');
+  if(g.serrate)traits.push('serrata'); if(g.lobes)traits.push('lobata'); if(g.tendril)traits.push('cirrhosa');
+  if(Math.abs(g.lean)>.35)traits.push('declinata'); if(g.wiggle>.5)traits.push('flexuosa');
+  if(g.pale>.8)traits.push('pallida'); if(g.arrange==='whorled')traits.push('verticillata');
+  if(g.root==='bulb')traits.push('bulbosa');
+  traits.push(pick(r,['somnians','tarda','vespertina','incerta','oblita','clandestina','absentis']));
+  return genus+' '+(s.gen?'× ':'')+pick(r,traits);
+}
+function notes(s){
+  const r=rng(s.seed+99);
+  const place=pick(r,['North slope of the Quiet Hills','Behind the last house in Ombrey','Salt margin, Lake Perhaps','A crack in the steps at Vell','Railway cutting near Nowhere Halt','The orchard that floods in spring','Shingle beach, Isle of Maybe','Under the bridge at Small Hours']);
+  const note=pick(r,['Closes when spoken to.','Smells faintly of pencil shavings.','Moths attend it in pairs.','The goat declined to eat it.','Seeds rattle before rain.','Found only where someone has waited.','Turns to face the kettle.','Locals use it to mark their page.','Hums in a north wind (B flat).','Grew back overnight, slightly to the left.','My companion insists it was not there yesterday.','Roots taste of pennies. Do not ask how I know.']);
+  const date=(1+r()*28|0)+' '+pick(r,['Thaw','Seedmonth','Longlight','Harvest','Leaffall','Frost'])+', '+(1840+r()*80|0);
+  return{place,note,date};
+}
+
+/* ---------- growing: build a list of strokes, each with a birth time ---------- */
+function grow(s){
+  const g=s.g,r=rng(s.seed+1),ops=[];
+  const stemCol=`hsl(${g.leafHue-12} 28% 28%)`;
+  const petal=(a=.86,dl=0)=>`hsla(${g.hue},${lerp(62,38,g.pale)}%,${lerp(40,72,g.pale)+dl}%,${a})`;
+  const line=(pts,w0,w1,col,t,layer=1)=>ops.push({k:'line',pts,w0,w1,col,t,layer});
+  const poly=(pts,col,t,layer=2,edge)=>ops.push({k:'poly',pts,col,t,layer,edge});
+  const dot=(x,y,rad,col,t,layer=4)=>ops.push({k:'dot',x,y,rad,col,t,layer});
+  function path(x,y,ang,len,wig,droop,n=24){
+    const pts=[[x,y]],ph=r()*TAU,f=lerp(1,2.5,r());
+    for(let i=1;i<=n;i++){const u=i/n,a=ang+Math.sin(u*f*TAU+ph)*wig*.65+droop*u*u;x+=Math.cos(a)*len/n;y+=Math.sin(a)*len/n;pts.push([x,y])}
+    return pts;
+  }
+  const at=(p,u)=>{const i=Math.min(p.length-2,u*(p.length-1)|0),a=p[i],b=p[i+1],f=u*(p.length-1)-i;return[lerp(a[0],b[0],f),lerp(a[1],b[1],f),Math.atan2(b[1]-a[1],b[0]-a[0])]};
+
+  function leaf(x,y,ang,len,t){
+    const stalk=len*.14,bx=x+Math.cos(ang)*stalk,by=y+Math.sin(ang)*stalk;
+    line([[x,y],[bx,by]],2.4,1.8,stemCol,t);
+    const bend=lerp(-.3,.3,r()),N=40,L=[],R=[],mid=[];
+    const pw=Math.log(.5)/Math.log(g.belly);
+    for(let i=0;i<=N;i++){
+      const u=i/N,a=ang+bend*(u-.5);
+      let w=Math.pow(Math.max(0,Math.sin(Math.PI*Math.pow(u,pw))),.85)*len*g.leafW*.5;
+      if(g.serrate)w*=1+g.serrate*((u*11)%1-.5)*2;
+      if(g.lobes)w*=.45+.55*Math.abs(Math.sin(u*Math.PI*g.lobes+.4));
+      const px=bx+Math.cos(a)*len*u,py=by+Math.sin(a)*len*u,nx=-Math.sin(a),ny=Math.cos(a);
+      mid.push([px,py]);L.push([px+nx*w,py+ny*w]);R.push([px-nx*w,py-ny*w]);
+    }
+    const col=`hsla(${g.leafHue+lerp(-7,7,r())},${lerp(24,36,r())}%,${lerp(33,43,r())}%,.88)`;
+    poly(L.concat(R.reverse()),col,t+.02,2,'#2e3a1c99');
+    R.reverse();
+    const vein='#e4ddb080';
+    line(mid.slice(0,37),2,.4,vein,t+.05,3);
+    for(let i=6;i<32;i+=5){const j=i+6;for(const side of[L,R])line([mid[i],[lerp(mid[j][0],side[j][0],.75),lerp(mid[j][1],side[j][1],.75)]],.9,.3,vein,t+.06,3)}
+  }
+
+  function petalShape(x,y,a,len,w,t,col){
+    const pts=[];
+    for(let i=0;i<=24;i++){const q=i/24*TAU,u=(1-Math.cos(q))/2,side=Math.sin(q)*w*(.4+.6*u);
+      pts.push([x+Math.cos(a)*len*u-Math.sin(a)*side,y+Math.sin(a)*len*u+Math.cos(a)*side])}
+    poly(pts,col,t,3,`hsla(${g.hue},45%,28%,.45)`);
+  }
+  function flower(x,y,ang,size,t){
+    const spin=r()*TAU,gold='hsl(40 62% 42%)';
+    if(g.flower==='star'||g.flower==='daisy'){
+      const d=g.flower==='daisy',n=d?g.petals*3:g.petals,squash=lerp(.6,1,r());
+      for(let i=0;i<n;i++){
+        const a=spin+i/n*TAU,dx=Math.cos(a),dy=Math.sin(a)*squash;
+        petalShape(x,y,Math.atan2(dy,dx),size*Math.hypot(dx,dy)*lerp(.9,1.08,r()),size*(d?.11:1.3/n+.04),t+i*.002,petal(.82,lerp(-5,5,r())));
+        if(!d)line([[x,y],[x+dx*size*.65,y+dy*size*.65]],1,.3,`hsla(${g.hue},50%,24%,.5)`,t+.05,3.5);
+      }
+      for(let i=0;i<(d?70:14);i++){const a=i*2.4,q=Math.sqrt(i/(d?70:14))*size*(d?.3:.2);dot(x+Math.cos(a)*q,y+Math.sin(a)*q*squash,d?2.2:2.6,i%3?gold:'hsl(28 50% 26%)',t+.07)}
+    }else if(g.flower==='bell'){
+      const hang=Math.PI/2+lerp(-.45,.45,r()),stalk=path(x,y,ang,size*.7,0,Math.atan2(Math.sin(hang-ang),Math.cos(hang-ang))*1.2,10),[ex,ey]=stalk[10],L=size*1.15;
+      line(stalk,2,1.4,stemCol,t-.03);
+      const P=(u,v)=>[ex+Math.cos(hang)*u*L-Math.sin(hang)*v*L,ey+Math.sin(hang)*u*L+Math.cos(hang)*v*L];
+      const prof=u=>.09+.26*Math.sqrt(u)+.17*u**5,pts=[];
+      for(let i=0;i<=16;i++)pts.push(P(i/16,prof(i/16)));
+      for(let i=0;i<=20;i++){const v=lerp(prof(1),-prof(1),i/20);pts.push(P(1+Math.abs(Math.sin(i/20*Math.PI*3))*.15,v))}
+      for(let i=16;i>=0;i--)pts.push(P(i/16,-prof(i/16)));
+      line([P(.8,0),P(1.35,0)],1.6,1.6,gold,t,2.5);dot(...P(1.37,0),3.5,gold,t+.03,2.6);
+      poly(pts,petal(.88),t,3,`hsla(${g.hue},45%,26%,.6)`);
+      for(const v of[-.6,0,.6])line([0,.25,.5,.75,1].map(u=>P(u,v*prof(u))),.8,1,`hsla(${g.hue},50%,24%,.45)`,t+.04,3.5);
+      for(const v of[-1,0,1])petalShape(ex,ey,hang+v*.55,size*.35,size*.07,t+.05,`hsla(${g.leafHue},30%,32%,.95)`);
+    }else if(g.flower==='umbel'){
+      const n=9+g.petals;
+      for(let i=0;i<n;i++){
+        const a=ang+lerp(-1.25,1.25,(i+r()*.6)/n),p=path(x,y,a,size*lerp(1.2,1.9,r()),0,(-Math.PI/2-a)*.3,8),[ex,ey]=p[8];
+        line(p,1.5,1,stemCol,t+i*.003);
+        for(let j=0;j<6;j++){const bx=ex+lerp(-9,9,r()),by=ey+lerp(-7,7,r());for(let q=0;q<5;q++){const c=q/5*TAU+j;dot(bx+Math.cos(c)*3.6,by+Math.sin(c)*3.6,3.1,petal(.8,lerp(-6,10,r())),t+.06+i*.003)}dot(bx,by,1.6,gold,t+.1,5)}
+      }
+    }else if(g.flower==='spike'){
+      const p=path(x,y,ang,size*3.4,.1,0,20);line(p,2.5,1,stemCol,t-.03);
+      for(let i=0;i<34;i++){const u=i/34,[px,py,a]=at(p,u),side=i%2?1:-1,l=size*.5*(1-u*.72);
+        petalShape(px,py,a+side*lerp(.5,1.1,r()),l,l*.28,t+u*.1,petal(.85,lerp(-7,9,r())-u*4));}
+    }else if(g.flower==='pod'){
+      for(let i=0;i<3;i++){
+        const a=ang+(i-1)*.8+lerp(-.2,.2,r()),st=path(x,y,a,size*.6,0,.3,8),[ex,ey]=st[8],R=size*lerp(.55,.75,r());
+        line(st,2,1.2,stemCol,t-.02);
+        const cx=ex+Math.cos(a+.3)*R,cy=ey+Math.sin(a+.3)*R,pts=[];
+        for(let j=0;j<=36;j++){const q=j/36*TAU;pts.push([cx+Math.cos(q+a+.3)*R,cy+Math.sin(q+a+.3)*R*.66])}
+        poly(pts,petal(.34,12),t+i*.02,3,`hsla(${g.hue},35%,28%,.75)`);
+        line([[ex,ey],[cx+Math.cos(a+.3)*R,cy+Math.sin(a+.3)*R]],1,.6,`hsla(${g.hue},35%,28%,.7)`,t+.05,3.5);
+        for(let j=-1;j<=1;j++){const q=j*R*.45;dot(cx+Math.cos(a+.3)*q,cy+Math.sin(a+.3)*q+(j?3:-3),R*.13,'hsl(24 42% 24%)',t+.08)}
+      }
+    }else{ // puff
+      for(let i=0;i<60;i++){const a=r()*TAU,l=size*lerp(.65,1.15,r()),ex=x+Math.cos(a)*l,ey=y+Math.sin(a)*l;
+        line([[x,y],[ex,ey]],.8,.5,'#6d5f47aa',t+r()*.05,3);
+        for(let q=-2;q<=2;q++)line([[ex,ey],[ex+Math.cos(a+q*.5)*11,ey+Math.sin(a+q*.5)*11]],.9,.3,petal(.75,-4),t+.08,3);
+        dot(x+Math.cos(a)*l*.3,y+Math.sin(a)*l*.3,2,'hsl(30 35% 25%)',t+.05);}
+      dot(x,y,size*.14,'hsl(34 35% 34%)',t+.04);
+    }
+  }
+
+  // roots
+  const rc='hsl(30 30% 34%)';
+  const rootlet=(x,y,a,len,w,t,depth)=>{const p=path(x,y,a,len,.5,(Math.PI/2-a)*.5,14);line(p,w,.4,rc,t,0);if(depth)for(let i=0;i<4;i++){const[px,py,pa]=at(p,lerp(.15,.85,r()));rootlet(px,py,pa+(r()<.5?-1:1)*lerp(.6,1.2,r()),len*.34,w*.4,t+.03,depth-1)}};
+  if(g.root==='fibrous')for(let i=0;i<9;i++)rootlet(0,0,Math.PI/2+lerp(-1.25,1.25,i/8),lerp(70,160,r()),3,0,1);
+  if(g.root==='taproot'){rootlet(0,0,Math.PI/2+lerp(-.2,.2,r()),210,13,0,1)}
+  if(g.root==='bulb'){const pts=[];for(let i=0;i<=40;i++){const q=i/40*TAU,y=-Math.cos(q);pts.push([Math.sin(q)*38*(y<0?1+y*.6:1),34+y*38])}
+    poly(pts,'hsl(30 40% 46%)',0,1.5,'#4a3018');for(const k of[-.7,-.3,.3,.7])line([[0,0],[k*40,25],[k*43,47],[0,70]],1,1,'#5a381c99',.02,2);
+    for(let i=0;i<9;i++)rootlet(lerp(-16,16,i/8),68,Math.PI/2+lerp(-.8,.8,i/8),lerp(40,100,r()),1.8,.03,0)}
+  if(g.root==='rhizome'){for(const d of[0,Math.PI]){const p=path(0,4,d+(d?-.15:.15),lerp(80,150,r()),.25,0,12);line(p,13,6,'hsl(28 32% 40%)',0,.5);for(let i=1;i<6;i++){const[px,py,a]=at(p,i/6),nx=-Math.sin(a)*6,ny=Math.cos(a)*6;dot(px,py,lerp(6,10,r())*(1-i*.08),'hsl(28 34% 37%)',.03,.6);line([[px-nx,py-ny],[px+nx,py+ny]],1.5,1.5,'#4a2f18aa',.05,.7);rootlet(px,py,Math.PI/2+lerp(-.4,.4,r()),lerp(35,90,r()),1.6,.04,0)}}}
+
+  // stem and foliage
+  const H0=g.height*600;
+  const main=path(0,0,-Math.PI/2+g.lean*.55,H0,g.wiggle,-g.lean*.9,48);
+  line(main,9,3,stemCol,.08);
+  const basal=g.arrange==='basal';
+  if(basal){
+    for(let i=0;i<g.nLeaf;i++){const side=i%2?1:-1;leaf(0,-r()*14,-Math.PI/2+side*lerp(.35,1.65,(i+r())/g.nLeaf),g.leafLen*lerp(1.2,2,r()),.14+i*.012)}
+  }else{
+    const per=g.arrange==='opposite'?2:g.arrange==='whorled'?4:1,nodes=Math.max(3,Math.round(g.nLeaf/(per===4?2.4:per*.75)));
+    for(let i=0;i<nodes;i++){
+      const u=lerp(.1,.82,i/nodes),[x,y,a]=at(main,u),size=g.leafLen*(1.15-u*.6);
+      for(let j=0;j<per;j++){
+        const off=per===1?(i%2?1:-1)*lerp(.7,1.15,r()):per===2?(j?1:-1)*lerp(.75,1.2,r()):[-1.5,-.65,.65,1.5][j];
+        leaf(x,y,a+off,size*lerp(.85,1.1,r()),.08+u*.4);
+      }
+    }
+  }
+  const fs=g.bloom*(g.branches>2?.82:1);
+  for(let i=0;i<g.branches;i++){
+    const u=lerp(.38,.78,(i+r()*.5)/g.branches),[x,y,a]=at(main,u),side=i%2?1:-1;
+    const p=path(x,y,a+side*lerp(.5,.95,r()),H0*(1-u)*lerp(.6,.95,r()),g.wiggle*.7,-side*.35,20);
+    line(p,4.5,2,stemCol,.08+u*.4);
+    if(!basal){const[lx,ly,la]=at(p,.45);leaf(lx,ly,la+side*.9,g.leafLen*.45,.3+u*.35)}
+    const[ex,ey,ea]=p[20].concat(at(p,1)[2]);flower(ex,ey,ea,fs*.8,.62+i*.03);
+  }
+  const[tx,ty,ta]=at(main,1);flower(tx,ty,ta,fs,.7);
+  if(g.tendril)for(let i=0;i<3;i++){
+    let[x,y,a]=at(main,lerp(.3,.75,r()));const side=r()<.5?-1:1,pts=[[x,y]];a+=side*1.3;
+    for(let k=0;k<70;k++){a+=side*(.015+k*k*.00009);x+=Math.cos(a)*3.4;y+=Math.sin(a)*3.4;pts.push([x,y])}
+    line(pts,2,.6,stemCol,.5+i*.05);
+  }
+  ops.sort((a,b)=>a.layer-b.layer);
+  return ops;
+}
+
+function drawOps(c,ops,time){
+  c.lineCap=c.lineJoin='round';
+  for(const o of ops){
+    const q=Math.min(1,(time-o.t)/(o.k==='line'?.14:.1));
+    if(q<=0)continue;
+    if(o.k==='line'){
+      const n=o.pts.length-1,end=q*n;c.strokeStyle=o.col;
+      for(let i=0;i<end;i++){const a=o.pts[i],b=o.pts[i+1],f=Math.min(1,end-i);
+        c.lineWidth=lerp(o.w0,o.w1,i/n);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(lerp(a[0],b[0],f),lerp(a[1],b[1],f));c.stroke()}
+    }else if(o.k==='poly'){
+      const[ox,oy]=o.pts[0];c.save();c.translate(ox,oy);c.scale(q,q);c.translate(-ox,-oy);
+      c.beginPath();o.pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();
+      c.fillStyle=o.col;c.fill();if(o.edge){c.strokeStyle=o.edge;c.lineWidth=1;c.stroke()}c.restore();
+    }else{c.fillStyle=o.col;c.beginPath();c.arc(o.x,o.y,o.rad*q,0,TAU);c.fill()}
+  }
+}
+function bounds(ops){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const o of ops)for(const p of o.pts||[[o.x,o.y]]){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}
+  return{x0,y0,x1,y1};
+}
+function place(c,ops,bx,by,bw,bh){
+  const b=bounds(ops),s=Math.min(bw/(b.x1-b.x0),bh/(b.y1-b.y0),1.45);
+  c.translate(bx+bw/2,by+bh/2);c.scale(s,s);c.translate(-(b.x0+b.x1)/2,-(b.y0+b.y1)/2);
+  return s;
+}
+
+/* ---------- the sheet ---------- */
+function paper(s){
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d'),r=rng(s.seed+5);
+  c.fillStyle='#ebe2ca';c.fillRect(0,0,W,H);
+  for(let i=0;i<9000;i++){c.fillStyle=r()<.5?'#8a744818':'#fffaea50';c.fillRect(r()*W,r()*H,1+r()*2,1+r()*2)}
+  for(let i=0;i<26;i++){const x=r()*W,y=r()*H,rad=2+r()*r()*16,gr=c.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,'#9a6a2a38');gr.addColorStop(1,'#9a6a2a00');c.fillStyle=gr;c.fillRect(x-rad,y-rad,rad*2,rad*2)}
+  const v=c.createRadialGradient(W/2,H/2,300,W/2,H/2,800);v.addColorStop(0,'#0000');v.addColorStop(1,'#7a5a2a33');c.fillStyle=v;c.fillRect(0,0,W,H);
+  return cv;
+}
+function wrap(c,text,x,y,w,lh){let l='';for(const word of text.split(' ')){if(l&&c.measureText(l+word).width>w){c.fillText(l,x,y);y+=lh;l=''}l+=word+' '}c.fillText(l,x,y);return y+lh}
+const FONT='"Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif';
+function label(c,s){
+  const n=notes(s),x=430,y=930,w=430,h=242;
+  c.save();c.shadowColor='#4a321855';c.shadowBlur=8;c.shadowOffsetY=3;c.fillStyle='#f6f0dd';c.fillRect(x,y,w,h);c.restore();
+  c.strokeStyle='#6a5a3c';c.lineWidth=1;c.strokeRect(x+8,y+8,w-16,h-16);
+  c.fillStyle='#2f2618';c.textAlign='center';c.font=`13px ${FONT}`;c.fillText('HERBARIUM OF PLACES THAT AREN’T',x+w/2,y+29);
+  let size=36;do c.font=`italic ${size--}px ${FONT}`;while(c.measureText(name(s)).width>w-36);
+  c.fillText(name(s),x+w/2,y+65);
+  c.textAlign='left';c.font=`19px ${FONT}`;
+  let ly=y+95;ly=wrap(c,'Loc. '+n.place,x+22,ly,w-44,23);ly=wrap(c,n.date+'  ·  No. '+(s.seed%100000),x+22,ly,w-44,23);
+  if(s.gen){c.font=`14px ${FONT}`;ly=wrap(c,`Cross, gen. ${s.gen}: ${s.parents[0]} & ${s.parents[1]}`,x+22,ly-3,w-44,16)+1}
+  c.font=`italic 19px ${FONT}`;c.fillStyle='#3b4a6b';wrap(c,n.note,x+22,ly+3,w-44,21);
+}
+function tape(c,ops,s){
+  const r=rng(s.seed+11),stems=ops.filter(o=>o.k==='line'&&o.w0>=4);
+  const main=stems.find(o=>o.w0===9);if(!main)return[];
+  return[.07,.34].map(u=>{const i=u*48|0,p=main.pts[i];return{x:p[0],y:p[1],a:lerp(-.3,.3,r())}});
+}
+
+const sheet=document.getElementById('sheet'),ctx=sheet.getContext('2d');
+let current,anim=0,drawer=[],selected=[];
+function show(s,instant){
+  current=s;cancelAnimationFrame(anim);
+  const bg=paper(s),ops=grow(s),strips=tape(ctx,ops,s),start=performance.now();
+  const still=instant||location.search==='?still'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const frame=now=>{
+    const t=still?2:(now-start)/2300;
+    ctx.drawImage(bg,0,0);
+    ctx.save();const sc=place(ctx,ops,70,60,760,850);drawOps(ctx,ops,t);
+    if(t>1)for(const k of strips){ctx.save();ctx.translate(k.x,k.y);ctx.rotate(k.a);ctx.fillStyle='#d8c58c99';ctx.fillRect(-33/sc,-9/sc,66/sc,18/sc);ctx.restore()}
+    ctx.restore();label(ctx,s);
+    if(t<1.2)anim=requestAnimationFrame(frame);
+  };
+  frame(still?start:performance.now());
+  history.replaceState(null,'',s.gen?location.pathname:'#'+s.seed);
+  refresh();
+}
+function thumb(s){
+  const cv=document.createElement('canvas');cv.width=150;cv.height=200;const c=cv.getContext('2d');
+  c.fillStyle='#ebe2ca';c.fillRect(0,0,150,200);const ops=grow(s);place(c,ops,10,10,130,180);drawOps(c,ops,2);return cv;
+}
+function save(){try{localStorage.setItem('herbarium',JSON.stringify(drawer))}catch{}}
+function refresh(){
+  const d=document.getElementById('drawer');d.replaceChildren();
+  drawer.forEach((s,i)=>{
+    const b=document.createElement('button');b.className='card'+(selected.includes(i)?' sel':'');
+    b.title=name(s);b.setAttribute('aria-label',name(s));b.setAttribute('aria-pressed',selected.includes(i));
+    b.append(s.thumb||(Object.defineProperty(s,'thumb',{value:thumb(s),enumerable:false}),s.thumb));
+    b.onclick=()=>{selected=selected.includes(i)?selected.filter(j=>j!==i):[...selected,i].slice(-2);show(s,true)};
+    d.append(b);
+  });
+  document.getElementById('cross').disabled=selected.length!==2;
+  document.getElementById('keep').disabled=drawer.some(s=>s.seed===current.seed);
+  document.getElementById('hint').textContent=!drawer.length?'Empty, for now.':drawer.length>=12&&selected.length<2?'The drawer is full. Keeping another lets the oldest crumble.':selected.length<2?'Click two sheets to select parents.':'Ready to cross.';
+}
+const actions={
+  next:()=>show(wild(Math.random()*1e9|0)),
+  keep:()=>{if(drawer.some(s=>s.seed===current.seed))return;drawer.push({...current});if(drawer.length>12){drawer.shift();selected=[]}save();refresh()},
+  cross:()=>{if(selected.length===2)show(breed(drawer[selected[0]],drawer[selected[1]]))}
+};
+for(const k in actions)document.getElementById(k).onclick=e=>{actions[k]();e.currentTarget.blur()};
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.code==='Space'?'next':e.key.toLowerCase()==='k'?'keep':e.key.toLowerCase()==='c'?'cross':null;
+  if(k&&!(k==='next'&&e.target.tagName==='BUTTON')){e.preventDefault();actions[k]()}
+});
+try{drawer=JSON.parse(localStorage.getItem('herbarium'))||[]}catch{}
+show(location.hash.length>1?wild(+location.hash.slice(1)||1):wild(Math.random()*1e9|0));
+</script>
+</body>
+</html>

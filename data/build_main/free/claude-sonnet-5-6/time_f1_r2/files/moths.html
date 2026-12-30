@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Field Guide to Moths That Aren't</title>
+<style>
+  :root { --ink:#2b2118; --paper:#efe5cf; --faded:#7a6a55; --red:#8c3b2a; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:#241d17 radial-gradient(ellipse at 50% 20%,#4a3a2a,#1a1511 75%);
+         font-family: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif; color:var(--ink);
+         display:flex; flex-direction:column; align-items:center; padding:24px 16px; }
+  .book { width:min(1120px,100%); display:grid; grid-template-columns:1.25fr 1fr; background:var(--paper);
+          box-shadow:0 30px 60px rgba(0,0,0,.6); border-radius:4px; position:relative; }
+  .book::after { content:""; position:absolute; top:0; bottom:0; left:55.55%; width:70px; transform:translateX(-50%);
+          background:linear-gradient(90deg,transparent,rgba(80,55,25,.18) 48%,rgba(50,30,10,.3) 50%,rgba(255,250,235,.25) 54%,transparent); pointer-events:none; }
+  .page { padding:30px 40px; }
+  .running { font-size:12px; letter-spacing:.28em; text-transform:uppercase; color:var(--faded); text-align:center;
+             border-bottom:1px solid #bfae8c; padding-bottom:8px; }
+  canvas#plate { width:100%; aspect-ratio:1/0.92; display:block; cursor:pointer; margin-top:8px; }
+  .caption { text-align:center; font-style:italic; font-size:14px; color:var(--faded); }
+  h1 { font-weight:400; font-style:italic; font-size:34px; margin:22px 0 2px; line-height:1.1; }
+  h2 { font-weight:400; font-size:16px; letter-spacing:.12em; text-transform:uppercase; color:var(--red); margin:4px 0 18px; }
+  p { font-size:16px; line-height:1.55; margin:0 0 12px; text-align:justify; hyphens:auto; }
+  p b { font-variant:small-caps; letter-spacing:.04em; }
+  .drop::first-letter { float:left; font-size:52px; line-height:.9; padding:4px 6px 0 0; color:var(--red); }
+  .facts { display:grid; grid-template-columns:1fr 130px; gap:14px; border-top:1px solid #bfae8c; padding-top:12px; margin-top:16px; }
+  dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:3px 12px; font-size:14px; align-content:center; }
+  dt { font-variant:small-caps; color:var(--faded); } dd { margin:0; }
+  canvas#map { width:130px; height:130px; }
+  .controls { display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; justify-content:center; }
+  button { font:inherit; font-size:15px; background:var(--paper); color:var(--ink); border:1px solid #9c8a69;
+           padding:8px 18px; border-radius:2px; cursor:pointer; }
+  button:hover, button:focus-visible { background:#fff7e2; }
+  .drawer { width:min(1120px,100%); margin-top:20px; background:#3a2b1d; border:8px solid #5a432c; border-radius:4px;
+            padding:12px; display:flex; gap:12px; overflow-x:auto; min-height:132px; box-shadow:inset 0 0 25px rgba(0,0,0,.6); }
+  .drawer .empty { color:#bda986; font-style:italic; margin:auto; }
+  .spec { flex:0 0 130px; background:var(--paper); padding:4px; text-align:center; cursor:pointer; border:0; }
+  .spec canvas { width:120px; height:80px; display:block; margin:auto; }
+  .spec span { font-size:11px; font-style:italic; display:block; line-height:1.2; }
+  .hint { color:#a8967a; font-size:13px; margin-top:12px; font-style:italic; }
+  @media (max-width:800px){ .book{grid-template-columns:1fr} .book::after{display:none} .page{padding:22px} }
+</style>
+</head>
+<body>
+<main class="book">
+  <section class="page">
+    <div class="running">A Field Guide to Moths That Aren't</div>
+    <canvas id="plate" role="img" aria-label="Illustration of an imaginary moth"></canvas>
+    <div class="caption" id="caption"></div>
+    <div class="controls">
+      <button id="prev">← Back</button>
+      <button id="flutter">Disturb it</button>
+      <button id="pin">Pin to drawer</button>
+      <button id="next">Turn the page →</button>
+    </div>
+  </section>
+  <section class="page">
+    <div class="running" id="folio"></div>
+    <h1 id="latin"></h1>
+    <h2 id="common"></h2>
+    <p class="drop" id="p1"></p>
+    <p id="p2"></p>
+    <p id="p3"></p>
+    <div class="facts">
+      <dl id="dl"></dl>
+      <canvas id="map" aria-label="Range map"></canvas>
+    </div>
+  </section>
+</main>
+<div class="drawer" id="drawer"></div>
+<div class="hint">← → to turn pages · space to disturb · click a pinned specimen to return to it</div>
+
+<script>
+"use strict";
+const TAU = Math.PI*2;
+function rng(seed){ let a = seed>>>0; return function(){ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a);
+  t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
+const helpers = r => ({ r,
+  f:(a,b)=>a+(b-a)*r(), i:(a,b)=>Math.floor(a+(b-a+1)*r()), pick:a=>a[Math.floor(r()*a.length)], chance:p=>r()<p });
+
+// base, second, dark, light, accent
+const PALETTES = [
+  {n:"ochre",   c:["#c99a45","#9b5d2e","#3d2617","#ecd9a6","#8c2f22"]},
+  {n:"rose",    c:["#d98c8a","#b8b357","#5a2c3b","#f2e0b8","#7b2d52"]},
+  {n:"indigo",  c:["#46507c","#2a2c4c","#14142a","#c9c6d8","#d68a35"]},
+  {n:"celadon", c:["#a9c4a0","#6f9a86","#2f4a3f","#e8eed2","#a9572f"]},
+  {n:"rust",    c:["#b4502c","#6e2a1c","#231310","#e9bf85","#3f6f76"]},
+  {n:"ash",     c:["#a39c8f","#6c665e","#24211e","#e3ddcd","#c4a12f"]},
+  {n:"plum",    c:["#7d5473","#4b2e4c","#21121f","#e2c4c0","#9fb85a"]},
+  {n:"ivory",   c:["#e6dcc0","#cbb68a","#4a3b29","#fbf6e4","#b03a2e"]},
+  {n:"teal",    c:["#2f7f86","#1d4b59","#0d2128","#cfe3d0","#e0703a"]},
+];
+
+function spline(pts, steps=14){
+  const out=[];
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
+    for(let s=0;s<steps;s++){ const t=s/steps,t2=t*t,t3=t2*t;
+      out.push([0,1].map(k=>.5*(2*p1[k]+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3)));
+    }
+  }
+  out.push(pts[pts.length-1]); return out;
+}
+
+// --- species -------------------------------------------------------------
+function makeSpecies(seed){
+  const h = helpers(rng(seed));
+  const s = { seed, pal:h.pick(PALETTES) };
+  s.tail = h.chance(.25);
+  s.eyes = h.chance(.45) ? h.pick(["hind","hind","both"]) : "none";
+  s.scallop = h.chance(.35) ? h.f(4,9) : 0;
+  s.feather = h.chance(.55);
+  s.bands = h.i(1,4);
+  s.zig = h.chance(.4);
+  s.fur = h.f(.5,1.4);
+
+  // forewing: leading edge -> tip -> outer margin -> back to root (units, root near origin)
+  const tipX=h.f(210,275), tipY=h.f(-190,-90), outX=h.f(170,235), outY=h.f(-35,20);
+  s.fore = {
+    lead: [[8,-30],[tipX*.35,tipY*.75-h.f(10,35)],[tipX*.75,tipY-h.f(0,22)],[tipX,tipY]],
+    margin: [[tipX,tipY],[(tipX+outX)/2+h.f(-5,38),(tipY+outY)/2+h.f(-12,12)],[outX,outY]],
+    inner: [[outX,outY],[outX*.55,outY+h.f(0,20)],[10,-2]]
+  };
+  const hx=h.f(130,200), hy=h.f(10,70), bx=h.f(65,125), by=h.f(125,180);
+  s.hind = {
+    lead: [[8,-12],[hx*.55,-16+h.f(-10,10)],[hx,hy]],
+    margin: s.tail
+      ? [[hx,hy],[hx*.88,by*.65],[bx+22,by-8],[bx+h.f(10,45),by+h.f(70,100)],[bx+h.f(-5,12),by+h.f(70,95)],[bx-18,by-2],[bx*.45,by-12]]
+      : [[hx,hy],[hx*.95+h.f(-5,20),(hy+by)/2+h.f(0,25)],[bx,by],[bx*.45,by-h.f(5,30)]],
+    inner: null
+  };
+  const m=s.hind.margin[s.hind.margin.length-1];
+  s.hind.inner=[m,[14,h.f(55,90)],[6,12]];
+
+  // names
+  const gA=["Noct","Vel","Umbr","Silv","Crep","Lumin","Sopor","Plum","Cinder","Ombr","Hesper","Mirab","Lacrim","Somn","Aur","Quer"];
+  const gB=["ula","aria","ophora","ampyx","ella","ia","igera","optera","essa","anthe"];
+  s.genus=h.pick(gA)+h.pick(gB);
+  const spEye=["ocellata","vigilans","argus-minor","spectatrix"], spTail=["caudata","pendula","vexillifera"],
+        spGen={ochre:"mellea",rose:"rosacea",indigo:"nocturna",celadon:"viridula",rust:"ferruginea",ash:"cinerea",plum:"prunaria",ivory:"eburnea",teal:"marina"};
+  s.species = s.eyes!=="none" && h.chance(.6) ? h.pick(spEye) : s.tail && h.chance(.6) ? h.pick(spTail)
+    : h.chance(.5) ? spGen[s.pal.n] : h.pick(["dubia","tarda","clandestina","oblita","insomnis","mendax","quieta","errans"]);
+  const adj={ochre:["Honeyed","Marmalade","Brass"],rose:["Blushing","Rhubarb","Sherbet"],indigo:["Midnight","Inkwell","Bluehour"],
+    celadon:["Lichen","Porcelain","Mint"],rust:["Kiln","Foxback","Ember"],ash:["Hearth","Pewter","Dustsheet"],
+    plum:["Damson","Mulberry","Vesper"],ivory:["Parchment","Candlewax","Linen"],teal:["Harbour","Verdigris","Kelpwood"]};
+  const noun = s.tail ? ["Streamer","Kite","Ribbontail"] : s.eyes!=="none" ? ["Watcher","Peeper","Chaperone"]
+    : s.scallop ? ["Doily","Lacewing","Scallop"] : ["Drab","Lantern Moth","Drifter","Clerk","Wainscot"];
+  s.common = "The "+(h.chance(.25)?h.pick(["Lesser ","Greater ","Widow's ","Parson's "]):"")+h.pick(adj[s.pal.n])+" "+h.pick(noun);
+
+  // prose
+  const place=h.pick(["disused orangeries","the reading rooms of small libraries","salt meadows below the old seawall","abandoned signal boxes",
+    "bakery lofts","the north side of churchyard yews","unlit stairwells","orchards one week past harvest","the folds of theatre curtains","railway cuttings thick with fennel"]);
+  s.where=place;
+  const time=h.pick(["in the half hour after the streetlamps come on","only on nights that threaten rain and fail to deliver it",
+    "shortly before dawn","during the first frost","when someone nearby is practising an instrument badly","on the warm evenings of late August"]);
+  s.p1=`First recorded by ${h.pick(["Miss H. Adair","the Rev. T. Quill","Dr. Ines Marrowby","a lighthouse keeper's daughter","Mr. O. Fennimore","an unnamed postman","Professor Vasquez-Holt"])}, this species keeps to ${place}. It flies ${time}, ${h.pick(["low and with evident reluctance","in loose, looping figures","with a faint papery sound","never more than a yard from a wall","as though it has forgotten something"])}.`;
+  const habits=[];
+  if(s.eyes!=="none") habits.push(h.pick(["When startled it flares its wings to show two great false eyes, then holds the pose well past the point of usefulness.",
+    "The eye-spots are convincing enough that cats have been observed apologising to it.",
+    "Its false eyes are thought to deter birds, although the moth seems mostly to use them on other moths."]));
+  if(s.tail) habits.push(h.pick(["The long hind tails confuse the echoes of hunting bats and, occasionally, the moth itself.",
+    "Males compare tails at length and without any visible conclusion."]));
+  if(s.feather) habits.push(h.pick(["The feathered antennae can detect a ripe pear across two parishes.",
+    "With its plumed antennae it locates a mate at great distance, and then hesitates."]));
+  else habits.push("Its slender, club-tipped antennae are held crossed while it sleeps.");
+  if(s.scallop) habits.push("The scalloped margins give it, at rest, the look of a dropped scrap of lace.");
+  if(s.zig) habits.push("The zig-zag banding breaks up its outline against bark, brickwork and certain wallpapers.");
+  habits.push(h.pick(["It does not visit lamps, preferring to regard them from a distance.","It is partial to the salt on the rims of forgotten teacups.",
+    "Collectors report that it is heavier in the hand than it ought to be.","It overwinters in the spines of unread books."]));
+  s.p2=habits.slice(0,3).join(" ");
+  const food=h.pick(["quince leaves","old man's beard","damp newsprint","wild hops","lavender gone woody","wool left in hedges","ivy blossom","the lichen on headstones"]);
+  s.p3=`<b>The larva</b> is ${h.pick(["plump","slender","bristled","velvety","improbably small","striped like a deckchair"])} and feeds on ${food}. ${h.pick(["It pupates in a cocoon of its own silk and whatever thread it can borrow.","If disturbed it pretends, badly, to be a twig.","It hums when content.","It takes two years to do what others manage in one."])}`;
+
+  s.span = Math.round((tipX*2)*h.f(.1,.22));
+  s.facts=[["Wingspan",s.span+" mm"],["Flight",h.pick(["May – July","June – September","August – October","March – May","November only"])],
+    ["Food plant",food],["Status",h.pick(["Common","Local","Seldom seen","Rare","Disputed","Probably fine"])]];
+  return s;
+}
+
+// --- drawing -------------------------------------------------------------
+function trace(g,pts,close=true){ g.beginPath(); pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); if(close) g.closePath(); }
+
+function wingShape(s,w){
+  const lead=spline(w.lead,18), inner=spline(w.inner,14);
+  let margin=spline(w.margin,22);
+  if(s.scallop){
+    const n=margin.length, waves=w.margin.length>5?16:9;
+    margin=margin.map((p,i)=>{ const a=margin[Math.max(0,i-1)], b=margin[Math.min(n-1,i+1)];
+      let nx=b[1]-a[1], ny=-(b[0]-a[0]); const L=Math.hypot(nx,ny)||1; nx/=L; ny/=L;
+      const d=(Math.abs(Math.sin(i/(n-1)*Math.PI*waves))-.6)*s.scallop; return [p[0]+nx*d,p[1]+ny*d]; });
+  }
+  return {outline:lead.concat(margin.slice(1),inner.slice(1)), margin};
+}
+
+function eyespot(g,x,y,R,pal){
+  const [base,sec,dark,light,acc]=pal.c;
+  [[1.35,dark],[1.15,light],[.95,acc],[.62,dark],[.3,sec]].forEach(([k,c])=>{ g.fillStyle=c; g.beginPath(); g.ellipse(x,y,R*k,R*k*1.04,0,0,TAU); g.fill(); });
+  g.fillStyle="#fffaf0"; g.beginPath(); g.arc(x-R*.22,y-R*.25,R*.14,0,TAU); g.fill();
+}
+
+function paintWing(g,s,which,h){
+  const w=s[which], {outline,margin}=wingShape(s,w), [base,sec,dark,light,acc]=s.pal.c;
+  const root=which==="fore"?[8,-18]:[7,0];
+  const toward=(p,k)=>[root[0]+(p[0]-root[0])*k, root[1]+(p[1]-root[1])*k];
+  g.save(); trace(g,outline); g.fillStyle=which==="fore"?base:(h.chance(.5)?base:sec); g.fill(); g.clip();
+
+  // watercolour blooms
+  for(let i=0;i<46;i++){
+    const p=toward(h.pick(margin),h.f(.1,1.05)), R=h.f(15,65);
+    const grd=g.createRadialGradient(p[0],p[1],0,p[0],p[1],R);
+    const c=h.pick([sec,sec,light,base,dark]);
+    grd.addColorStop(0,c+"66"); grd.addColorStop(1,c+"00");
+    g.fillStyle=grd; g.fillRect(p[0]-R,p[1]-R,R*2,R*2);
+  }
+  // dark root
+  let grd=g.createRadialGradient(root[0],root[1],0,root[0],root[1],110);
+  grd.addColorStop(0,dark+"cc"); grd.addColorStop(1,dark+"00"); g.fillStyle=grd; g.fillRect(-20,-260,340,520);
+
+  // marginal border
+  const k0=h.f(.78,.9);
+  trace(g,margin.map(p=>toward(p,k0)).concat(margin.slice().reverse().map(p=>toward(p,1.1))));
+  g.fillStyle=(h.chance(.5)?dark:sec)+"b0"; g.fill();
+
+  // bands
+  g.lineJoin="round"; g.lineCap="round";
+  for(let b=0;b<s.bands;b++){
+    const k=h.f(.3,.78), freq=h.i(5,13), amp=h.f(.012,.04), width=h.f(3,13);
+    const n=margin.length;
+    const line=[toward(margin[0],k*.8)];
+    for(let i=0;i<n;i++){
+      let ph=i/(n-1)*freq;
+      const wave=s.zig ? Math.abs((ph%1)*2-1)*2-1 : Math.sin(ph*TAU);
+      line.push(toward(margin[i],k*(1+wave*amp*(s.zig?1.4:1))));
+    }
+    line.push([toward(margin[n-1],k)[0]*.4, toward(margin[n-1],k)[1]+20]);
+    trace(g,line,false);
+    g.strokeStyle=h.pick([light,dark,acc,light])+"dd"; g.lineWidth=width; g.stroke();
+    g.strokeStyle=dark+"aa"; g.lineWidth=1.2; g.save(); g.translate(width*.55,0); g.stroke(); g.restore();
+  }
+
+  // row of dots in the border
+  if(h.chance(.65)){
+    const c=h.pick([light,acc,light]), R=h.f(2.5,6), k=(k0+1)/2;
+    for(let i=4;i<margin.length-3;i+=h.i(7,8)){ const p=toward(margin[i],k);
+      g.fillStyle=dark; g.beginPath(); g.arc(p[0],p[1],R+1.5,0,TAU); g.fill();
+      g.fillStyle=c; g.beginPath(); g.arc(p[0],p[1],R,0,TAU); g.fill(); }
+  }
+
+  // veins
+  const veins=h.i(7,9);
+  for(let i=0;i<veins;i++){
+    const p=margin[Math.floor((i+.5)/veins*(margin.length-1))];
+    const mx=(root[0]+p[0])/2+h.f(-8,8), my=(root[1]+p[1])/2-h.f(4,16);
+    g.strokeStyle=dark+"66"; g.lineWidth=1.3; g.beginPath(); g.moveTo(...root); g.quadraticCurveTo(mx,my,...p); g.stroke();
+    g.strokeStyle=light+"44"; g.lineWidth=1; g.beginPath(); g.moveTo(root[0],root[1]+2); g.quadraticCurveTo(mx,my+2,p[0],p[1]+2); g.stroke();
+  }
+
+  // eyespots
+  const mid=margin[Math.floor(margin.length*(which==="fore"?.4:.35))];
+  if((which==="hind" && s.eyes!=="none") || (which==="fore" && s.eyes==="both")){
+    const p=toward(mid,h.f(.56,.66)); eyespot(g,p[0],p[1],which==="hind"?h.f(16,27):h.f(11,17),s.pal);
+  } else if(which==="fore"){
+    // a small discal mark, as many moths carry
+    const p=toward(mid,h.f(.45,.6));
+    g.fillStyle=light; g.strokeStyle=dark; g.lineWidth=2.5; g.beginPath();
+    g.ellipse(p[0],p[1],h.f(5,13),h.f(4,8),h.f(-1,1),0,TAU); g.fill(); g.stroke();
+  }
+
+  // scale stipple
+  for(let i=0;i<5200;i++){
+    const p=toward(h.pick(margin),Math.sqrt(h.r())*1.02);
+    const x=p[0]+h.f(-12,12), y=p[1]+h.f(-12,12);
+    const a=Math.atan2(y-root[1],x-root[0]), L=h.f(1,3.2);
+    g.strokeStyle=(h.chance(.55)?dark:light)+"70"; g.lineWidth=.8;
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L); g.stroke();
+  }
+  // grain over the whole membrane, and flecks along the leading edge
+  const xs=outline.map(p=>p[0]), ys=outline.map(p=>p[1]);
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  for(let i=0;i<3800;i++){
+    const x=h.f(x0,x1), y=h.f(y0,y1), a=Math.atan2(y-root[1],x-root[0]), L=h.f(1,3.5);
+    g.strokeStyle=(h.chance(.6)?dark:light)+"60"; g.lineWidth=.8;
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L); g.stroke();
+  }
+  if(which==="fore"){
+    const lead=spline(w.lead,18);
+    for(let i=6;i<lead.length-4;i+=h.i(3,7)){
+      const p=lead[i], R=h.f(3,9);
+      g.fillStyle=(h.chance(.65)?dark:light)+"99"; g.beginPath(); g.ellipse(p[0],p[1]+3,R*.6,R*1.3,.5,0,TAU); g.fill();
+    }
+  }
+  g.restore();
+
+  // fringe and ink
+  for(let i=0;i<margin.length;i++){
+    const p=margin[i], a=Math.atan2(p[1]-root[1],p[0]-root[0]);
+    for(let j=0;j<3;j++){
+      g.strokeStyle=(h.chance(.5)?dark:sec)+"aa"; g.lineWidth=.8; g.beginPath();
+      const x=p[0]+h.f(-2,2), y=p[1]+h.f(-2,2), L=h.f(2,7);
+      g.moveTo(x,y); g.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L); g.stroke();
+    }
+  }
+  trace(g,outline); g.strokeStyle=dark; g.lineWidth=1.4; g.stroke();
+}
+
+function paintBody(g,s,h){
+  const [base,sec,dark,light]=s.pal.c;
+  const fuzz=(x,y,rx,ry,n,colors,len)=>{
+    for(let i=0;i<n;i++){ const a=h.f(0,TAU), d=Math.sqrt(h.r());
+      const px=x+Math.cos(a)*rx*d, py=y+Math.sin(a)*ry*d, dir=Math.atan2((py-y)/ry,(px-x)/rx)*.6+Math.PI/2*.4;
+      g.strokeStyle=h.pick(colors)+"bb"; g.lineWidth=.8; g.beginPath(); g.moveTo(px,py);
+      g.lineTo(px+Math.cos(dir)*len*h.f(.4,1),py+Math.sin(dir)*len*h.f(.4,1)); g.stroke(); }
+  };
+  // antennae
+  [-1,1].forEach(side=>{
+    const pts=spline(s.feather
+      ? [[side*7,-55],[side*30,-105],[side*68,-145],[side*100,-160]]
+      : [[side*6,-55],[side*22,-120],[side*55,-175],[side*92,-200]],16);
+    g.strokeStyle=dark; g.lineWidth=2; trace(g,pts,false); g.stroke();
+    if(s.feather){
+      for(let i=4;i<pts.length-1;i+=2){ const [x,y]=pts[i], a=Math.atan2(pts[i+1][1]-y,pts[i+1][0]-x);
+        const L=17*Math.sin(Math.PI*i/pts.length)+3;
+        [-1,1].forEach(q=>{ g.lineWidth=1.1; g.beginPath(); g.moveTo(x,y);
+          g.lineTo(x+Math.cos(a+q*.95)*L,y+Math.sin(a+q*.95)*L); g.stroke(); }); }
+    } else { const [x,y]=pts[pts.length-1]; g.fillStyle=dark; g.beginPath(); g.ellipse(x,y,8,3.5,side*-.45,0,TAU); g.fill(); }
+  });
+  // abdomen
+  const len=h.f(105,140), wd=h.f(14,22);
+  const ab=()=>{ g.beginPath(); g.moveTo(-wd*.8,0); g.bezierCurveTo(-wd*1.35,len*.45,-wd*.6,len*.85,0,len);
+    g.bezierCurveTo(wd*.6,len*.85,wd*1.35,len*.45,wd*.8,0); g.closePath(); };
+  ab(); g.fillStyle=sec; g.fill(); g.save(); g.clip();
+  for(let y=16;y<len;y+=15){ g.strokeStyle=dark+"cc"; g.lineWidth=4; g.beginPath(); g.moveTo(-30,y); g.quadraticCurveTo(0,y+9,30,y); g.stroke(); }
+  const sh=g.createLinearGradient(-wd,0,wd,0); sh.addColorStop(0,dark+"aa"); sh.addColorStop(.4,light+"55"); sh.addColorStop(1,dark+"cc");
+  g.fillStyle=sh; g.fillRect(-30,0,60,len); g.restore();
+  fuzz(0,len*.45,wd,len*.5,380*s.fur,[dark,light,base],8);
+  // thorax and head
+  g.fillStyle=base; g.beginPath(); g.ellipse(0,-12,wd*.95,31,0,0,TAU); g.fill();
+  fuzz(0,-12,wd*1.05,32,700*s.fur,[dark,base,light,sec],11);
+  g.fillStyle=sec; g.beginPath(); g.ellipse(0,-48,12,11,0,0,TAU); g.fill();
+  fuzz(0,-48,13,12,180*s.fur,[dark,base,light],6);
+  [-1,1].forEach(q=>{ g.fillStyle="#17100c"; g.beginPath(); g.arc(q*10,-50,5.5,0,TAU); g.fill();
+    g.fillStyle="#fff9"; g.beginPath(); g.arc(q*10-1.5,-52,1.6,0,TAU); g.fill(); });
+}
+
+// Render layers once: wings (right half) and body.
+const SC=2, OX=20, OY=290, W=340, H=600;
+function renderLayers(s){
+  const layer=(w,h2)=>{ const c=document.createElement("canvas"); c.width=w*SC; c.height=h2*SC; return c; };
+  const out={};
+  for(const which of ["hind","fore"]){
+    const c=layer(W,H), g=c.getContext("2d"); g.scale(SC,SC); g.translate(OX,OY);
+    paintWing(g,s,which,helpers(rng(s.seed^(which==="fore"?0x51f0:0xa9c3))));
+    out[which]=c;
+  }
+  const b=layer(260,480), g=b.getContext("2d"); g.scale(SC,SC); g.translate(130,230);
+  paintBody(g,s,helpers(rng(s.seed^0x77aa))); out.body=b;
+  return out;
+}
+
+// draw a whole moth centred at 0,0 ; flap: 1 = fully open
+function drawMoth(g,L,flap){
+  for(const which of ["hind","fore"]){
+    const f = which==="hind" ? 1-(1-flap)*.85 : flap;
+    for(const side of [-1,1]){
+      g.save(); g.scale(side*f,1); g.transform(1,-(1-f)*.45,0,1,0,0);
+      g.drawImage(L[which],-OX,-OY,W,H); g.restore();
+    }
+  }
+  g.drawImage(L.body,-130,-230,260,480);
+}
+
+// --- page ----------------------------------------------------------------
+const $=id=>document.getElementById(id);
+const plate=$("plate"), pg=plate.getContext("2d");
+let spec, layers, flutterStart=-1e9, paper;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function sizePlate(){
+  const r=plate.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1);
+  plate.width=r.width*d; plate.height=r.height*d;
+}
+function frame(now){
+  const w=plate.width, h=plate.height;
+  if(!w) return requestAnimationFrame(frame);
+  const u=w/640, t=(now-flutterStart)/1000;
+  pg.setTransform(1,0,0,1,0,0); pg.clearRect(0,0,w,h);
+  pg.setTransform(u,0,0,u,w/2,h*.52);
+  let flap=1, dx=0, dy=0, rot=0;
+  if(t<3.2){
+    const env=Math.sin(Math.PI*t/3.2);
+    flap=1-env*(.5-.5*Math.cos(t*TAU*4.5))*.8;
+    dx=Math.sin(t*3.9)*60*env; dy=-env*55+Math.sin(t*9)*12*env; rot=Math.sin(t*5.1)*.14*env;
+  } else if(!reduce) flap=1-.018*(.5-.5*Math.cos(now/900));
+  // shadow lifts away from the page as the moth flies
+  const lift=-dy;
+  pg.save(); pg.translate(dx+5+lift*.5,dy+9+lift*1.2); pg.rotate(rot);
+  pg.globalAlpha=.18; pg.filter=`brightness(0) blur(${(4+lift*.12)*u}px)`; drawMoth(pg,layers,flap); pg.restore();
+  pg.save(); pg.translate(dx,dy); pg.rotate(rot); drawMoth(pg,layers,flap); pg.restore();
+  // scale bar
+  pg.strokeStyle=pg.fillStyle="#7a6a55"; pg.lineWidth=1;
+  const mm=2*spec.fore.margin[0][0]/spec.span; // drawing units per millimetre
+  pg.beginPath(); pg.moveTo(-300,262); pg.lineTo(-300+mm*10,262); pg.moveTo(-300,257); pg.lineTo(-300,267);
+  pg.moveTo(-300+mm*10,257); pg.lineTo(-300+mm*10,267); pg.stroke();
+  pg.font="italic 13px Georgia, serif"; pg.fillText("10 mm",-300,252);
+  requestAnimationFrame(frame);
+}
+
+function drawMap(s){
+  const c=$("map"), g=c.getContext("2d"), h=helpers(rng(s.seed^0x1234));
+  c.width=c.height=260; g.setTransform(2,0,0,2,0,0);
+  const off=[h.f(0,TAU),h.f(0,TAU),h.f(0,TAU)];
+  const coast=a=>38+9*Math.sin(2*a+off[0])+7*Math.sin(3*a+off[1])+4*Math.sin(7*a+off[2]);
+  const ring=(grow)=>{ g.beginPath(); for(let i=0;i<=200;i++){ const a=i/200*TAU, R=coast(a)+grow;
+    const x=65+Math.cos(a)*R, y=62+Math.sin(a)*R; i?g.lineTo(x,y):g.moveTo(x,y);} };
+  g.lineWidth=.6;
+  [11,7,3.5].forEach((d,i)=>{ g.strokeStyle=`rgba(70,100,110,${.2+i*.15})`; ring(d); g.stroke(); });
+  ring(0); g.fillStyle="#ddcca6"; g.fill(); g.strokeStyle="#4a3b29"; g.lineWidth=1; g.stroke();
+  g.save(); ring(0); g.clip();
+  const cx=65+h.f(-18,18), cy=62+h.f(-18,18);
+  g.strokeStyle="#8c3b2a99"; for(let i=-130;i<130;i+=5){ g.save(); g.beginPath(); g.ellipse(cx,cy,h.f(16,26),h.f(12,22),0,0,TAU); g.clip();
+    g.beginPath(); g.moveTo(i,0); g.lineTo(i+130,130); g.stroke(); g.restore(); }
+  g.restore();
+  g.fillStyle="#4a3b29"; g.font="italic 9px Georgia, serif"; g.textAlign="center";
+  g.fillText(h.pick(["Isle of","Lesser","North","Old","Little"])+" "+h.pick(["Wend","Mallow","Tansy","Harrow","Sedge","Bracken"]),65,124);
+}
+
+function show(seed){
+  seed=seed>>>0;
+  spec=makeSpecies(seed); layers=renderLayers(spec); flutterStart=-1e9;
+  $("latin").textContent=spec.genus+" "+spec.species;
+  $("common").textContent=spec.common;
+  $("p1").textContent=spec.p1; $("p2").textContent=spec.p2; $("p3").innerHTML=spec.p3;
+  const plateNo=1+seed%899;
+  $("folio").textContent="Family Imaginidae · p. "+plateNo;
+  $("caption").textContent=`Plate ${plateNo}. ${spec.genus[0]}. ${spec.species}, dorsal view.`;
+  $("dl").innerHTML=spec.facts.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("");
+  drawMap(spec);
+  try{ history.replaceState(null,"","#"+seed); }catch(e){}
+  updatePin();
+}
+
+// history
+let trail=[], at=-1;
+function go(seed){ trail=trail.slice(0,at+1); trail.push(seed); at++; show(seed); }
+const fresh=()=>Math.floor(Math.random()*4294967295);
+function next(){ if(at<trail.length-1) show(trail[++at]); else go(fresh()); }
+function prev(){ if(at>0) show(trail[--at]); else { trail.unshift(fresh()); show(trail[0]); } }
+function disturb(){ flutterStart=performance.now(); }
+
+// drawer
+let pinned=[];
+try{ pinned=JSON.parse(localStorage.getItem("moths")||"[]"); }catch(e){}
+function updatePin(){ $("pin").textContent=pinned.includes(spec.seed)?"Unpin":"Pin to drawer"; }
+function renderDrawer(){
+  const d=$("drawer"); d.innerHTML="";
+  if(!pinned.length){ d.innerHTML='<div class="empty">The specimen drawer is empty. Pin a moth you would like to see again.</div>'; return; }
+  pinned.forEach(seed=>{
+    const s=makeSpecies(seed), L=renderLayers(s);
+    const b=document.createElement("button"); b.className="spec";
+    const c=document.createElement("canvas"); c.width=240; c.height=160;
+    const g=c.getContext("2d"); g.translate(120,70); g.scale(.28,.28); drawMoth(g,L,1);
+    g.fillStyle="#b9b4a8"; g.strokeStyle="#333"; g.lineWidth=2; g.beginPath(); g.arc(0,-12,8,0,TAU); g.fill(); g.stroke();
+    const n=document.createElement("span"); n.textContent=s.genus+" "+s.species;
+    b.append(c,n); b.onclick=()=>go(seed); d.append(b);
+  });
+}
+$("pin").onclick=()=>{
+  pinned = pinned.includes(spec.seed) ? pinned.filter(x=>x!==spec.seed) : [...pinned,spec.seed];
+  try{ localStorage.setItem("moths",JSON.stringify(pinned)); }catch(e){}
+  renderDrawer(); updatePin();
+};
+$("next").onclick=next; $("prev").onclick=prev; $("flutter").onclick=disturb; plate.onclick=disturb;
+addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight") next(); else if(e.key==="ArrowLeft") prev();
+  else if(e.code==="Space" && e.target.tagName!=="BUTTON"){ e.preventDefault(); disturb(); }
+});
+addEventListener("resize",sizePlate);
+addEventListener("hashchange",()=>{ const n=+location.hash.slice(1); if(n&&n!==spec.seed) go(n); });
+
+sizePlate();
+go(+location.hash.slice(1) || 1889);
+renderDrawer();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

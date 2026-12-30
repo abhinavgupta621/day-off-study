@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r34",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0043,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 8266,
+  "cache_read_input_tokens": 9062,
+  "output_tokens": 6371
+ },
+ "seconds": 28.0,
+ "files": [
+  "harmonograph.html"
+ ],
+ "note": "Built harmonograph.html: an interactive generative harmonograph with frequency/decay/speed sliders, randomize, pause, clear, and PNG export. Loads without console errors; the full drawing animation was not verified beyond the initial snapshot."
+}

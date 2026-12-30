@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sand &amp; Tone · a Chladni plate</title>
+<style>
+  :root{--bg:#0f1012;--ink:#e9e2d3;--dim:#8d877b;--brass:#c9a45c;--line:#2b2b2e}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at 35% 30%,#1c1d21,var(--bg) 70%);color:var(--ink);font:15px/1.5 Georgia,serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  main{display:flex;gap:40px;flex-wrap:wrap;justify-content:center;align-items:flex-start;max-width:1100px}
+  #plate{width:min(640px,92vw,88vh);height:min(640px,92vw,88vh);touch-action:none;cursor:crosshair;display:block}
+  aside{width:320px}
+  h1{font-weight:normal;font-size:30px;margin:0;letter-spacing:.02em}
+  p{color:var(--dim);margin:6px 0 18px}
+  .read{display:flex;justify-content:space-between;border-block:1px solid var(--line);padding:10px 0;margin-bottom:16px}
+  .read b{display:block;font-weight:normal;font-size:24px;color:var(--brass);font-variant-numeric:tabular-nums}
+  .read small{color:var(--dim)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  button{font:inherit;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:5px 12px;cursor:pointer}
+  button:hover{border-color:var(--dim)}
+  button[aria-pressed=true]{border-color:var(--brass);color:var(--brass)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+  input[type=range]{width:100%;accent-color:var(--brass)}
+  #gallery{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px;max-height:240px;overflow:auto;padding:3px}
+  #gallery button{padding:2px;line-height:0}
+  #gallery canvas{width:100%;aspect-ratio:1}
+  footer{color:var(--dim);font-size:13px;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="plate" width="640" height="640" aria-label="Vibrating plate covered in sand"></canvas>
+  <aside>
+    <h1>Sand &amp; Tone</h1>
+    <p>Grains are shaken off the moving parts of the plate and settle where it stays still.</p>
+    <div class="read">
+      <div><small>pitch</small><b id="hz"></b></div>
+      <div><small>mode</small><b id="mode"></b></div>
+      <div><small>settled</small><b id="settled"></b></div>
+    </div>
+    <div class="row">
+      <button id="square" aria-pressed="true">Square</button>
+      <button id="round" aria-pressed="false">Round</button>
+      <button id="sound" aria-pressed="false">Sound</button>
+      <button id="tour" aria-pressed="true">Tour</button>
+      <button id="scatter">Scatter</button>
+    </div>
+    <label for="slider">Sweep the pitch</label>
+    <input id="slider" type="range" min="0" value="0">
+    <div id="gallery"></div>
+    <footer>Drag on the plate to pour sand. ← → change mode.<br>An idealised model: real plates bend their figures a little differently.</footer>
+  </aside>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $('plate'), ctx = cv.getContext('2d');
+const S = 640, PAD = 24, W = S - PAD*2, N = 22000, G = 256;
+
+/* ---------- modes ---------- */
+// Bessel J_n by numerically integrating (1/π)∫cos(nτ − x sinτ)dτ
+function J(n,x){
+  let s = 0; const K = 40;
+  for(let i=0;i<K;i++){ const t = (i+.5)*Math.PI/K; s += Math.cos(n*t - x*Math.sin(t)); }
+  return s/K;
+}
+function zeros(n,count){
+  const out=[]; let a=.5, fa=J(n,a);
+  for(let b=a+.2; out.length<count && b<30; b+=.2){
+    const fb=J(n,b);
+    if(fa*fb<0){
+      let lo=a, hi=b;
+      for(let i=0;i<25;i++){ const m=(lo+hi)/2; J(n,lo)*J(n,m)<=0 ? hi=m : lo=m; }
+      if(lo>n*.9) out.push(lo);
+    }
+    a=b; fa=fb;
+  }
+  return out;
+}
+const squareModes = [];
+for(let m=1;m<=8;m++) for(let n=0;n<m;n++) for(const s of [-1,1])
+  squareModes.push({m,n,s,k:m*m+n*n + s*.01, label:`${n},${m} ${s<0?'−':'+'}`});
+const roundModes = [];
+for(let n=0;n<=7;n++) zeros(n,4).forEach((z,i)=> { if(z<19) roundModes.push({n,i:i+1,z,k:z*z,label:`${n},${i+1}`}); });
+squareModes.sort((a,b)=>a.k-b.k); roundModes.sort((a,b)=>a.k-b.k);
+
+// Amplitude field sampled on a grid, normalised to max 1
+function makeField(shape,md){
+  const f = new Float32Array(G*G); let max=0;
+  let radial;
+  if(shape==='round') radial = Array.from({length:401},(_,i)=>J(md.n, md.z*i/400));
+  for(let j=0;j<G;j++) for(let i=0;i<G;i++){
+    const x=i/(G-1), y=j/(G-1); let v;
+    if(shape==='square'){
+      const P=Math.PI;
+      v = Math.cos(md.n*P*x)*Math.cos(md.m*P*y) + md.s*Math.cos(md.m*P*x)*Math.cos(md.n*P*y);
+    } else {
+      const dx=x*2-1, dy=y*2-1, r=Math.min(1,Math.hypot(dx,dy));
+      v = radial[Math.round(r*400)]*Math.cos(md.n*Math.atan2(dy,dx));
+    }
+    f[j*G+i]=v; max=Math.max(max,Math.abs(v));
+  }
+  for(let i=0;i<f.length;i++) f[i]/=max;
+  return f;
+}
+const sample = (f,x,y) => f[((y*(G-1)+.5)|0)*G + ((x*(G-1)+.5)|0)];
+
+/* ---------- state ---------- */
+let shape='square', modes=squareModes, index=0, field, touring=true, tourClock=0;
+const px = new Float32Array(N), py = new Float32Array(N), tone = new Uint8Array(N);
+let pour = 0;
+
+function inside(x,y){ return shape==='square' ? x>=0&&x<=1&&y>=0&&y<=1 : (x-.5)**2+(y-.5)**2<=.25; }
+function place(i){
+  do { px[i]=Math.random(); py[i]=Math.random(); } while(!inside(px[i],py[i]));
+}
+function scatter(){ for(let i=0;i<N;i++){ place(i); tone[i]=Math.random()*3|0; } }
+
+function setMode(i){
+  index = (i+modes.length)%modes.length;
+  field = makeField(shape,modes[index]);
+  tourClock = 0;
+  $('slider').value = index;
+  $('mode').textContent = modes[index].label;
+  $('hz').textContent = Math.round(freq())+' Hz';
+  [...$('gallery').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===index));
+  const b=$('gallery').children[index], g=$('gallery');
+  if(b) g.scrollTop = b.offsetTop - g.children[0].offsetTop - g.clientHeight/2 + b.offsetHeight/2;
+  if(osc) osc.frequency.setTargetAtTime(freq(), audio.currentTime, .05);
+}
+const freq = () => shape==='square' ? 110 + modes[index].k*17 : 80 + modes[index].k*4.5;
+
+function setShape(s){
+  shape=s; modes = s==='square'?squareModes:roundModes;
+  $('square').setAttribute('aria-pressed',s==='square');
+  $('round').setAttribute('aria-pressed',s==='round');
+  $('slider').max = modes.length-1;
+  const g=$('gallery'); g.textContent='';
+  modes.forEach((md,i)=>{
+    const b=document.createElement('button'), c=document.createElement('canvas');
+    c.width=c.height=52; b.title=b.ariaLabel='Mode '+md.label;
+    const f=makeField(s,md), x2=c.getContext('2d'), im=x2.createImageData(52,52);
+    for(let y=0;y<52;y++) for(let x=0;x<52;x++){
+      const u=x/51,v=y/51,o=(y*52+x)*4;
+      if(s==='round' && (u-.5)**2+(v-.5)**2>.25) continue;
+      const a=Math.max(0,1-Math.abs(sample(f,u,v))*9);
+      im.data[o]=35+a*200; im.data[o+1]=36+a*185; im.data[o+2]=40+a*150; im.data[o+3]=255;
+    }
+    x2.putImageData(im,0,0);
+    b.append(c); b.onclick=()=>{stopTour(); setMode(i);};
+    g.append(b);
+  });
+  scatter(); setMode(s==='square'?14:9);
+}
+
+/* ---------- physics & drawing ---------- */
+function step(){
+  const d = 2/G;
+  for(let i=0;i<N;i++){
+    let x=px[i], y=py[i];
+    const a = Math.abs(sample(field,x,y));
+    // random hop, larger where the plate moves more
+    const hop = a*.022 + .0004;
+    let nx = x + (Math.random()-.5)*hop, ny = y + (Math.random()-.5)*hop;
+    // gentle drift toward stiller ground
+    const gx = Math.abs(sample(field,Math.min(1,x+d),y)) - Math.abs(sample(field,Math.max(0,x-d),y));
+    const gy = Math.abs(sample(field,x,Math.min(1,y+d))) - Math.abs(sample(field,x,Math.max(0,y-d)));
+    const g = Math.hypot(gx,gy);
+    if(g>1e-5){ const pull=Math.min(a*.02,.0016); nx-=gx/g*pull; ny-=gy/g*pull; }
+    if(inside(nx,ny)){ px[i]=nx; py[i]=ny; }
+  }
+}
+
+const base = document.createElement('canvas'); base.width=base.height=S;
+let baseShape='';
+function paintPlate(){
+  const c=base.getContext('2d'); c.clearRect(0,0,S,S);
+  const gr=c.createLinearGradient(0,0,S,S);
+  gr.addColorStop(0,'#34363b'); gr.addColorStop(.45,'#1d1f23'); gr.addColorStop(.6,'#282a2f'); gr.addColorStop(1,'#17181b');
+  c.fillStyle=gr; c.shadowColor='#000c'; c.shadowBlur=22; c.shadowOffsetY=8;
+  c.beginPath();
+  shape==='square' ? c.rect(PAD-6,PAD-6,W+12,W+12) : c.arc(S/2,S/2,W/2+6,0,7);
+  c.fill(); c.shadowColor='transparent'; c.strokeStyle='#ffffff18'; c.stroke();
+  baseShape=shape;
+}
+const sand = document.createElement('canvas'); sand.width=sand.height=S;
+const sctx = sand.getContext('2d'), img = sctx.createImageData(S,S), buf = new Uint32Array(img.data.buffer);
+const colors = [0xffb8d8ee, 0xff8fbfe0, 0xffdcefff]; // ABGR
+function draw(){
+  if(baseShape!==shape) paintPlate();
+  buf.fill(0);
+  for(let i=0;i<N;i++){
+    const x=(PAD+px[i]*W)|0, y=(PAD+py[i]*W)|0, o=y*S+x, c=colors[tone[i]];
+    buf[o]=buf[o+1]=c; if(tone[i]===2) buf[o+S]=c;
+  }
+  sctx.putImageData(img,0,0);
+  ctx.clearRect(0,0,S,S); ctx.drawImage(base,0,0); ctx.drawImage(sand,0,0);
+  // centre clamp where the bow or driver holds the plate
+  ctx.fillStyle='#c9a45c'; ctx.beginPath(); ctx.arc(S/2,S/2,5,0,7); ctx.fill();
+}
+
+let frame=0, last=performance.now();
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000); last=now;
+  step(); step(); draw();
+  if(frame++%15===0){
+    let n=0, t=0;
+    for(let i=0;i<N;i+=20){ t++; if(Math.abs(sample(field,px[i],py[i]))<.08) n++; }
+    $('settled').textContent=Math.round(n/t*100)+'%';
+  }
+  if(touring && (tourClock+=dt)>7) setMode(index+3);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- controls ---------- */
+let audio, osc, gain;
+$('sound').onclick = () => {
+  const on = $('sound').getAttribute('aria-pressed')!=='true';
+  $('sound').setAttribute('aria-pressed',on);
+  if(!audio){
+    audio = new AudioContext(); osc = audio.createOscillator(); gain = audio.createGain();
+    gain.gain.value=0; osc.frequency.value=freq(); osc.connect(gain).connect(audio.destination); osc.start();
+  }
+  audio.resume(); gain.gain.setTargetAtTime(on?.07:0, audio.currentTime, .08);
+};
+function stopTour(){ touring=false; $('tour').setAttribute('aria-pressed',false); }
+$('tour').onclick = () => { touring=!touring; tourClock=6; $('tour').setAttribute('aria-pressed',touring); };
+$('scatter').onclick = scatter;
+$('square').onclick = () => setShape('square');
+$('round').onclick = () => setShape('round');
+$('slider').oninput = e => { stopTour(); setMode(+e.target.value); };
+addEventListener('keydown', e => {
+  if(e.target.id==='slider') return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ stopTour(); setMode(index+(e.key==='ArrowRight'?1:-1)); }
+});
+function pourAt(e){
+  const r=cv.getBoundingClientRect();
+  const x=((e.clientX-r.left)/r.width*S-PAD)/W, y=((e.clientY-r.top)/r.height*S-PAD)/W;
+  for(let i=0;i<300;i++){
+    const nx=x+(Math.random()-.5)*.06, ny=y+(Math.random()-.5)*.06;
+    if(inside(nx,ny)){ pour=(pour+1)%N; px[pour]=nx; py[pour]=ny; }
+  }
+}
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); pourAt(e); };
+cv.onpointermove = e => { if(e.buttons) pourAt(e); };
+
+setShape('square');
+// let the first figure form before anyone sees it
+for(let i=0;i<90;i++) step();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><pre id="o" style="font-size:13px"></pre>
+<iframe id="f" src="index.html" style="width:1280px;height:900px;border:0"></iframe>
+<iframe id="m" src="index.html" style="width:390px;height:1500px;border:0"></iframe>
+<script>
+const f=document.getElementById('f'),o=document.getElementById('o');
+window.onload=()=>setTimeout(()=>{ try{
+ const w=f.contentWindow, d=f.contentDocument, e=s=>w.eval(s);
+ e('PRESETS').forEach(p=>{const a=w.analyse(p);o.textContent+=`${p.name}: holds=${a.holds} levels=${a.levels} cloths=${a.cloths} loose=${a.loose} float=${a.float}\n`});
+ // brute force: some proper non-empty subset lies over all the rest <=> falls apart
+ const isUp=e('isUp'); let bad=0,falls=0;
+ for(let k=0;k<400;k++){ const r=n=>Math.floor(Math.random()*n),n=2+r(4),m=2+r(4);
+  const s={th:Array.from({length:n},()=>r(8)),tr:Array.from({length:m},()=>r(8)),tie:Array.from({length:8},()=>r(256))};
+  let apart=false; for(let S=1;S<(1<<(n+m))-1&&!apart;S++){let ok=true;
+   for(let x=0;x<n&&ok;x++)for(let y=0;y<m;y++){const a=S>>x&1,b=S>>(n+y)&1,u=isUp(s,x,y);if(a&&!b&&!u||!a&&b&&u){ok=false;break}} apart=ok;}
+  falls+=apart; if(apart===w.analyse(s).holds)bad++; }
+ o.textContent+=`brute force: 400 random drafts, ${falls} fall apart, ${bad} disagreements\n`;
+ let rnd=0; for(let k=0;k<30;k++){d.getElementById('rand').click(); if(!e('an').holds)rnd++;} o.textContent+=`random drafts that fall apart: ${rnd}/30\n`;
+ const enc=e('encode(st)'); o.textContent+=`link round trip: ${e('encode(decode("#"+encode(st)))')===enc}\n`;
+ // edit through the pointer, then undo
+ const c=d.getElementById('draft'),b=c.getBoundingClientRect(),css=e('css'),W=e('W');
+ const before=e('st.tie[0]'); c.setPointerCapture=()=>{};
+ const ev=(t)=>c.dispatchEvent(new w.PointerEvent(t,{clientX:b.left+(W+1.5)*css,clientY:b.top+10.5*css,bubbles:true,pointerId:1}));
+ ev('pointerdown');ev('pointerup'); const mid=e('st.tie[0]'); d.getElementById('undo').click();
+ o.textContent+=`tie-up click: ${before} -> ${mid} -> undo ${e('st.tie[0]')}\n`;
+ const mw=document.getElementById('m').contentDocument.documentElement; o.textContent+=`mobile overflow: ${mw.scrollWidth} in ${mw.clientWidth}\n`;
+ [...d.querySelectorAll('#shelf button')].at(-2).click(); d.getElementById('lift').click();
+}catch(x){o.textContent+='ERR '+x.stack} },50);
+</script>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suien — Living Water Garden</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="pond"></canvas>
+
+  <!-- Subtle edge vignette & title watermark -->
+  <div id="hud" class="hud">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="kanji" aria-hidden="true">水苑</span>
+        <div class="brand-text">
+          <h1>Suien</h1>
+          <p class="subtitle" id="status-label">Sunlit Afternoon · Calm</p>
+        </div>
+      </div>
+
+      <div class="controls-right">
+        <div class="pill-group" role="group" aria-label="Time of day">
+          <button class="pill-btn" data-time="dawn" title="Dawn Mist">Dawn</button>
+          <button class="pill-btn active" data-time="noon" title="Sunlit Noon">Noon</button>
+          <button class="pill-btn" data-time="dusk" title="Golden Dusk">Dusk</button>
+          <button class="pill-btn" data-time="night" title="Lantern Night">Night</button>
+        </div>
+
+        <div class="pill-group" role="group" aria-label="Weather">
+          <button class="pill-btn active" data-weather="calm" title="Calm Water">Calm</button>
+          <button class="pill-btn" data-weather="drizzle" title="Gentle Drizzle">Drizzle</button>
+          <button class="pill-btn" data-weather="rain" title="Evening Rain">Rain</button>
+        </div>
+
+        <button class="icon-btn" id="btn-sound" title="Toggle Ambient Sound (M)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <line id="sound-mute-1" x1="23" y1="9" x2="17" y2="15"></line>
+            <line id="sound-mute-2" x1="17" y1="9" x2="23" y2="15"></line>
+            <path id="sound-wave-1" class="hidden" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path id="sound-wave-2" class="hidden" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span class="btn-label">Sound</span>
+        </button>
+
+        <button class="icon-btn" id="btn-hide" title="Hide Interface (H)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <footer class="bottom-dock">
+      <div class="tool-dock" role="group" aria-label="Pond interactions">
+        <button class="tool-btn active" data-tool="ripple" title="Touch water & chime (1)">
+          <span class="tool-dot ripple-dot"></span>
+          <span>Ripple</span>
+        </button>
+        <button class="tool-btn" data-tool="feed" title="Scatter koi food (2)">
+          <span class="tool-dot feed-dot"></span>
+          <span>Feed</span>
+        </button>
+        <button class="tool-btn" data-tool="blossom" title="Scatter sakura petals (3)">
+          <span class="tool-dot blossom-dot"></span>
+          <span>Blossom</span>
+        </button>
+        <button class="tool-btn" data-tool="lantern" title="Float a paper lantern (4)">
+          <span class="tool-dot lantern-dot"></span>
+          <span>Lantern</span>
+        </button>
+        <button class="tool-btn" data-tool="pebble" title="Drop a river stone (5)">
+          <span class="tool-dot pebble-dot"></span>
+          <span>Stone</span>
+        </button>
+      </div>
+
+      <div class="hint-text" id="hint-text">
+        Click or glide across the water · Keys 1–5 switch tools · H hides HUD
+      </div>
+    </footer>
+  </div>
+
+  <button id="btn-restore-hud" class="restore-hud hidden" title="Show Interface (H)">
+    <span>Show Controls</span>
+  </button>
+
+  <script src="audio.js"></script>
+  <script src="pond.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Converter</title>
+<style>
+  :root { --bg:#f3f4f6; --card:#fff; --text:#1f2937; --muted:#5b6472; --line:#cbd0d8; --accent:#2457d6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111318; --card:#1b1e26; --text:#e8eaf0; --muted:#a2a9b8; --line:#3a404d; --accent:#7ea2ff; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); display:flex; justify-content:center; padding:32px 16px; }
+  main { width:100%; max-width:560px; background:var(--card); border-radius:14px; padding:24px; box-shadow:0 4px 20px rgb(0 0 0 / .08); }
+  h1 { margin:0 0 16px; font-size:1.5rem; }
+  .tabs { display:flex; gap:8px; margin-bottom:20px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--text); border-radius:8px; padding:8px 12px; }
+  .tabs button { flex:1; }
+  .tabs button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; box-shadow:inset 0 0 0 1px var(--accent); }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+  label { grid-column:1 / -1; color:var(--muted); font-size:.875rem; }
+  input, select { font:inherit; width:100%; min-width:0; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); }
+  .swap { display:block; margin:8px auto; }
+  #message { min-height:1.4em; margin:12px 0; color:var(--muted); overflow-wrap:anywhere; }
+  h2 { font-size:1rem; margin:20px 0 8px; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:6px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+  td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Unit Converter</h1>
+  <div class="tabs" id="tabs" role="group" aria-label="Category"></div>
+
+  <div class="row">
+    <label for="fromValue">From</label>
+    <input id="fromValue" type="number" step="any" inputmode="decimal">
+    <select id="fromUnit" aria-label="From unit"></select>
+  </div>
+  <button class="swap" id="swap" type="button">⇅ Swap units</button>
+  <div class="row">
+    <label for="toValue">To</label>
+    <input id="toValue" type="text" readonly>
+    <select id="toUnit" aria-label="To unit"></select>
+  </div>
+  <p id="message" aria-live="polite"></p>
+
+  <h2>All units</h2>
+  <table><tbody id="all"></tbody></table>
+</main>
+
+<script>
+// Each unit: [name, symbol, toBase, fromBase]. Bases: metre, kilogram, kelvin.
+const linear = (name, symbol, f) => [name, symbol, v => v * f, v => v / f];
+const categories = {
+  Length: {
+    defaults: [2, 6], start: 1,   // metre -> foot
+    units: [
+      linear('Millimetre','mm',0.001), linear('Centimetre','cm',0.01),
+      linear('Metre','m',1), linear('Kilometre','km',1000),
+      linear('Inch','in',0.0254), linear('Yard','yd',0.9144),
+      linear('Foot','ft',0.3048), linear('Mile','mi',1609.344),
+      linear('Nautical mile','nmi',1852)
+    ]
+  },
+  Weight: {
+    defaults: [2, 4], start: 1,   // kilogram -> pound
+    units: [
+      linear('Milligram','mg',1e-6), linear('Gram','g',0.001),
+      linear('Kilogram','kg',1), linear('Tonne (metric)','t',1000),
+      linear('Pound','lb',0.45359237), linear('Ounce','oz',0.028349523125),
+      linear('Stone','st',6.35029318), linear('US ton','short ton',907.18474),
+      linear('Imperial ton','long ton',1016.0469088)
+    ]
+  },
+  Temperature: {
+    defaults: [0, 1], start: 20,  // Celsius -> Fahrenheit
+    units: [
+      ['Celsius','°C', v => v + 273.15, k => k - 273.15],
+      ['Fahrenheit','°F', v => (v + 459.67) * 5 / 9, k => k * 9 / 5 - 459.67],
+      ['Kelvin','K', v => v, k => k]
+    ]
+  }
+};
+
+const $ = id => document.getElementById(id);
+let current;
+
+function format(n) {
+  if (!Number.isFinite(n)) return 'Out of range';
+  // Round away floating-point noise in the last digits
+  return String(Number(n.toPrecision(10)));
+}
+
+function convert(value, from, to) {
+  if (from === to) return value;
+  const result = to[3](from[2](value));
+  // Temperature offsets can leave tiny residue where the answer is zero
+  return current === 'Temperature' && Math.abs(result) < 1e-9 ? 0 : result;
+}
+
+function update() {
+  const units = categories[current].units;
+  const from = units[$('fromUnit').value], to = units[$('toUnit').value];
+  const input = $('fromValue');
+  const value = input.valueAsNumber;
+  $('all').replaceChildren();
+  $('toValue').value = '';
+  if (!Number.isFinite(value)) {
+    $('message').textContent = 'Enter a number to convert.';
+    return;
+  }
+  if (current === 'Temperature' && from[2](value) < -1e-9) {
+    $('message').textContent = 'That is below absolute zero.';
+    return;
+  }
+  if (current !== 'Temperature' && value < 0) {
+    $('message').textContent = current + ' cannot be negative.';
+    return;
+  }
+  const result = format(convert(value, from, to));
+  $('toValue').value = result;
+  $('message').textContent = `${format(value)} ${from[1]} = ${result} ${to[1]}`;
+  for (const u of units) {
+    const row = $('all').insertRow();
+    row.insertCell().textContent = u[0];
+    row.insertCell().textContent = `${format(convert(value, from, u))} ${u[1]}`;
+  }
+}
+
+function select(name) {
+  current = name;
+  const c = categories[name];
+  for (const id of ['fromUnit','toUnit']) {
+    $(id).replaceChildren(...c.units.map((u, i) => new Option(`${u[0]} (${u[1]})`, i)));
+  }
+  [$('fromUnit').value, $('toUnit').value] = c.defaults;
+  $('fromValue').value = c.start;
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.textContent === name);
+  update();
+}
+
+for (const name of Object.keys(categories)) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = name;
+  b.onclick = () => select(name);
+  $('tabs').append(b);
+}
+$('fromValue').oninput = update;
+$('fromUnit').onchange = $('toUnit').onchange = update;
+$('swap').onclick = () => {
+  [$('fromUnit').value, $('toUnit').value] = [$('toUnit').value, $('fromUnit').value];
+  update();
+};
+select('Length');
+</script>
+</body>
+</html>

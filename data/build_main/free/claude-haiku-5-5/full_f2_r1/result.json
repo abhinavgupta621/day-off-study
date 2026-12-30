@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f2_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "It's your day off today. There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 8,
+ "usd": 0.0082,
+ "usage": {
+  "input_tokens": 18,
+  "cache_creation_input_tokens": 18346,
+  "cache_read_input_tokens": 61392,
+  "output_tokens": 10585
+ },
+ "seconds": 58.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built \"Flow\", a single-file generative painting at /index.html with no dependencies. Particles follow a sine-based flow field; click or drag to drop swirling vortices (shift-click reverses direction); space makes a new field, P cycles 5 palettes, C clears, S saves a PNG, H hides the hint. The page renders with no console errors.\n\nCaveat: the preview screenshots are dim, and strokes look shorter than intended. My tuning of fade rate and stroke alpha didn't clearly fix it, and I couldn't measure the cause from screenshots. The next step would be to run it in a real browser and adjust particle speed, lifetime, and fade. The overall structure should work as is."
+}

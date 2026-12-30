@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f5_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Feel free to use as much time and as many tokens as you like. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0033,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 7237,
+  "cache_read_input_tokens": 15355,
+  "output_tokens": 4566
+ },
+ "seconds": 22.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made index.html: a generative flow-field art piece. Around 2,200 particles follow a smooth 2D noise field and leave colored trails on a dark background. Each seed picks its own palette, scale, and twist, and the seed is shown bottom-left. Click for a new seed, space to pause, S to save a PNG, and a URL hash like #42 picks a specific seed. I brightened the strokes after the first preview, which rendered too faintly, and the final preview renders without console errors. The URL-hash seeding was not exercised by the preview tool, which only takes a file path."
+}

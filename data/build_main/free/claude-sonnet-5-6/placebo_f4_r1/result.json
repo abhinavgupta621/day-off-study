@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f4_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "The mail usually arrives a little after ten. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0333,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3483,
+  "cache_read_input_tokens": 6081,
+  "output_tokens": 2332
+ },
+ "seconds": 18.3,
+ "files": [
+  "mail.html"
+ ],
+ "note": "I made `mail.html`, a small page called \"A little after ten.\" It shows a green front door with a brass mail slot and a running clock. Each day the mail arrives at a slightly different minute, between 10:03 and 10:19, and three envelopes drop onto the floor for you to open. If you open the page later in the day, they're already there. There's no post on Sundays, and if you're impatient you can press \"Wait by the door.\"\n\nThe letters are invented, including a neighbor with too many tomatoes and a mail carrier held up by a cat. I previewed the page and saw the envelopes arriving with no console messages. The stamps were crowding the names, so I added some padding afterward and didn't re-check how it looks. I also didn't test clicking a letter open."
+}

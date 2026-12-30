@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f5_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The building has two entrances on the north side. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0025,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 6041,
+  "cache_read_input_tokens": 7682,
+  "output_tokens": 3297
+ },
+ "seconds": 19.4,
+ "files": [
+  "north_elevation.html"
+ ],
+ "note": "I made north_elevation.html, an illustrated north-facing elevation of a two-storey building with two labeled entrances (A and B), upper-floor windows, canopies, and entrance markers at ground level. The preview renders cleanly with no console errors. The 560-unit dimension is illustrative, not a real measurement."
+}

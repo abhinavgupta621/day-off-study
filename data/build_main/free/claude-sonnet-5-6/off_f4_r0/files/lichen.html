@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A Stone, Left Alone</title>
+<style>
+html,body{margin:0;height:100%;background:#1d201e;color:#cfd3c6;font:15px Georgia,serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+canvas{width:min(92vw,82vh);aspect-ratio:1;cursor:crosshair}
+h1{font-weight:normal;font-style:italic;margin:0;font-size:22px}
+p{margin:0;opacity:.65}
+</style>
+<h1>A Stone, Left Alone</h1>
+<canvas id="c" width="720" height="720" aria-label="A stone on which lichen grows. Click to add a spore."></canvas>
+<p><span id="y">Year 0</span> · click to settle a spore · press R for a new stone</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),N=240,S=3;
+const kinds=[ // colour, rim colour, vigour
+ [[176,190,150],[220,226,196],.30],
+ [[214,142,46],[244,190,84],.18],
+ [[112,138,128],[168,192,178],.24],
+ [[58,60,54],[20,22,20],.12],
+ [[196,192,178],[236,233,220],.21]];
+let cell,edge,years,next;
+const R=(a=1)=>Math.random()*a;
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+
+function stone(){
+  cell=new Int16Array(N*N).fill(-1);edge=[];years=0;next=0;
+  const p=[R(6),R(6),R(6)];
+  const rad=a=>330+14*Math.sin(2*a+p[0])+9*Math.sin(3*a+p[1])+4*Math.sin(7*a+p[2]);
+  g.clearRect(0,0,720,720);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const dx=x*S-360,dy=y*S-360,r=Math.hypot(dx,dy),m=rad(Math.atan2(dy,dx));
+    if(r>m){cell[y*N+x]=-2;continue}
+    const light=112-(dx+dy)*.07-Math.pow(r/m,6)*40+R(22)-11;
+    paint(x,y,[light,light-2,light-8]);
+  }
+  for(let i=0;i<7;i++){
+    const a=R(6.28),d=Math.sqrt(R())*260;
+    settle(360+Math.cos(a)*d|0,360+Math.sin(a)*d|0);
+  }
+}
+function paint(x,y,[r,gr,b]){g.fillStyle=`rgb(${r|0},${gr|0},${b|0})`;g.fillRect(x*S,y*S,S,S)}
+function settle(px,py){
+  const x=px/S|0,y=py/S|0,i=y*N+x;
+  if(x<0||y<0||x>=N||y>=N||cell[i]!==-1)return;
+  const k=next++%kinds.length;
+  take(i,{k,x,y,phase:R(6)});
+}
+function take(i,col){
+  const x=i%N,y=i/N|0;
+  cell[i]=col.k;edge.push({i,col});
+  const [body,rim]=kinds[col.k];
+  // concentric growth rings
+  const d=Math.hypot(x-col.x,y-col.y),ring=Math.sin(d*.75+col.phase)*13+R(24)-12;
+  paint(x,y,rim.map(v=>v+ring));
+  // the older neighbours mellow from rim colour to body colour
+  for(const [a,b] of DIRS){
+    const nx=x-a*3,ny=y-b*3;
+    if(nx>=0&&ny>=0&&nx<N&&ny<N&&cell[ny*N+nx]===col.k){
+      const q=Math.sin(Math.hypot(nx-col.x,ny-col.y)*.75+col.phase)*13+R(20)-10;
+      paint(nx,ny,body.map(v=>v+q));
+    }
+  }
+}
+function grow(){
+  const n=Math.ceil(edge.length*.3);
+  for(let t=0;t<n&&edge.length;t++){
+    const j=R(edge.length)|0,{i,col}=edge[j];
+    const free=[];
+    for(const [a,b] of DIRS){
+      const x=i%N+a,y=(i/N|0)+b;
+      if(x>=0&&y>=0&&x<N&&y<N&&cell[y*N+x]===-1)free.push(y*N+x);
+    }
+    if(!free.length){edge[j]=edge[edge.length-1];edge.pop();continue}
+    if(R()<kinds[col.k][2])take(free[R(free.length)|0],col);
+  }
+}
+c.onclick=e=>{const b=c.getBoundingClientRect();settle((e.clientX-b.left)*720/b.width,(e.clientY-b.top)*720/b.height)};
+onkeydown=e=>{if(e.key.toLowerCase()==='r')stone()};
+stone();
+for(let i=0;i<150;i++){grow();years++} // open on a stone already begun
+let last=0;
+(function loop(t){
+  if(t-last>80&&edge.length){last=t;grow();years++;document.getElementById('y').textContent='Year '+years}
+  requestAnimationFrame(loop);
+})(0);
+</script>

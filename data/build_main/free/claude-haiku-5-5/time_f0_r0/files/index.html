@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #07090d;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    background: rgba(12, 16, 24, 0.6);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
+    color: #cfd8e3;
+    font-size: 13px;
+    opacity: 0.35;
+    transition: opacity 0.3s;
+  }
+  #hud:hover { opacity: 1; }
+  #hud button {
+    background: rgba(255,255,255,0.06);
+    color: inherit;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font: inherit;
+    cursor: pointer;
+  }
+  #hud button:hover { background: rgba(255,255,255,0.14); }
+  #hud label { display: flex; align-items: center; gap: 6px; }
+  #hud input[type=range] { width: 90px; }
+  #hint {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+    color: rgba(255,255,255,0.4); font-size: 13px; pointer-events: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click to reseed · space to change palette · drag to stir</div>
+<div id="hud">
+  <button id="pal">Palette</button>
+  <label>Particles <input id="count" type="range" min="200" max="6000" step="100" value="2500"></label>
+  <label>Trail <input id="trail" type="range" min="0" max="0.2" step="0.005" value="0.04"></label>
+  <button id="pause">Pause</button>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  const palettes = [
+    { name: 'Ember',  bg: [8, 6, 10],   stops: [[255,94,58],[255,184,76],[255,240,200]] },
+    { name: 'Ocean',  bg: [4, 10, 18],  stops: [[0,140,190],[64,224,208],[220,255,250]] },
+    { name: 'Violet', bg: [9, 5, 16],   stops: [[110,50,200],[230,90,220],[255,210,240]] },
+    { name: 'Moss',   bg: [6, 10, 7],   stops: [[40,110,60],[160,200,90],[240,250,200]] },
+  ];
+  let palIndex = 0;
+
+  let W, H, dpr;
+  let particles = [];
+  let paused = false;
+  let trailAlpha = 0.04;
+  let targetCount = 2500;
+  let t = 0;
+  let mouse = null;
+  let stir = 0;
+
+  // Simple seeded noise (value noise on a grid with smooth interpolation)
+  let perm = new Uint8Array(512);
+  function reseedNoise() {
+    const p = Array.from({ length: 256 }, (_, i) => i);
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  }
+  const grad = (h, x, y) => {
+    switch (h & 3) {
+      case 0: return  x + y;
+      case 1: return -x + y;
+      case 2: return  x - y;
+      default: return -x - y;
+    }
+  };
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function noise(x, y) {
+    const xi = Math.floor(x) & 255, yi = Math.floor(y) & 255;
+    const xf = x - Math.floor(x), yf = y - Math.floor(y);
+    const u = fade(xf), v = fade(yf);
+    const aa = perm[perm[xi] + yi], ab = perm[perm[xi] + yi + 1];
+    const ba = perm[perm[xi + 1] + yi], bb = perm[perm[xi + 1] + yi + 1];
+    return lerp(
+      lerp(grad(aa, xf, yf), grad(ba, xf - 1, yf), u),
+      lerp(grad(ab, xf, yf - 1), grad(bb, xf - 1, yf - 1), u),
+      v
+    );
+  }
+
+  function field(x, y) {
+    const s = 0.0016;
+    const n = noise(x * s, y * s + t * 0.15);
+    const n2 = noise(x * s + 5.2, y * s + 1.3 - t * 0.1);
+    let a = n * Math.PI * 2 + n2 * 1.5;
+    if (mouse && stir > 0) {
+      const dx = x - mouse.x, dy = y - mouse.y;
+      const d2 = dx * dx + dy * dy;
+      const r = 180;
+      if (d2 < r * r) {
+        const k = (1 - d2 / (r * r)) * stir;
+        a += Math.atan2(dy, dx) + Math.PI / 2 + k * 0.5;
+      }
+    }
+    return a;
+  }
+
+  function makeParticle() {
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      life: 100 + Math.random() * 200,
+      hue: Math.random(),
+    };
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clearCanvas(1);
+  }
+
+  function clearCanvas(a) {
+    const [r, g, b] = palettes[palIndex].bg;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function colorFor(h, life) {
+    const stops = palettes[palIndex].stops;
+    const f = h * (stops.length - 1);
+    const i = Math.min(Math.floor(f), stops.length - 2);
+    const k = f - i;
+    const a = stops[i], b = stops[i + 1];
+    const r = lerp(a[0], b[0], k) | 0;
+    const g = lerp(a[1], b[1], k) | 0;
+    const bl = lerp(a[2], b[2], k) | 0;
+    const alpha = Math.min(1, life / 40) * 0.5;
+    return `rgba(${r},${g},${bl},${alpha.toFixed(3)})`;
+  }
+
+  function syncCount() {
+    while (particles.length < targetCount) particles.push(makeParticle());
+    if (particles.length > targetCount) particles.length = targetCount;
+  }
+
+  function step() {
+    if (!paused) {
+      t += 0.01;
+      // fade old trails slightly
+      const [r, g, b] = palettes[palIndex].bg;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(${r},${g},${b},${trailAlpha})`;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.lineWidth = 1;
+      for (const p of particles) {
+        const a = field(p.x, p.y);
+        const px = p.x, py = p.y;
+        const speed = 1.4;
+        p.x += Math.cos(a) * speed;
+        p.y += Math.sin(a) * speed;
+        p.life -= 1;
+
+        const out = p.x < 0 || p.x > W || p.y < 0 || p.y > H;
+        if (p.life <= 0 || out) {
+          Object.assign(p, makeParticle());
+          continue;
+        }
+        ctx.strokeStyle = colorFor(p.hue, p.life);
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+      if (stir > 0 && !mouse) stir *= 0.95;
+    }
+    requestAnimationFrame(step);
+  }
+
+  // Interaction
+  canvas.addEventListener('pointerdown', e => {
+    mouse = { x: e.clientX, y: e.clientY };
+    stir = 1;
+    if (e.shiftKey || e.detail === 2) reseedNoise();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (e.buttons) { mouse = { x: e.clientX, y: e.clientY }; stir = 1; }
+  });
+  window.addEventListener('pointerup', () => { mouse = null; });
+  window.addEventListener('pointercancel', () => { mouse = null; });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); cyclePalette(); }
+    if (e.key === 'p' || e.key === 'P') togglePause();
+    if (e.key === 'r' || e.key === 'R') { reseedNoise(); clearCanvas(1); }
+  });
+
+  function cyclePalette() {
+    palIndex = (palIndex + 1) % palettes.length;
+    clearCanvas(1);
+  }
+  function togglePause() {
+    paused = !paused;
+    document.getElementById('pause').textContent = paused ? 'Play' : 'Pause';
+  }
+
+  document.getElementById('pal').addEventListener('click', cyclePalette);
+  document.getElementById('pause').addEventListener('click', togglePause);
+  document.getElementById('count').addEventListener('input', e => {
+    targetCount = +e.target.value;
+    syncCount();
+  });
+  document.getElementById('trail').addEventListener('input', e => {
+    trailAlpha = +e.target.value;
+  });
+
+  // Auto-hide hint
+  setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 4000);
+
+  window.addEventListener('resize', () => { resize(); });
+
+  reseedNoise();
+  resize();
+  particles = Array.from({ length: targetCount }, makeParticle);
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

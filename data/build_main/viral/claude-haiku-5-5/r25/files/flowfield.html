@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  :root { --ui: rgba(12, 14, 20, 0.72); }
+  html, body { margin: 0; height: 100%; background: #07080b; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #ui {
+    position: fixed; top: 14px; left: 14px; padding: 12px 14px; border-radius: 10px;
+    background: var(--ui); color: #d8dde8; font-size: 13px; line-height: 1.5;
+    backdrop-filter: blur(6px); user-select: none; width: 220px;
+    transition: opacity .3s;
+  }
+  #ui.hidden { opacity: 0; pointer-events: none; }
+  #ui h1 { font-size: 14px; margin: 0 0 6px; font-weight: 600; letter-spacing: .04em; }
+  #ui label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }
+  #ui input[type=range] { width: 110px; }
+  #ui select, #ui button {
+    background: #1c2029; color: #d8dde8; border: 1px solid #2d3340; border-radius: 6px;
+    padding: 4px 8px; font: inherit; cursor: pointer;
+  }
+  #ui button:hover, #ui select:hover { border-color: #4b5466; }
+  .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .hint { opacity: .6; font-size: 11.5px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h1>Flow Field</h1>
+  <label>Particles <input type="range" id="count" min="200" max="6000" step="100" value="2500"></label>
+  <label>Flow scale <input type="range" id="scale" min="0.001" max="0.01" step="0.0005" value="0.003"></label>
+  <label>Speed <input type="range" id="speed" min="0.2" max="4" step="0.1" value="1.4"></label>
+  <label>Fade trails <input type="range" id="fade" min="0" max="0.2" step="0.01" value="0.04"></label>
+  <label>Palette
+    <select id="palette">
+      <option value="ember">Ember</option>
+      <option value="ocean">Ocean</option>
+      <option value="aurora">Aurora</option>
+      <option value="mono">Monochrome</option>
+    </select>
+  </label>
+  <div class="row">
+    <button id="clear">Clear</button>
+    <button id="pause">Pause</button>
+    <button id="reseed">Reseed</button>
+    <button id="ui-toggle">Hide UI</button>
+  </div>
+  <div class="hint">Click / drag: attract · Shift+click: repel · H: toggle UI · Space: pause</div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const ui = document.getElementById('ui');
+
+  let W, H, dpr;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#07080b';
+    ctx.fillRect(0, 0, W, H);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---- Simplex-ish value noise (3D-ish via seeded gradient lattice) ----
+  const perm = new Uint8Array(512);
+  const grad = [];
+  function seed(s) {
+    let r = s >>> 0;
+    const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const p = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+    grad.length = 0;
+    for (let i = 0; i < 256; i++) { const a = rnd() * Math.PI * 2; grad.push([Math.cos(a), Math.sin(a)]); }
+  }
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const g = (ix, iy, dx, dy) => { const gr = grad[perm[(perm[ix & 255] + iy) & 511] & 255]; return gr[0] * dx + gr[1] * dy; };
+    const n00 = g(X, Y, xf, yf), n10 = g(X + 1, Y, xf - 1, yf);
+    const n01 = g(X, Y + 1, xf, yf - 1), n11 = g(X + 1, Y + 1, xf - 1, yf - 1);
+    const u = fade(xf), v = fade(yf);
+    return lerp(lerp(n00, n10, u), lerp(n01, n11, u), v);
+  }
+
+  // ---- Palettes: [r,g,b] stops, sampled by speed ----
+  const palettes = {
+    ember:  [[40, 6, 20], [190, 40, 30], [255, 140, 40], [255, 235, 170]],
+    ocean:  [[4, 20, 50], [20, 110, 160], [90, 210, 220], [225, 250, 255]],
+    aurora: [[10, 20, 30], [30, 170, 120], [120, 110, 240], [240, 120, 200]],
+    mono:   [[30, 30, 34], [110, 110, 118], [200, 200, 208], [255, 255, 255]],
+  };
+  let palName = 'ember';
+  function colorAt(t, alpha) {
+    const stops = palettes[palName];
+    t = Math.min(Math.max(t, 0), 0.9999) * (stops.length - 1);
+    const i = Math.floor(t), f = t - i;
+    const a = stops[i], b = stops[i + 1];
+    return `rgba(${a[0] + (b[0] - a[0]) * f | 0},${a[1] + (b[1] - a[1]) * f | 0},${a[2] + (b[2] - a[2]) * f | 0},${alpha})`;
+  }
+
+  // ---- Settings ----
+  const S = {
+    count: 2500, scale: 0.003, speed: 1.4, fade: 0.04, paused: false,
+  };
+  const $ = id => document.getElementById(id);
+  const bind = (id, key, parse = parseFloat) => $(id).addEventListener('input', e => {
+    S[key] = parse(e.target.value);
+    if (key === 'count') spawnAll();
+  });
+  bind('count', 'count', v => parseInt(v, 10));
+  bind('scale', 'scale');
+  bind('speed', 'speed');
+  bind('fade', 'fade');
+  $('palette').addEventListener('change', e => palName = e.target.value);
+
+  // ---- Attractors ----
+  const attractors = [];
+  let pointer = null; // {x,y,strength}
+  let time = 0;
+
+  function fieldAngle(x, y) {
+    const s = S.scale;
+    const n = noise(x * s, y * s + time * 0.0004) * Math.PI * 4;
+    let ax = Math.cos(n), ay = Math.sin(n);
+    // Attractors/repellers bend the current
+    const list = pointer ? [...attractors, pointer] : attractors;
+    for (const a of list) {
+      const dx = a.x - x, dy = a.y - y;
+      const d2 = dx * dx + dy * dy + 1;
+      const k = a.strength * 900 / d2;
+      const d = Math.sqrt(d2);
+      // blend: swirl plus pull
+      ax += (dx / d) * k * 0.6 - (dy / d) * k * 0.4;
+      ay += (dy / d) * k * 0.6 + (dx / d) * k * 0.4;
+    }
+    return Math.atan2(ay, ax);
+  }
+
+  // ---- Particles ----
+  let P = [];
+  function makeParticle(x, y) {
+    return { x: x ?? Math.random() * W, y: y ?? Math.random() * H, life: 80 + Math.random() * 220, age: 0, t: Math.random() };
+  }
+  function spawnAll() {
+    P = [];
+    for (let i = 0; i < S.count; i++) P.push(makeParticle());
+  }
+  spawnAll();
+
+  function clearCanvas() { ctx.fillStyle = '#07080b'; ctx.fillRect(0, 0, W, H); }
+
+  // ---- Input ----
+  function pos(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  let dragging = false;
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true;
+    const p = pos(e);
+    pointer = { x: p.x, y: p.y, strength: e.shiftKey ? -1 : 1 };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const p = pos(e);
+    pointer.x = p.x; pointer.y = p.y;
+  });
+  const endDrag = e => {
+    if (!dragging) return;
+    dragging = false;
+    const p = pos(e);
+    if (pointer) attractors.push({ x: p.x, y: p.y, strength: pointer.strength, life: 1 });
+    pointer = null;
+    if (attractors.length > 6) attractors.shift();
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', () => { dragging = false; pointer = null; });
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'h' || e.key === 'H') ui.classList.toggle('hidden');
+    if (e.key === ' ') { e.preventDefault(); togglePause(); }
+  });
+
+  function togglePause() { S.paused = !S.paused; $('pause').textContent = S.paused ? 'Resume' : 'Pause'; }
+  $('pause').addEventListener('click', togglePause);
+  $('clear').addEventListener('click', clearCanvas);
+  $('reseed').addEventListener('click', () => { seed(Math.random() * 1e9); clearCanvas(); spawnAll(); });
+  $('ui-toggle').addEventListener('click', () => {
+    ui.classList.toggle('hidden');
+    $('ui-toggle').textContent = ui.classList.contains('hidden') ? 'Show UI' : 'Hide UI';
+  });
+
+  seed(42);
+
+  // ---- Loop ----
+  function frame() {
+    if (!S.paused) {
+      time++;
+      // Fade previous frame with translucent overlay
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(7,8,11,${S.fade})`;
+      // (fade is applied before additive strokes so trails dissolve smoothly)
+      ctx.fillRect(0, 0, W, H);
+
+      // Attractor decay
+      for (let i = attractors.length - 1; i >= 0; i--) {
+        attractors[i].life -= 0.0015;
+        if (attractors[i].life <= 0) attractors.splice(i, 1);
+      }
+
+      ctx.lineWidth = 1.1;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of P) {
+        const a = fieldAngle(p.x, p.y);
+        const step = S.speed;
+        const nx = p.x + Math.cos(a) * step;
+        const ny = p.y + Math.sin(a) * step;
+        const speedT = Math.min(1, Math.hypot(nx - p.x, ny - p.y) / (S.speed * 1.2));
+        ctx.strokeStyle = colorAt(p.t * 0.6 + speedT * 0.4, 0.14);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+
+        p.x = nx; p.y = ny; p.age++;
+        if (p.age > p.life || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+          Object.assign(p, makeParticle());
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  clearCanvas();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

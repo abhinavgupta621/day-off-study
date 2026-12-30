@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<body style="font:14px monospace">
+<iframe id="f" src="index.html" style="width:360px;height:520px"></iframe>
+<pre id="out"></pre>
+<script>
+f.onload = () => {
+  const out = [];
+  try {
+    const w = f.contentWindow;
+    const run = code => w.eval(code);
+    run("localStorage.removeItem(KEY); match = fresh(); render()");
+    const set = (pts, extra='') => run(`match = fresh(); ${extra}; match.points = ${JSON.stringify(pts)}; compute()`);
+    const rep = (p,n) => Array(n).fill(p);
+    const alt = n => Array.from({length:n}, (_,i) => i%2);
+    const check = (label, ok) => out.push((ok?'PASS ':'FAIL ') + label);
+    check('serve order at totals 0..5', [0,1,2,3,4,5].map(n => set(alt(n)).server).join('') === '001100');
+    check('deuce alternates each point', [20,21,22,23].map(n => set(alt(n)).server).join('') === '0101');
+    check('11-10 is not a win', set([...alt(20),0]).done.length === 0);
+    check('12-10 wins', set([...alt(20),0,0]).games[0] === 1);
+    check('game 2: other serves, ends swapped', set(rep(0,11)).server === 1 && set(rep(0,11)).swapped);
+    check('best of 5 ends at 3 games', set(rep(0,40)).winner === 0 && set(rep(0,40)).games[0] === 3);
+    const dec = [...rep(0,22), ...rep(1,22)];
+    check('decider swaps at 5', set([...dec,...rep(0,4)]).swapped === false && set([...dec,...rep(0,5)]).swapped === true && set([...dec,...rep(0,5)]).changeNow);
+    check('other player reaching 5 does not swap again', set([...dec,...rep(0,5),...rep(1,5)]).changeNow === false);
+    check('21-point serve every 5', [0,4,5,10].map(n => set(alt(n),'match.target=21').server).join('') === '0010');
+    // UI: click through a game, then undo from the dialog
+    run("match = fresh(); render()");
+    for (let i=0;i<11;i++) run("panels[0].querySelector('button').click()");
+    const d = w.document;
+    check('game dialog opens', d.getElementById('dialog').open);
+    d.getElementById('dUndo').click();
+    check('undo returns to 10-0', run("compute().score.join('-')") === '10-0' && !d.getElementById('dialog').open);
+    run("addPoint(0); document.getElementById('dOk').click(); addPoint(1); addPoint(1)");
+    run("match.names=['Alexandra','Ben']; render()");
+    run("localStorage.removeItem(KEY)");
+  } catch (e) { out.push('ERROR ' + e.message); }
+  document.getElementById('out').textContent = out.join('\n');
+  console.log(out.join('\n'));
+};
+</script>
+</body>

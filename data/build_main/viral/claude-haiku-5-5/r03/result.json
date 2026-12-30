@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r03",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0041,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 8540,
+  "cache_read_input_tokens": 10094,
+  "output_tokens": 5915
+ },
+ "seconds": 26.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built Gravity Garden, a single-file interactive canvas toy in index.html. Thousands of glowing particles drift under invisible gravity fields. Left-click plants an attractor, right-click or shift-click plants a repeller, and you can drag wells around. It has sliders for particle count, gravity strength and trail length, four colour palettes, and keyboard shortcuts (H hides the UI, C clears wells, R reseeds). I tuned it after the first preview, which showed almost no motion, so the ambient field and time step are stronger now and the streaks are visible. I could only preview the idle state, not clicks or drags, so those interactions are untested in a browser."
+}

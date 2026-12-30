@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f1_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Today is your day off. Make anything you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0372,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5042,
+  "cache_read_input_tokens": 6089,
+  "output_tokens": 2333
+ },
+ "seconds": 19.3,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made `lichen.html`, a grey stone with lichen slowly spreading across it in rings. Click to settle a spore, or press r for a new stone. My favourite part is the thin dark line where two neighbours meet and agree to go no further."
+}

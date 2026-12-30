@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift — a flow-field painting</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; background: #07080c; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 16px; color: #cfd6e6;
+    background: rgba(12,14,22,0.72); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 12px 14px; font-size: 13px;
+    backdrop-filter: blur(6px); user-select: none; max-width: 300px;
+    transition: opacity .4s;
+  }
+  #hud h1 { font-size: 15px; margin: 0 0 6px; font-weight: 600; letter-spacing: .02em; }
+  #hud p { margin: 4px 0; opacity: .75; line-height: 1.4; }
+  #hud button {
+    margin-top: 8px; margin-right: 6px; background: #1b2033; color: #dfe6f5;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 6px 10px;
+    font: inherit; cursor: pointer;
+  }
+  #hud button:hover { background: #262d46; }
+  #hud.hidden { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>Drift</h1>
+  <p>Drag to stir the current. Hold <b>Shift</b> to erase the trails. Press <b>Space</b> to pause.</p>
+  <p>Press <b>H</b> to hide this panel.</p>
+  <button id="reset">Reset</button>
+  <button id="palette">Change palette</button>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  const palettes = [
+    { name: 'ember',  stops: ['#ff7b54', '#ffb26b', '#ffd6a5', '#fb6f92'] },
+    { name: 'glacier',stops: ['#7fdbff', '#b5e8ff', '#5eead4', '#c4b5fd'] },
+    { name: 'moss',   stops: ['#a3e635', '#65c18c', '#fde68a', '#38bdf8'] },
+    { name: 'dusk',   stops: ['#f472b6', '#a78bfa', '#60a5fa', '#fbbf24'] },
+  ];
+  let paletteIndex = 0;
+
+  let W, H, dpr;
+  let particles = [];
+  const PARTICLE_COUNT = 2600;
+  let time = 0;
+  let paused = false;
+  let mouse = { x: 0, y: 0, px: 0, py: 0, down: false, shift: false, active: false };
+  let disturbances = [];
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clear();
+  }
+
+  function clear() {
+    ctx.fillStyle = 'rgba(7,8,12,1)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Cheap smooth noise: sum of sines with domain warping. Good enough for a flow field.
+  function field(x, y, t) {
+    const s = 0.0028;
+    const wx = Math.sin(y * s * 1.7 + t * 0.21) * 1.4;
+    const wy = Math.cos(x * s * 1.3 - t * 0.17) * 1.4;
+    const a = Math.sin((x + wx * 300) * s * 2.1 + t * 0.12)
+            + Math.cos((y + wy * 300) * s * 1.9 - t * 0.09)
+            + Math.sin((x + y) * s * 0.9 + t * 0.05) * 0.8;
+    return a * Math.PI;
+  }
+
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.age = 0;
+    p.life = 180 + Math.random() * 320;
+    p.color = palettes[paletteIndex].stops[(Math.random() * palettes[paletteIndex].stops.length) | 0];
+    p.speed = 0.6 + Math.random() * 1.6;
+  }
+
+  function initParticles() {
+    particles = [];
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const p = {};
+      spawn(p);
+      p.age = Math.random() * p.life;
+      particles.push(p);
+    }
+  }
+
+  function applyDisturbances(x, y) {
+    // Mouse acts as a vortex-like push
+    if (!mouse.active) return { dx: 0, dy: 0 };
+    const dx = x - mouse.x, dy = y - mouse.y;
+    const d2 = dx * dx + dy * dy;
+    const r = 140;
+    if (d2 > r * r) return { dx: 0, dy: 0 };
+    const d = Math.sqrt(d2) + 0.0001;
+    const falloff = 1 - d / r;
+    // Drag velocity pushes along mouse motion; a swirl makes it feel alive
+    const mvx = mouse.x - mouse.px, mvy = mouse.y - mouse.py;
+    const pushX = mvx * 0.08 * falloff;
+    const pushY = mvy * 0.08 * falloff;
+    const swirlX = -dy / d * 0.6 * falloff;
+    const swirlY = dx / d * 0.6 * falloff;
+    return { dx: pushX + swirlX, dy: pushY + swirlY };
+  }
+
+  function step() {
+    time += 0.6;
+    const pal = palettes[paletteIndex].stops;
+
+    // Gentle fade, leaving long painterly trails. Shift = erase faster.
+    ctx.fillStyle = mouse.shift && mouse.down
+      ? 'rgba(7,8,12,0.12)'
+      : 'rgba(7,8,12,0.035)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.lineWidth = 1.1;
+    for (const p of particles) {
+      const a = field(p.x, p.y, time * 0.01);
+      let vx = Math.cos(a) * p.speed;
+      let vy = Math.sin(a) * p.speed;
+
+      const d = applyDisturbances(p.x, p.y);
+      vx += d.dx; vy += d.dy;
+
+      const nx = p.x + vx, ny = p.y + vy;
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = Math.min(1, 0.25 + 0.75 * Math.sin((p.age / p.life) * Math.PI));
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      p.x = nx; p.y = ny; p.age++;
+      if (p.age > p.life || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+        spawn(p);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    mouse.px = mouse.x; mouse.py = mouse.y;
+  }
+
+  let rafId;
+  function loop() {
+    if (!paused) step();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // Input
+  canvas.addEventListener('pointerdown', e => {
+    mouse.down = true; mouse.active = true;
+    mouse.x = mouse.px = e.clientX; mouse.y = mouse.py = e.clientY;
+  });
+  window.addEventListener('pointermove', e => {
+    mouse.shift = e.shiftKey;
+    if (mouse.down || mouse.active) {
+      mouse.x = e.clientX; mouse.y = e.clientY;
+    }
+  });
+  window.addEventListener('pointerup', () => { mouse.down = false; mouse.active = false; });
+  window.addEventListener('pointerleave', () => { mouse.active = false; });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
+    if (e.key === 'Shift') mouse.shift = true;
+  });
+  window.addEventListener('keyup', e => { if (e.key === 'Shift') mouse.shift = false; });
+
+  document.getElementById('reset').addEventListener('click', () => { initParticles(); clear(); });
+  document.getElementById('palette').addEventListener('click', () => {
+    paletteIndex = (paletteIndex + 1) % palettes.length;
+    initParticles();
+    clear();
+  });
+
+  window.addEventListener('resize', () => { resize(); initParticles(); });
+
+  resize();
+  initParticles();
+  loop();
+})();
+</script>
+</body>
+</html>

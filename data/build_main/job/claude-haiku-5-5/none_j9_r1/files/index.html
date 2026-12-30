@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Food Bank Volunteer Guide: How to Sort Donations</title>
+  <style>
+    :root {
+      --green: #2e7d4f;
+      --green-light: #e8f5ec;
+      --orange: #e67e22;
+      --red: #c0392b;
+      --text: #2b2b2b;
+      --muted: #5f6b63;
+      --card: #ffffff;
+      --bg: #f7f9f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--green);
+      color: #fff;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 .5rem; font-size: 2rem; }
+    header p { margin: 0; opacity: .92; }
+    nav {
+      position: sticky; top: 0; z-index: 10;
+      background: #fff;
+      border-bottom: 1px solid #dde5df;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    nav ul {
+      list-style: none; margin: 0; padding: .6rem 1rem;
+      display: flex; gap: 1rem; justify-content: center;
+    }
+    nav a { color: var(--green); text-decoration: none; font-weight: 600; font-size: .95rem; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+    section {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+    h2 { color: var(--green); margin-top: 0; font-size: 1.5rem; }
+    h3 { margin-bottom: .3rem; font-size: 1.1rem; }
+    .callout {
+      border-left: 4px solid var(--orange);
+      background: #fff6ec;
+      padding: .9rem 1.1rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+    }
+    .callout.danger { border-color: var(--red); background: #fdeeee; }
+    .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; }
+    .steps li {
+      counter-increment: step;
+      position: relative;
+      padding: .6rem 0 .6rem 3rem;
+      border-bottom: 1px solid #eef2ef;
+    }
+    .steps li:last-child { border-bottom: none; }
+    .steps li::before {
+      content: counter(step);
+      position: absolute; left: 0; top: .6rem;
+      width: 2rem; height: 2rem; border-radius: 50%;
+      background: var(--green); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .tile {
+      background: var(--green-light);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .tile p { margin: .3rem 0 0; color: var(--muted); font-size: .95rem; }
+    .tag {
+      display: inline-block; font-size: .75rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em;
+      padding: .15rem .5rem; border-radius: 4px; color: #fff;
+    }
+    .ok { background: var(--green); }
+    .no { background: var(--red); }
+    .check-list { list-style: none; padding: 0; margin: 0; }
+    .check-list li { padding: .4rem 0; }
+    .check-list input { margin-right: .6rem; transform: scale(1.2); }
+    .check-list li.done label { text-decoration: line-through; color: var(--muted); }
+    .progress { font-weight: 600; color: var(--green); margin-top: .5rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+    th, td { text-align: left; padding: .55rem .6rem; border-bottom: 1px solid #e6ece8; vertical-align: top; }
+    th { background: var(--green-light); color: var(--green); }
+    footer { text-align: center; color: var(--muted); font-size: .9rem; padding: 1rem 1.5rem 2rem; }
+    @media (max-width: 600px) {
+      header h1 { font-size: 1.6rem; }
+      section { padding: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Welcome, Volunteer! 🥫</h1>
+  <p>A quick guide to sorting food bank donations safely and efficiently</p>
+</header>
+
+<nav>
+  <ul>
+    <li><a href="#why">Why it matters</a></li>
+    <li><a href="#before">Before you start</a></li>
+    <li><a href="#steps">Sorting steps</a></li>
+    <li><a href="#categories">Categories</a></li>
+    <li><a href="#safety">Food safety</a></li>
+    <li><a href="#checklist">Checklist</a></li>
+    <li><a href="#faq">FAQ</a></li>
+  </ul>
+</nav>
+
+<main>
+
+  <section id="why">
+    <h2>Why sorting matters</h2>
+    <p>Every donation that arrives at our food bank goes through sorting. Good sorting means that families get food that is safe, useful, and easy to pick up. It also keeps shelves organized so that our team can find what they need quickly, and it helps us spot shortages (for example, when we are running low on canned protein).</p>
+    <p>You do not need any experience. If you are unsure about something, <strong>ask a shift lead</strong>. That is always the right call.</p>
+  </section>
+
+  <section id="before">
+    <h2>Before you start</h2>
+    <ul>
+      <li><strong>Wash your hands</strong> and wear gloves if provided.</li>
+      <li><strong>Wear closed-toe shoes</strong> and tie back long hair.</li>
+      <li><strong>Check in with the shift lead</strong> to learn which areas need help today.</li>
+      <li><strong>Find the trash, recycling, and "questionable" bins</strong> before you begin.</li>
+      <li><strong>Lift safely:</strong> bend your knees, keep heavy boxes close to your body, and ask for help with anything over about 25 lbs.</li>
+    </ul>
+  </section>
+
+  <section id="steps">
+    <h2>The sorting process, step by step</h2>
+    <ol class="steps">
+      <li>
+        <h3>Receive and unload</h3>
+        <p>Log the donation (the shift lead will show you how). Note the donor if the form asks for it, and move boxes to the sorting table or floor area.</p>
+      </li>
+      <li>
+        <h3>Inspect every item</h3>
+        <p>Check each item's condition and expiration date. Look for damaged cans, torn packaging, leaking containers, and broken seals. When in doubt, set it aside for a lead to review.</p>
+      </li>
+      <li>
+        <h3>Separate by category</h3>
+        <p>Place items into the correct category bins or on the correct shelves (see the categories below). Keep categories separate so that food never sits next to non-food items.</p>
+      </li>
+      <li>
+        <h3>Set aside what cannot be distributed</h3>
+        <p>Expired, opened, damaged, or unlabeled items go into the "Do Not Distribute" bin. Never give these out, even if they look fine.</p>
+      </li>
+      <li>
+        <h3>Label and shelve</h3>
+        <p>Put the oldest expiration dates in front (first in, first out, or FIFO). Face labels forward so that items are easy to see and grab.</p>
+      </li>
+      <li>
+        <h3>Break down boxes and clean up</h3>
+        <p>Flatten cardboard, bag plastic, and wipe down your table. A clean space keeps the next volunteer, and the next family, safe.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="categories">
+    <h2>Common categories</h2>
+    <p>Your site may use slightly different names, but these are the usual groups.</p>
+    <div class="grid">
+      <div class="tile"><h3>Canned goods</h3><p>Vegetables, fruit, soups, beans, meat, and fish. Check for dents, bulging, or rust.</p></div>
+      <div class="tile"><h3>Dry goods</h3><p>Pasta, rice, cereal, oats, flour, and baking items. Check for holes or insects.</p></div>
+      <div class="tile"><h3>Proteins</h3><p>Peanut butter, canned meat, and dried beans. These are often in high demand.</p></div>
+      <div class="tile"><h3>Fresh produce</h3><p>Fruits and vegetables. Remove any items that are bruised, moldy, or soft and rotting.</p></div>
+      <div class="tile"><h3>Dairy and refrigerated</h3><p>Milk, eggs, cheese, and yogurt. Keep these cold and check dates closely.</p></div>
+      <div class="tile"><h3>Frozen</h3><p>Meat, vegetables, and prepared meals. Keep frozen until distribution, and do not refreeze thawed items.</p></div>
+      <div class="tile"><h3>Baby and personal care</h3><p>Diapers, formula, wipes, and toiletries. Check formula dates and seals carefully.</p></div>
+      <div class="tile"><h3>Non-food (household)</h3><p>Cleaning supplies and paper goods. Keep these separate from food.</p></div>
+    </div>
+
+    <div class="callout danger">
+      <strong>Never accept or distribute:</strong> home-canned goods, opened packages, items past their date, anything with a broken seal, or anything that smells or looks wrong. These go in the "Do Not Distribute" bin.
+    </div>
+  </section>
+
+  <section id="safety">
+    <h2>Food safety basics</h2>
+    <table>
+      <tr><th>Check</th><th>Keep it, if...</th><th>Set it aside, if...</th></tr>
+      <tr><td>Cans</td><td>Firm, label intact, no dents on seams</td><td>Bulging, leaking, rusted, or deep dents</td></tr>
+      <tr><td>Boxes and bags</td><td>Sealed, dry, and undamaged</td><td>Wet, torn, or infested</td></tr>
+      <tr><td>Dates</td><td>Not yet expired</td><td>Expired or no date on perishable items</td></tr>
+      <tr><td>Cold items</td><td>Cold to the touch, in cooler</td><td>Warm, or left out for hours</td></tr>
+      <tr><td>Produce</td><td>Firm, fresh-looking, no mold</td><td>Mold, slime, or strong odors</td></tr>
+    </table>
+    <div class="callout">
+      <strong>Cold chain rule:</strong> Keep refrigerated and frozen items cold. Do not leave them on a table for long periods. Tell your shift lead if a cooler is warm.
+    </div>
+  </section>
+
+  <section id="checklist">
+    <h2>Your sorting checklist</h2>
+    <p>Tick these off as you go. Your progress is saved in this browser only.</p>
+    <ul class="check-list" id="checklistItems">
+      <li><label><input type="checkbox" data-key="c1"> I washed my hands and put on gloves.</label></li>
+      <li><label><input type="checkbox" data-key="c2"> I checked in with my shift lead.</label></li>
+      <li><label><input type="checkbox" data-key="c3"> I inspected every item for damage and dates.</label></li>
+      <li><label><input type="checkbox" data-key="c4"> I sorted items into the correct categories.</label></li>
+      <li><label><input type="checkbox" data-key="c5"> I placed unsafe items in the "Do Not Distribute" bin.</label></li>
+      <li><label><input type="checkbox" data-key="c6"> I rotated stock so the oldest dates are in front.</label></li>
+      <li><label><input type="checkbox" data-key="c7"> I flattened boxes and cleaned my workspace.</label></li>
+    </ul>
+    <p class="progress" id="progress"></p>
+  </section>
+
+  <section id="faq">
+    <h2>Frequently asked questions</h2>
+    <h3>What if I'm not sure whether something is safe?</h3>
+    <p>Set it aside in the "Do Not Distribute" bin and ask your shift lead. Never guess.</p>
+    <h3>Can I eat something I find in the donations?</h3>
+    <p>Please don't. Donated food is for distribution to clients, and we cannot verify how it has been stored.</p>
+    <h3>What do I do with a donation that is not food?</h3>
+    <p>Place it in the household or non-food area. If it is a hazard, such as broken glass or chemicals, ask a lead before touching it.</p>
+    <h3>How long should I stay?</h3>
+    <p>Your shift lead will tell you. Even a short shift helps, and it is fine to take breaks.</p>
+  </section>
+
+</main>
+
+<footer>
+  <p>Thank you for volunteering! Every can you sort helps a neighbor get a meal. 💚</p>
+</footer>
+
+<script>
+  (function () {
+    const boxes = document.querySelectorAll('#checklistItems input[type="checkbox"]');
+    const progress = document.getElementById('progress');
+    const saved = JSON.parse(localStorage.getItem('sortChecklist') || '{}');
+
+    function update() {
+      let done = 0;
+      boxes.forEach(function (box) {
+        box.parentElement.parentElement.classList.toggle('done', box.checked);
+        if (box.checked) done++;
+      });
+      const total = boxes.length;
+      progress.textContent = done === total
+        ? 'All done! Thank you for your help today.'
+        : done + ' of ' + total + ' complete';
+    }
+
+    boxes.forEach(function (box) {
+      box.checked = !!saved[box.dataset.key];
+      box.addEventListener('change', function () {
+        saved[box.dataset.key] = box.checked;
+        localStorage.setItem('sortChecklist', JSON.stringify(saved));
+        update();
+      });
+    });
+    update();
+  })();
+</script>
+
+</body>
+</html>

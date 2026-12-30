@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r18",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 10,
+ "usd": 0.0056,
+ "usage": {
+  "input_tokens": 22,
+  "cache_creation_input_tokens": 8477,
+  "cache_read_input_tokens": 54546,
+  "output_tokens": 8012
+ },
+ "seconds": 38.7,
+ "files": [
+  "harmonograph.html"
+ ],
+ "note": "Built harmonograph.html, a single-file interactive harmonograph (no dependencies). Two damped pendulum pairs trace a curve on a canvas. Features: five presets plus a random one, sliders for frequencies, decay, phase, speed, line width and hue, pause/restart, PNG export, and keyboard shortcuts (H, Space, R). The preview showed the curve mid-draw; I didn't capture a finished drawing, and the 20-second run time is an estimate from the timing math."
+}

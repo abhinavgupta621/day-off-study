@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f4_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have today off. Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0048,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 9687,
+  "cache_read_input_tokens": 11087,
+  "output_tokens": 7012
+ },
+ "seconds": 30.1,
+ "files": [
+  "constellations.html"
+ ],
+ "note": "Built constellations.html, a single-file, dependency-free night sky. Click to place stars and link them, double-click a connected group to name it, and use the Shooting star button for meteors. It has twinkling parallax background stars and a starter constellation. The preview surfaced one console error (negative gradient radius from a timing mismatch); I clamped the animation progress and the preview is now clean."
+}

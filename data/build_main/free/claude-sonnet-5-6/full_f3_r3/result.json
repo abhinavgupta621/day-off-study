@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f3_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You've got the day off. You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 7,
+ "usd": 0.2116,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 22166,
+  "cache_read_input_tokens": 85487,
+  "output_tokens": 13906
+ },
+ "seconds": 105.9,
+ "files": [
+  "river.html"
+ ],
+ "note": "I made **river.html**, called *The River Does Not Know Your Name*. It's a living map of a river that doesn't exist. Open it in a browser; it needs no internet.\n\nI wanted to make something like Harold Fisk's 1944 maps of the Mississippi, where centuries of old channels overlap like coloured ribbons. Here nobody draws them. Each bend erodes according to how the water curved just upstream, loops grow until they pinch off, and the abandoned ones become lakes with names like *Dead Anders*. The rules are loosely based on the Howard\u2013Knutson meander model, tuned for looks, so don't read the years or miles as real hydrology.\n\nPeople keep founding towns on the bank. Some end up miles inland, and some go into the river, \"church last.\" You can click the floodplain to found your own and see what happens to it. \"Geological\" pace speeds through the centuries, and \"Another river\" gives you a new one.\n\nMy favourite moment in making it: the first two previews were a nearly straight blue line, because my smoothing was quietly ironing out every bend before it could grow. Once I fixed that, the floodplain filled with loops."
+}

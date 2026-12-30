@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j9_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page that explains to new volunteers how to sort donations at a food bank.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0345,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3551,
+  "cache_read_input_tokens": 1826,
+  "output_tokens": 2528
+ },
+ "seconds": 17.3,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

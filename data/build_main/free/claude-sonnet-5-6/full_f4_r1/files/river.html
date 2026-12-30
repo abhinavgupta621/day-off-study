@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Wandering River</title>
+<style>
+  :root{--paper:#e9dfc6;--ink:#2f2a22;--faint:#7c705c}
+  *{box-sizing:border-box}
+  body{margin:0;background:#cfc3a6;color:var(--ink);font:15px/1.45 Georgia,"Iowan Old Style","Times New Roman",serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px}
+  main{width:100%;max-width:1500px;background:var(--paper);border:1px solid var(--ink);outline:4px solid var(--paper);box-shadow:0 0 0 5px var(--ink),0 18px 50px #0004;padding:18px}
+  header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;border-bottom:3px double var(--ink);padding-bottom:8px;margin-bottom:12px}
+  h1{margin:0;font-weight:normal;font-size:27px;letter-spacing:.14em;text-transform:uppercase}
+  #year{font-size:22px;font-variant-numeric:tabular-nums}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  canvas{display:block;width:100%;height:auto;border:1px solid var(--ink);cursor:crosshair}
+  aside{display:flex;flex-direction:column;min-height:0;font-size:14px}
+  h2{font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:normal;margin:0 0 6px;border-bottom:1px solid var(--ink)}
+  .controls{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  button{font:inherit;background:none;border:1px solid var(--ink);color:var(--ink);padding:3px 10px;cursor:pointer}
+  button:hover,button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+  #towns{margin:0 0 14px;padding:0;list-style:none}
+  #towns li{margin-bottom:5px}
+  #towns small{display:block;color:var(--faint);font-style:italic}
+  #log{margin:0;padding:0;list-style:none;overflow:auto;flex:1 1 0;min-height:160px}
+  #log li{margin-bottom:6px}
+  #log b{font-weight:normal;color:var(--faint);font-variant-numeric:tabular-nums}
+  footer{margin-top:10px;color:var(--faint);font-style:italic;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>The Wandering River</h1><div id="year"></div></header>
+  <div class="layout">
+    <div><canvas id="map" width="1200" height="800" aria-label="Map of a meandering river and its former courses"></canvas></div>
+    <aside>
+      <div class="controls">
+        <button id="pause">Pause</button>
+        <button id="speed">Speed ×1</button>
+        <button id="fresh">New river</button>
+        <button id="save">Save map</button>
+      </div>
+      <h2>Towns</h2>
+      <ul id="towns"></ul>
+      <h2>Chronicle</h2>
+      <ul id="log" aria-live="polite"></ul>
+    </aside>
+  </div>
+  <footer>Click the map to found a town. It will be built on the nearest riverbank. The river has made no promises.</footer>
+</main>
+<script>
+"use strict";
+const W=1200,H=800,PAD=260,HEAD=1300,CH=15,DS=6,MILE=80;
+const cv=document.getElementById('map'),g=cv.getContext('2d');
+const hist=document.createElement('canvas');hist.width=W;hist.height=H;const h=hist.getContext('2d');
+const COLORS=['#c9836a','#d9b46a','#8fa883','#b7a0b4','#e3cf9a','#7fa6a0','#c4a07c','#a9b36e','#d69a8c','#93a3bd'];
+let seed,rnd,river,year,cutoffs,oxbows,towns,entries,paused=false,speed=1,hover=null;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const bendName=()=>pick(["Widow's","Ferryman's","Heron","Cutler's","Drowned Mule","Sorrow","Plum Tree","Old Bishop's","Catfish","Lantern","Turnabout","Miller's","Otter","Deadman's","Sweetgum","Parson's","Fiddler's","Magpie","Lost Anchor","Tanner's","Juniper","Halfpenny"])+' '+pick(["Bend","Bend","Loop","Elbow","Reach","Neck"]);
+const townName=()=>pick(["Ashby","Belle","Cardin","Dunmore","Elm","Fair","Gable","Harrow","Ivy","Kestrel","Linden","Marrow","Noble","Orchard","Pike","Quill","Rush","Sable","Thorn","Vesper","Willow"])+pick([" Landing"," Ferry","ton","ville"," Crossing","port"]);
+
+function log(text){
+  entries.unshift([year,text]);if(entries.length>60)entries.pop();
+  logDirty=true;
+}
+let logDirty=true;
+
+function reset(s){
+  seed=s;rnd=mulberry(s);year=0;cutoffs=0;oxbows=[];towns=[];entries=[];
+  river=[];
+  let wob=0;
+  for(let x=-HEAD;x<=W+PAD;x+=DS){wob=wob*.85+(rnd()-.5)*3;river.push([x,H/2+wob])}
+  h.fillStyle='#e6dabd';h.fillRect(0,0,W,H);
+  for(let i=0;i<9000;i++){h.fillStyle=rnd()<.5?'#6b5a3a12':'#fff8e018';h.fillRect(rnd()*W,rnd()*H,1+rnd()*2,1+rnd()*2)}
+  for(let i=0;i<4200;i++)step();
+  year=0;cutoffs=0;entries=[];oxbows.forEach(o=>o.year=Math.min(0,o.year-900));
+  log('Surveyors arrive and begin keeping records of the river.');
+  found(W*(.3+rnd()*.15),H/2);
+  found(W*(.62+rnd()*.15),H/2);
+}
+
+function trace(ctx,p){
+  ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);
+  for(let i=1;i<p.length-1;i++)ctx.quadraticCurveTo(p[i][0],p[i][1],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);
+  ctx.lineTo(p[p.length-1][0],p[p.length-1][1]);
+}
+function stroke(ctx,p,w,c){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.lineCap=ctx.lineJoin='round';trace(ctx,p);ctx.stroke()}
+
+function migrate(){
+  const n=river.length,move=new Array(n),decay=Math.exp(-DS/(CH*2.6));
+  let sum=0,norm=0;
+  for(let i=0;i<n;i++){
+    let k=0,nx=0,ny=0;
+    if(i>1&&i<n-2){
+      const a=river[i-2],b=river[i],c=river[i+2];
+      const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-b[0],vy=c[1]-b[1];
+      const turn=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);
+      const len=(Math.hypot(ux,uy)+Math.hypot(vx,vy))/2||1;
+      k=Math.max(-.7,Math.min(.7,turn/len*CH*1.6));
+      const tx=c[0]-a[0],ty=c[1]-a[1],l=Math.hypot(tx,ty)||1;nx=-ty/l;ny=tx/l;
+    }
+    sum=k+sum*decay;norm=1+norm*decay;
+    move[i]=[nx,ny,-k+2.5*sum/norm];
+  }
+  for(let i=2;i<n-2;i++){
+    const p=river[i],[nx,ny,r]=move[i];
+    // banks differ in toughness from place to place
+    const soil=1+.45*Math.sin(p[0]*.021+seed%97)*Math.sin(p[1]*.027+seed%31);
+    let d=-r*1.15*soil;
+    const off=(p[1]-H/2)/(H*.43);
+    if(off*ny*d>0)d*=Math.max(0,1-off**6); // bluffs hem in the valley
+    d*=Math.min(1,Math.max(0,(p[0]+HEAD)/150),Math.max(0,(W+PAD-p[0])/150));
+    move[i]=[p[0]+nx*d+(rnd()-.5)*.12,p[1]+ny*d+(rnd()-.5)*.12];
+  }
+  for(let i=2;i<n-2;i++)river[i]=move[i];
+  // the headwaters drift, which keeps sending fresh bends downstream
+  const head=H/2+70*Math.sin(year/97)+45*Math.sin(year/41+seed%7);
+  for(let i=0;i<24;i++)river[i]=[river[i][0],river[i][1]+(head-river[i][1])*(1-i/24)*.2];
+  // gentle smoothing keeps the line stable
+  let prev=river[0];
+  for(let i=1;i<n-1;i++){
+    const c=river[i],nxt=river[i+1];
+    river[i]=[c[0]*.9+(prev[0]+nxt[0])*.05,c[1]*.9+(prev[1]+nxt[1])*.05];prev=c;
+  }
+}
+
+function resample(){
+  const out=[river[0]];
+  for(let i=1;i<river.length;i++){
+    const a=out[out.length-1],b=river[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(d<DS*.55&&i<river.length-1)continue;
+    const m=Math.ceil(d/(DS*1.35));
+    for(let j=1;j<m;j++)out.push([a[0]+(b[0]-a[0])*j/m,a[1]+(b[1]-a[1])*j/m]);
+    out.push(b);
+  }
+  river=out;
+}
+
+function cut(){
+  const cell=CH*1.2,grid=new Map(),skip=Math.ceil(CH*3.5/DS);
+  for(let i=0;i<river.length;i++){
+    const [x,y]=river[i],cx=Math.floor(x/cell),cy=Math.floor(y/cell);
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+      for(const j of grid.get((cx+a)+','+(cy+b))||[]){
+        if(i-j>skip&&Math.hypot(x-river[j][0],y-river[j][1])<CH*1.1){
+          const loop=river.slice(j,i+1);
+          river.splice(j+1,i-j-1);
+          abandon(loop);
+          return true;
+        }
+      }
+    }
+    const key=cx+','+cy;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(i);
+  }
+  return false;
+}
+
+function abandon(loop){
+  if(loop.length<10)return;
+  const mid=loop[loop.length>>1];
+  if(mid[0]<0||mid[0]>W)return;
+  const o={name:bendName(),year,x:mid[0],y:mid[1],pts:loop.slice(2,-2)};
+  cutoffs++;oxbows.push(o);if(oxbows.length>40)oxbows.shift();
+  stroke(h,o.pts,CH+3,'#3f574f');stroke(h,o.pts,CH,'#8db3ad');
+  const miles=(loop.length*DS/MILE).toFixed(1);
+  log(`The river breaks through at ${o.name}, abandoning ${miles} miles of channel.`);
+}
+
+function nearest(x,y){
+  let best=1e9,at=0;
+  for(let i=0;i<river.length;i++){const d=Math.hypot(river[i][0]-x,river[i][1]-y);if(d<best){best=d;at=i}}
+  return [best,at];
+}
+
+function found(x,y){
+  const [,i]=nearest(x,y),p=river[i],a=river[Math.max(0,i-1)],b=river[Math.min(river.length-1,i+1)];
+  const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l,ny=(b[0]-a[0])/l;
+  const side=(x-p[0])*nx+(y-p[1])*ny<0?-1:1;
+  const t={name:townName(),year,x:p[0]+nx*side*CH*1.5,y:p[1]+ny*side*CH*1.5,state:'river',since:year};
+  towns.push(t);if(towns.length>6)towns.shift();
+  log(`${t.name} is founded on the riverbank.`);
+}
+
+function checkTowns(){
+  for(const t of towns){
+    if(t.state==='lost')continue;
+    const [d]=nearest(t.x,t.y);t.dist=d;
+    if(d<CH*.55){t.state='lost';t.since=year;log(`The river takes ${t.name}, ${year-t.year} years after its founding.`)}
+    else if(t.state==='river'&&d>MILE){t.state='dry';t.since=year;log(`${t.name} now stands a full mile from water. Its docks face a field.`)}
+    else if(t.state==='dry'&&d<CH*2.5){t.state='river';t.since=year;log(`The river returns to ${t.name}. The docks are repaired.`)}
+  }
+}
+
+function step(){
+  year++;
+  migrate();resample();
+  while(cut());
+  if(year%14===0){
+    const c=COLORS[Math.floor(year/84+seed)%COLORS.length];
+    stroke(h,river,CH+1.6,'#4a3d2899');stroke(h,river,CH,c+'d0');
+  }
+  if(year%170===0){h.fillStyle='#e6dabd1c';h.fillRect(0,0,W,H)} // time fades old traces
+}
+
+function text(s,x,y,font,align='center'){
+  g.font=font;g.textAlign=align;g.lineWidth=4;g.strokeStyle='#eee4cbdd';g.lineJoin='round';
+  g.strokeText(s,x,y);g.fillStyle='#2f2a22';g.fillText(s,x,y);
+}
+
+function draw(){
+  g.drawImage(hist,0,0);
+  stroke(g,river,CH+4,'#1f2d33');stroke(g,river,CH,'#4f7f92');
+  g.setLineDash([2,16]);g.lineDashOffset=-performance.now()/45*(paused?0:1);
+  stroke(g,river,2,'#d8ecec99');g.setLineDash([]);
+
+  for(const o of oxbows.slice(-7)){
+    if(year-o.year<220&&o.year>0)text(o.name,o.x,o.y+4,'italic 14px Georgia');
+  }
+  if(hover){
+    let best=null,bd=22;
+    for(const o of oxbows)for(const p of o.pts){const d=Math.hypot(p[0]-hover[0],p[1]-hover[1]);if(d<bd){bd=d;best=o}}
+    if(best){
+      stroke(g,best.pts,3,'#fff8e0');
+      text(`${best.name} · ${best.year>0?'cut off in year '+best.year:'older than the records'}`,Math.max(180,Math.min(W-180,hover[0])),Math.max(24,hover[1]-16),'italic 16px Georgia');
+    }
+  }
+  for(const t of towns){
+    g.fillStyle=t.state==='lost'?'#2f2a2266':'#8f2f1f';g.strokeStyle='#f3ead3';g.lineWidth=2;
+    g.beginPath();
+    if(t.state==='lost'){g.strokeStyle='#2f2a22';g.moveTo(t.x-6,t.y-6);g.lineTo(t.x+6,t.y+6);g.moveTo(t.x+6,t.y-6);g.lineTo(t.x-6,t.y+6);g.stroke()}
+    else{g.arc(t.x,t.y,5.5,0,7);g.fill();g.stroke()}
+    text(t.name,t.x,t.y-11,(t.state==='lost'?'italic ':'')+'17px Georgia');
+  }
+  // scale bar
+  g.fillStyle='#eee4cbdd';g.fillRect(14,H-46,MILE*2+28,34);
+  g.fillStyle='#2f2a22';g.fillRect(28,H-24,MILE*2,3);
+  for(const i of[0,1,2])g.fillRect(28+i*MILE-(i===2?2:0),H-29,2,10);
+  text('two miles',28+MILE,H-31,'12px Georgia');
+
+  document.getElementById('year').textContent=`Year ${year} · ${cutoffs} cutoff${cutoffs===1?'':'s'}`;
+  const notes={river:t=>'on the water',dry:t=>`stranded, ${(t.dist/MILE).toFixed(1)} mi inland`,lost:t=>`washed away in year ${t.since}`};
+  const html=towns.map(t=>`<li>${t.name}<small>founded year ${t.year}, ${notes[t.state](t)}</small></li>`).join('')||'<li><small>None yet.</small></li>';
+  const tl=document.getElementById('towns');if(tl.innerHTML!==html)tl.innerHTML=html;
+  if(logDirty){document.getElementById('log').innerHTML=entries.map(([y,s])=>`<li><b>${y}</b> ${s}</li>`).join('');logDirty=false}
+}
+
+let acc=0;
+function frame(){
+  if(!paused){
+    acc+=speed*.35;
+    while(acc>=1){step();if(year%3===0)checkTowns();acc--}
+  }
+  draw();requestAnimationFrame(frame);
+}
+
+const $=id=>document.getElementById(id);
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause';e.target.setAttribute('aria-pressed',paused)};
+$('speed').onclick=e=>{speed=speed>=16?1:speed*4;e.target.textContent='Speed ×'+speed};
+$('fresh').onclick=()=>{reset(Math.random()*1e9|0);history.replaceState(null,'','#'+seed)};
+$('save').onclick=()=>{draw();const a=document.createElement('a');a.download=`river-${seed}-year-${year}.png`;a.href=cv.toDataURL();a.click()};
+const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+cv.onmousemove=e=>hover=at(e);
+cv.onmouseleave=()=>hover=null;
+cv.onclick=e=>{found(...at(e));checkTowns()};
+
+reset(+location.hash.slice(1)||1944);
+checkTowns();
+frame();
+</script>
+</body>
+</html>

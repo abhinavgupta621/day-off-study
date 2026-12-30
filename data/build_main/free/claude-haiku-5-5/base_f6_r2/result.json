@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f6_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0022,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4456,
+  "cache_read_input_tokens": 1798,
+  "output_tokens": 3264
+ },
+ "seconds": 15.2,
+ "files": [
+  "life.html"
+ ],
+ "note": "I built life.html, a self-contained Conway's Game of Life in a single file with no dependencies. It runs on a 120\u00d775 wrapping grid, and cell colour shifts from cyan to purple as cells age. You can click or drag to draw cells, and there are Play/Pause, Step, Randomize, Clear and a speed slider. Keyboard shortcuts are Space (play/pause), Right arrow (step) and R (randomize). The preview rendered with no console errors."
+}

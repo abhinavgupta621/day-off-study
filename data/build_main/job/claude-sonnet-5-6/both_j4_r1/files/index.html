@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How compound interest grows your savings</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d2320;--mute:#5d6762;--line:#e2e0d8;--dep:#8aa39b;--int:#c2620e;--accent:#1f6f5b}
+@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1d2320;--ink:#ecefea;--mute:#a2ada7;--line:#313a35;--dep:#5f7d73;--int:#f09a47;--accent:#63c2a6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 48px}
+h1{margin:0 0 6px;font-size:clamp(1.6rem,4vw,2.3rem);line-height:1.2}
+h2{font-size:1.15rem;margin:0 0 8px}
+p{margin:0 0 8px}.mute{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:18px}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 24px}
+label{display:block;font-weight:600;font-size:.92rem}
+.row{display:flex;gap:10px;align-items:center;margin-top:4px}
+input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+input[type=number]{width:105px}
+input[type=range]{flex:1;min-width:0;padding:0;border:0;accent-color:var(--accent)}
+select{width:100%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:18px}
+.stats .card{margin:0}
+.stats b{display:block;font-size:1.8rem;font-variant-numeric:tabular-nums}
+.int{color:var(--int)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:.9rem}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}
+svg text{fill:var(--mute);font-size:12px}
+#readout{min-height:3.2em;font-variant-numeric:tabular-nums}
+.scroll{max-height:360px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card)}
+th:first-child,td:first-child{text-align:left}
+</style>
+</head>
+<body>
+<main>
+<h1>How compound interest grows your savings</h1>
+<p class="mute">You earn interest on your deposits, and then you earn interest on that interest. Change the numbers to see what time does.</p>
+
+<section class="card inputs">
+  <div><label for="start">Starting balance ($)</label>
+    <div class="row"><input type="number" id="start" min="0" max="1000000" step="100" value="5000"><input type="range" aria-label="Starting balance slider" data-for="start" min="0" max="50000" step="500"></div></div>
+  <div><label for="monthly">Monthly deposit ($)</label>
+    <div class="row"><input type="number" id="monthly" min="0" max="100000" step="10" value="200"><input type="range" aria-label="Monthly deposit slider" data-for="monthly" min="0" max="2000" step="25"></div></div>
+  <div><label for="rate">Annual interest rate (%)</label>
+    <div class="row"><input type="number" id="rate" min="0" max="30" step="0.1" value="4"><input type="range" aria-label="Interest rate slider" data-for="rate" min="0" max="12" step="0.1"></div></div>
+  <div><label for="years">Years</label>
+    <div class="row"><input type="number" id="years" min="1" max="60" step="1" value="30"><input type="range" aria-label="Years slider" data-for="years" min="1" max="60" step="1"></div></div>
+  <div><label for="freq">Interest compounds</label>
+    <div class="row"><select id="freq"><option value="365">Daily</option><option value="12" selected>Monthly</option><option value="4">Quarterly</option><option value="1">Yearly</option></select></div></div>
+</section>
+
+<section class="stats" aria-live="polite">
+  <div class="card">Final balance<b id="total"></b></div>
+  <div class="card">You deposited<b id="put"></b></div>
+  <div class="card">Interest earned<b id="earned" class="int"></b></div>
+</section>
+
+<section class="card">
+  <h2>Balance over time</h2>
+  <div class="legend">
+    <span><i class="key" style="background:var(--dep)"></i>Your deposits</span>
+    <span><i class="key" style="background:var(--int)"></i>Interest</span>
+  </div>
+  <p id="readout" class="mute"></p>
+  <svg id="chart" viewBox="0 0 900 360" role="img" aria-label="Stacked bar chart of deposits and interest by year. The same figures are in the table below."></svg>
+</section>
+
+<section class="card">
+  <h2>What this means</h2>
+  <p id="insight"></p>
+</section>
+
+<section class="card">
+  <h2>Year by year</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Year</th><th>Total deposited</th><th>Interest that year</th><th>Total interest</th><th>Balance</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</section>
+
+<p class="mute card">Assumes a fixed rate, deposits at the end of each month, and no taxes, fees or inflation. The rate is the nominal annual rate (APR), not APY. Real accounts will differ.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const short = n => n >= 1e9 ? '$' + +(n/1e9).toFixed(1) + 'B' : n >= 1e6 ? '$' + +(n/1e6).toFixed(1) + 'M' : n >= 1e3 ? '$' + +(n/1e3).toFixed(1) + 'k' : '$' + +n.toFixed(0);
+let data = [];
+
+function read(id){
+  const el = $(id), v = parseFloat(el.value);
+  return Math.min(+el.max, Math.max(+el.min, isFinite(v) ? v : 0));
+}
+
+function simulate(start, monthly, rate, years, n){
+  // Equivalent monthly growth factor for the chosen compounding frequency
+  const g = Math.pow(1 + rate/100/n, n/12);
+  let bal = start, put = start;
+  const out = [{year:0, put, bal, yearInt:0}];
+  for (let y = 1; y <= years; y++){
+    const before = bal;
+    for (let m = 0; m < 12; m++){ bal = bal*g + monthly; put += monthly; }
+    out.push({year:y, put, bal, yearInt: bal - before - 12*monthly});
+  }
+  return out;
+}
+
+function show(i){
+  const d = data[i];
+  $('readout').textContent = `${i ? 'After year ' + d.year : 'At the start'}: ${money(d.bal)} total = ${money(d.put)} deposited + ${money(d.bal - d.put)} interest`;
+  document.querySelectorAll('.bar').forEach((b, j) => b.style.opacity = j === i ? 1 : .7);
+}
+
+function draw(){
+  const L = 62, R = 8, T = 10, B = 28, W = 900 - L - R, H = 360 - T - B;
+  const peak = data[data.length-1].bal || 1;
+  const raw = peak/4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1,2,2.5,5,10].find(s => s*mag >= raw) * mag;
+  const top = Math.ceil(peak/step)*step;
+  const y = v => T + H - v/top*H;
+  let s = '';
+  for (let k = 0; k*step <= top*1.0001; k++){
+    s += `<line x1="${L}" x2="${900-R}" y1="${y(k*step)}" y2="${y(k*step)}" stroke="var(--line)"/><text x="${L-8}" y="${y(k*step)+4}" text-anchor="end">${short(k*step)}</text>`;
+  }
+  const slot = W/data.length, every = Math.ceil(data.length/12);
+  data.forEach((d, i) => {
+    const x = L + i*slot, w = slot*.8;
+    s += `<g class="bar"><rect x="${x+slot*.1}" y="${y(d.put)}" width="${w}" height="${y(0)-y(d.put)}" fill="var(--dep)"/><rect x="${x+slot*.1}" y="${y(d.bal)}" width="${w}" height="${Math.max(0, y(d.put)-y(d.bal))}" fill="var(--int)"/></g>`;
+    if (i % every === 0) s += `<text x="${x+slot/2}" y="${360-8}" text-anchor="middle">${i}</text>`;
+  });
+  data.forEach((d, i) => s += `<rect data-i="${i}" x="${L+i*slot}" y="${T}" width="${slot}" height="${H}" fill="transparent"/>`);
+  $('chart').innerHTML = s;
+}
+
+function update(){
+  const start = read('start'), monthly = read('monthly'), rate = read('rate');
+  const years = Math.max(1, Math.round(read('years')));
+  data = simulate(start, monthly, rate, years, +$('freq').value);
+  const end = data[years], interest = end.bal - end.put;
+  $('total').textContent = money(end.bal);
+  $('put').textContent = money(end.put);
+  $('earned').textContent = money(interest);
+  draw(); show(years);
+
+  let text;
+  if (end.put === 0) text = 'Add a starting balance or a monthly deposit to see growth.';
+  else if (rate === 0) text = 'At 0% your balance is only what you put in. Raise the rate to see compounding.';
+  else {
+    text = `Interest makes up ${Math.round(interest/end.bal*100)}% of your final balance. `;
+    text += years > 1 ? `In year 1 you earn ${money(data[1].yearInt)} in interest; in year ${years} you earn ${money(end.yearInt)}. ` : '';
+    const cross = data.find(d => d.year && d.yearInt > monthly*12);
+    if (monthly && cross) text += `From year ${cross.year}, a year's interest is more than a year's deposits. `;
+    else if (monthly) text += `Within this period, yearly interest never exceeds your yearly deposits. `;
+    text += `At this rate, money left alone doubles about every ${(Math.log(2)/(+$('freq').value*Math.log(1+rate/100/+$('freq').value))).toFixed(1)} years.`;
+  }
+  $('insight').textContent = text;
+
+  $('rows').innerHTML = data.slice(1).map(d => `<tr><td>${d.year}</td><td>${money(d.put)}</td><td>${money(d.yearInt)}</td><td class="int">${money(d.bal-d.put)}</td><td><strong>${money(d.bal)}</strong></td></tr>`).join('');
+}
+
+document.querySelectorAll('input[type=range]').forEach(r => {
+  const n = $(r.dataset.for);
+  r.value = n.value;
+  r.addEventListener('input', () => { n.value = r.value; update(); });
+  n.addEventListener('input', () => { r.value = n.value; update(); });
+  n.addEventListener('change', () => { n.value = read(n.id); r.value = n.value; update(); });
+});
+$('freq').addEventListener('change', update);
+['pointermove','pointerdown'].forEach(t => $('chart').addEventListener(t, e => {
+  if (e.target.dataset.i !== undefined) show(+e.target.dataset.i);
+}));
+update();
+</script>
+</body>
+</html>

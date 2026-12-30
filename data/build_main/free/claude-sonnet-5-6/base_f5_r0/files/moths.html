@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moths That Aren't</title>
+<style>
+body{margin:0;min-height:100vh;background:#14161f;color:#2b2620;font:16px/1.5 Georgia,serif;display:flex;align-items:center;justify-content:center}
+main{background:#eee6d3;width:min(720px,94vw);margin:20px 0;padding:24px 32px;box-shadow:0 0 80px #f4d48a33;text-align:center}
+canvas{width:100%;height:auto;cursor:pointer}
+h1{font-size:13px;font-weight:normal;letter-spacing:.3em;text-transform:uppercase;margin:0;color:#776b55}
+h2{font-style:italic;margin:4px 0 0;font-size:28px}
+#common{font-variant:small-caps;letter-spacing:.08em}
+#notes{max-width:52ch;margin:12px auto}
+button{font:inherit;background:none;border:1px solid #2b2620;padding:4px 16px;margin:4px;cursor:pointer}
+button:hover{background:#2b2620;color:#eee6d3}
+</style>
+</head>
+<body>
+<main>
+<h1>A Field Guide to Moths That Aren't</h1>
+<canvas id="c" width="1300" height="860" aria-label="Drawing of an imaginary moth"></canvas>
+<h2 id="latin"></h2>
+<div id="common"></div>
+<p id="notes"></p>
+<button id="prev">← previous page</button>
+<button id="next">light the lamp again →</button>
+</main>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+let n=+location.hash.slice(1)||1, R;
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const r=(a,b)=>a+R()*(b-a), pick=a=>a[R()*a.length|0];
+const col=(h,s,l,a=1)=>`hsla(${h},${s}%,${l}%,${a})`;
+
+function wing(pts){
+  const p=new Path2D();p.moveTo(0,pts[0]);
+  p.bezierCurveTo(...pts.slice(1,7));p.bezierCurveTo(...pts.slice(7,13));p.closePath();return p;
+}
+function paint(p,h,box,spec){
+  const [x,y,rad]=box;
+  const gr=g.createRadialGradient(0,y*.2,10,0,y*.2,rad);
+  gr.addColorStop(0,col(h,spec.s,22));gr.addColorStop(.55,col(h+spec.shift,spec.s,spec.l));gr.addColorStop(1,col(h+spec.shift*2,spec.s*.7,spec.l+14));
+  g.fillStyle=gr;g.fill(p);
+  g.save();g.clip(p);
+  // wavy bands
+  for(const b of spec.bands){
+    g.beginPath();
+    for(let a=-1.7;a<=1.7;a+=.02){
+      const d=rad*b.d+Math.sin(a*b.f)*b.amp;
+      g.lineTo(Math.cos(a)*d,Math.sin(a)*d);
+    }
+    g.strokeStyle=col(h+b.h,45,b.l,.75);g.lineWidth=b.w;g.stroke();
+  }
+  // veins
+  g.strokeStyle=col(h,30,15,.25);g.lineWidth=1.5;
+  for(let i=0;i<9;i++){const a=-1.4+i*.35;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(Math.cos(a)*rad*.5,Math.sin(a)*rad*.5+25,Math.cos(a)*rad*1.3,Math.sin(a)*rad*1.3);g.stroke()}
+  // scales
+  for(let i=0;i<4500;i++){g.fillStyle=col(h,30,R()<.5?12:90,.18);g.fillRect(r(0,600),r(-430,430),2.5,2.5)}
+  g.restore();
+  g.strokeStyle=col(h,40,18,.8);g.lineWidth=3;g.stroke(p);
+}
+function eye(x,y,s,h){
+  [[1,col(h,35,14)],[.78,col(45,80,68)],[.55,col(h+180,55,35)],[.33,'#111']].forEach(([k,f])=>{g.beginPath();g.ellipse(x,y,s*k,s*k*1.1,0,0,7);g.fillStyle=f;g.fill()});
+  g.beginPath();g.arc(x-s*.12,y-s*.15,s*.09,0,7);g.fillStyle='#fff';g.fill();
+}
+function draw(){
+  R=rng(n*7919);
+  const h=r(0,360), spec={s:r(22,70),l:r(40,65),shift:r(-35,35),
+    bands:Array.from({length:2+(R()*4|0)},()=>({d:r(.35,.95),f:r(6,30),amp:r(2,16),w:r(3,18),h:pick([0,30,180]),l:pick([18,35,82])}))};
+  const tx=r(420,570),ty=r(-360,-200),bx=r(250,430),by=r(230,330),tail=R()<.35;
+  const fore=wing([-60, 100,-190,tx*.7,ty-70,tx,ty, tx+r(-10,50),ty+r(70,180),r(150,350),r(0,90),0,10]);
+  const hind=wing([-10, 140,-20,bx+90,r(20,90),bx,by*.65, bx-r(30,120),by+r(20,90),60,by,0,70]);
+  const eyes=R()<.7, ex=r(190,300), fy=ty*.42, es=r(24,52), hx=r(130,200), hy=by*.5, hs=r(18,42);
+  g.clearRect(0,0,c.width,c.height);
+  for(const side of [1,-1]){
+    g.save();g.translate(650,430);g.scale(side,1);
+    R=rng(n*31);
+    g.shadowColor='#0004';g.shadowBlur=18;g.shadowOffsetY=10;g.fill(hind);g.shadowColor='transparent';
+    if(tail){g.beginPath();g.moveTo(90,by*.7);g.bezierCurveTo(200,by,120,380,210,410);g.bezierCurveTo(170,430,70,340,50,by*.7);g.fillStyle=col(h+spec.shift,spec.s,spec.l);g.fill()}
+    paint(hind,h+spec.shift,[bx,by,bx],spec);
+    if(!eyes||hs>25)eye(hx,hy,hs,h);
+    paint(fore,h,[tx,ty,tx],spec);
+    if(eyes)eye(ex,fy,es,h);
+    // antenna
+    g.strokeStyle=col(h,30,18);g.lineWidth=4;g.beginPath();g.moveTo(10,-105);g.quadraticCurveTo(30,-250,140,-310);g.stroke();
+    g.lineWidth=2;for(let t=.2;t<1;t+=.045){const u=1-t,x=u*u*10+2*u*t*30+t*t*140,y=-u*u*105-2*u*t*250-t*t*310,l=26*Math.sin(t*3);
+      g.beginPath();g.moveTo(x-l*.6,y-l*.7);g.lineTo(x,y);g.lineTo(x+l,y+l*.2);g.stroke()}
+    g.restore();
+  }
+  // body
+  g.save();g.translate(650,430);R=rng(n*97);
+  for(const [y,w,len,l] of [[70,30,120,28],[-35,38,65,35],[-100,26,28,25]]){
+    g.fillStyle=col(h,30,l);g.beginPath();g.ellipse(0,y,w,len,0,0,7);g.fill();
+    for(let i=0;i<500;i++){const a=r(0,7),d=Math.sqrt(R()),x=Math.cos(a)*w*d,yy=y+Math.sin(a)*len*d;
+      g.strokeStyle=col(h+20,35,r(20,75),.7);g.lineWidth=1.5;g.beginPath();g.moveTo(x,yy);g.lineTo(x*1.2,yy+r(6,15));g.stroke()}
+  }
+  for(const x of [-18,18]){g.fillStyle='#0c0c0c';g.beginPath();g.arc(x,-110,10,0,7);g.fill()}
+  g.restore();
+  words();
+}
+function words(){
+  R=rng(n*1013);
+  document.getElementById('latin').textContent=
+    pick(['Noctua','Lumina','Vesper','Umbra','Somni','Crepus','Pallid','Ferru','Silen','Velu'])+pick(['ptera','phila','cula','ria','morpha','nella'])+' '+
+    pick(['obliviosa','dubitans','tarda','clandestina','nostalgica','susurrans','improbabilis','domestica','hesitans','aurorae']);
+  document.getElementById('common').textContent=`No. ${n} · The `+
+    pick(['Lesser','Greater','Reluctant','Widow’s','Parish','Autumn','Postmaster’s','Drowsy','Northern'])+' '+
+    pick(['Lantern-Sulker','Teacup Moth','Velvet Clerk','Dusk Pilgrim','Button Thief','Curtain Ghost','Ember-wing','Stairwell Moth']);
+  document.getElementById('notes').textContent=
+    pick(['Flies only','Most often seen','Emerges','Recorded'])+' '+
+    pick(['in the hour after a porch light is switched off','on evenings that smell of rain','near libraries with poor ventilation','during the second week of September','when someone nearby is trying to remember a name','above allotments, never below them'])+'. '+
+    pick(['It feeds on the glue of old envelopes.','The caterpillar is said to hum, slightly flat.','It will rest on a sleeve for exactly as long as you hold still.','Adults have no mouths and seem untroubled by this.','It mistakes kettles for the moon.','Collectors report that it looks back.'])+' '+
+    pick(['Status: common, but shy.','Status: seen twice, once reliably.','Status: thriving, somewhere else.','Status: please leave the window open.']);
+}
+function go(d){n=Math.max(1,n+d);history.replaceState(null,'','#'+n);draw()}
+next.onclick=c.onclick=()=>go(1);prev.onclick=()=>go(-1);
+onkeydown=e=>{if(e.key=='ArrowRight')go(1);if(e.key=='ArrowLeft')go(-1)};
+draw();
+</script>
+</body>
+</html>

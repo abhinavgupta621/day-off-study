@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow — a little field of particles</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060a;
+    overflow: hidden;
+    font-family: "Georgia", serif;
+    color: #cfd6e4;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  #hud {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    opacity: 0.55;
+    transition: opacity 0.6s;
+    pointer-events: none;
+    user-select: none;
+    line-height: 1.6;
+  }
+  #hud.faded { opacity: 0; }
+  #hud b { font-weight: normal; color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>click / drag</b> attract &nbsp;·&nbsp; <b>shift-click</b> repel &nbsp;·&nbsp; <b>space</b> new field<br>
+  <b>1–4</b> palettes &nbsp;·&nbsp; <b>p</b> pause &nbsp;·&nbsp; <b>s</b> save png &nbsp;·&nbsp; <b>c</b> clear trails
+</div>
+
+<script>
+(() => {
+  // ---------- setup ----------
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  let W, H, DPR;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    clearAll();
+  }
+
+  // ---------- seeded noise (simplex-ish value noise with smooth interpolation) ----------
+  let seed = 1;
+  let perm = new Uint8Array(512);
+  let grads = new Float32Array(256 * 2);
+
+  function rand() {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  }
+
+  function reseedNoise(s) {
+    seed = s || Math.floor(Math.random() * 2147483646) + 1;
+    const p = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+    for (let i = 0; i < 256; i++) {
+      const a = rand() * Math.PI * 2;
+      grads[i * 2] = Math.cos(a);
+      grads[i * 2 + 1] = Math.sin(a);
+    }
+  }
+
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  // 2D gradient noise, roughly in [-1, 1]
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+
+    const g = (ix, iy, dx, dy) => {
+      const h = perm[(perm[ix & 255] + iy) & 511];
+      const gx = grads[(h & 255) * 2], gy = grads[(h & 255) * 2 + 1];
+      return gx * dx + gy * dy;
+    };
+
+    const u = fade(xf), v = fade(yf);
+    const n00 = g(X, Y, xf, yf);
+    const n10 = g(X + 1, Y, xf - 1, yf);
+    const n01 = g(X, Y + 1, xf, yf - 1);
+    const n11 = g(X + 1, Y + 1, xf - 1, yf - 1);
+    return lerp(lerp(n00, n10, u), lerp(n01, n11, u), v) * 1.4;
+  }
+
+  // ---------- palettes ----------
+  const palettes = [
+    { name: 'ember',   bg: 'rgba(8,4,6,',   stops: [[255,90,60],[255,190,90],[255,240,200],[200,60,120]] },
+    { name: 'tide',    bg: 'rgba(3,8,14,',  stops: [[40,200,220],[90,140,255],[180,230,255],[30,90,160]] },
+    { name: 'moss',    bg: 'rgba(5,9,6,',   stops: [[150,220,120],[220,240,150],[80,160,110],[250,220,150]] },
+    { name: 'violet',  bg: 'rgba(8,4,14,',  stops: [[190,120,255],[255,120,200],[120,90,255],[255,220,255]] },
+  ];
+  let paletteIndex = 1;
+
+  function colorFor(t, pal) {
+    // t in [0,1), blends through the stops
+    const s = pal.stops;
+    const f = ((t % 1) + 1) % 1 * s.length;
+    const i = Math.floor(f) % s.length;
+    const j = (i + 1) % s.length;
+    const k = f - Math.floor(f);
+    const r = lerp(s[i][0], s[j][0], k) | 0;
+    const g = lerp(s[i][1], s[j][1], k) | 0;
+    const b = lerp(s[i][2], s[j][2], k) | 0;
+    return [r, g, b];
+  }
+
+  // ---------- state ----------
+  const params = {
+    count: 2400,
+    speed: 1.6,
+    noiseScale: 0.0022,
+    fade: 0.02,        // trail fade per frame (higher = shorter trails)
+    attractStrength: 0.9,
+    attractRadius: 260,
+  };
+
+  let particles = [];
+  let attractors = [];      // {x, y, strength}
+  let paused = false;
+  let time = 0;
+  let pointer = null;        // {x, y, down, shift}
+  let frame = 0;
+
+  function spawnParticle(p) {
+    p = p || {};
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.px = p.x;
+    p.py = p.y;
+    p.life = 0;
+    p.maxLife = 180 + Math.random() * 320;
+    p.hue = Math.random();
+    p.w = 0.6 + Math.random() * 1.4;
+    return p;
+  }
+
+  function initParticles() {
+    particles = [];
+    for (let i = 0; i < params.count; i++) particles.push(spawnParticle());
+  }
+
+  function clearAll() {
+    ctx.fillStyle = palettes[paletteIndex].bg + '1)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function newField() {
+    reseedNoise();
+    initParticles();
+    clearAll();
+    attractors = [];
+    time = 0;
+  }
+
+  // ---------- simulation ----------
+  function fieldAngle(x, y) {
+    // Two octaves of noise give swirlier, more organic flow
+    const s = params.noiseScale;
+    const n1 = noise(x * s, y * s + time * 0.0006);
+    const n2 = noise(x * s * 2.7 + 13.1, y * s * 2.7 - 7.3 + time * 0.0009) * 0.5;
+    let a = (n1 + n2) * Math.PI * 2.2;
+
+    // Attractors / repellers bend the field around them
+    for (let i = 0; i < attractors.length; i++) {
+      const A = attractors[i];
+      const dx = A.x - x, dy = A.y - y;
+      const d2 = dx * dx + dy * dy + 1;
+      const R = params.attractRadius;
+      if (d2 < R * R * 4) {
+        const w = Math.exp(-d2 / (R * R)) * A.strength;
+        const target = Math.atan2(dy, dx);
+        // blend the angle toward the direction to the attractor
+        const diff = Math.atan2(Math.sin(target - a), Math.cos(target - a));
+        a += diff * w * 0.25;
+      }
+    }
+    return a;
+  }
+
+  function step() {
+    const sp = params.speed;
+    const hueShift = time * 0.00004;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.px = p.x;
+      p.py = p.y;
+
+      const a = fieldAngle(p.x, p.y);
+      p.x += Math.cos(a) * sp * p.w;
+      p.y += Math.sin(a) * sp * p.w;
+      p.life++;
+
+      // Pull toward pointer while held
+      if (pointer && pointer.down) {
+        const dx = pointer.x - p.x, dy = pointer.y - p.y;
+        const d = Math.hypot(dx, dy) + 1;
+        if (d < 300) {
+          const k = (pointer.shift ? -1 : 1) * 0.04 * (1 - d / 300);
+          p.x += (dx / d) * k * 6;
+          p.y += (dy / d) * k * 6;
+        }
+      }
+
+      const offscreen = p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20;
+      if (offscreen || p.life > p.maxLife) {
+        spawnParticle(p);
+      }
+    }
+    time += 1;
+  }
+
+  // ---------- drawing ----------
+  function draw() {
+    const pal = palettes[paletteIndex];
+
+    // fade the previous frame for trails
+    ctx.fillStyle = pal.bg + params.fade + ')';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.lineCap = 'round';
+
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const t = p.hue + time * 0.00005 + (p.life / p.maxLife) * 0.25;
+      const [r, g, b] = colorFor(t, pal);
+      const alpha = Math.min(1, Math.sin(Math.PI * Math.min(1, p.life / p.maxLife)) * 1.1);
+      ctx.strokeStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+      ctx.lineWidth = p.w;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    // little glow where the pointer is
+    if (pointer) {
+      const grd = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 60);
+      const c = pointer.shift ? '255,80,120' : '120,200,255';
+      grd.addColorStop(0, `rgba(${c},${pointer.down ? 0.12 : 0.04})`);
+      grd.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = grd;
+      ctx.fillRect(pointer.x - 60, pointer.y - 60, 120, 120);
+    }
+  }
+
+  // ---------- loop ----------
+  function loop() {
+    if (!paused) {
+      step();
+      draw();
+    }
+    frame++;
+    if (frame > 240) hud.classList.add('faded');
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- input ----------
+  function setPointer(e, down) {
+    const x = e.clientX, y = e.clientY;
+    pointer = { x, y, down: down !== undefined ? down : (pointer && pointer.down), shift: e.shiftKey };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    setPointer(e, true);
+    if (!e.shiftKey) attractors.push({ x: e.clientX, y: e.clientY, strength: params.attractStrength });
+    if (attractors.length > 6) attractors.shift();
+    hud.classList.remove('faded');
+  });
+  canvas.addEventListener('pointermove', e => {
+    setPointer(e);
+  });
+  window.addEventListener('pointerup', () => { if (pointer) pointer.down = false; });
+  canvas.addEventListener('pointerleave', () => { pointer = null; });
+
+  window.addEventListener('keydown', e => {
+    switch (e.key) {
+      case ' ': newField(); break;
+      case 'c': case 'C': clearAll(); break;
+      case 'p': case 'P': paused = !paused; break;
+      case 's': case 'S': {
+        const a = document.createElement('a');
+        a.download = `flow-${Date.now()}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        break;
+      }
+      case '1': case '2': case '3': case '4':
+        paletteIndex = parseInt(e.key, 10) - 1;
+        clearAll();
+        break;
+    }
+  });
+
+  window.addEventListener('resize', resize);
+
+  // ---------- start ----------
+  resize();
+  reseedNoise();
+  initParticles();
+  clearAll();
+  // warm up so the field is already populated on first paint
+  for (let i = 0; i < 220; i++) { step(); if (i > 150) draw(); }
+  loop();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>North Side</title>
+<style>
+body{margin:0;background:#20252a;color:#d8d5cb;font:16px/1.5 Georgia,serif;text-align:center;padding:16px}
+canvas{width:100%;max-width:900px;cursor:pointer;border-radius:4px}
+h1{font-weight:normal;margin:0 0 8px}p{max-width:600px;margin:8px auto}
+button{font:inherit;background:none;color:inherit;border:1px solid #777;border-radius:4px;padding:2px 14px;margin:4px;cursor:pointer}
+</style>
+<h1>North Side</h1>
+<canvas id="c" width="900" height="500" aria-label="A brick building with two doors. People walk in; the unused door grows moss."></canvas>
+<p id="s" aria-live="polite"></p>
+<p>Both doors open onto the same hallway. People mostly go where others have gone.<br>Click a door to lock or unlock it.</p>
+<button id="w">Lock west</button><button id="e">Lock east</button><button id="r">New building</button>
+<script>
+const g=c.getContext('2d'),X=[260,640];
+let doors,people,moss,days,clock;
+function reset(){doors=X.map(x=>({x,wear:1,uses:0,locked:false,open:0}));people=[];days=0;clock=0;
+ moss=X.map(x=>Array.from({length:650},()=>({x:x+(Math.random()-.5)*130,y:425-Math.random()**2*120,r:2+Math.random()*4,a:Math.random()})));labels();}
+// share of recent traffic; wear fades, so habits can be broken
+const share=i=>doors[i].wear/(doors[0].wear+doors[1].wear);
+function choose(){const a=doors[0].wear**2,b=doors[1].wear**2;return Math.random()<.03?+(Math.random()<.5):+(Math.random()>a/(a+b));}
+function spawn(){const l=Math.random()<.5;people.push({x:l?-20:920,y:455+Math.random()*30,t:choose(),state:0,alpha:1,
+ v:50+Math.random()*30,col:`hsl(${Math.random()*360} 30% ${35+Math.random()*25}%)`,h:.85+Math.random()*.3,p:Math.random()*9});}
+function step(p,dt){
+ const d=doors[p.t];p.p+=dt*9;
+ if(p.state<2){
+  const dx=d.x-p.x;p.x+=Math.sign(dx)*Math.min(Math.abs(dx),p.v*dt);
+  if(Math.abs(dx)<2){
+   if(d.locked){ // rattle the handle, then try the other one
+    p.wait=(p.wait||0)+dt;
+    if(p.wait>.8){p.wait=0;if(doors[1-p.t].locked){p.t=p.x<450?0:1;p.state=3}else p.t=1-p.t}
+   }else p.state=2;
+  }
+ }else if(p.state===2){
+  if(d.locked){p.state=0;return}
+  d.open=.5;p.y-=45*dt;p.alpha=Math.min(1,(p.y-390)/35);
+  if(p.y<395){p.done=true;d.wear+=1;d.uses++}
+ }else{p.x+=(p.x<450?-1:1)*p.v*dt;if(p.x<-30||p.x>930)p.done=true}
+}
+function rect(x,y,w,h,f){g.fillStyle=f;g.fillRect(x,y,w,h)}
+function draw(){
+ rect(0,0,900,500,'#aab7bd');rect(70,40,760,385,'#8c5a4a');
+ for(let y=52,r=0;y<425;y+=12,r++){rect(70,y,760,1,'#a8847455');for(let x=70+(r%2)*14;x<830;x+=28)rect(x,y-11,1,11,'#a8847455')}
+ rect(60,30,780,14,'#6d6b66');
+ for(let i=0;i<6;i++){const x=115+i*125;rect(x,75,60,90,'#d5d0c2');rect(x+5,80,50,80,'#3d505c');rect(x+29,80,2,80,'#d5d0c2');rect(x+5,118,50,2,'#d5d0c2')}
+ rect(0,425,900,75,'#77766f');
+ doors.forEach((d,i)=>{
+  const x=d.x,s=share(i);
+  rect(x-52,245,104,180,'#d5d0c2');rect(x-42,255,84,170,'#1c1a18');
+  if(!d.open){rect(x-42,255,84,170,i?'#31566b':'#35604d');rect(x-30,270,60,60,'#8ea1a8');rect(x-30,345,60,62,'#0002');
+   rect(x+25,338,7,7,`hsl(43 ${20+s*65}% ${30+s*35}%)`)} // handled brass stays bright
+  else rect(x-42,255,18,170,i?'#31566b':'#35604d');
+  rect(x-62,425,124,12,'#aaa69b');
+  g.fillStyle=`rgba(60,50,40,${Math.min(.5,d.uses/300)})`;g.beginPath();g.ellipse(x,432,35,5,0,0,7);g.fill();
+  if(d.locked){rect(x-30,285,60,22,'#eee8d5');g.fillStyle='#722';g.font='13px Georgia';g.textAlign='center';g.fillText('LOCKED',x,301)}
+  // moss: north walls stay damp, and only feet keep it off
+  for(const m of moss[i])if(m.a<d.moss){g.fillStyle=m.a<.3?'#596b32cc':'#78843dbb';g.beginPath();g.arc(m.x,m.y,m.r,0,7);g.fill()}
+ });
+ for(const p of [...people].sort((a,b)=>a.y-b.y)){
+  g.save();g.globalAlpha=Math.max(0,p.alpha);g.translate(p.x,p.y);g.scale(p.h,p.h);
+  const k=Math.sin(p.p)*6;g.strokeStyle='#222';g.lineWidth=4;g.beginPath();g.moveTo(0,-18);g.lineTo(k,0);g.moveTo(0,-18);g.lineTo(-k,0);g.stroke();
+  rect(-8,-42,16,27,p.col);g.fillStyle='#c99b7b';g.beginPath();g.arc(0,-50,7,0,7);g.fill();g.restore();
+ }
+}
+function update(dt){
+ days+=dt/2;clock-=dt;if(clock<0){spawn();clock=.3+Math.random()*.9}
+ doors.forEach((d,i)=>{d.open=Math.max(0,d.open-dt);d.wear=1+(d.wear-1)*Math.exp(-dt/40);
+  const target=Math.max(0,1-share(i)*2.4)*Math.min(1,days/40);
+  d.moss=(d.moss||0)+(target-(d.moss||0))*Math.min(1,dt/(target>(d.moss||0)?15:3))});
+ people.forEach(p=>step(p,dt));people=people.filter(p=>!p.done);
+}
+function say(){
+ const[a,b]=doors,q=share(0);let t;
+ if(a.locked&&b.locked)t="Nobody is getting in today.";
+ else if(a.uses+b.uses<8)t="A new building. Nobody has a favorite yet.";
+ else if(q>.75)t="Everyone calls the west one “the front door.” It is not the front.";
+ else if(q<.25)t="The east door is the door. Some people don't know there's another.";
+ else t="For now, it really does have two entrances.";
+ const m=`Day ${Math.floor(days)+1} · west ${a.uses}, east ${b.uses} · ${t}`;if(s.textContent!==m)s.textContent=m;
+}
+function labels(){w.textContent=(doors[0].locked?'Unlock':'Lock')+' west';e.textContent=(doors[1].locked?'Unlock':'Lock')+' east'}
+function toggle(i){doors[i].locked=!doors[i].locked;labels()}
+w.onclick=()=>toggle(0);e.onclick=()=>toggle(1);r.onclick=reset;
+c.onclick=v=>{const b=c.getBoundingClientRect(),x=(v.clientX-b.left)*900/b.width,y=(v.clientY-b.top)*500/b.height;
+ X.forEach((d,i)=>{if(Math.abs(x-d)<60&&y>240&&y<440)toggle(i)})};
+reset();
+// open a little way into the building's life
+for(let i=0;i<900;i++)update(.05);
+let last=performance.now();
+(function frame(now){update(Math.min(.05,Math.max(0,now-last)/1000));last=now;draw();say();requestAnimationFrame(frame)})(last);
+</script>
+</html>

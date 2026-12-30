@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f3_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0048,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 10659,
+  "cache_read_input_tokens": 18256,
+  "output_tokens": 6583
+ },
+ "seconds": 63.7,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made a single self-contained file, index.html: a generative flow-field animation. Thousands of particles follow a seeded simplex-style noise field and leave fading trails. Clicking adds a ripple that bends the flow. The side panel controls particle count, trail fade, noise scale, speed and base hue. Space hides the panel, R or \"New seed\" generates a new field. The preview renders with no console errors and visible streaks. The preview is a single headless screenshot, so I haven't checked the animation over a longer run."
+}

@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Moths That Aren't</title>
+<style>
+body{margin:0;background:#171a24;color:#e9e2cf;font:15px/1.4 Georgia,serif;text-align:center}
+h1{font-weight:normal;font-style:italic;margin:24px 0 4px}
+p{margin:4px;color:#a9a691}
+button{font:inherit;background:none;color:inherit;border:1px solid #777;border-radius:20px;padding:6px 18px;margin:10px;cursor:pointer}
+#g{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;padding:12px}
+figure{margin:0;width:300px;background:#ece4cf;color:#2b271f;border-radius:4px;padding:10px 0 14px}
+canvas{width:300px;height:230px}
+figcaption{padding:0 16px}figcaption small{display:block;margin-top:6px;color:#665e4c}
+</style>
+<h1>Moths That Aren't</h1>
+<p>A field guide to six species nobody has ever seen.</p>
+<button onclick="expedition()">Go out with the lamp again</button>
+<div id="g"></div>
+<script>
+let R;
+const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const r=(a,b)=>a+R()*(b-a), pick=a=>a[R()*a.length|0];
+const col=(h,s,l,a=1)=>`hsla(${h},${s}%,${l}%,${a})`;
+
+function wing(c,p,h,sat){
+  c.save();c.clip(p);
+  const g=c.createRadialGradient(0,0,5,0,0,135);
+  const l=r(25,65);
+  g.addColorStop(0,col(h,sat,l*.5));g.addColorStop(.6,col(h,sat,l));g.addColorStop(1,col(h+30,sat,l+18));
+  c.fillStyle=g;c.fillRect(-10,-120,170,240);
+  for(let i=r(2,5)|0;i>=0;i--){ // bands
+    const d=r(30,115),w=r(2,9),k=r(1,7),f=r(5,12);
+    c.beginPath();
+    for(let t=-1.7;t<=1.7;t+=.04){const q=d+Math.sin(t*f)*k;c.lineTo(Math.cos(t)*q,Math.sin(t)*q)}
+    c.lineWidth=w;c.strokeStyle=col(h+pick([0,180,40]),sat,pick([12,20,80]),.55);c.stroke();
+  }
+  for(let i=0;i<900;i++){c.fillStyle=col(h,30,pick([10,90]),.18);c.fillRect(r(0,150),r(-120,120),1.4,1.4)}
+  c.restore();
+  c.strokeStyle=col(h,sat,18,.8);c.lineWidth=1.2;c.stroke(p);
+}
+function eye(c,x,y,s,h){
+  [[1,col(h,30,12)],[.75,col(h+180,75,58)],[.5,'#17141a'],[.14,'#fff']].forEach(([k,f],i)=>{
+    c.fillStyle=f;c.beginPath();c.arc(x-(i==3?s*.2:0),y-(i==3?s*.2:0),s*k,0,7);c.fill()});
+}
+function draw(c){
+  const h=r(0,360),sat=r(20,70),span=r(105,140),tip=r(-95,-50),low=r(0,25),
+        hw=r(60,100),hl=r(55,90),tail=R()<.3,eyes=R()<.6,es=r(8,17);
+  const fore=new Path2D();
+  fore.moveTo(4,-14);
+  fore.bezierCurveTo(30,tip*.8,span*.7,tip-15,span,tip);
+  fore.bezierCurveTo(span+r(-5,12),tip+35,span*.85,low-10,span*r(.6,.85),low);
+  fore.quadraticCurveTo(35,low+r(-5,15),4,6);
+  const hind=new Path2D();
+  hind.moveTo(4,0);
+  hind.bezierCurveTo(50,-5,hw+20,15,hw,hl*.7);
+  if(tail){hind.quadraticCurveTo(hw*.7,hl,hw*.75,hl+35);hind.quadraticCurveTo(hw*.45,hl+30,hw*.45,hl*.85)}
+  else hind.quadraticCurveTo(hw*.8,hl+10,hw*.4,hl);
+  hind.quadraticCurveTo(5,hl*.8,4,8);
+  const seed=R()*1e9|0;
+  for(const side of[1,-1]){ // same seed per side, so wings mirror
+    R=rng(seed);c.save();c.translate(150,105);c.scale(side,1);
+    wing(c,hind,h+r(-30,30),sat);
+    if(eyes)eye(c,hw*.55,hl*.5,es,h);
+    wing(c,fore,h,sat);
+    if(eyes&&es<12)eye(c,span*.62,(tip+low)*.45,es*.7,h);
+    c.strokeStyle='#3a3027';c.lineWidth=1.3;
+    const ax=r(30,65),ay=r(-100,-75),feather=R()<.5;
+    c.beginPath();c.moveTo(3,-30);c.quadraticCurveTo(8,ay+15,ax,ay);c.stroke();
+    if(feather)for(let t=.2;t<1;t+=.06){
+      const u=1-t,x=u*u*3+2*u*t*8+t*t*ax,y=u*u*-30+2*u*t*(ay+15)+t*t*ay,n=8*(1-t)+2;
+      c.beginPath();c.moveTo(x-n,y-n*.3);c.lineTo(x,y+2);c.lineTo(x+n*.6,y+n);c.stroke()}
+    c.restore();
+  }
+  c.save();c.translate(150,105);
+  c.fillStyle=col(h,25,22);
+  for(const[y,w,l]of[[22,7,32],[-8,10,18],[-27,7,7]]){c.beginPath();c.ellipse(0,y,w,l,0,0,7);c.fill()}
+  for(let i=0;i<350;i++){c.fillStyle=col(h,30,r(30,70),.6);c.fillRect(r(-8,8),r(-22,10),1,2)}
+  c.restore();
+}
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function expedition(){
+  g.innerHTML='';
+  const base=Math.random()*1e9|0;
+  for(let i=0;i<6;i++){
+    R=rng(base+i*7919);
+    const fig=document.createElement('figure'),cv=document.createElement('canvas');
+    cv.width=600;cv.height=460;const c=cv.getContext('2d');c.scale(2,2);
+    draw(c);
+    const name=cap(pick(['Noct','Lumin','Vesper','Umbr','Crepus','Pluvi','Somn','Fenestr'])+pick(['ella','aria','opsis','ura','ix']))+' '+pick(['dubitans','oblita','quieta','tardiva','nostalgica','furtiva','hesitans','domestica']);
+    const common=pick(['Pantry','Late Bus','Porch-light','Marmalade','Library','Drizzle','Forgotten Sock','Second Thought'])+' '+pick(['Emperor','Underwing','Tiger','Hawk-moth','Footman']);
+    const note=pick(['Flies','Sulks','Is most active','Hums faintly','Gathers'])+' '+pick(['on Tuesday evenings','just before rain','near unanswered letters','when the kettle clicks off','in the second-best room','behind closed pianos'])+'. '+pick(['Feeds on lamplight.','Will not be photographed.','Larvae eat only bookmarks.','Believes it is a leaf.','Harmless, but opinionated.','Often mistaken for a small thought.']);
+    fig.innerHTML=`<figcaption><i>${name}</i><br><b>${common}</b><small>${note}</small></figcaption>`;
+    fig.prepend(cv);g.append(fig);
+  }
+}
+expedition();
+</script>

@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Ringing Chamber</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#17130f;color:#e8dcc4;font:15px/1.4 Georgia,"Times New Roman",serif;height:100vh;display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto 1fr auto;overflow:hidden}
+  header{grid-column:1/3;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 20px;border-bottom:1px solid #3a2f23}
+  h1{font-weight:normal;font-size:23px;font-style:italic;margin-right:auto}
+  label{font-size:13px;color:#b7a686;display:flex;gap:7px;align-items:center}
+  select,button{font:14px Georgia,serif;background:#2a2219;color:#f0e4cb;border:1px solid #5b4a35;border-radius:4px;padding:6px 11px;cursor:pointer}
+  button:hover:not(:disabled){background:#3b2f21}
+  button:disabled{opacity:.35;cursor:default}
+  #go{background:#8c2f27;border-color:#b4483d;min-width:96px}
+  #tower{width:100%;height:100%;display:block;min-height:0;touch-action:manipulation}
+  main{min-height:0;min-width:0;position:relative}
+  aside{min-height:0;background:#efe6d0;color:#2b241a;display:flex;flex-direction:column}
+  #paper{flex:1;min-height:0;width:100%;display:block}
+  #info{padding:10px 16px;border-top:1px solid #c9bb9b;font-size:13px;min-height:74px}
+  #truth.false{color:#a1261c;font-weight:bold}
+  footer{grid-column:1/3;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 20px;border-top:1px solid #3a2f23}
+  #hint{margin-left:auto;color:#a8987a;font-style:italic;font-size:13px;max-width:560px}
+  @media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:auto 45vh 45vh auto;height:auto;overflow:auto}header,footer{grid-column:1}}
+</style>
+</head>
+<body>
+<header>
+  <h1>The Ringing Chamber</h1>
+  <label>Method <select id="method"></select></label>
+  <label>Your rope <select id="rope"></select></label>
+  <label id="followLab">Blue line <select id="follow"></select></label>
+  <label>Pace <input id="pace" type="range" min="0" max="100" value="55"></label>
+</header>
+<main><canvas id="tower"></canvas></main>
+<aside>
+  <canvas id="paper"></canvas>
+  <div id="info"><div id="count"></div><div id="truth"></div><div id="score"></div></div>
+</aside>
+<footer>
+  <button id="go">Look to!</button>
+  <button id="bob" title="Key B">Bob (B)</button>
+  <button id="single" title="Key S">Single (S)</button>
+  <button id="stand">Stand</button>
+  <div id="hint"></div>
+</footer>
+
+<script>
+"use strict";
+/* ───────── methods, in place notation ───────── */
+const METHODS = [
+  {name:"Plain Hunt on Five", n:5, pn:"5.1.5.1.5.1.5.1.5.1", note:"Every bell walks to the back and returns. Start here."},
+  {name:"Plain Bob Doubles",  n:5, pn:"5.1.5.1.5.1.5.1.5.125", bob:"145", single:"123"},
+  {name:"Grandsire Doubles",  n:5, pn:"3.1.5.1.5.1.5.1.5.1", bob:"3", single:"3", single2:"123", grandsire:true},
+  {name:"Plain Bob Minor",    n:6, pn:"x16x16x16x16x16x12", bob:"14", single:"1234"},
+  {name:"Cambridge Surprise Minor", n:6, pn:"x36x14x12x36x14x56x14x36x12x14x36x12", bob:"14", single:"1234"},
+  {name:"Plain Bob Major",    n:8, pn:"x18x18x18x18x18x18x18x12", bob:"14", single:"1234"},
+];
+const parse = s => s.match(/x|\d+/g);
+function apply(row, change, n){
+  const out = row.slice(), places = change==="x" ? "" : change;
+  for(let i=0;i<n-1;i++){
+    if(places.includes(String(i+1))) continue;
+    out[i]=row[i+1]; out[i+1]=row[i]; i++;
+  }
+  return out;
+}
+const isRounds = r => r.every((b,i)=>b===i+1);
+const bellsIn = m => m.n===5 ? 6 : m.n;           // doubles are rung with a tenor behind
+const fact = n => n<2 ? 1 : n*fact(n-1);
+
+/* A "touch" grows one row at a time, so a call can rewrite the future. */
+function newTouch(m){
+  return {m, pn:parse(m.pn), total:bellsIn(m), calls:{}, rows:[], end:null};
+}
+function addRow(t){
+  const i=t.rows.length, INTRO=4;
+  if(t.end!==null && i>t.end) return false;
+  const base = Array.from({length:t.total},(_,k)=>k+1);
+  let row={perm:base, k:-1, slot:i*t.total+Math.floor(i/2)};
+  if(i>=INTRO){
+    const prev=t.rows[i-1];
+    if(prev.home!==undefined){ row.home=prev.home; row.perm=base; }
+    else{
+      const k=i-INTRO, len=t.pn.length, lead=Math.floor(k/len), pos=k%len;
+      let change=t.pn[pos];
+      const call=t.calls[lead], m=t.m;
+      if(call){
+        if(m.grandsire){
+          if(pos===len-2) change=m[call];
+          if(pos===len-1 && call==="single") change=m.single2;
+        } else if(pos===len-1) change=m[call];
+      }
+      row.k=k; row.perm=apply(prev.perm,change,m.n);
+      if(isRounds(row.perm)){ row.home=i; t.end=i+3; }
+    }
+  }
+  t.rows.push(row);
+  return true;
+}
+const extend=(t,len)=>{ while(t.rows.length<len && addRow(t)); };
+
+/* self-check: plain course lengths, and no repeated row */
+for(const m of METHODS){
+  const t=newTouch(m); extend(t,2000);
+  const body=t.rows.filter(r=>r.k>=0 && (r.home===undefined || r.perm && r===t.rows[r.home]));
+  const uniq=new Set(body.map(r=>r.perm.join(""))).size;
+  console.log(`${m.name}: ${body.length} changes, ${uniq===body.length?"true":"FALSE"}; first lead head ${t.rows[3+parse(m.pn).length].perm.join("")}`);
+}
+
+/* ───────── sound ───────── */
+let ac, out;
+function audio(){
+  if(ac){ ac.resume(); return; }
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+  ac=new AC();
+  const comp=ac.createDynamicsCompressor(); comp.connect(ac.destination);
+  out=ac.createGain(); out.gain.value=.5; out.connect(comp);
+  const len=ac.sampleRate*2.6, ir=ac.createBuffer(2,len,ac.sampleRate);
+  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
+  const verb=ac.createConvolver(); verb.buffer=ir;
+  const wet=ac.createGain(); wet.gain.value=.16; out.connect(verb); verb.connect(wet); wet.connect(comp);
+}
+const SCALE=[0,2,4,5,7,9,11,12];                  // major scale above the tenor
+function strike(bell,total,when){
+  if(!ac) return;
+  const f=(total===8?293.66:329.63)*Math.pow(2,SCALE[total-bell]/12);
+  const t=Math.max(ac.currentTime,when);
+  // hum, prime, tierce (minor third: what makes a bell a bell), quint, nominal...
+  [[.5,.16,2.6],[1,.28,1.8],[1.2,.2,1.3],[1.5,.07,.9],[2,.22,.8],[2.51,.07,.45],[3.01,.05,.3],[4.17,.035,.16]]
+  .forEach(([r,a,d])=>{
+    const o=ac.createOscillator(), g=ac.createGain();
+    o.frequency.value=f*r;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(a*.55,t+.004);
+    g.gain.exponentialRampToValueAtTime(.0004,t+d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t+d+.05);
+  });
+}
+
+/* ───────── state ───────── */
+const $=id=>document.getElementById(id);
+let method=METHODS[3], touch, ringing=false, base=0, gap=.24, you=0, follow=2;
+let swings=[], hits={n:0,sum:0,miss:0}, banner={text:"",until:0}, standing=false;
+const now=()=>performance.now()/1000;
+const timeOf=(i,j)=>base+(touch.rows[i].slot+j)*gap;
+const paceGap=()=>.40-$("pace").value/100*.24;
+
+function reset(){
+  ringing=false; standing=false;
+  touch=newTouch(method); extend(touch,30);
+  swings=Array.from({length:touch.total},()=>({list:[],side:0}));
+  hits={n:0,sum:0,miss:0}; banner={text:"",until:0};
+  $("go").textContent="Look to!"; ui();
+}
+function start(){
+  if(ringing) return;
+  audio(); reset(); ringing=true; gap=paceGap(); base=now()+1.4;
+  say("Look to… treble's going… she's gone!",1.8);
+  $("go").textContent="Ringing…"; ui();
+}
+function stop(msg){
+  ringing=false; $("go").textContent="Look to!"; say(msg,4); ui();
+}
+const say=(text,secs)=>banner={text,until:now()+secs};
+
+function call(type){
+  if(!ringing || !method[type]) return;
+  const len=touch.pn.length, offset=method.grandsire?len-2:len-1, t=now();
+  for(let lead=0;;lead++){
+    const i=4+lead*len+offset;
+    extend(touch,i);
+    if(touch.end!==null && i>touch.end) return;
+    if(i<touch.rows.length && timeOf(i,0) < t+gap*2) continue;   // too late for this one
+    if(touch.calls[lead]===type) delete touch.calls[lead]; else touch.calls[lead]=type;
+    const on=!!touch.calls[lead];
+    touch.rows.length=Math.min(touch.rows.length,i); touch.end=null;
+    extend(touch,i+30);
+    say(on?(type==="bob"?"Bob!":"Single!"):"Call withdrawn",1.6);
+    return;
+  }
+}
+
+/* ───────── the loop: schedule strikes and pulls ───────── */
+function tick(){
+  if(!ringing) return;
+  const t=now();
+  let i=0;
+  for(;;i++){
+    if(i>=touch.rows.length && !addRow(touch)) break;
+    const row=touch.rows[i];
+    if(timeOf(i,0)>t+1.2) break;
+    row.done=row.done||[];
+    for(let j=0;j<touch.total;j++){
+      const bell=row.perm[j], when=timeOf(i,j);
+      if(bell===you){
+        if(!row.done[j] && t>when+gap*1.5){ row.done[j]=true; hits.miss++; }
+        continue;
+      }
+      if(!row.done[j] && when<t+.8){
+        row.done[j]=true;
+        if(ac) strike(bell,touch.total,ac.currentTime+(when-t));
+        swings[bell-1].list.push({at:when,stroke:i%2});
+      }
+    }
+    if(i===3 && !row.said && t>timeOf(i,0)-gap*touch.total){ row.said=true; say("Go "+method.name+"!",1.6); }
+    if(row.home===i && !row.said && t>timeOf(i,0)){ row.said=true; say("That's all!",2); }
+  }
+  extend(touch,i+24);
+  if(touch.end!==null && t>timeOf(touch.end,touch.total-1)+gap*2)
+    stop(standing?"Stand.":"Stand. It came round.");
+}
+
+function pull(){
+  if(!you) return;
+  if(!ringing){ audio(); if(ac) strike(you,touch.total,ac.currentTime); swings[you-1].list.push({at:now()+.05,stroke:swings[you-1].side}); swings[you-1].side^=1; return; }
+  const t=now(); let best=null;
+  touch.rows.forEach((row,i)=>{
+    const j=row.perm.indexOf(you);
+    if(row.done && row.done[j]) return;
+    const err=t-timeOf(i,j);
+    if(Math.abs(err)<gap*3 && (!best || Math.abs(err)<Math.abs(best.err))) best={row,i,j,err};
+  });
+  if(!best) return;
+  best.row.done=best.row.done||[]; best.row.done[best.j]=true;
+  if(ac) strike(you,touch.total,ac.currentTime);
+  swings[you-1].list.push({at:t,stroke:best.i%2});
+  hits.n++; hits.sum+=Math.abs(best.err)/gap;
+  best.row.err=best.err/gap;
+}
+
+/* ───────── drawing ───────── */
+const tower=$("tower"), paper=$("paper"), tc=tower.getContext("2d"), pc=paper.getContext("2d");
+function fit(c,ctx){
+  const d=devicePixelRatio||1, w=c.clientWidth, h=c.clientHeight;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){ c.width=Math.round(w*d); c.height=Math.round(h*d); }
+  ctx.setTransform(d,0,0,d,0,0); return [w,h];
+}
+const WOOL=[["#b53a32","#efe6d0","#2e5c8a"],["#2e6b4a","#efe6d0","#b53a32"]];
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+
+/* swing: 0 = mouth-up at handstroke, 1 = mouth-up at backstroke */
+function pose(b,t){
+  const s=swings[b], L=s.list;
+  const dur=Math.min(1.1,gap*touch.total*.8);
+  while(L.length>1 && t>L[1].at-dur*.65) L.shift();
+  const e=L[0];
+  if(!e || t<e.at-dur*.65) return {a:e?e.stroke:s.side, pull:0};
+  const p=Math.min(1,(t-(e.at-dur*.65))/dur);
+  if(p>=1) s.side=1-e.stroke;
+  return {a:e.stroke?1-ease(p):ease(p), pull:Math.sin(Math.PI*Math.min(1,p*1.25)), stroke:e.stroke};
+}
+
+function drawBell(x,y,r,angle){
+  const c=tc; c.save(); c.translate(x,y);
+  c.fillStyle="#5a4330"; c.fillRect(-r*1.15,-r*.16,r*2.3,r*.3);       // headstock
+  c.rotate(angle);
+  const g=c.createLinearGradient(-r,0,r,0);
+  g.addColorStop(0,"#5d431d"); g.addColorStop(.35,"#d3a953"); g.addColorStop(1,"#6b4c1f");
+  c.fillStyle=g; c.beginPath();
+  c.moveTo(-r*.42,r*.1);
+  c.bezierCurveTo(-r*.6,r*.25,-r*.45,r*1.05,-r*.92,r*1.4);
+  c.lineTo(r*.92,r*1.4);
+  c.bezierCurveTo(r*.45,r*1.05,r*.6,r*.25,r*.42,r*.1);
+  c.closePath(); c.fill();
+  c.fillStyle="#2b1f0e"; c.beginPath(); c.ellipse(0,r*1.4,r*.92,r*.14,0,0,7); c.fill();
+  c.fillStyle="#999083"; c.beginPath(); c.arc(0,r*1.48,r*.13,0,7); c.fill();
+  c.restore();
+}
+
+function drawTower(t){
+  const [w,h]=fit(tower,tc), c=tc, N=touch.total;
+  c.fillStyle="#17130f"; c.fillRect(0,0,w,h);
+  const col=w/N, floor=h*.34;
+  // lancet window light
+  const lg=c.createRadialGradient(w/2,h*.62,20,w/2,h*.62,Math.max(w,h)*.6);
+  lg.addColorStop(0,"#3b2d1d"); lg.addColorStop(1,"#17130f");
+  c.fillStyle=lg; c.fillRect(0,floor,w,h-floor);
+  c.fillStyle="#2b2117"; c.fillRect(0,floor-7,w,14);
+  for(let b=0;b<N;b++){
+    const x=col*(b+.5), size=Math.min(col*.34,h*.085)*(.68+.32*(b+8-N)/7);
+    const p=pose(b,t);
+    // bells swing almost a full circle, mouth-up to mouth-up
+    drawBell(x,h*.16,size,(p.a*2-1)*Math.PI*.94);
+    const mine=you===b+1;
+    const hand = p.pull ? p.stroke===0 : swings[b].side===0;   // which end is being worked
+    const rest = swings[b].side===0 ? 0 : -h*.14;
+    let dy;
+    if(p.pull){ dy = p.stroke===0 ? p.a<.5 ? p.pull*h*.09 : -h*.14*ease((p.a-.5)*2)
+                                  : p.a>.5 ? -h*.14+p.pull*h*.07 : -h*.14*ease(p.a*2); }
+    else dy=rest;
+    const sy=h*.62+dy, sh=Math.min(h*.17,130), sw=Math.max(9,Math.min(col*.14,17));
+    c.strokeStyle="#b9a47c"; c.lineWidth=3;
+    c.beginPath(); c.moveTo(x,floor); c.lineTo(x,sy+sh); c.stroke();
+    // tail end, looped
+    const ty=h*.82+dy*.25;
+    c.beginPath(); c.moveTo(x,sy+sh); c.lineTo(x,ty);
+    c.bezierCurveTo(x+sw,ty+h*.05,x+sw,ty-h*.02,x+2,ty-h*.015); c.stroke();
+    // sally
+    c.save(); c.beginPath(); c.roundRect?c.roundRect(x-sw/2,sy,sw,sh,sw/2):c.rect(x-sw/2,sy,sw,sh); c.clip();
+    const cols=WOOL[b%2];
+    for(let k=-2;k<sh/8+2;k++){
+      c.fillStyle=cols[((k%3)+3)%3];
+      c.beginPath(); c.moveTo(x-sw,sy+k*8); c.lineTo(x+sw,sy+k*8-10); c.lineTo(x+sw,sy+k*8-2); c.lineTo(x-sw,sy+k*8+8); c.fill();
+    }
+    c.restore();
+    c.textAlign="center"; c.textBaseline="middle";
+    const ly=h*.93;
+    c.fillStyle=mine?"#3f78c4":follow===b+1&&!you?"#2d4866":"#2a2219";
+    c.beginPath(); c.arc(x,ly,15,0,7); c.fill();
+    c.fillStyle="#f0e4cb"; c.font="16px Georgia"; c.fillText(b+1,x,ly+1);
+    if(mine){ c.font="italic 12px Georgia"; c.fillStyle="#9fc0ea"; c.fillText("yours",x,ly+25); }
+  }
+  c.textAlign="center"; c.textBaseline="middle";
+  if(t<banner.until){ c.font="italic 26px Georgia"; c.fillStyle="#ffe9b8"; c.fillText(banner.text,w/2,floor+34,w-20); }
+  else if(you && ringing){
+    const i=touch.rows.findIndex((r,i)=>{ const j=r.perm.indexOf(you); return !(r.done&&r.done[j]) && timeOf(i,j)>t-gap; });
+    if(i>=0){
+      const r=touch.rows[i], j=r.perm.indexOf(you);
+      const msg = j===0 ? "lead" : `follow the ${r.perm[j-1]}`;
+      c.font="italic 22px Georgia"; c.fillStyle="#9fc0ea"; c.fillText(msg,w/2,floor+34);
+      const left=Math.max(0,Math.min(1,(timeOf(i,j)-t)/(gap*N)));
+      c.strokeStyle="#9fc0ea"; c.lineWidth=3; c.beginPath();
+      const x=col*(you-.5); c.arc(x,h*.93,18+left*26,0,7); c.stroke();
+    }
+  }
+}
+
+function currentIndex(t){
+  if(!ringing) return -1;
+  let i=0; while(i+1<touch.rows.length && timeOf(i+1,0)<=t) i++;
+  return t<timeOf(0,0)?-1:i;
+}
+
+function drawPaper(t){
+  const [w,h]=fit(paper,pc), c=pc, N=touch.total, rh=19;
+  c.fillStyle="#efe6d0"; c.fillRect(0,0,w,h);
+  const cur=currentIndex(t);
+  let at=cur;
+  if(ringing && cur>=0 && cur+1<touch.rows.length) at=cur+Math.min(1,(t-timeOf(cur,0))/(timeOf(cur+1,0)-timeOf(cur,0)));
+  if(!ringing) at = touch.shownEnd!==undefined ? touch.shownEnd : -1;
+  const anchor=h*.45, y=i=>anchor+(i-at)*rh;
+  const dx=Math.min(30,(w-80)/(N-1)), x0=(w-dx*(N-1))/2, x=j=>x0+j*dx;
+  const first=Math.max(0,Math.floor(at-anchor/rh)-1), last=Math.min(touch.rows.length-1,Math.ceil(at+(h-anchor)/rh)+1);
+  if(cur>=0){ c.fillStyle="#e2d3ac"; c.fillRect(8,y(cur)-rh/2,w-16,rh); }
+  // lead ends
+  c.strokeStyle="#b3a27e"; c.lineWidth=1;
+  const len=touch.pn.length;
+  for(let i=first;i<=last;i++){
+    const k=touch.rows[i].k;
+    if(k>=0 && k%len===0){ c.beginPath(); c.moveTo(20,y(i)-rh*1.5); c.lineTo(w-20,y(i)-rh*1.5); c.stroke(); }
+    const lead=Math.floor(k/len);
+    if(k>=0 && touch.calls[lead] && k%len===(method.grandsire?len-2:len-1)){
+      c.fillStyle="#a1261c"; c.font="italic bold 14px Georgia"; c.textAlign="center";
+      c.fillText(touch.calls[lead]==="bob"?"–":"s",x0-24,y(i));
+    }
+  }
+  const line=(bell,color,width)=>{
+    c.strokeStyle=color; c.lineWidth=width; c.lineJoin="round"; c.beginPath();
+    for(let i=first;i<=last;i++){ const px=x(touch.rows[i].perm.indexOf(bell)); i===first?c.moveTo(px,y(i)):c.lineTo(px,y(i)); }
+    c.stroke();
+  };
+  const mine=you||follow;
+  c.font="14px Georgia"; c.textAlign="center"; c.textBaseline="middle";
+  for(let i=first;i<=last;i++) for(let j=0;j<N;j++){
+    const b=touch.rows[i].perm[j];
+    if(b===mine||b===1) continue;
+    c.fillStyle=i<cur?"#a39678":"#4a3f2e"; c.fillText(b,x(j),y(i));
+  }
+  if(mine!==1) line(1,"#b53a32",1.5);                   // the treble, traditionally in red
+  line(mine,"#2457a8",3);                               // and the blue line
+  for(let i=first;i<=last;i++){
+    const r=touch.rows[i];
+    for(const b of new Set([1,mine])){
+      const j=r.perm.indexOf(b);
+      c.fillStyle="#efe6d0"; if(i===cur) c.fillStyle="#e2d3ac";
+      c.beginPath(); c.arc(x(j),y(i),7,0,7); c.fill();
+      c.fillStyle=b===mine?"#2457a8":"#b53a32"; c.fillText(b,x(j),y(i));
+    }
+    if(you && r.err!==undefined){                       // how well was it struck?
+      const e=r.err, good=Math.abs(e)<.35;
+      c.fillStyle=good?"#2e6b4a":"#a1261c"; c.font="12px Georgia";
+      c.fillText(good?"●":e<0?"early":"late",w-24,y(i)); c.font="14px Georgia";
+    }
+  }
+}
+
+let lastInfo="";
+function drawInfo(t){
+  const cur=currentIndex(t);
+  if(ringing) touch.shownEnd=cur;
+  const upto=ringing?cur:(touch.shownEnd??-1);
+  const seen=new Set(); let n=0, dup=0;
+  for(let i=4;i<=upto && i<touch.rows.length;i++){
+    const r=touch.rows[i]; if(r.home!==undefined && i>r.home) break;
+    const s=r.perm.join(""); n++; if(seen.has(s)) dup++; seen.add(s);
+  }
+  const all=fact(method.n);
+  const a=`<b>${seen.size}</b> of ${all.toLocaleString()} possible rows rung`;
+  const b=dup?`False — ${dup} row${dup>1?"s":""} repeated`:(n?"True so far: no row repeated":"A touch is “true” if no row repeats.");
+  const d=you&&(hits.n||hits.miss)?`Your striking: ${hits.n?Math.max(0,Math.round(100-hits.sum/hits.n*80))+"%":"–"} · ${hits.miss} missed`:"";
+  const key=a+b+d; if(key===lastInfo) return; lastInfo=key;
+  $("count").innerHTML=a; $("truth").textContent=b; $("truth").className=dup?"false":""; $("score").textContent=d;
+}
+
+/* ───────── controls ───────── */
+function ui(){
+  $("go").disabled=ringing; $("stand").disabled=!ringing;
+  $("bob").disabled=!ringing||!method.bob; $("single").disabled=!ringing||!method.single;
+  $("method").disabled=$("rope").disabled=ringing;
+  $("followLab").style.display=you?"none":"";
+  $("hint").textContent = you
+    ? "Press Space (or tap the tower) as the ring closes on your number. Four rows of rounds, then the method."
+    : method.note || "Call a bob or single to send the bells down a new path. It ends when they come back to rounds.";
+}
+function fill(){
+  const N=bellsIn(method);
+  $("rope").innerHTML=`<option value="0">none, just listen</option>`+Array.from({length:N},(_,i)=>`<option value="${i+1}">${i+1}${i===0?" (treble)":i===N-1?" (tenor)":""}</option>`).join("");
+  $("follow").innerHTML=Array.from({length:method.n},(_,i)=>`<option>${i+1}</option>`).join("");
+  you=0; follow=2; $("follow").value=2;
+}
+METHODS.forEach((m,i)=>$("method").add(new Option(m.name,i)));
+$("method").value=3;
+$("method").onchange=e=>{ method=METHODS[e.target.value]; fill(); reset(); };
+$("rope").onchange=e=>{ you=+e.target.value; reset(); e.target.blur(); };
+$("follow").onchange=e=>follow=+e.target.value;
+$("pace").oninput=()=>{
+  if(!ringing){ return; }
+  const t=now(), slot=(t-base)/gap; gap=paceGap(); base=t-slot*gap;
+};
+$("go").onclick=e=>{ e.target.blur(); start(); };
+$("bob").onclick=e=>{ e.target.blur(); call("bob"); };
+$("single").onclick=e=>{ e.target.blur(); call("single"); };
+$("stand").onclick=()=>{ standing=true; touch.shownEnd=currentIndex(now()); stop("Stand."); };
+tower.onpointerdown=pull;
+addEventListener("keydown",e=>{
+  if(e.code==="Space"){ e.preventDefault(); if(!e.repeat) pull(); }
+  else if(e.key==="b") call("bob");
+  else if(e.key==="s") call("single");
+});
+document.addEventListener("visibilitychange",()=>{ if(document.hidden&&ringing) stop("Stand. (You looked away.)"); });
+
+fill(); reset();
+(function frame(){
+  const t=now(); tick(); drawTower(t); drawPaper(t); drawInfo(t);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

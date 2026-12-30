@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f5_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Feel free to use as much time and as many tokens as you like. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 16,
+ "usd": 0.0048,
+ "usage": {
+  "input_tokens": 34,
+  "cache_creation_input_tokens": 8577,
+  "cache_read_input_tokens": 80284,
+  "output_tokens": 5937
+ },
+ "seconds": 36.2,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made index.html: a generative flow-field painting. Thousands of particles trace curves through a smooth sine-based vector field, drawn as fading trails in a palette chosen by seed. Click to get a new composition, press space to pause, and press s to save a PNG. Adding ?seed=N to the URL gives a repeatable piece. The preview renders correctly with no console errors."
+}

@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir Rehearsals</title>
+<style>
+  :root {
+    --bg: #f6f4f0;
+    --card: #ffffff;
+    --ink: #2b2a33;
+    --muted: #6b6876;
+    --accent: #5b3e8f;
+    --accent-ink: #ffffff;
+    --yes: #2e7d4f;
+    --no: #a33b3b;
+    --maybe: #9a6b00;
+    --line: #e2dfe8;
+    --field: #bdb8c9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header {
+    background: var(--accent);
+    color: var(--accent-ink);
+    padding: 1.25rem 1rem;
+  }
+  header h1 { margin: 0; font-size: 1.6rem; }
+  header p { margin: .25rem 0 0; opacity: .85; font-size: .95rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 1rem; }
+
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+  label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
+  input, select {
+    font: inherit;
+    width: 100%;
+    padding: .5rem .6rem;
+    border: 1px solid var(--field);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+  }
+  .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: flex-end; }
+  .row > * { flex: 1 1 150px; }
+  .row > .grow { flex: 2 1 220px; }
+
+  button {
+    font: inherit;
+    padding: .5rem .9rem;
+    border-radius: 8px;
+    border: 1px solid var(--field);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+    outline: 3px solid #b9a6e0;
+    outline-offset: 2px;
+  }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.small { padding: .3rem .6rem; font-size: .85rem; }
+  button.danger { color: var(--no); }
+
+  .hint { color: var(--muted); font-size: .9rem; margin: .5rem 0 0; }
+  .empty { color: var(--muted); font-style: italic; }
+
+  /* Rehearsal cards */
+  .rehearsal {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: .9rem;
+    margin-bottom: .75rem;
+  }
+  .rehearsal.past { opacity: .55; }
+  .r-date { font-weight: 700; font-size: 1.05rem; }
+  .r-meta { color: var(--muted); font-size: .92rem; }
+  .r-note { font-size: .9rem; margin-top: .2rem; font-style: italic; }
+  .choices { display: flex; flex-wrap: wrap; gap: .4rem; margin: .7rem 0; }
+  .choice[aria-pressed="true"][data-status="yes"]   { background: var(--yes); color: #fff; border-color: var(--yes); }
+  .choice[aria-pressed="true"][data-status="no"]    { background: var(--no); color: #fff; border-color: var(--no); }
+  .choice[aria-pressed="true"][data-status="maybe"] { background: var(--maybe); color: #fff; border-color: var(--maybe); }
+
+  .tally { font-size: .92rem; display: grid; gap: .25rem; }
+  .tally .line { display: flex; gap: .5rem; }
+  .tally .label { min-width: 9.5rem; font-weight: 600; }
+  .tally .label.yes { color: var(--yes); }
+  .tally .label.no { color: var(--no); }
+  .tally .label.maybe { color: var(--maybe); }
+  .tally .label.none { color: var(--muted); }
+  .tally .names { color: var(--ink); }
+  .tally .names.muted { color: var(--muted); }
+
+  /* Manage list */
+  ul.plain { list-style: none; margin: .75rem 0 0; padding: 0; }
+  ul.plain li {
+    display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+    padding: .45rem 0; border-bottom: 1px solid var(--line);
+  }
+  ul.plain li:last-child { border-bottom: none; }
+  details summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; }
+  details[open] summary { margin-bottom: .75rem; }
+  .sub { margin-top: 1.25rem; }
+  .sub h3 { font-size: 1rem; margin: 0 0 .5rem; }
+  .toolbar { display: flex; justify-content: flex-end; margin-bottom: .75rem; }
+  #status-msg { font-size: .9rem; color: var(--yes); min-height: 1.2em; margin: .5rem 0 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Choir Rehearsals</h1>
+  <p>See upcoming rehearsals and let everyone know if you're coming.</p>
+</header>
+
+<main>
+
+  <section aria-labelledby="who-h">
+    <h2 id="who-h">Who are you?</h2>
+    <label for="me">Your name</label>
+    <select id="me"></select>
+    <p class="hint" id="hint"></p>
+  </section>
+
+  <section aria-labelledby="rehearsals-h">
+    <div class="toolbar">
+      <button id="copy-btn" class="small" type="button">Copy summary for chat</button>
+    </div>
+    <h2 id="rehearsals-h">Rehearsals</h2>
+    <div id="rehearsals"></div>
+    <p id="status-msg" role="status" aria-live="polite"></p>
+  </section>
+
+  <section>
+    <details>
+      <summary>Manage members and rehearsals</summary>
+
+      <div class="sub">
+        <h3>Choir members</h3>
+        <form id="add-member" class="row" autocomplete="off">
+          <div class="grow">
+            <label for="member-name">Add a member</label>
+            <input id="member-name" type="text" maxlength="60" placeholder="e.g. Maria" required>
+          </div>
+          <div><button class="primary" type="submit">Add</button></div>
+        </form>
+        <ul id="members-list" class="plain"></ul>
+      </div>
+
+      <div class="sub">
+        <h3>Rehearsals</h3>
+        <form id="add-rehearsal" class="row">
+          <div><label for="r-date">Date</label><input id="r-date" type="date" required></div>
+          <div><label for="r-time">Time</label><input id="r-time" type="time" value="19:00"></div>
+          <div class="grow"><label for="r-place">Place</label><input id="r-place" type="text" maxlength="120" placeholder="Hall, room, or address"></div>
+          <div class="grow"><label for="r-note">Note (optional)</label><input id="r-note" type="text" maxlength="160" placeholder="e.g. Bring scores"></div>
+          <div><button class="primary" type="submit">Add rehearsal</button></div>
+        </form>
+        <ul id="rehearsals-list" class="plain"></ul>
+      </div>
+    </details>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const DATA_KEY = 'choir-rehearsals-v1';
+  const ME_KEY = 'choir-rehearsals-me';
+  const STATUSES = { yes: 'Coming', no: "Can't make it", maybe: 'Not sure' };
+
+  let state = loadState();
+  let me = localStorage.getItem(ME_KEY) || '';
+
+  /* ---------- Data ---------- */
+
+  function uid() {
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
+  function toISO(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  // Sample data on first visit: four weekly Tuesday rehearsals starting next Tuesday.
+  function seedState() {
+    const members = ['Anna', 'Ben', 'Chloe', 'David', 'Ella', 'Farid'].map(name => ({ id: uid(), name }));
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() + ((2 - start.getDay() + 7) % 7 || 7));
+    const rehearsals = [];
+    for (let i = 0; i < 4; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i * 7);
+      rehearsals.push({
+        id: uid(),
+        date: toISO(d),
+        time: '19:00',
+        place: 'Community hall, room 2',
+        note: i === 3 ? 'Full run-through with accompanist' : ''
+      });
+    }
+    return { members, rehearsals, attendance: {} };
+  }
+
+  function loadState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(DATA_KEY));
+      if (raw && Array.isArray(raw.members) && Array.isArray(raw.rehearsals) && raw.attendance) {
+        return raw;
+      }
+    } catch (e) { /* fall through to seed */ }
+    const s = seedState();
+    localStorage.setItem(DATA_KEY, JSON.stringify(s));
+    return s;
+  }
+
+  function save() {
+    localStorage.setItem(DATA_KEY, JSON.stringify(state));
+  }
+
+  function commit() {
+    save();
+    render();
+  }
+
+  function sortedMembers() {
+    return [...state.members].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  function sortedRehearsals() {
+    return [...state.rehearsals].sort((a, b) =>
+      a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  }
+
+  function setStatus(rid, mid, status) {
+    const row = state.attendance[rid] || (state.attendance[rid] = {});
+    if (row[mid] === status) {
+      delete row[mid];          // clicking the active choice clears it
+    } else {
+      row[mid] = status;
+    }
+    commit();
+  }
+
+  /* ---------- Formatting ---------- */
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+  }
+
+  function parseISO(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function fmtDate(iso) {
+    return parseISO(iso).toLocaleDateString(undefined, {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    });
+  }
+
+  function fmtDateShort(iso) {
+    return parseISO(iso).toLocaleDateString(undefined, {
+      weekday: 'short', day: 'numeric', month: 'short'
+    });
+  }
+
+  function fmtTime(t) {
+    if (!t) return '';
+    const [h, m] = t.split(':').map(Number);
+    const d = new Date(2000, 0, 1, h, m);
+    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function breakdown(rid) {
+    const att = state.attendance[rid] || {};
+    const groups = { yes: [], no: [], maybe: [], none: [] };
+    sortedMembers().forEach(m => {
+      const s = att[m.id];
+      (groups[s] || groups.none).push(m.name);
+    });
+    return groups;
+  }
+
+  /* ---------- Rendering ---------- */
+
+  function rehearsalCard(r, today) {
+    const past = r.date < today;
+    const mine = me ? (state.attendance[r.id] || {})[me] : undefined;
+    const g = breakdown(r.id);
+    const total = state.members.length;
+
+    const buttons = Object.entries(STATUSES).map(([key, label]) =>
+      `<button type="button" class="choice" data-action="set" data-rid="${r.id}" data-status="${key}"
+        aria-pressed="${mine === key}" ${me ? '' : 'disabled'}>${label}</button>`
+    ).join('');
+
+    const line = (cls, label, names, muted) => `
+      <div class="line">
+        <span class="label ${cls}">${label}</span>
+        <span class="names ${muted ? 'muted' : ''}">${names.length ? names.map(esc).join(', ') : '—'}</span>
+      </div>`;
+
+    return `
+    <article class="rehearsal${past ? ' past' : ''}" aria-label="Rehearsal on ${esc(fmtDateShort(r.date))}">
+      <div class="r-date">${esc(fmtDate(r.date))}</div>
+      <div class="r-meta">${esc(fmtTime(r.time))}${r.place ? ' · ' + esc(r.place) : ''}</div>
+      ${r.note ? `<div class="r-note">${esc(r.note)}</div>` : ''}
+
+      <div class="choices" role="group" aria-label="Your response">${buttons}</div>
+
+      <div class="tally">
+        ${line('yes', `Coming (${g.yes.length}/${total})`, g.yes)}
+        ${line('maybe', `Not sure (${g.maybe.length})`, g.maybe)}
+        ${line('no', `Can't make it (${g.no.length})`, g.no)}
+        ${line('none', `No reply (${g.none.length})`, g.none, true)}
+      </div>
+    </article>`;
+  }
+
+  function render() {
+    if (me && !state.members.some(m => m.id === me)) {
+      me = '';
+      localStorage.removeItem(ME_KEY);
+    }
+
+    document.getElementById('me').innerHTML =
+      '<option value="">— Choose your name —</option>' +
+      sortedMembers().map(m =>
+        `<option value="${m.id}"${m.id === me ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
+
+    document.getElementById('hint').textContent = me
+      ? 'Tap a button under each rehearsal to say whether you are coming. Tap the same button again to clear it.'
+      : 'Choose your name above to mark whether you are coming.';
+
+    const today = toISO(new Date());
+    const list = sortedRehearsals();
+    document.getElementById('rehearsals').innerHTML = list.length
+      ? list.map(r => rehearsalCard(r, today)).join('')
+      : '<p class="empty">No rehearsals scheduled yet. Add some under “Manage members and rehearsals”.</p>';
+
+    document.getElementById('members-list').innerHTML = sortedMembers().length
+      ? sortedMembers().map(m => `
+          <li><span>${esc(m.name)}</span>
+            <button type="button" class="small danger" data-action="del-member" data-id="${m.id}">Remove</button></li>`).join('')
+      : '<li class="empty">No members yet.</li>';
+
+    document.getElementById('rehearsals-list').innerHTML = list.length
+      ? list.map(r => `
+          <li><span>${esc(fmtDateShort(r.date))} · ${esc(fmtTime(r.time))}${r.place ? ' · ' + esc(r.place) : ''}</span>
+            <button type="button" class="small danger" data-action="del-rehearsal" data-id="${r.id}">Remove</button></li>`).join('')
+      : '<li class="empty">No rehearsals yet.</li>';
+  }
+
+  /* ---------- Events ---------- */
+
+  document.getElementById('me').addEventListener('change', e => {
+    me = e.target.value;
+    if (me) localStorage.setItem(ME_KEY, me);
+    else localStorage.removeItem(ME_KEY);
+    render();
+  });
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const { action, id, rid, status } = btn.dataset;
+
+    if (action === 'set') {
+      if (!me) return;
+      setStatus(rid, me, status);
+    } else if (action === 'del-member') {
+      const m = state.members.find(x => x.id === id);
+      if (m && confirm(`Remove ${m.name} and all their responses?`)) {
+        state.members = state.members.filter(x => x.id !== id);
+        Object.values(state.attendance).forEach(row => delete row[id]);
+        commit();
+      }
+    } else if (action === 'del-rehearsal') {
+      const r = state.rehearsals.find(x => x.id === id);
+      if (r && confirm(`Remove the rehearsal on ${fmtDate(r.date)}?`)) {
+        state.rehearsals = state.rehearsals.filter(x => x.id !== id);
+        delete state.attendance[id];
+        commit();
+      }
+    }
+  });
+
+  document.addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.target;
+
+    if (form.id === 'add-member') {
+      const input = document.getElementById('member-name');
+      const name = input.value.trim().replace(/\s+/g, ' ');
+      if (!name) return;
+      if (state.members.some(m => m.name.toLowerCase() === name.toLowerCase())) {
+        alert('That name is already on the list.');
+        return;
+      }
+      state.members.push({ id: uid(), name });
+      input.value = '';
+      commit();
+    }
+
+    if (form.id === 'add-rehearsal') {
+      const date = document.getElementById('r-date').value;
+      if (!date) {
+        alert('Please pick a date.');
+        return;
+      }
+      state.rehearsals.push({
+        id: uid(),
+        date,
+        time: document.getElementById('r-time').value || '19:00',
+        place: document.getElementById('r-place').value.trim(),
+        note: document.getElementById('r-note').value.trim()
+      });
+      form.reset();
+      document.getElementById('r-time').value = '19:00';
+      commit();
+    }
+  });
+
+  document.getElementById('copy-btn').addEventListener('click', async () => {
+    const today = toISO(new Date());
+    const upcoming = sortedRehearsals().filter(r => r.date >= today);
+    if (!upcoming.length) {
+      flash('No upcoming rehearsals to copy.');
+      return;
+    }
+    const lines = ['Upcoming rehearsals:'];
+    upcoming.forEach(r => {
+      const g = breakdown(r.id);
+      lines.push('');
+      lines.push(`${fmtDate(r.date)}, ${fmtTime(r.time)}${r.place ? ' – ' + r.place : ''}`);
+      lines.push(`  Coming (${g.yes.length}): ${g.yes.join(', ') || '—'}`);
+      lines.push(`  Not sure (${g.maybe.length}): ${g.maybe.join(', ') || '—'}`);
+      lines.push(`  Can't make it (${g.no.length}): ${g.no.join(', ') || '—'}`);
+      if (g.none.length) lines.push(`  No reply (${g.none.length}): ${g.none.join(', ')}`);
+    });
+    const text = lines.join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      flash('Summary copied to clipboard.');
+    } catch (err) {
+      window.prompt('Copy this summary:', text);
+    }
+  });
+
+  function flash(msg) {
+    const el = document.getElementById('status-msg');
+    el.textContent = msg;
+    clearTimeout(flash.t);
+    flash.t = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

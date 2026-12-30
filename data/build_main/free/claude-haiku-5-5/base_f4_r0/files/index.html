@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravity Garden</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060d; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; top: 14px; color: #cfd8ff; font-size: 13px;
+    opacity: 0.75; pointer-events: none; line-height: 1.6; user-select: none;
+  }
+  #hud b { color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>Gravity Garden</b><br>
+  click: add attractor &nbsp;·&nbsp; shift+click: repulse<br>
+  space: pause &nbsp;·&nbsp; c: clear wells &nbsp;·&nbsp; r: reseed particles
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W, H, dpr;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#05060d';
+    ctx.fillRect(0, 0, W, H);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const PALETTE = ['#ff6b9d', '#ffd166', '#06d6a0', '#4cc9f0', '#b388ff', '#ff9e6d'];
+  let particles = [];
+  let wells = [];
+  let paused = false;
+  const G = 9000;          // gravity strength
+  const DAMP = 0.999;      // slight energy loss so orbits settle over time
+  const MAX_SPEED = 6;
+
+  function seed(n = 350) {
+    particles = [];
+    for (let i = 0; i < n; i++) {
+      particles.push(newParticle(
+        Math.random() * W, Math.random() * H, true
+      ));
+    }
+  }
+
+  function newParticle(x, y, randomVel) {
+    const a = Math.random() * Math.PI * 2;
+    const s = randomVel ? Math.random() * 1.2 : 0;
+    return {
+      x, y,
+      vx: Math.cos(a) * s,
+      vy: Math.sin(a) * s,
+      color: PALETTE[(Math.random() * PALETTE.length) | 0],
+      r: 0.8 + Math.random() * 1.8,
+      life: 1
+    };
+  }
+
+  // A fading trail buffer: we never fully clear, we just paint a translucent veil.
+  function fade() {
+    ctx.fillStyle = 'rgba(5, 6, 13, 0.12)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function step() {
+    for (const p of particles) {
+      let ax = 0, ay = 0;
+      for (const w of wells) {
+        const dx = w.x - p.x, dy = w.y - p.y;
+        const d2 = dx * dx + dy * dy + 120; // softening avoids blow-ups
+        const inv = w.strength * G / (d2 * Math.sqrt(d2));
+        ax += dx * inv;
+        ay += dy * inv;
+      }
+      p.vx = (p.vx + ax) * DAMP;
+      p.vy = (p.vy + ay) * DAMP;
+
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > MAX_SPEED) { p.vx *= MAX_SPEED / sp; p.vy *= MAX_SPEED / sp; }
+
+      p.x += p.vx;
+      p.y += p.vy;
+
+      // wrap around the edges
+      if (p.x < -10) p.x = W + 10; else if (p.x > W + 10) p.x = -10;
+      if (p.y < -10) p.y = H + 10; else if (p.y > H + 10) p.y = -10;
+    }
+  }
+
+  function draw(t) {
+    fade();
+    for (const p of particles) {
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // draw wells as pulsing rings
+    for (const w of wells) {
+      const pulse = 0.5 + 0.5 * Math.sin(t / 300 + w.phase);
+      const col = w.strength > 0 ? '255, 209, 102' : '76, 201, 240';
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 6 + pulse * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${col}, ${0.35 + 0.35 * pulse})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${col}, 1)`;
+      ctx.fill();
+    }
+  }
+
+  canvas.addEventListener('mousedown', (e) => {
+    const repel = e.shiftKey;
+    wells.push({
+      x: e.clientX, y: e.clientY,
+      strength: repel ? -1 : 1,
+      phase: Math.random() * Math.PI * 2
+    });
+    if (wells.length > 12) wells.shift();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    else if (e.key === 'c' || e.key === 'C') wells = [];
+    else if (e.key === 'r' || e.key === 'R') seed();
+  });
+
+  seed();
+
+  function frame(t) {
+    if (!paused) step();
+    draw(t);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

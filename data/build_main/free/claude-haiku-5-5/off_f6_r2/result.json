@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f6_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You are off today. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0021,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4363,
+  "cache_read_input_tokens": 1808,
+  "output_tokens": 3121
+ },
+ "seconds": 15.1,
+ "files": [
+  "life.html"
+ ],
+ "note": "I built life.html, a self-contained Conway's Game of Life. It runs in the browser with no dependencies. It has a 100\u00d7100 wrapping grid, click-and-drag painting, play/pause, single-step, randomize, clear, and a speed slider, plus keyboard shortcuts (Space, S, R, C). It rendered cleanly in the preview with no console errors. Open it in any browser to play with it."
+}

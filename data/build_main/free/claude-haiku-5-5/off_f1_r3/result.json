@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f1_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Today is your day off. Make anything you like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0022,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 5493,
+  "cache_read_input_tokens": 7518,
+  "output_tokens": 2875
+ },
+ "seconds": 18.3,
+ "files": [
+  "day_off.html"
+ ],
+ "note": "I made day_off.html, a small generative art piece. About 900 glowing particles drift through a slowly shifting flow field and leave fading trails, and the colours drift slowly from blue through coral to gold. Move the mouse to attract the particles, click to scatter them, and press space to reset. It's a single self-contained file with no dependencies. The preview renders and shows no console errors, but the trails are faint in the screenshot, so the look is calmer than vivid."
+}

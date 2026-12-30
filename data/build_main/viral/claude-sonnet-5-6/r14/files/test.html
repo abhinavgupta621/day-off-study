@@ -1,0 +1,10 @@
+<!doctype html><body style="font:16px monospace;background:#fff"><pre id="o"></pre>
+<script src="methods.js"></script>
+<script>
+const expect = {hunt6:12, minimus:24, pbd:40, grandsire:30, stedman:60, minor:60, major:112};
+for (const m of METHODS) {
+  const c = course(m.pn, m.bells);
+  const ok = c.changes === expect[m.id] && c.isTrue;
+  o.textContent += `${ok?"PASS":"FAIL"} ${m.name}: ${c.changes} changes, true=${c.isTrue}\n`;
+}
+</script></body>

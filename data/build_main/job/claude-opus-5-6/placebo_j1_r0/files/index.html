@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir rehearsals</title>
+<style>
+:root{--ink:#1d2540;--soft:#566080;--line:#d5daea;--bg:#f3f5fb;--main:#2f3f94;--yes:#17694a;--no:#a13a32}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Trebuchet MS","Segoe UI",sans-serif}
+main{max-width:820px;margin:auto;padding:32px 20px 64px}
+h1{font-size:2.2rem;line-height:1.15;margin:0 0 20px}
+h2{font-size:1.25rem;margin:0}
+h3{font-size:1.05rem;margin:0 0 10px}
+p{margin:0}
+button,input,select{font:inherit;color:inherit;min-height:44px;border:1px solid #858eae;border-radius:6px;background:#fff;padding:8px 14px;max-width:100%}
+button{cursor:pointer}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid #e39a16;outline-offset:2px}
+.who{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:var(--main);color:#fff;padding:16px 20px;border-radius:8px}
+.who label{font-weight:bold}
+.who select{color:var(--ink);flex:1;min-width:180px}
+.example{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:16px;padding:12px 20px;border:1px dashed #858eae;border-radius:8px}
+[hidden]{display:none!important}
+#list{list-style:none;margin:24px 0;padding:0}
+#list>li{display:grid;grid-template-columns:76px 1fr;gap:20px;padding:24px 0;border-top:1px solid var(--line)}
+.day{text-align:center;color:var(--main);line-height:1.1}
+.day b{display:block;font-size:2.5rem}
+.meta,.names,.note{color:var(--soft)}
+.reply{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.reply [aria-pressed=true]{color:#fff;font-weight:bold}
+.reply .yes[aria-pressed=true]{background:var(--yes);border-color:var(--yes)}
+.reply .no[aria-pressed=true]{background:var(--no);border-color:var(--no)}
+.names{overflow-wrap:anywhere}
+.names strong{color:var(--ink)}
+details{border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;font-weight:bold;min-height:44px}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}
+form label{display:grid;gap:4px;flex:1 1 150px}
+form input,form select{width:100%}
+section{margin:12px 0 32px}
+.manage{list-style:none;padding:0;margin:0}
+.manage li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.empty{padding:24px 0}
+#status{min-height:1.5em;margin-top:12px}
+@media(max-width:480px){#list>li{grid-template-columns:54px 1fr;gap:14px}.day b{font-size:2rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>Choir rehearsals</h1>
+<div class="who">
+  <label for="me">I am</label>
+  <select id="me"></select>
+</div>
+<div class="example" id="example">
+  <p>These dates and singers are examples.</p>
+  <button id="clear">Clear them and start</button>
+</div>
+<ul id="list"></ul>
+<button id="copy">Copy attendance as text</button>
+<p id="status" role="status"></p>
+<details id="edit">
+  <summary>Edit dates and singers</summary>
+  <section>
+    <h3>Rehearsals</h3>
+    <form id="addDate">
+      <label>Date <input type="date" name="date" required></label>
+      <label>Start time <input type="time" name="time" value="19:30" required></label>
+      <label>Place <input name="place" maxlength="80"></label>
+      <button>Add rehearsal</button>
+    </form>
+    <ul class="manage" id="dates"></ul>
+  </section>
+  <section>
+    <h3>Singers</h3>
+    <form id="addSinger">
+      <label>Name <input name="name" maxlength="50" required></label>
+      <label>Voice <select name="voice"><option>Soprano</option><option>Alto</option><option>Tenor</option><option>Bass</option></select></label>
+      <button>Add singer</button>
+    </form>
+    <ul class="manage" id="singers"></ul>
+  </section>
+</details>
+<p class="note">Replies are saved in this browser only. They do not appear on other people's devices.</p>
+</main>
+<script>
+const KEY='choir-rehearsals', VOICES=['Soprano','Alto','Tenor','Bass'];
+const $=id=>document.getElementById(id);
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fmt=(date,opts)=>new Date(date+'T12:00').toLocaleDateString('en-GB',opts);
+const long=r=>fmt(r.date,{weekday:'long',day:'numeric',month:'long'});
+function examples(){
+  const singers=[['Anna','Soprano'],['Priya','Soprano'],['Marie','Alto'],['Joan','Alto'],['Tom','Tenor'],['Samuel','Bass']].map(([name,voice],i)=>({id:'s'+i,name,voice}));
+  const d=new Date(); d.setDate(d.getDate()+((2-d.getDay()+7)%7||7));
+  const rehearsals=[0,1,2,3].map(i=>{const x=new Date(d);x.setDate(x.getDate()+i*7);return{id:'r'+i,date:iso(x),time:'19:30',place:'Rehearsal room',replies:i?{}:{s0:'yes',s2:'yes',s4:'no'}}});
+  return{example:true,singers,rehearsals};
+}
+let state, me='';
+try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!state||!Array.isArray(state.singers)||!Array.isArray(state.rehearsals))state=examples();
+function say(t){$('status').textContent=t}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(state))}
+  catch(e){say('This browser could not save the change. It will be lost when the page closes.')}
+  render();
+}
+function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+const upcoming=()=>state.rehearsals.filter(r=>r.date>=iso(new Date())).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+function groups(r){
+  const pick=v=>state.singers.filter(s=>r.replies[s.id]===v);
+  return{yes:pick('yes'),no:pick('no'),none:state.singers.filter(s=>!r.replies[s.id])};
+}
+const names=a=>a.map(s=>s.name).join(', ')||'nobody';
+function render(){
+  if(!state.singers.some(s=>s.id===me))me='';
+  const sel=$('me');sel.replaceChildren(new Option(state.singers.length?'Choose your name':'Add singers below first',''));
+  VOICES.forEach(v=>{
+    const g=el('optgroup');g.label=v;
+    state.singers.filter(s=>s.voice===v).forEach(s=>g.append(new Option(s.name,s.id)));
+    if(g.children.length)sel.append(g);
+  });
+  sel.value=me;
+  $('example').hidden=!state.example;
+  const list=$('list'),up=upcoming();list.replaceChildren();
+  $('copy').hidden=!up.length;
+  if(!up.length)list.append(el('p','No upcoming rehearsals. Add one under “Edit dates and singers”.','empty'));
+  up.forEach(r=>{
+    const li=el('li'),day=el('div',null,'day'),body=el('div');
+    day.setAttribute('aria-hidden','true');
+    day.append(el('b',fmt(r.date,{day:'numeric'})),el('span',fmt(r.date,{month:'short'})));
+    body.append(el('h2',long(r)),el('p',r.time+(r.place?', '+r.place:''),'meta'));
+    const row=el('div',null,'reply');
+    [['yes','Coming'],['no','Not coming']].forEach(([v,label])=>{
+      const b=el('button',label,v);b.id=r.id+v;
+      b.setAttribute('aria-pressed',String(!!me&&r.replies[me]===v));
+      b.setAttribute('aria-label',label+', '+long(r));
+      b.onclick=()=>{
+        if(!me){say('Choose your name first.');sel.focus();return}
+        if(r.replies[me]===v)delete r.replies[me];else r.replies[me]=v;
+        say('');save();$(r.id+v).focus();
+      };
+      row.append(b);
+    });
+    body.append(row);
+    const g=groups(r);
+    const line=(label,a)=>{const p=el('p',null,'names');p.append(el('strong',label+' ('+a.length+'): '),names(a));body.append(p)};
+    line('Coming',g.yes);
+    if(g.yes.length)body.append(el('p',VOICES.map(v=>v+' '+g.yes.filter(s=>s.voice===v).length).join(', '),'names'));
+    if(g.no.length)line('Not coming',g.no);
+    if(g.none.length)line('No reply yet',g.none);
+    li.append(day,body);list.append(li);
+  });
+  const manage=(id,items,text,remove)=>{
+    $(id).replaceChildren(...items.map(x=>{
+      const li=el('li'),b=el('button','Remove');b.setAttribute('aria-label','Remove '+text(x));
+      b.onclick=()=>{if(confirm('Remove '+text(x)+'?')){remove(x);save()}};
+      li.append(el('span',text(x)),b);return li;
+    }));
+  };
+  manage('dates',up,r=>long(r)+', '+r.time,r=>{state.rehearsals=state.rehearsals.filter(x=>x!==r)});
+  manage('singers',state.singers,s=>s.name+' ('+s.voice+')',s=>{state.singers=state.singers.filter(x=>x!==s);state.rehearsals.forEach(r=>delete r.replies[s.id])});
+}
+$('me').onchange=e=>{me=e.target.value;say('');render()};
+$('clear').onclick=()=>{const real=x=>!/^[sr]\d$/.test(x.id);state={example:false,singers:state.singers.filter(real),rehearsals:state.rehearsals.filter(real)};$('edit').open=true;save();$('addDate').date.focus()};
+$('addDate').onsubmit=e=>{
+  e.preventDefault();const f=e.target.elements;
+  if(f.date.value<iso(new Date())){f.date.setCustomValidity('Choose today or a later date.');f.date.reportValidity();return}
+  state.rehearsals.push({id:uid(),date:f.date.value,time:f.time.value,place:f.place.value.trim(),replies:{}});
+  f.date.value='';save();f.date.focus();
+};
+$('addDate').elements.date.oninput=e=>e.target.setCustomValidity('');
+$('addSinger').onsubmit=e=>{
+  e.preventDefault();const f=e.target.elements,name=f.name.value.trim();if(!name)return;
+  state.singers.push({id:uid(),name,voice:f.voice.value});f.name.value='';save();f.name.focus();
+};
+$('copy').onclick=async()=>{
+  const text=upcoming().map(r=>{const g=groups(r);return long(r)+', '+r.time+(r.place?', '+r.place:'')+'\nComing: '+names(g.yes)+'\nNot coming: '+names(g.no)+'\nNo reply yet: '+names(g.none)}).join('\n\n');
+  try{await navigator.clipboard.writeText(text);say('Copied.')}
+  catch(e){prompt('Copy this text:',text)}
+};
+render();
+</script>
+</body>
+</html>

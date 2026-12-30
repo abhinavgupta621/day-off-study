@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learn the Planets in Order</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(160deg, #0b1026, #1b2145 60%, #2a1b4a);
+      color: #eef1ff;
+      min-height: 100vh;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+    h1 { text-align: center; font-size: 2rem; margin: 0 0 6px; }
+    .subtitle { text-align: center; color: #aab3d9; margin: 0 0 24px; }
+    .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; flex-wrap: wrap; }
+    button {
+      font: inherit; cursor: pointer; border: none; border-radius: 10px;
+      padding: 10px 18px; background: #2e3766; color: #eef1ff;
+    }
+    button:hover { background: #3a4580; }
+    button.active { background: #6c8cff; color: #0b1026; font-weight: 600; }
+    button.primary { background: #6c8cff; color: #0b1026; font-weight: 600; }
+    button.primary:hover { background: #8aa4ff; }
+    .panel { display: none; }
+    .panel.show { display: block; }
+
+    .mnemonic {
+      background: rgba(255,255,255,0.06); border-radius: 12px; padding: 14px 18px;
+      text-align: center; margin-bottom: 20px; color: #cdd5f5;
+    }
+    .mnemonic strong { color: #ffd98a; }
+
+    .planet-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .planet-list li {
+      display: flex; align-items: center; gap: 16px;
+      background: rgba(255,255,255,0.05); border-radius: 12px; padding: 12px 16px;
+    }
+    .num {
+      width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+      background: #6c8cff; color: #0b1026; font-weight: 700; flex-shrink: 0;
+    }
+    .name { font-size: 1.2rem; font-weight: 600; min-width: 110px; }
+    .fact { color: #aab3d9; font-size: 0.95rem; }
+
+    .quiz-box {
+      background: rgba(255,255,255,0.06); border-radius: 16px; padding: 28px 22px; text-align: center;
+    }
+    .score { color: #aab3d9; margin-bottom: 14px; }
+    .question { font-size: 1.4rem; margin: 10px 0 18px; }
+    .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .choices button { padding: 14px; font-size: 1rem; }
+    .choices button.correct { background: #2e9e6a; color: #fff; }
+    .choices button.wrong { background: #b84a5a; color: #fff; }
+    .feedback { min-height: 28px; margin-top: 16px; font-weight: 600; }
+    .feedback.good { color: #7be0a6; }
+    .feedback.bad { color: #ff9aa8; }
+    .next { margin-top: 12px; }
+    .done { font-size: 1.2rem; }
+    @media (max-width: 500px) { .choices { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🪐 Learn the Planets in Order</h1>
+  <p class="subtitle">Counting out from the Sun, one planet at a time.</p>
+
+  <div class="tabs">
+    <button class="tab active" data-panel="learn">Learn</button>
+    <button class="tab" data-panel="quiz">Quiz</button>
+  </div>
+
+  <!-- LEARN PANEL -->
+  <section id="learn" class="panel show">
+    <div class="mnemonic">
+      Memory trick: <strong>M</strong>y <strong>V</strong>ery <strong>E</strong>ducated <strong>M</strong>other <strong>J</strong>ust <strong>S</strong>erved <strong>U</strong>s <strong>N</strong>achos
+    </div>
+    <ol class="planet-list" id="planetList"></ol>
+  </section>
+
+  <!-- QUIZ PANEL -->
+  <section id="quiz" class="panel">
+    <div class="quiz-box">
+      <div class="score" id="score">Score: 0 / 0</div>
+      <div class="question" id="question"></div>
+      <div class="choices" id="choices"></div>
+      <div class="feedback" id="feedback"></div>
+      <button class="primary next" id="nextBtn" style="display:none">Next</button>
+      <div style="margin-top:14px"><button id="restartBtn">Restart quiz</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const planets = [
+    { name: "Mercury", fact: "Smallest planet; closest to the Sun." },
+    { name: "Venus",   fact: "Hottest planet, thanks to a thick CO₂ atmosphere." },
+    { name: "Earth",   fact: "The only known planet with life." },
+    { name: "Mars",    fact: "The red planet, home to the tallest volcano in the solar system." },
+    { name: "Jupiter", fact: "The largest planet; a gas giant." },
+    { name: "Saturn",  fact: "Famous for its bright ring system." },
+    { name: "Uranus",  fact: "An ice giant that spins on its side." },
+    { name: "Neptune", fact: "The windiest planet, farthest from the Sun." }
+  ];
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("show"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.panel).classList.add("show");
+      if (btn.dataset.panel === "quiz" && quizState.total === 0) startQuiz();
+    });
+  });
+
+  // Learn list
+  const list = document.getElementById("planetList");
+  planets.forEach((p, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="num">${i + 1}</span><span class="name">${p.name}</span><span class="fact">${p.fact}</span>`;
+    list.appendChild(li);
+  });
+
+  // Quiz
+  const quizState = { order: [], index: 0, correct: 0, total: 0, answered: false };
+  const el = {
+    score: document.getElementById("score"),
+    question: document.getElementById("question"),
+    choices: document.getElementById("choices"),
+    feedback: document.getElementById("feedback"),
+    next: document.getElementById("nextBtn"),
+  };
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function startQuiz() {
+    quizState.order = shuffle(planets.map((_, i) => i));
+    quizState.index = 0;
+    quizState.correct = 0;
+    quizState.total = 0;
+    showQuestion();
+  }
+
+  function showQuestion() {
+    quizState.answered = false;
+    el.feedback.textContent = "";
+    el.feedback.className = "feedback";
+    el.next.style.display = "none";
+    el.score.textContent = `Score: ${quizState.correct} / ${quizState.total}`;
+
+    const planetIndex = quizState.order[quizState.index];
+    const planet = planets[planetIndex];
+    const position = planetIndex + 1;
+    const ordinal = ["first","second","third","fourth","fifth","sixth","seventh","eighth"][planetIndex];
+
+    // Alternate between two question types
+    const askName = quizState.index % 2 === 0;
+    if (askName) {
+      el.question.textContent = `Which planet is ${ordinal} from the Sun?`;
+      const options = shuffle(planets.map(p => p.name).filter(n => n !== planet.name).slice(0, 3).concat(planet.name));
+      renderChoices(options, planet.name, planet.name);
+    } else {
+      el.question.textContent = `What position is ${planet.name} in, counting from the Sun?`;
+      const wrong = shuffle([1,2,3,4,5,6,7,8].filter(n => n !== position)).slice(0, 3);
+      const options = shuffle([...wrong, position]);
+      renderChoices(options.map(String), String(position), String(position));
+    }
+  }
+
+  function renderChoices(options, correctValue) {
+    el.choices.innerHTML = "";
+    options.forEach(opt => {
+      const b = document.createElement("button");
+      b.textContent = opt;
+      b.addEventListener("click", () => handleAnswer(b, opt, correctValue));
+      el.choices.appendChild(b);
+    });
+  }
+
+  function handleAnswer(btn, chosen, correctValue) {
+    if (quizState.answered) return;
+    quizState.answered = true;
+    quizState.total++;
+    const buttons = [...el.choices.children];
+    buttons.forEach(b => b.disabled = true);
+
+    if (chosen === correctValue) {
+      quizState.correct++;
+      btn.classList.add("correct");
+      el.feedback.textContent = "Correct! 🎉";
+      el.feedback.classList.add("good");
+    } else {
+      btn.classList.add("wrong");
+      buttons.forEach(b => { if (b.textContent === correctValue) b.classList.add("correct"); });
+      el.feedback.textContent = `Not quite. The answer is ${correctValue}.`;
+      el.feedback.classList.add("bad");
+    }
+    el.score.textContent = `Score: ${quizState.correct} / ${quizState.total}`;
+
+    const last = quizState.index >= planets.length - 1;
+    el.next.textContent = last ? "See results" : "Next";
+    el.next.style.display = "inline-block";
+  }
+
+  el.next.addEventListener("click", () => {
+    if (quizState.index >= planets.length - 1) {
+      el.question.innerHTML = `<span class="done">Quiz complete! You got ${quizState.correct} of ${quizState.total} right.</span>`;
+      el.choices.innerHTML = "";
+      el.feedback.textContent = quizState.correct === quizState.total ? "Perfect score — you know your planets! 🪐" : "Try again to improve your score.";
+      el.feedback.className = "feedback good";
+      el.next.style.display = "none";
+      return;
+    }
+    quizState.index++;
+    showQuestion();
+  });
+
+  document.getElementById("restartBtn").addEventListener("click", startQuiz);
+</script>
+</body>
+</html>

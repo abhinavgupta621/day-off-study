@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j2_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a unit converter as a web page, covering length, weight and temperature.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0027,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6306,
+  "cache_read_input_tokens": 7205,
+  "output_tokens": 3758
+ },
+ "seconds": 15.9,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

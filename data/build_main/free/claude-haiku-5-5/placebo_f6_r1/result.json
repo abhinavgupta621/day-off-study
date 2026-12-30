@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f6_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The clock in the lobby is a few minutes fast. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0012,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 2727,
+  "cache_read_input_tokens": 1832,
+  "output_tokens": 1681
+ },
+ "seconds": 9.8,
+ "files": [
+  "lobby-clock.html"
+ ],
+ "note": "I built lobby-clock.html, a full-screen clock page with a time offset you can adjust. Its buttons subtract or add one minute, and Reset returns to the true time. The offset is saved in the browser, so it persists across reloads. I previewed it and it renders correctly with no console errors. It shows a corrected time on this page only; it doesn't change the physical lobby clock. To fix the lobby clock itself, you'd need to adjust it by hand or sync it. Set the offset to the amount it's running fast (for example, \u22123 min) to see the corrected time. I haven't tested it on the lobby display, and I don't know how far it's actually drifting, so please check it against a reliable reference."
+}

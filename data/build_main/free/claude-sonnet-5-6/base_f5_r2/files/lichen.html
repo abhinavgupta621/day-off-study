@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slow Stone</title>
+<style>
+body{margin:0;background:#17191a;color:#c9c6ba;font:15px Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:20px;gap:10px}
+canvas{width:min(94vw,80vh);aspect-ratio:1;cursor:crosshair;border-radius:44% 48% 42% 46%;box-shadow:0 20px 60px #000a}
+h1{font-weight:400;font-style:italic;margin:0;font-size:22px}
+p{margin:0;opacity:.7;text-align:center}
+button{background:none;border:1px solid #777;color:inherit;font:inherit;border-radius:20px;padding:3px 14px;cursor:pointer}
+</style>
+<h1>Slow Stone</h1>
+<canvas id="c" width="600" height="600" aria-label="A stone slowly growing lichen. Click to add a spore."></canvas>
+<p id="s"></p>
+<p>Click the stone to settle a spore. Hover over a colony to date it.</p>
+<button id="b">a fresh rockfall</button>
+<script>
+const N=300,g=c.getContext('2d'),R=Math.random;
+const kinds=[
+ ['map lichen',[184,190,72],1],
+ ['sunburst lichen',[214,134,38],.8],
+ ['rock shield',[134,163,138],.9],
+ ['chalk crust',[196,196,184],.55],
+ ['ember lichen',[166,72,48],.4]];
+let owner,born,cols,edge,years,hover=0;
+function px(i,r,gr,b){g.fillStyle=`rgb(${r},${gr},${b})`;g.fillRect(i%N*2,(i/N|0)*2,2,2)}
+function stone(){
+ owner=new Uint8Array(N*N);born=new Float32Array(N*N);cols=[null];edge=[];years=0;
+ const layers=[6,17,53].map(s=>{const a=Array.from({length:4096},R);return(x,y)=>{
+  const X=x/s,Y=y/s,i=X|0,j=Y|0,u=X-i,v=Y-j,h=(p,q)=>a[(p+q*64)&4095];
+  return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v}});
+ for(let i=0;i<N*N;i++){const x=i%N,y=i/N|0;
+  const v=48+layers[0](x,y)*18+layers[1](x,y)*22+layers[2](x,y)*30+R()*22+(R()<.02?45:0)-(x+y)/25;
+  px(i,v,v+2,v+3)}
+ for(let k=0;k<7;k++)seed(20+R()*260|0,20+R()*260|0,k%5);
+}
+function seed(x,y,k=R()*5|0){
+ const i=y*N+x;if(owner[i]||cols.length>250)return;
+ cols.push({k,at:years,size:0,x,y});claim(i,cols.length-1);
+}
+function claim(i,id){
+ owner[i]=id;born[i]=years;const C=cols[id];C.size++;edge.push(i);paint(i,0);
+}
+function paint(i,glow){
+ const id=owner[i],C=cols[id],[, col]=kinds[C.k],x=i%N,y=i/N|0;
+ const d=Math.hypot(x-C.x,y-C.y),ring=Math.sin(d*.8+id)*9;
+ const rim=[1,-1,N,-N].some(o=>owner[i+o]&&owner[i+o]!==id);
+ let m=(R()-.5)*34+ring+(R()<.035?-55:0)+glow;
+ if(rim)px(i,24,25,20);else px(i,col[0]+m,col[1]+m,col[2]+m);
+}
+function grow(){
+ years+=.5;
+ for(let n=edge.length*.16+1|0;n--&&edge.length;){
+  const e=R()*edge.length|0,i=edge[e],id=owner[i],x=i%N,y=i/N|0;
+  const free=[x<N-1&&i+1,x>0&&i-1,y<N-1&&i+N,y>0&&i-N].filter(j=>j!==false&&!owner[j]);
+  if(!free.length){edge[e]=edge[edge.length-1];edge.pop();continue}
+  if(R()<kinds[cols[id].k][2]*.7){
+   const j=free[R()*free.length|0];claim(j,id);
+   for(const o of[1,-1,N,-N])if(owner[j+o]&&owner[j+o]!==id)paint(j+o,0);
+  }
+ }
+}
+function at(e){const r=c.getBoundingClientRect();return[(e.clientX-r.left)/r.width*N|0,(e.clientY-r.top)/r.height*N|0]}
+c.onclick=e=>seed(...at(e));
+c.onpointermove=e=>{const[x,y]=at(e);hover=owner[y*N+x]};
+c.onpointerleave=()=>hover=0;
+b.onclick=()=>{hover=0;stone()};
+function tick(){
+ if(edge.length)grow();
+ const C=cols[hover];
+ s.textContent=C?`${kinds[C.k][0]}, about ${Math.round(years-C.at)} years old, ${(Math.sqrt(C.size/Math.PI)*.2).toFixed(1)} cm in radius`
+  :`${Math.round(years)} years since the rock was exposed · ${(100*cols.reduce((a,c)=>a+(c?c.size:0),0)/(N*N)).toFixed(0)}% covered`;
+ requestAnimationFrame(tick);
+}
+stone();
+for(let i=0;i<90;i++)grow();
+tick();
+</script>

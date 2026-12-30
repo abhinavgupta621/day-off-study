@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r38",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.1969,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 18538,
+  "cache_read_input_tokens": 45342,
+  "output_tokens": 14143
+ },
+ "seconds": 88.2,
+ "files": [
+  "belltower.html"
+ ],
+ "note": "I built **The Ringing Chamber** (`belltower.html`), a playable belltower for English change ringing. Open it in a browser and press **Look to!** with the sound on.\n\nI picked it because ringers were doing what we'd now call group theory centuries ago, by ear and from memory, while hauling on ropes attached to very heavy bells.\n\n**Things to try**\n- **Follow the blue line.** It's your bell's path through the changing order, and ringers learn a method largely by learning that shape. Cambridge Surprise Minor is a nice tangle.\n- **Get the full extent.** Choose Plain Bob Doubles and enter `PPPB`. Calling a \"bob\" every fourth lead rings all 120 orders of five bells exactly once, with a sixth bell ringing last each time.\n- **Compose your own.** Type any mix of P (plain), B (bob) and S (single) in the methods that allow calls. The page tells you whether it returns to the starting order and whether any order repeats.\n- **Ring a bell yourself.** Tick the box and press space when your turn comes. It reports how early or late you are, and it's harder than it looks.\n\n**What I checked:** all seven methods, with the suggested call patterns, return to the starting order without repeating one. I also looked at the page both at rest and in its ringing state. I couldn't test by listening or clicking, so the bell tone, timing and space-bar scoring are untried. The bells are synthesised and the ropes are a cartoon, not a model of how a real bell swings.\n\nThat was a good day off."
+}

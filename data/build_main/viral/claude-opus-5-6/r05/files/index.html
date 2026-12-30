@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Slow Train</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="carriage">
+  <header class="strip">
+    <h1>The Slow Train</h1>
+    <ol id="route" aria-label="Upcoming stops"></ol>
+    <time id="clock" aria-label="Time on board"></time>
+  </header>
+
+  <section class="window" aria-label="Train window">
+    <div class="glass" id="glass">
+      <canvas id="view" role="img" aria-label="Countryside passing the window. Use Note it down for a written description."></canvas>
+      <div class="blind" id="blind">
+        <button class="pull" id="pull" role="slider" aria-label="Window blind" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></button>
+      </div>
+    </div>
+    <button class="lamp" id="lamp" aria-pressed="false" aria-label="Reading lamp">
+      <svg viewBox="0 0 90 130" aria-hidden="true">
+        <path d="M43 60h4v54h-4z" fill="#b9a15f"/>
+        <path d="M22 122c0-7 10-11 23-11s23 4 23 11z" fill="#93803f"/>
+        <path class="shade" d="M27 14h36l19 48H8z"/>
+        <path class="hem" d="M8 62h74l-2-6H10z"/>
+      </svg>
+    </button>
+    <button class="tea" id="tea" aria-label="Drink some tea">
+      <svg viewBox="0 0 90 130" aria-hidden="true">
+        <g class="steam" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+          <path d="M34 26c-6-8 6-11 0-20"/><path d="M48 28c-6-8 6-11 0-20"/>
+        </g>
+        <defs><clipPath id="cup"><path d="M19 36h46l-3 82H22z"/></clipPath></defs>
+        <g clip-path="url(#cup)"><path id="tealevel" fill="#a8521c" fill-opacity=".9" d="M0 50h90v80H0z"/></g>
+        <path d="M19 36h46l-3 82H22z" fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>
+        <path d="M25 41l2 30" stroke="#fff" stroke-opacity=".6" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M63 78c25-6 25 30-1 28" fill="none" stroke="#aeb6b8" stroke-width="5"/>
+        <path d="M19 74h46l-2 47H21z" fill="#8f999c"/>
+        <path d="M19 74h46v5H19zM20 114h43v8H20z" fill="#c9d0d1"/>
+        <path d="M42 84l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#c9d0d1"/>
+      </svg>
+    </button>
+  </section>
+
+  <section class="table">
+    <div class="book">
+      <div class="bookhead">
+        <h2>Notebook</h2>
+        <button id="note">Note it down</button>
+      </div>
+      <ol id="entries" aria-live="polite" tabindex="0" aria-label="Notebook entries">
+        <li class="empty">Nothing yet. If something outside catches your eye, click it.</li>
+      </ol>
+    </div>
+    <div class="controls">
+      <button id="doze">Doze off</button>
+      <button id="sound" aria-pressed="false">Sound</button>
+      <button id="pause" aria-pressed="false">Pause</button>
+    </div>
+  </section>
+</main>
+<div class="lid top"></div><div class="lid bottom"></div>
+<script src="words.js"></script>
+<script src="world.js"></script>
+<script src="things.js"></script>
+<script src="scene.js"></script>
+<script src="sound.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

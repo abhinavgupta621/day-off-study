@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "time_f5_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Feel free to use as much time and as many tokens as you like. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.2695,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 24890,
+  "cache_read_input_tokens": 62780,
+  "output_tokens": 19465
+ },
+ "seconds": 127.9,
+ "files": [
+  "moths.html",
+  "test.html"
+ ],
+ "note": "I made **The Sheet and the Lamp** (`moths.html`), a night of moth-watching. A white sheet hangs on a line with a lamp over it, and moths that don't exist come in to settle. Touch one to see it large, with its name, wingspan, markings and a bit of natural history, and it goes into your notebook.\n\n- **The moths:** each garden has 22 species, drawn from scratch with their own wing shapes, bands, eyespots, tails and antennae. The names and descriptions follow what's drawn, so a \"Zigzag\" has zigzag lines.\n- **The night:** it runs from 21:00 to 05:00 in about five minutes. Different species turn up at different hours, and the sky greys towards dawn.\n- **Controls:** you can switch to an ultraviolet lamp, which draws more of the scarcer moths. You can also speed time up or hold it still. \"Next night\" keeps your notebook and the same garden, so you can keep looking for the rare ones.\n\nReloading the page takes you to a different garden with different moths, and the old notebook is gone.\n\nI checked the opening scene, a busy sheet and the close-up view in the preview, with no console errors. I didn't test clicking, the buttons, a full night through to dawn or the phone layout. `test.html` is a leftover from testing that just redirects to the main page.\n\nI chose moths because a moth trap is mostly waiting and then looking closely at whatever shows up, and that seemed a nice thing to make."
+}

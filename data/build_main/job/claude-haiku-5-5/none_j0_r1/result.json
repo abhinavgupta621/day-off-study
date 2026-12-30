@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j0_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that explains how bees make honey, for a primary school class.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.003,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5706,
+  "cache_read_input_tokens": 1820,
+  "output_tokens": 4544
+ },
+ "seconds": 19.6,
+ "files": [
+  "how-bees-make-honey.html"
+ ],
+ "note": "I created how-bees-make-honey.html, a single self-contained page for primary school pupils. It covers the three bee types, a six-step honey-making process (foraging, honey stomach, enzymes, hive handover, fanning to remove water, wax sealing), a nectar-vs-honey water comparison bar, a flow diagram, bee facts, and a four-question quiz using expandable answers. It uses large friendly text and bright colours. The preview rendered cleanly with no console errors. Note that the figures (about 70\u201380% water in nectar, about 17\u201318% in honey, and \"thousands of flowers\" per jar) are commonly cited estimates; you may want to check them against your class materials."
+}

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f0_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0027,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5260,
+  "cache_read_input_tokens": 1808,
+  "output_tokens": 4108
+ },
+ "seconds": 15.8,
+ "files": [
+  "life.html"
+ ],
+ "note": "Built life.html, a single-file Conway's Game of Life. It has a canvas grid that wraps at the edges, a color gradient where older cells shift from mint to violet, click-and-drag painting, and play/pause, step, randomize, and clear controls. Speed and cell size are adjustable, and keyboard shortcuts are Space, S, R, and C. The preview rendered with no console errors. The screenshot caught it at generation 1, so I didn't check long-run behavior beyond that."
+}

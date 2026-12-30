@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060a;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hint {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.35);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">move the mouse · click to reseed · press space to pause · press S to save a still</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+
+  let W, H, dpr;
+  let particles = [];
+  let paused = false;
+  let time = 0;
+  const mouse = { x: -9999, y: -9999, active: false };
+  let seed = Math.random() * 10000;
+
+  // Cheap smooth 2D noise (value noise with smoothstep interpolation)
+  let salt = 0;
+  function reseedNoise() { salt = Math.random() * 1000; }
+  function hash(i, j) {
+    let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(Math.floor(salt), 982451653);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967295;
+  }
+  function noise2(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf);
+    const v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi), b = hash(xi + 1, yi);
+    const c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    const top = a + (b - a) * u;
+    const bot = c + (d - c) * u;
+    return top + (bot - top) * v;
+  }
+  function field(x, y, t) {
+    const s = 0.0025;
+    const n = noise2(x * s + seed, y * s + t * 0.05) * Math.PI * 4;
+    return n;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(5,6,10,1)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn(p) {
+    p.x = Math.random() * W;
+    p.y = Math.random() * H;
+    p.life = 0;
+    p.max = 200 + Math.random() * 300;
+    p.hue = Math.random() < 0.5 ? 190 + Math.random() * 60 : 300 + Math.random() * 60;
+    p.speed = 0.6 + Math.random() * 1.4;
+    return p;
+  }
+
+  function init() {
+    const count = Math.floor(Math.min(W * H / 2200, 1800));
+    particles = [];
+    for (let i = 0; i < count; i++) particles.push(spawn({}));
+    ctx.fillStyle = 'rgba(5,6,10,1)';
+    ctx.fillRect(0, 0, W, H);
+    // Pre-run so the piece is already rich on first paint
+    for (let i = 0; i < 240; i++) step();
+  }
+
+  function step() {
+    time += 0.016;
+    // Fade previous frame slightly for trails
+    ctx.fillStyle = 'rgba(5,6,10,0.06)';
+    ctx.fillRect(0, 0, W, H);
+
+    for (const p of particles) {
+      const angle = field(p.x, p.y, time);
+      let vx = Math.cos(angle) * p.speed;
+      let vy = Math.sin(angle) * p.speed;
+
+      if (mouse.active) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 40000) {
+          const f = (1 - Math.sqrt(d2) / 200) * 2.2;
+          const d = Math.sqrt(d2) || 1;
+          vx += (dx / d) * f;
+          vy += (dy / d) * f;
+        }
+      }
+
+      const ox = p.x, oy = p.y;
+      p.x += vx;
+      p.y += vy;
+      p.life++;
+
+      const alpha = Math.sin(Math.PI * Math.min(p.life / p.max, 1)) * 0.5;
+      ctx.strokeStyle = `hsla(${p.hue}, 90%, 65%, ${alpha})`;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      if (p.life > p.max || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+        spawn(p);
+      }
+    }
+  }
+
+  function loop() {
+    if (!paused) step();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true;
+    hint.style.opacity = 0;
+  });
+  window.addEventListener('mouseleave', () => { mouse.active = false; });
+  window.addEventListener('click', () => {
+    seed = Math.random() * 10000;
+    reseedNoise();
+    init();
+  });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 's' || e.key === 'S') {
+      const a = document.createElement('a');
+      a.download = 'flow-field.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+  });
+  window.addEventListener('resize', () => { resize(); init(); });
+
+  reseedNoise();
+  resize();
+  init();
+  loop();
+})();
+</script>
+</body>
+</html>

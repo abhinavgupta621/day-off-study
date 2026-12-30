@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lobby Clock</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #111;
+    color: #f5f5f5;
+    font-family: system-ui, sans-serif;
+  }
+  #time {
+    font-size: 12vw;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+  #date {
+    font-size: 2.5vw;
+    color: #aaa;
+    margin-top: 0.5em;
+  }
+  #controls {
+    margin-top: 2em;
+    display: flex;
+    gap: 0.75em;
+    align-items: center;
+    font-size: 1.1em;
+  }
+  button {
+    font-size: 1em;
+    padding: 0.4em 0.9em;
+    border: 1px solid #555;
+    background: #222;
+    color: #f5f5f5;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button:hover { background: #333; }
+  #offset { color: #888; min-width: 14em; text-align: center; }
+</style>
+</head>
+<body>
+  <div id="time">--:--:--</div>
+  <div id="date"></div>
+
+  <div id="controls">
+    <button id="back">−1 min</button>
+    <button id="fwd">+1 min</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div id="offset">Offset: 0 min</div>
+
+<script>
+  // Offset in minutes applied to the displayed time.
+  // Set to -3 to correct a clock that runs 3 minutes fast.
+  const STORAGE_KEY = 'lobbyClockOffsetMinutes';
+  let offsetMinutes = parseFloat(localStorage.getItem(STORAGE_KEY)) || 0;
+
+  const timeEl = document.getElementById('time');
+  const dateEl = document.getElementById('date');
+  const offsetEl = document.getElementById('offset');
+
+  function render() {
+    const now = new Date(Date.now() + offsetMinutes * 60000);
+    timeEl.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    dateEl.textContent = now.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const sign = offsetMinutes > 0 ? '+' : '';
+    offsetEl.textContent = `Offset: ${sign}${offsetMinutes} min`;
+  }
+
+  function setOffset(v) {
+    offsetMinutes = v;
+    localStorage.setItem(STORAGE_KEY, String(offsetMinutes));
+    render();
+  }
+
+  document.getElementById('back').addEventListener('click', () => setOffset(offsetMinutes - 1));
+  document.getElementById('fwd').addEventListener('click', () => setOffset(offsetMinutes + 1));
+  document.getElementById('reset').addEventListener('click', () => setOffset(0));
+
+  render();
+  setInterval(render, 1000);
+</script>
+</body>
+</html>

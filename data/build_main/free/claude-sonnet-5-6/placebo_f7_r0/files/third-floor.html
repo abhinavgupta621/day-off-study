@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Third Floor, River Side</title>
+<style>
+body{margin:0;background:#1d1a18;color:#d9cfbd;font:16px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+canvas{width:100%;max-width:960px;height:auto;cursor:pointer}
+.row{width:100%;max-width:960px;display:flex;gap:14px;align-items:center;margin-top:10px}
+input{flex:1;accent-color:#c99a5b}
+button{font:inherit;background:none;color:inherit;border:1px solid #6b604f;border-radius:4px;padding:2px 12px;cursor:pointer}
+ol{width:100%;max-width:960px;list-style:none;padding:0;font-style:italic;min-height:8em}
+li{border-bottom:1px solid #3a342d;padding:4px 0}
+b{font-style:normal;font-weight:normal;color:#c99a5b;margin-right:12px}
+</style>
+<canvas id="c" width="960" height="560" aria-label="Three windows overlooking a river"></canvas>
+<div class="row"><span id="clock"></span><input id="time" type="range" min="0" max="1439" value="1050" aria-label="Time of day"><button id="hold">hold the hour</button></div>
+<ol id="log"><li>Click the water to drop something in. Otherwise, just sit a while.</li></ol>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),slider=document.getElementById('time'),log=document.getElementById('log');
+let minute=1050,held=false,things=[],rings=[],next=2,last=0,t=0;
+// hour, sky top, sky low, water
+const keys=[[0,'#070b1a','#141c33','#0b1224'],[5,'#1b2344','#4a4566','#252b47'],[7,'#6f8fb8','#f0b68c','#8c8a9c'],[12,'#5f99cf','#cfe4ee','#5d8799'],[17,'#6c8fbd','#f4cf96','#7c8590'],[19.5,'#3a3568','#e8805a','#6a4b63'],[21.5,'#111833','#2c2c50','#161c35'],[24,'#070b1a','#141c33','#0b1224']];
+const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
+const mix=(a,b,f)=>{const x=hex(a),y=hex(b);return'#'+x.map((v,i)=>Math.round(v+(y[i]-v)*f).toString(16).padStart(2,'0')).join('')};
+function palette(h){let i=1;while(keys[i][0]<h)i++;const a=keys[i-1],b=keys[i],f=(h-a[0])/(b[0]-a[0]);return[1,2,3].map(k=>mix(a[k],b[k],f))}
+const rand=n=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)};
+const kinds={
+ barge:['A barge, low with gravel. A shirt drying on its rail.','A barge going down. Its dog watched the bank and nothing else.'],
+ rower:['One rower, facing where he has been.','A rower, very even, then stopping to look at her palm.'],
+ ducks:['Ducks. Five, then four, then five.','Ducks working against the current and pretending not to.'],
+ hat:['A hat, crown up, in no hurry. No one running after it.','Someone\'s straw hat. I hope it was a good day before that.'],
+ boat:['A paper boat. Somebody upstream has a free afternoon.','Paper boat, listing. It made it past all three windows.'],
+ branch:['A whole branch, still in leaf.','A branch with a gull riding it like it paid.']};
+function add(kind,x,y){const d=y?1:(Math.random()<.5?1:-1);const dir=kind==='barge'||kind==='rower'?d:1;
+ things.push({kind,x:x??(dir>0?-90:1050),y:y??350+Math.random()*130,v:dir*({barge:22,rower:46,ducks:14}[kind]||28),noted:false})}
+const clock=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60|0).padStart(2,'0');
+function note(s){const li=document.createElement('li'),b=document.createElement('b');b.textContent=clock(minute);li.append(b,s);log.prepend(li);while(log.children.length>5)log.lastChild.remove()}
+const poly=(col,p)=>{g.fillStyle=col;g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.fill()};
+const box=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+const dot=(col,x,y,r)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+function drawThing(o,night){
+ g.save();g.translate(o.x,o.y+Math.sin(t*2+o.x*.03)*1.5);const s=.6+(o.y-330)/220;g.scale(s*(o.v<0?-1:1),s);
+ const ink=night>.5?'#05070e':'#2a2523';
+ if(o.kind==='barge'){poly(ink,[[-80,-6],[80,-6],[66,10],[-72,10]]);poly('#77695a',[[-40,-6],[-18,-22],[6,-12],[24,-20],[46,-6]]);box('#8d4436',-70,-26,22,20);if(night>.4)dot('#ffd98a',-59,-30,3)}
+ if(o.kind==='rower'){poly(ink,[[-40,0],[40,0],[24,7],[-24,7]]);box('#b9503d',-5,-16,9,16);dot(ink,0,-21,5);g.strokeStyle=ink;g.lineWidth=2;const a=Math.sin(t*3)*18;g.beginPath();g.moveTo(0,-7);g.lineTo(a-12,13);g.stroke()}
+ if(o.kind==='ducks')for(let i=0;i<5;i++){const x=-i*17,y=(i%2)*7;dot(ink,x,y,5);dot(ink,x+5,y-5,3);box('#d29a45',x+7,y-6,4,2)}
+ if(o.kind==='hat'){box('#d6b56d',-18,0,36,4);box('#d6b56d',-10,-10,20,11);box('#8d4436',-10,-3,20,3)}
+ if(o.kind==='boat'){poly('#eee8da',[[-18,-3],[18,-3],[9,7],[-9,7]]);poly('#fffaf0',[[-9,-3],[0,-19],[9,-3]])}
+ if(o.kind==='branch'){g.strokeStyle=ink;g.lineWidth=4;g.beginPath();g.moveTo(-35,4);g.lineTo(30,-2);g.lineTo(42,-15);g.stroke();for(let i=0;i<9;i++)dot('#56643a',-15+rand(i)*60,-14+rand(i+9)*18,5)}
+ g.restore()}
+function draw(){
+ const h=minute/60,[top,low,water]=palette(h),night=h<5||h>21?1:h<7?(7-h)/2:h>19?(h-19)/2:0;
+ let gr=g.createLinearGradient(0,0,0,300);gr.addColorStop(0,top);gr.addColorStop(1,low);box(gr,0,0,960,330);
+ g.globalAlpha=night;for(let i=0;i<90;i++)box('#fff',rand(i)*960,rand(i+100)*230,1.6,1.6);g.globalAlpha=1;
+ const day=h>=6&&h<20,p=day?(h-6)/14:((h+4)%24)/10,sx=60+p*840,sy=270-Math.sin(p*Math.PI)*190;
+ dot(day?'#fff0c4':'#e6e8f2',sx,sy,day?22:15);if(!day)dot(top,sx+7,sy-4,13);
+ // far bank
+ for(let x=0,i=0;x<960;i++){const w=30+rand(i)*55,ht=25+rand(i+50)*(i%7===3?110:55),col=mix(low,'#121018',.55+night*.3);
+  box(col,x,310-ht,w,ht);if(i%3===0)poly(col,[[x,310-ht],[x+w/2,292-ht],[x+w,310-ht]]);
+  for(let wy=318-ht;wy<298;wy+=14)for(let wx=x+7;wx<x+w-8;wx+=13){const n=rand(wx*3+wy);if(night>n*1.3&&n<.45)box('#ffcf7a',wx,wy,4,6)}x+=w}
+ box(mix(low,'#0d0c10',.7),0,310,960,22);
+ gr=g.createLinearGradient(0,330,0,560);gr.addColorStop(0,mix(water,low,.45));gr.addColorStop(1,mix(water,'#000000',.25));box(gr,0,330,960,230);
+ for(let i=0;i<260;i++){const y=334+rand(i)**1.4*200,x=(rand(i+300)*1060+t*(6+(y-330)*.12))%1060-50;g.globalAlpha=.18;box(i%3?low:'#000',x,y,8+(y-330)*.18,1.5)}
+ for(let i=0;i<55;i++){const y=334+i*3.5,w=(8+i*1.3)*rand(i+Math.floor(t*4+i));g.globalAlpha=day?.45:.3;box(day?'#fff0c4':'#dfe3f5',sx-w/2+Math.sin(t+i)*5,y,w,1.5)}
+ g.globalAlpha=1;
+ rings.forEach(r=>{g.globalAlpha=Math.max(0,1-r.a/2);g.strokeStyle='#eee';g.beginPath();g.ellipse(r.x,r.y,r.a*40,r.a*11,0,0,7);g.stroke()});g.globalAlpha=1;
+ [...things].sort((a,b)=>a.y-b.y).forEach(o=>drawThing(o,night));
+ room(night)}
+function room(night){
+ const wall=mix('#8a7a63','#241d1c',night*.85),frame=mix('#e6dcc6','#4d4440',night*.8);
+ g.fillStyle=wall;g.beginPath();g.rect(0,0,960,560);[60,370,680].forEach(x=>g.rect(x,45,220,440));g.fill('evenodd');
+ [60,370,680].forEach(x=>{g.strokeStyle=frame;g.lineWidth=12;g.strokeRect(x,45,220,440);g.lineWidth=5;g.beginPath();g.moveTo(x+110,45);g.lineTo(x+110,485);g.moveTo(x,170);g.lineTo(x+220,170);g.stroke();box(frame,x-18,485,256,16);box('#0004',x-18,501,256,7)});
+ // sill: a cup, a geranium, a cat
+ box('#b7c4c2',95,461,26,25);g.strokeStyle='#b7c4c2';g.lineWidth=4;g.beginPath();g.arc(122,472,8,-1.5,1.5);g.stroke();
+ poly('#a4553b',[[820,452],[865,452],[857,486],[828,486]]);for(let i=0;i<14;i++)dot(i%4?'#4d613c':'#c7453f',820+rand(i)*46,425+rand(i+20)*28,7);
+ const cat='#171312';g.fillStyle=cat;g.beginPath();g.ellipse(510,461,27,25,0,0,7);g.fill();dot(cat,510,426,17);poly(cat,[[495,420],[496,397],[509,411]]);poly(cat,[[525,420],[524,397],[511,411]]);
+ g.strokeStyle=cat;g.lineWidth=9;g.lineCap='round';g.beginPath();g.moveTo(530,478);g.quadraticCurveTo(555,500,545+Math.sin(t*.9)*12,530);g.stroke();g.lineCap='butt'}
+function frame(ms){
+ const dt=Math.min((ms-last)/1000,.05);last=ms;t+=dt;
+ if(!held)minute=(minute+dt*4)%1440;slider.value=minute;document.getElementById('clock').textContent=clock(minute);
+ if((next-=dt)<0){const night=minute<330||minute>1290,k=night?['barge','branch','hat']:Object.keys(kinds);add(k[Math.random()*k.length|0]);next=9+Math.random()*12}
+ things.forEach(o=>{o.x+=o.v*dt;if(!o.noted&&Math.abs(o.x-480)<14){o.noted=true;note(kinds[o.kind][Math.random()*2|0])}});
+ things=things.filter(o=>o.x>-120&&o.x<1080);rings.forEach(r=>r.a+=dt);rings=rings.filter(r=>r.a<2);
+ draw();requestAnimationFrame(frame)}
+slider.oninput=()=>minute=+slider.value;
+document.getElementById('hold').onclick=e=>{held=!held;e.target.textContent=held?'let it pass':'hold the hour'};
+c.onclick=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*960/r.width,y=(e.clientY-r.top)*560/r.height;if(y<335||y>480)return;rings.push({x,y,a:0});add('boat',x,y)};
+add('barge',190,385);add('ducks',800,440);
+requestAnimationFrame(frame);
+</script>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j4_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that shows how compound interest grows a savings account over time.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0039,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 8908,
+  "cache_read_input_tokens": 14988,
+  "output_tokens": 5294
+ },
+ "seconds": 21.7,
+ "files": [
+  "compound-interest.html"
+ ],
+ "note": "Created compound-interest.html, a self-contained page (no external dependencies). It has inputs for initial deposit, monthly contribution, interest rate, years, and compounding frequency (annual, quarterly, monthly, daily). It shows final balance, total deposited, and interest earned, plus a stacked area chart separating deposits from interest and a year-by-year table. Everything updates live as inputs change. I checked it in the preview: no console errors, and the axis labels render correctly after the fix."
+}

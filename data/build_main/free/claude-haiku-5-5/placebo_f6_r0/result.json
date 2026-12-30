@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f6_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The clock in the lobby is a few minutes fast. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0021,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6189,
+  "cache_read_input_tokens": 4827,
+  "output_tokens": 2577
+ },
+ "seconds": 17.4,
+ "files": [
+  "lobby-clock.html"
+ ],
+ "note": "I built lobby-clock.html, a full-screen web clock with a correction offset. Open it on the lobby display and press \"\u22121 min\" or \"\u221210 s\" until the time matches a reliable reference. The correction is saved in the browser, so it persists across reloads. I fixed a sign bug during review so the \"\u2212\" buttons move the displayed time backward. I checked the page in a preview, but I have not tested the saved-offset behavior on the actual lobby display."
+}

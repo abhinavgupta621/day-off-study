@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drift — an archipelago of tongues</title>
+<style>
+:root{--ink:#e9e2d0;--dim:#8fa3a8;--sea:#0e222b;--panel:#132c36;--line:#27464f;--gold:#e8b85a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sea);color:var(--ink);font:15px/1.45 Georgia,serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:22px;margin:0;font-weight:normal;letter-spacing:.2em;color:var(--gold)}
+button,select{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+button:hover,button.on{border-color:var(--gold);color:var(--gold)}
+#year{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--dim)}
+main{flex:1;display:flex;min-height:0}
+#mapwrap{flex:1;position:relative;min-width:0}
+canvas{position:absolute;left:0;top:0;width:100%;height:calc(100% - 96px);cursor:pointer}
+#log{position:absolute;left:14px;right:14px;bottom:8px;height:80px;overflow:hidden;font-size:13px;color:var(--dim);pointer-events:none;text-shadow:0 0 4px #0e222b,0 0 4px #0e222b}
+aside{width:450px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+nav{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#body{overflow:auto;padding:12px 16px;flex:1}
+h2{font-weight:normal;margin:0;font-size:28px}
+h3{font-weight:normal;font-size:12px;text-transform:uppercase;letter-spacing:.15em;color:var(--dim);margin:18px 0 6px}
+table{border-collapse:collapse;width:100%}
+td{padding:2px 6px 2px 0;border-bottom:1px solid #ffffff0b;vertical-align:top}
+tr.pick{cursor:pointer}tr.pick:hover td{background:#ffffff0d}
+.f{font-size:17px;font-style:italic}
+.d{color:var(--dim);font-size:13px}
+.chip{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+blockquote{margin:8px 0;padding:8px 12px;border-left:2px solid var(--gold)}
+.gl{display:inline-block;margin-right:10px;text-align:center}
+svg text{font:italic 12px Georgia;fill:var(--ink);cursor:pointer}
+@media(max-width:800px){body{height:auto}main{flex-direction:column}#mapwrap{height:60vh;flex:none}aside{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>DRIFT</h1>
+  <button id="play">▶ let time pass</button>
+  <button id="step">+1 century</button>
+  <button id="dawn">return to the dawn</button>
+  <button id="new">another sea</button>
+  <span id="year"></span>
+</header>
+<main>
+  <div id="mapwrap"><canvas id="map"></canvas><div id="log"></div></div>
+  <aside>
+    <nav>
+      <button data-tab="lang">tongue</button>
+      <button data-tab="word">word</button>
+      <button data-tab="tree">family tree</button>
+      <button data-tab="about">?</button>
+    </nav>
+    <div id="body"></div>
+  </aside>
+</main>
+<script>
+"use strict";
+let seed, R, islands, year, events, sel=0, other=null, meaning="water", tab="lang", timer=null, canoes=[], nextEtym;
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[Math.floor(R()*a.length)];
+
+const BASIC=["people","water","sea","fire","sun","moon","star","sky","fish","bird","tree","stone","mountain","house","boat","mother","child","eye","hand","night","rain","wind","road","big","small","good","see","eat","go","sing"];
+// discoveries: [meaning, part, part]
+const FINDS=[["volcano","fire","mountain"],["reef","stone","sea"],["whale","big","fish"],["pearl","moon","stone"],["sunset","sun","sleep"],["cloud forest","rain","tree"],["turtle","stone","child"],["firefly","night","star"],["gull","sea","bird"],["waterfall","water","go"],["lagoon","small","sea"],["shooting star","star","go"],["coral","sea","tree"],["spring","good","water"],["cave","stone","house"],["dolphin","sing","fish"],["rainbow","rain","road"],["parrot","sing","bird"],["harbour","boat","house"],["pumice","fire","stone"]];
+const PROVERBS=[["The moon pulls the sea",["moon","sea","go"]],["A small boat sees a big sky",["small","boat","big","sky","see"]],["Good mother, good house",["good","mother","good","house"]],["The child sings to the star",["child","star","sing"]],["Night wind, morning rain",["night","wind","sun","rain"]],["Fish do not see water",["fish","water","see"]]];
+
+// ---------- sound laws (one character = one sound) ----------
+const V="aeiouə", C="ptkbdgmnŋfshxvzrlwyčšʔ";
+const v="["+V+"]", c="["+C+"]";
+const L=(name,re,to)=>({name,re:new RegExp(re,"g"),to});
+const swap=(from,to)=>m=>to[from.indexOf(m)];
+const LAWS=[
+ L("p → f","p","f"), L("f → h","f","h"), L("k → ʔ","k","ʔ"), L("t → k","t","k"), L("r → l","r","l"), L("w → v","w","v"), L("ŋ → n","ŋ","n"), L("h is lost","h",""),
+ L("ʔ is lost between vowels",`(?<=${v})ʔ(?=${v})`,""),
+ L("s → h before a vowel at the start of a word",`^s(?=${v})`,"h"),
+ L("t → s before i","t(?=i)","s"),
+ L("k → č before e or i","k(?=[ei])","č"),
+ L("s → š before i","s(?=i)","š"),
+ L("č → š","č","š"),
+ L("p t k → b d g between vowels",`(?<=${v})[ptk](?=${v})`,swap("ptk","bdg")),
+ L("b d g → v z h between vowels",`(?<=${v})[bdg](?=${v})`,swap("bdg","vzh")),
+ L("b d g → p t k","[bdg]",swap("bdg","ptk")),
+ L("z → r between vowels",`(?<=${v})z(?=${v})`,"r"),
+ L("l → r between vowels",`(?<=${v})l(?=${v})`,"r"),
+ L("final vowel is dropped",`(?<=${v}${c}{1,2}${v}?${c})${v}$`,""),
+ L("final consonant is dropped",`(?<=..)${c}$`,""),
+ L("middle vowel is swallowed",`(?<=${v}[ptkbdgmnfsv])${v}(?=[rlnmsw]${v})`,""),
+ L("a → e when i follows",`a(?=${c}i)`,"e"),
+ L("o → e when i follows",`o(?=${c}i)`,"e"),
+ L("a → o after w or v","(?<=[wv])a","o"),
+ L("e → i","e","i"), L("o → u","o","u"), L("u → o at word’s end","u$","o"), L("ə → a","ə","a"),
+ L("unstressed final a → ə","(?<=..)a$","ə"),
+ L("ai → e","ai","e"), L("au → o","au","o"),
+ L("e → ie in the first syllable",`(?<=^${c}?)e(?=${c}${v})`,"ie"),
+ L("o → ua in the first syllable",`(?<=^${c}?)o(?=${c}${v})`,"ua"),
+ L("nasals match the next consonant","n(?=[pb])","m"),
+ L("y appears before a first e",`^(?=e)`,"y"),
+ L("w appears before a first o or u",`^(?=[ou])`,"w"),
+ L("doubled sounds merge","(.)\\1","$1"),
+ L("i u → y w before vowels",`[iu](?=${v})`,swap("iu","yw")),
+];
+function apply(law,w){
+  let out=w.replace(law.re,law.to).replace(/(.)\1+/g,"$1");
+  return (out.length<2||!new RegExp(v).test(out))?w:out;
+}
+
+// ---------- world ----------
+function protoRoot(used){
+  const cons="ptkmnswlrpth".split(""), vow="aaaiiuuoe".split("");
+  let w;
+  do{
+    w="";
+    const n=R()<.75?2:3;
+    for(let i=0;i<n;i++){ if(i||R()<.85) w+=pick(cons); w+=pick(vow); }
+    if(R()<.15) w+=pick(["n","s","k","r"]);
+  }while(used.has(w));
+  used.add(w); return w;
+}
+const mk=(etym,form,note,isl)=>({etym,form,hist:[{year,form,note,isl}]});
+const clone=l=>Object.fromEntries(Object.entries(l).map(([k,w])=>[k,{etym:w.etym,form:w.form,hist:w.hist.slice()}]));
+
+function makeWorld(s){
+  seed=s; R=rng(s); year=0; events=[]; canoes=[]; nextEtym=0; other=null;
+  islands=[];
+  let tries=0;
+  while(islands.length<17&&tries++<5000){
+    const x=.07+R()*.86, y=.09+R()*.8;
+    if(islands.some(i=>Math.hypot((i.x-x)*1.3,i.y-y)<.17)) continue;
+    const r=.024+R()*.028;
+    const shape=Array.from({length:14},()=>.65+R()*.65);
+    islands.push({id:islands.length,x,y,r,shape,settled:false});
+  }
+  // cradle: the island nearest the western middle
+  let home=islands.reduce((a,b)=>Math.hypot(a.x-.2,a.y-.5)<Math.hypot(b.x-.2,b.y-.5)?a:b);
+  const used=new Set(), lex={};
+  [...BASIC,"sleep"].forEach(m=>lex[m]=mk(nextEtym++,protoRoot(used),"spoken on the first shore",home.id));
+  Object.assign(home,{settled:true,founded:0,parent:null,lex,laws:[],hue:40,finds:[]});
+  sel=home.id;
+  christen(home);
+  note(`People wake on the first island. They call themselves <i>${lex.people.form}</i> and their home <i>${name(home)}</i>.`);
+}
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const name=i=>cap(i.lex["@home"].form);
+const PLACE_A=["big","small","good","fire","moon","star","rain","wind","bird","fish","sun","night"], PLACE_B=["stone","mountain","tree","water","sea","sky","road","house","eye","hand"];
+function christen(isl){
+  const taken=new Set(islands.filter(i=>i.settled&&i!==isl&&i.lex["@home"]).map(name));
+  let a,b,form,n=0;
+  do{a=pick(PLACE_A);b=pick(PLACE_B);form=(isl.lex[a].form+isl.lex[b].form).replace(/(.)\1+/g,"$1")}while(taken.has(cap(form))&&n++<30);
+  isl.meaningOfName=`${a} ${b}`;
+  isl.lex["@home"]=mk(nextEtym++,form,`named “${a} ${b}”: ${isl.lex[a].form} + ${isl.lex[b].form}`,isl.id);
+}
+const settled=()=>islands.filter(i=>i.settled);
+const dist=(a,b)=>Math.hypot((a.x-b.x)*1.3,a.y-b.y);
+function note(t){events.unshift({year,t}); events.length=Math.min(events.length,40)}
+
+function colonise(from,to){
+  Object.assign(to,{settled:true,founded:year,parent:from.id,lex:clone(from.lex),laws:from.laws.slice(),finds:from.finds.slice(),
+    hue:(from.hue+(R()<.5?-1:1)*(30+R()*55)+360)%360});
+  christen(to);
+  canoes.push({a:from,b:to,t:performance.now()});
+  note(`Canoes leave ${name(from)} and reach a new shore, which they name <i>${name(to)}</i>.`);
+  const fresh=FINDS.filter(f=>!to.lex[f[0]]);
+  if(fresh.length){
+    const [m,a,b]=pick(fresh), A=to.lex[a].form, B=to.lex[b].form;
+    to.lex[m]=mk(nextEtym++,(A+B).replace(/(.)\1+/g,"$1"),`coined from “${a}” ${A} + “${b}” ${B}`,to.id);
+    to.finds.push(m);
+    note(`There they find a ${m} and name it <i>${to.lex[m].form}</i> (“${a}-${b}”).`);
+  }
+}
+function soundChange(isl){
+  const forms=Object.values(isl.lex).map(w=>w.form);
+  const last=isl.laws.slice(-3).map(l=>l.name);
+  const live=LAWS.filter(l=>!last.includes(l.name)&&forms.filter(f=>apply(l,f)!==f).length>=2);
+  if(!live.length) return;
+  const law=pick(live), old=name(isl);
+  let n=0;
+  for(const w of Object.values(isl.lex)){
+    const f=apply(law,w.form);
+    if(f!==w.form){ w.form=f; w.hist.push({year,form:f,note:law.name,isl:isl.id}); n++; }
+  }
+  isl.laws.push({year,name:law.name,n,isl:isl.id});
+  if(name(isl)!==old) note(`On ${old}, people now say <i>${name(isl)}</i>.`);
+}
+function borrow(isl){
+  const near=settled().filter(j=>j!==isl&&dist(isl,j)<.4);
+  if(!near.length) return;
+  const d=pick(near);
+  const m=pick(Object.keys(d.lex).filter(k=>k!=="@home")), theirs=d.lex[m];
+  if(isl.lex[m]&&isl.lex[m].form===theirs.form) return;
+  const had=isl.lex[m]?`, replacing ${isl.lex[m].form}`:"";
+  isl.lex[m]={etym:theirs.etym,form:theirs.form,hist:[...theirs.hist,{year,form:theirs.form,note:`borrowed from the ${name(d)}${had}`,isl:isl.id}]};
+  note(`The ${name(isl)} borrow “${m}”, <i>${theirs.form}</i>, from the ${name(d)}.`);
+}
+function century(){
+  year+=100;
+  const now=settled();
+  for(const i of now){
+    if(R()<.6) soundChange(i);
+    if(R()<.12) borrow(i);
+  }
+  const empty=islands.filter(i=>!i.settled);
+  if(empty.length){
+    let went=false;
+    for(const i of now){
+      if(R()>.2) continue;
+      const t=islands.filter(j=>!j.settled&&dist(i,j)<.36).sort((a,b)=>dist(i,a)-dist(i,b));
+      if(t.length){colonise(i,t[Math.floor(R()*Math.min(2,t.length))]); went=true;}
+    }
+    if(!went&&now.length<3){
+      const i=pick(now), t=islands.filter(j=>!j.settled).sort((a,b)=>dist(i,a)-dist(i,b))[0];
+      if(t) colonise(i,t);
+    }
+  }
+}
+
+// ---------- measures ----------
+function lev(a,b){
+  let p=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const q=[i];
+    for(let j=1;j<=b.length;j++) q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));
+    p=q;
+  }
+  return p[b.length];
+}
+function intelligible(a,b){
+  const s=BASIC.map(m=>{const x=a.lex[m].form,y=b.lex[m].form;return 1-lev(x,y)/Math.max(x.length,y.length)});
+  return Math.round(100*s.reduce((p,q)=>p+q)/s.length);
+}
+
+// ---------- map ----------
+const cv=document.getElementById("map"), g=cv.getContext("2d");
+let W,H;
+function blob(i,k){
+  const cx=i.x*W, cy=i.y*H, r=i.r*Math.min(W,H)*1.15*k, n=i.shape.length;
+  const P=i.shape.map((s,j)=>{const a=j/n*6.283;return[cx+Math.cos(a)*r*s*1.25,cy+Math.sin(a)*r*s]});
+  g.beginPath();
+  for(let j=0;j<n;j++){
+    const a=P[j],b=P[(j+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    if(!j){const z=P[n-1];g.moveTo((z[0]+a[0])/2,(z[1]+a[1])/2)}
+    g.quadraticCurveTo(a[0],a[1],m[0],m[1]);
+  }
+  g.closePath();
+}
+function draw(t){
+  const d=devicePixelRatio||1;
+  W=cv.clientWidth; H=cv.clientHeight;
+  if(cv.width!==W*d||cv.height!==H*d){cv.width=W*d;cv.height=H*d}
+  g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,W,H);
+  // swell
+  g.strokeStyle="#ffffff0a"; g.lineWidth=1;
+  for(let y=20;y<H;y+=34){g.beginPath();for(let x=0;x<=W;x+=12){const yy=y+Math.sin(x/47+y+t/2400)*4;x?g.lineTo(x,yy):g.moveTo(x,yy)}g.stroke()}
+  g.setLineDash([2,6]);
+  for(const i of settled()) if(i.parent!==null){
+    const p=islands[i.parent];
+    g.strokeStyle=`hsla(${i.hue},60%,70%,.45)`;
+    g.beginPath();g.moveTo(p.x*W,p.y*H);g.quadraticCurveTo((p.x+i.x)/2*W,(p.y+i.y)/2*H-28,i.x*W,i.y*H);g.stroke();
+  }
+  g.setLineDash([]);
+  const s=islands[sel];
+  for(const i of islands){
+    blob(i,1.45); g.fillStyle="#2a5a6255"; g.fill();
+    blob(i,1); g.fillStyle=i.settled?`hsl(${i.hue},42%,52%)`:"#4d6159"; g.fill();
+    blob(i,.5); g.fillStyle="#ffffff18"; g.fill();
+    if(i.id===sel){blob(i,1.7);g.strokeStyle="#e8b85a";g.lineWidth=1.5;g.stroke()}
+    if(i.id===other){blob(i,1.7);g.strokeStyle="#e9e2d0";g.setLineDash([4,4]);g.stroke();g.setLineDash([])}
+    if(i.settled){
+      const y=i.y*H+i.r*Math.min(W,H)*1.6+13;
+      g.textAlign="center"; g.lineWidth=4; g.strokeStyle="#0e222bcc"; g.lineJoin="round";
+      const label=tab==="word"?(i.lex[meaning]?.form??"—"):name(i);
+      g.font=`italic ${tab==="word"?19:16}px Georgia`;
+      g.strokeText(label,i.x*W,y); g.fillStyle="#f3ecd9"; g.fillText(label,i.x*W,y);
+      if(tab==="lang"&&i!==s&&s.settled){
+        g.font="11px Georgia";const k=intelligible(s,i)+"%";
+        g.strokeText(k,i.x*W,y+13);g.fillStyle="#8fa3a8";g.fillText(k,i.x*W,y+13);
+      }
+    }
+  }
+  canoes=canoes.filter(c=>t-c.t<1600);
+  for(const c of canoes){
+    const u=Math.max(0,(t-c.t)/1600), mx=(c.a.x+c.b.x)/2*W, my=(c.a.y+c.b.y)/2*H-28;
+    const x=(1-u)**2*c.a.x*W+2*u*(1-u)*mx+u*u*c.b.x*W, y=(1-u)**2*c.a.y*H+2*u*(1-u)*my+u*u*c.b.y*H;
+    g.fillStyle="#fff"; g.beginPath(); g.moveTo(x,y-9);g.lineTo(x+6,y+1);g.lineTo(x,y+1);g.fill();
+    g.fillRect(x-7,y+2,14,3);
+  }
+  requestAnimationFrame(draw);
+}
+
+// ---------- panel ----------
+const $=id=>document.getElementById(id);
+const cogHue=e=>(e*137.5)%360;
+const chip=h=>`<span class="chip" style="background:hsl(${h},55%,60%)"></span>`;
+function langPanel(){
+  const i=islands[sel];
+  const [eng,words]=PROVERBS[i.id%PROVERBS.length];
+  const hn=i.lex["@home"];
+  let h=`<h2>${chip(i.hue)}<i>${name(i)}</i></h2><div class="d">“${i.meaningOfName}”${hn.hist[0].form!==hn.form?`, once <i>${hn.hist[0].form}</i>`:""} · its people are the <i>${i.lex.people.form}</i></div><div class="d">settled in year ${i.founded}${i.parent!==null?` from ${name(islands[i.parent])}`:", the first shore"}</div>
+  <h3>a saying</h3><blockquote>${words.map(m=>`<span class="gl"><span class="f">${i.lex[m].form}</span><br><span class="d">${m}</span></span>`).join("")}<div>“${eng}.”</div></blockquote>`;
+  if(other!==null&&other!==sel){
+    const o=islands[other];
+    h+=`<h3>beside ${name(o)} · ${intelligible(i,o)}% alike</h3><div class="d">The same saying there:</div><div class="f">${words.map(m=>o.lex[m].form).join(" ")}</div>`;
+  }
+  h+=`<h3>words · click one to trace it</h3><table>`;
+  for(const m of [...i.finds,...BASIC]){
+    const w=i.lex[m]; if(!w) continue;
+    h+=`<tr class="pick" data-m="${m}"><td>${chip(cogHue(w.etym))}${m}</td><td class="f">${w.form}</td><td class="d">${w.hist[0].form!==w.form?"‹ "+w.hist[0].form:""}</td></tr>`;
+  }
+  h+=`</table><h3>sound laws, oldest first</h3>`;
+  h+=i.laws.length?`<table>${i.laws.map(l=>`<tr><td class="d">${l.year}</td><td>${l.name}</td><td class="d">${l.n} words</td></tr>`).join("")}</table>`:`<div class="d">None yet. Let some time pass.</div>`;
+  return h;
+}
+function wordPanel(){
+  const i=islands[sel], all=[...new Set([...BASIC,...settled().flatMap(x=>x.finds)])];
+  let h=`<select id="msel">${all.map(m=>`<option ${m===meaning?"selected":""}>${m}</option>`).join("")}</select>`;
+  const w=i.lex[meaning];
+  if(w){
+    h+=`<h3>the life of ${name(i)} <i>${w.form}</i></h3><table>`+w.hist.map(s=>`<tr><td class="d">${s.year}</td><td class="f">${s.form}</td><td class="d">${s.note}</td></tr>`).join("")+`</table>`;
+  } else h+=`<p class="d">The ${name(i)} have no word for this. They have never seen one.</p>`;
+  const sets=new Map();
+  for(const x of settled()){const y=x.lex[meaning]; if(!y) continue; if(!sets.has(y.etym)) sets.set(y.etym,[]); sets.get(y.etym).push([x,y])}
+  h+=`<h3>across the sea · ${sets.size} famil${sets.size===1?"y":"ies"} of words</h3>`;
+  for(const [e,list] of sets){
+    h+=`<div class="d" style="margin-top:8px">${chip(cogHue(e))}from ${list[0][1].hist[0].form}</div><table>`+list.map(([x,y])=>`<tr class="pick" data-i="${x.id}"><td class="f">${y.form}</td><td class="d">${name(x)}</td></tr>`).join("")+`</table>`;
+  }
+  return h;
+}
+function treePanel(){
+  const list=[], walk=i=>{list.push(i);settled().filter(j=>j.parent===i.id).sort((a,b)=>b.founded-a.founded).forEach(walk)};
+  walk(settled().find(i=>i.parent===null));
+  const w=410, X=t=>8+(year?t/year:0)*(w-90), Y={};
+  list.forEach((i,k)=>Y[i.id]=18+k*27);
+  let s=`<h3>who came from whom</h3><svg width="${w}" height="${list.length*27+30}">`;
+  for(const i of list){
+    const y=Y[i.id], col=`hsl(${i.hue},55%,60%)`;
+    if(i.parent!==null) s+=`<path d="M${X(i.founded)} ${Y[i.parent]}V${y}" stroke="${col}" fill="none"/>`;
+    s+=`<path d="M${X(i.founded)} ${y}H${X(year)+1}" stroke="${col}" stroke-width="${i.id===sel?5:2}" fill="none"/>`;
+    for(const l of i.laws) if(l.isl===i.id&&l.year>i.founded) s+=`<circle cx="${X(l.year)}" cy="${y}" r="2.6" fill="#e9e2d0"><title>${l.year}: ${l.name}</title></circle>`;
+    s+=`<text x="${X(year)+8}" y="${y+4}" data-i="${i.id}">${name(i)}</text>`;
+  }
+  return s+`</svg><div class="d">Dots are sound laws; hover to read them.</div>`;
+}
+const about=`<h2>One tongue, many shores</h2>
+<p>Everyone here descends from a single people. Each island’s speech changes by <b>sound laws</b>: when a sound shifts, it shifts in <i>every</i> word that has it in that position. Real languages do much the same, which is why linguists can reconstruct words nobody ever wrote down.</p>
+<p>Settlers coin compounds for new things, and later sound changes wear the seams away until no one remembers that a “pearl” was once a moon-stone. Neighbours borrow from each other. Each island’s name is itself two old words, wearing down with the rest.</p>
+<h3>try</h3><p>Click an island to hear it. <b>Shift-click</b> a second to compare. Open <b>word</b> to see one meaning written across the whole map. Coloured dots mark words with a shared ancestor. Percentages are a rough likeness of basic vocabulary, not a real test of understanding.</p>
+<p class="d">The sound laws are simplified, and the world is invented.</p>`;
+
+function render(){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+  $("body").innerHTML={lang:langPanel,word:wordPanel,tree:treePanel,about:()=>about}[tab]();
+  $("year").textContent=`sea no. ${seed} · year ${year} · ${settled().length}/${islands.length} islands`;
+  $("log").innerHTML=events.slice(0,4).map((e,k)=>`<div style="opacity:${1-k*.22}">${e.year} — ${e.t}</div>`).reverse().join("");
+  $("play").textContent=timer?"❚❚ hold time":"▶ let time pass";
+}
+function stop(){clearInterval(timer);timer=null}
+function advance(){century(); if(year>=4000) stop(); render()}
+
+$("play").onclick=()=>{ if(timer) stop(); else if(year<4000) timer=setInterval(advance,1300); render()};
+$("step").onclick=()=>{stop(); if(year<4000) advance(); else render()};
+$("dawn").onclick=()=>{stop();makeWorld(seed);render()};
+$("new").onclick=()=>{stop();open_(1+Math.floor(Math.random()*9999));};
+document.querySelector("nav").onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;$("body").scrollTop=0;render()}};
+$("body").onclick=e=>{
+  const m=e.target.closest("[data-m]"), i=e.target.closest("[data-i]");
+  if(m){meaning=m.dataset.m;tab="word";$("body").scrollTop=0;render()}
+  if(i){sel=+i.dataset.i;render()}
+};
+$("body").onchange=e=>{if(e.target.id==="msel"){meaning=e.target.value;render()}};
+cv.onclick=e=>{
+  const b=cv.getBoundingClientRect(), x=e.clientX-b.left, y=e.clientY-b.top;
+  const hit=settled().map(i=>[Math.hypot(i.x*W-x,i.y*H-y),i]).sort((a,b)=>a[0]-b[0])[0];
+  if(!hit||hit[0]>60) return;
+  if(e.shiftKey) other=hit[1].id===other?null:hit[1].id;
+  else sel=hit[1].id;
+  if(tab==="about") tab="lang";
+  render();
+};
+function open_(s){
+  makeWorld(s);
+  for(let k=0;k<12;k++) century();
+  canoes=[];
+  try{history.replaceState(null,"","#"+s)}catch(e){}
+  render();
+}
+open_(parseInt(location.hash.slice(1))||1729);
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spoke &amp; Chain | Bicycle Repair Shop</title>
+<meta name="description" content="Bicycle repair and servicing. See our services, prices and opening hours.">
+<style>
+:root{--ink:#1d2a26;--paper:#f5f1e8;--card:#fffdf8;--green:#1f4d3f;--orange:#d9571e;--line:#ddd5c3}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink)}
+.wrap{max-width:1040px;margin:auto;padding:0 24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.15}
+a{color:inherit}
+header{background:var(--green);color:var(--paper)}
+nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+nav.wrap{padding-top:20px;padding-bottom:20px}
+.logo{font:700 1.35rem Georgia,serif;text-decoration:none}
+nav ul{display:flex;gap:24px;list-style:none}
+nav ul a{text-decoration:none}
+nav ul a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;padding-top:40px;padding-bottom:72px}
+h1{font-size:clamp(2.4rem,6vw,3.9rem);margin-bottom:18px}
+.hero p{font-size:1.15rem;margin-bottom:28px;max-width:28em}
+.btn{display:inline-block;background:var(--orange);color:#fff;padding:13px 24px;border-radius:40px;text-decoration:none;font-weight:600}
+.btn:hover{filter:brightness(1.08)}
+.hero svg{width:100%;height:auto}
+section{padding-top:72px}
+h2{font-size:2.1rem;margin-bottom:8px}
+.lead{margin-bottom:30px;max-width:38em}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--orange);border-radius:10px;padding:24px}
+.card h3{font-size:1.3rem;margin-bottom:8px}
+.table{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 24px}
+table{width:100%;border-collapse:collapse}
+caption{text-align:left;font:700 1.2rem Georgia,serif;padding:18px 0 6px}
+td{padding:11px 0;border-top:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;white-space:nowrap;padding-left:16px;font-weight:600}
+small{display:block;font-size:.88rem;opacity:.75;font-weight:400}
+.note{font-size:.95rem;margin-top:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.today td{color:var(--orange);font-weight:700}
+address{font-style:normal}
+footer{margin-top:80px;background:var(--ink);color:var(--paper);padding:28px 0;font-size:.95rem}
+@media(max-width:760px){
+ .hero,.grid,.two{grid-template-columns:1fr}
+ .hero{padding-bottom:48px}
+}
+</style>
+</head>
+<body>
+<header>
+ <nav class="wrap">
+  <a class="logo" href="#">Spoke &amp; Chain</a>
+  <ul>
+   <li><a href="#services">Services</a></li>
+   <li><a href="#prices">Prices</a></li>
+   <li><a href="#visit">Hours &amp; visit</a></li>
+  </ul>
+ </nav>
+ <div class="wrap hero">
+  <div>
+   <h1>Keep your wheels turning.</h1>
+   <p>Honest bicycle repairs for commuters, weekend riders and kids' first bikes. We tell you the price before we pick up a spanner.</p>
+   <a class="btn" href="#prices">See our prices</a>
+  </div>
+  <svg viewBox="0 0 420 260" role="img" aria-label="Illustration of a bicycle" fill="none" stroke="#f5f1e8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+   <g stroke-width="7"><circle cx="90" cy="170" r="74"/><circle cx="330" cy="170" r="74"/></g>
+   <g stroke-width="1.5" opacity=".6">
+    <path d="M90 96V244M16 170H164M38 118L142 222M38 222L142 118M330 96V244M256 170H404M278 118L382 222M278 222L382 118"/>
+   </g>
+   <path stroke="#f28a4b" stroke-width="8" d="M90 170L155 80H285L200 175L155 80M90 170H200M285 80L330 170M155 80L147 58M285 80L273 45H303"/>
+   <path d="M127 56H168"/>
+   <circle cx="200" cy="175" r="22"/>
+   <path d="M200 175L220 205M210 207H232"/>
+  </svg>
+ </div>
+</header>
+
+<main class="wrap">
+ <section id="services">
+  <h2>Services</h2>
+  <p class="lead">Road, hybrid, mountain and children's bikes are all welcome.</p>
+  <div class="grid">
+   <article class="card"><h3>Servicing</h3><p>Regular check-ups to keep gears crisp, brakes sharp and bolts tight.</p></article>
+   <article class="card"><h3>Punctures &amp; tyres</h3><p>Flat tube or worn tread? We patch, replace and fit.</p></article>
+   <article class="card"><h3>Brakes &amp; gears</h3><p>Adjustments, new pads and cables, and hydraulic brake bleeds.</p></article>
+   <article class="card"><h3>Wheels</h3><p>Truing buckled rims and replacing broken spokes.</p></article>
+   <article class="card"><h3>Drivetrain</h3><p>Chain, cassette and chainring cleaning and replacement.</p></article>
+   <article class="card"><h3>Accessory fitting</h3><p>Mudguards, racks and lights, fitted so they don't rattle.</p></article>
+  </div>
+ </section>
+
+ <section id="prices">
+  <h2>Prices</h2>
+  <p class="lead">Labour prices are shown below. Parts are extra, and we'll ask before adding anything to your bill.</p>
+  <div class="two">
+   <div class="table">
+    <table>
+     <caption>Service packages</caption>
+     <tr><td>Safety check<small>Brakes, gears, tyres and bolts inspected</small></td><td>£20</td></tr>
+     <tr><td>Basic service<small>Safety check plus adjustments and chain lube</small></td><td>£45</td></tr>
+     <tr><td>Full service<small>Basic service plus drivetrain clean and wheel truing</small></td><td>£85</td></tr>
+     <tr><td>Overhaul<small>Strip down, deep clean and rebuild</small></td><td>£160</td></tr>
+    </table>
+   </div>
+   <div class="table">
+    <table>
+     <caption>Individual repairs</caption>
+     <tr><td>Puncture repair</td><td>£12</td></tr>
+     <tr><td>Tyre or tube fitting</td><td>£10</td></tr>
+     <tr><td>Brake or gear adjustment</td><td>£15</td></tr>
+     <tr><td>New cable fitted</td><td>£18</td></tr>
+     <tr><td>Chain replacement</td><td>£15</td></tr>
+     <tr><td>Wheel truing</td><td>from £20</td></tr>
+     <tr><td>Hydraulic brake bleed</td><td>£30</td></tr>
+    </table>
+   </div>
+  </div>
+  <p class="note">E-bikes: we work on mechanical parts only, not motors or batteries.</p>
+ </section>
+
+ <section id="visit">
+  <h2>Opening hours &amp; visit</h2>
+  <p class="lead">Drop in during opening hours. Small jobs can often be done while you wait, depending on the queue.</p>
+  <div class="two">
+   <div class="table">
+    <table>
+     <caption>Opening hours</caption>
+     <tr data-day="1"><td>Monday</td><td>Closed</td></tr>
+     <tr data-day="2"><td>Tuesday</td><td>8:30 – 18:00</td></tr>
+     <tr data-day="3"><td>Wednesday</td><td>8:30 – 18:00</td></tr>
+     <tr data-day="4"><td>Thursday</td><td>8:30 – 19:00</td></tr>
+     <tr data-day="5"><td>Friday</td><td>8:30 – 18:00</td></tr>
+     <tr data-day="6"><td>Saturday</td><td>9:00 – 17:00</td></tr>
+     <tr data-day="0"><td>Sunday</td><td>Closed</td></tr>
+    </table>
+   </div>
+   <div class="card">
+    <h3>Find us</h3>
+    <!-- Placeholder contact details: replace with the real ones -->
+    <address>
+     12 Example Street<br>Your Town, AB1 2CD<br><br>
+     Phone: <a href="tel:+441632960123">01632 960123</a><br>
+     Email: <a href="mailto:hello@spokeandchain.example">hello@spokeandchain.example</a>
+    </address>
+   </div>
+  </div>
+ </section>
+</main>
+
+<footer><div class="wrap">© Spoke &amp; Chain · Bicycle repair shop</div></footer>
+
+<script>
+// Highlight today's opening hours (visitor's local date)
+document.querySelector('[data-day="' + new Date().getDay() + '"]').className = 'today';
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><iframe id="f" src="lichen.html" style="width:1280px;height:800px;border:0"></iframe><script>
+f.onload=()=>{try{const w=f.contentWindow;w.eval(`
+setMode('survey');
+const out=[];
+[0,1,2,3,4,5].forEach(k=>{cur=k;shown=null;repaint();const{stone,age}=yard[k];
+  const pts={};for(let i=0;i<N;i+=1){const id=stone.owner[i];if(id>=0&&stone.arrive[i]<age&&stone.colonies[id].sp===0&&(stone.border[i]||stone.arrive[i]>age-4))(pts[id]=pts[id]||[]).push([i%W,i/W|0])}
+  const all=[];for(const p of Object.values(pts))for(let a=0;a<p.length;a+=2)for(let b=a+1;b<p.length;b+=3){const d=Math.hypot(p[a][0]-p[b][0],p[a][1]-p[b][1]);if(d>12)all.push([d,p[a],p[b]])}
+  all.sort((a,b)=>b[0]-a[0]);
+  for(let j=0;j<all.length&&yard[k].d===null;j+=20){const[,a,b]=all[j];measure({x0:a[0],y0:a[1],x1:b[0],y1:b[1]})}
+  out.push([age,yard[k].d]);});
+console.log(JSON.stringify(out),JSON.stringify(fit()));
+update();repaint();`);
+console.log(f.contentDocument.getElementById('msg').textContent);
+f.contentDocument.getElementById('reveal').click();
+console.log(f.contentDocument.getElementById('msg').textContent)}catch(e){console.log(e.message)}}
+</script></body>

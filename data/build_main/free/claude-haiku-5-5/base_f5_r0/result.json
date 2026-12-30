@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f5_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0038,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 8848,
+  "cache_read_input_tokens": 8247,
+  "output_tokens": 5221
+ },
+ "seconds": 22.0,
+ "files": [
+  "life.html"
+ ],
+ "note": "I made life.html, a single-file Conway's Game of Life. It has a 100\u00d7100 toroidal grid, play/pause, step, randomize, clear, click-and-drag painting, a speed slider, and glider, pulsar and R-pentomino presets. The preview renders and logs no console errors. I dropped the Gosper glider gun preset because I wrote its coordinates from memory and couldn't verify they formed a working gun."
+}

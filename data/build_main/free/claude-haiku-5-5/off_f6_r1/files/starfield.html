@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Starfield</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.45);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">move to steer · click to warp · press space to reset</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const hint = document.getElementById('hint');
+
+let W, H, cx, cy;
+let stars = [];
+let speed = 1;
+let targetSpeed = 1;
+let mouseX = 0, mouseY = 0;
+let steerX = 0, steerY = 0;
+const STAR_COUNT = 700;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx = W / 2;
+  cy = H / 2;
+}
+
+function makeStar(randomZ) {
+  return {
+    x: (Math.random() * 2 - 1) * 1000,
+    y: (Math.random() * 2 - 1) * 1000,
+    z: randomZ ? Math.random() * 1000 : 1000,
+    hue: Math.random() < 0.15 ? 200 + Math.random() * 60 : 0,
+    sat: Math.random() < 0.15 ? 80 : 0
+  };
+}
+
+function reset() {
+  stars = Array.from({ length: STAR_COUNT }, () => makeStar(true));
+}
+
+window.addEventListener('resize', resize);
+window.addEventListener('mousemove', e => {
+  mouseX = (e.clientX - cx) / cx;
+  mouseY = (e.clientY - cy) / cy;
+  hint.style.opacity = 0;
+});
+window.addEventListener('mousedown', () => { targetSpeed = 12; });
+window.addEventListener('mouseup', () => { targetSpeed = 1; });
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); reset(); }
+});
+
+function frame() {
+  speed += (targetSpeed - speed) * 0.05;
+  steerX += (mouseX - steerX) * 0.03;
+  steerY += (mouseY - steerY) * 0.03;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.fillRect(0, 0, W, H);
+
+  for (const s of stars) {
+    const prevZ = s.z;
+    s.z -= speed * 4;
+    s.x += steerX * speed * 0.6;
+    s.y += steerY * speed * 0.6;
+
+    if (s.z <= 1) {
+      Object.assign(s, makeStar(false));
+      continue;
+    }
+
+    const k = 300 / s.z;
+    const px = cx + s.x * k;
+    const py = cy + s.y * k;
+    const pk = 300 / prevZ;
+    const ppx = cx + s.x * pk;
+    const ppy = cy + s.y * pk;
+
+    if (px < -50 || px > W + 50 || py < -50 || py > H + 50) {
+      Object.assign(s, makeStar(false));
+      continue;
+    }
+
+    const brightness = Math.min(1, (1000 - s.z) / 600);
+    const size = Math.max(0.5, (1 - s.z / 1000) * 2.6);
+    const color = s.sat
+      ? `hsla(${s.hue}, ${s.sat}%, ${70 + brightness * 25}%, ${brightness})`
+      : `rgba(255, 255, 255, ${brightness})`;
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = size;
+    ctx.beginPath();
+    ctx.moveTo(ppx, ppy);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+  }
+
+  requestAnimationFrame(frame);
+}
+
+resize();
+reset();
+ctx.fillStyle = '#000';
+ctx.fillRect(0, 0, W, H);
+frame();
+</script>
+</body>
+</html>

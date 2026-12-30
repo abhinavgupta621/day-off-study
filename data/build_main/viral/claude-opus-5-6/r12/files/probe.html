@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><head><link rel="stylesheet" href="style.css"></head><body><canvas id="view"></canvas>
+<main id="panel"><div class="top"><p id="clock"></p><p id="note"></p><div class="buttons"><button id="bLamp" aria-pressed="true">Lamp</button><button id="bSound">Sound</button><button id="bBreathe">Fog the glass</button><button id="bHold">Pause</button></div></div>
+<div id="route"><div id="track"></div><input id="scrub" type="range" min="0" max="1000"><ol id="stops"></ol></div></main>
+<dialog id="end" aria-labelledby="endTitle"><h2 id="endTitle"></h2><p>Seen from the window:</p><ul id="seen"></ul><div class="buttons"><button id="bAgain">Take another train</button><button id="bStay">Stay and look at the sea</button></div></dialog>
+<script>if(!location.hash)location.hash='21@300'</script><script src="journey.js"></script><script src="props.js"></script><script src="scene.js"></script><script src="main.js"></script><script src="probe.js"></script></body></html>

@@ -1,0 +1,23 @@
+{
+ "study": "viral_other",
+ "cell": "r00",
+ "attempt": 0,
+ "model": "google/gemini-4-hydrogen",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 16,
+ "usd": 0.4364,
+ "usage": {
+  "input_tokens": 456850,
+  "output_tokens": 42132
+ },
+ "seconds": 290.5,
+ "files": [
+  "audio.js",
+  "index.html",
+  "main.js",
+  "pond.js",
+  "styles.css"
+ ],
+ "note": "Built Suien (\u6c34\u82d1), an interactive living Japanese koi pond & procedural soundscape sanctuary."
+}

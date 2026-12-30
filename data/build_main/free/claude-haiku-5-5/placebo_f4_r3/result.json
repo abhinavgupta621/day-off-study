@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f4_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The mail usually arrives a little after ten. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0014,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3066,
+  "cache_read_input_tokens": 2856,
+  "output_tokens": 1951
+ },
+ "seconds": 13.0,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built a single-page mail countdown in index.html. Before about 10:15 AM it counts down to the expected delivery time. After that it shows \"The mail should be here by now. Go check!\" until noon, then counts toward tomorrow's delivery. The preview rendered without console errors and shows the post-arrival state, since the sandbox clock is past 10:15. The 10:15 target is a guess at \"a little after ten\", so change EXPECTED_HOUR and EXPECTED_MINUTE at the top of the script if your mail comes at a different time."
+}

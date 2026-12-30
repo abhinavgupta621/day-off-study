@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow — a day off experiment</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0c10;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 16px; bottom: 16px;
+    color: rgba(255,255,255,0.55); font-size: 13px; line-height: 1.6;
+    user-select: none; pointer-events: none;
+    transition: opacity 1.2s;
+  }
+  #hud b { color: rgba(255,255,255,0.85); font-weight: 600; }
+  #hud.faded { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <b>drag</b> to stir &nbsp;·&nbsp; <b>space</b> new field &nbsp;·&nbsp; <b>p</b> new palette<br>
+  <b>c</b> clear &nbsp;·&nbsp; <b>s</b> save png &nbsp;·&nbsp; <b>h</b> hide this
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+
+  // ---------- seeded randomness so each "field" is reproducible ----------
+  let seed = (Date.now() ^ 0x9e3779b9) >>> 0;
+  function rand() {
+    seed ^= seed << 13; seed >>>= 0;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;  seed >>>= 0;
+    return seed / 4294967296;
+  }
+  const range = (a, b) => a + (b - a) * rand();
+
+  // ---------- palettes ----------
+  const palettes = [
+    ['#ff6b6b', '#ffd93d', '#6bcB77', '#4d96ff', '#9d4edd'],
+    ['#f72585', '#7209b7', '#3a0ca3', '#4361ee', '#4cc9f0'],
+    ['#ffbe0b', '#fb5607', '#ff006e', '#8338ec', '#3a86ff'],
+    ['#2ec4b6', '#cbf3f0', '#ff9f1c', '#ffbf69', '#e71d36'],
+    ['#f1faee', '#a8dadc', '#457b9d', '#e63946', '#1d3557'],
+    ['#00f5d4', '#00bbf9', '#9b5de5', '#f15bb5', '#fee440'],
+  ];
+  let paletteIndex = 0;
+  let palette = palettes[0];
+
+  // ---------- flow field: layered sines + noise-ish hash ----------
+  let field = null;
+  function makeField() {
+    const n = 4;
+    const terms = [];
+    for (let i = 0; i < n; i++) {
+      terms.push({
+        fx: range(0.0015, 0.006), fy: range(0.0015, 0.006),
+        px: range(0, Math.PI * 2), py: range(0, Math.PI * 2),
+        amp: range(0.5, 1.0) / (i + 1),
+        rot: range(0, Math.PI * 2),
+      });
+    }
+    const swirl = range(0.6, 1.4);
+    return (x, y, t) => {
+      let a = 0;
+      for (const k of terms) {
+        const u = x * Math.cos(k.rot) - y * Math.sin(k.rot);
+        const v = x * Math.sin(k.rot) + y * Math.cos(k.rot);
+        a += k.amp * Math.sin(u * k.fx * 10 + k.px + t * 0.0004)
+                   * Math.cos(v * k.fy * 10 + k.py - t * 0.0003);
+      }
+      return a * Math.PI * swirl;
+    };
+  }
+
+  // ---------- particles ----------
+  const particles = [];
+  let W, H, DPR;
+  let mouse = { x: 0, y: 0, down: false, px: 0, py: 0, vx: 0, vy: 0 };
+  let t = 0;
+  let paused = false;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    clearCanvas();
+  }
+
+  function spawn(p) {
+    p.x = rand() * W;
+    p.y = rand() * H;
+    p.px = p.x; p.py = p.y;
+    p.life = 0;
+    p.max = range(120, 420);
+    p.color = palette[Math.floor(rand() * palette.length)];
+    p.w = range(0.4, 1.8);
+    p.speed = range(0.6, 1.6);
+    return p;
+  }
+
+  function init(count) {
+    particles.length = 0;
+    for (let i = 0; i < count; i++) particles.push(spawn({}));
+  }
+
+  function clearCanvas() {
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function newField() {
+    seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
+    field = makeField();
+    clearCanvas();
+    init(Math.floor(Math.min(2400, Math.max(600, (W * H) / 700))));
+    // warm up so the first frame already shows structure
+    for (let i = 0; i < 150; i++) { t += 16; step(); }
+  }
+
+  function newPalette() {
+    paletteIndex = (paletteIndex + 1) % palettes.length;
+    palette = palettes[paletteIndex];
+    for (const p of particles) p.color = palette[Math.floor(rand() * palette.length)];
+  }
+
+  // ---------- step ----------
+  function step() {
+    const scale = 1.0;
+    for (const p of particles) {
+      const a = field(p.x, p.y, t);
+      let vx = Math.cos(a) * p.speed * scale;
+      let vy = Math.sin(a) * p.speed * scale;
+
+      // mouse stirring: swirl around cursor + push with drag velocity
+      if (mouse.down) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy + 1;
+        const r = 220;
+        if (d2 < r * r) {
+          const f = (1 - Math.sqrt(d2) / r);
+          vx += -dy / Math.sqrt(d2) * f * 2.6 + mouse.vx * f * 0.5;
+          vy +=  dx / Math.sqrt(d2) * f * 2.6 + mouse.vy * f * 0.5;
+        }
+      }
+
+      p.px = p.x; p.py = p.y;
+      p.x += vx; p.y += vy;
+      p.life++;
+
+      if (p.life > p.max || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+        spawn(p);
+        continue;
+      }
+
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = 0.35 * Math.min(1, p.life / 20) * (1 - p.life / p.max) + 0.04;
+      ctx.lineWidth = p.w;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // slow fade to keep old trails from saturating
+  function fade() {
+    ctx.fillStyle = 'rgba(11,12,16,0.02)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function frame() {
+    if (!paused) {
+      t += 16;
+      fade();
+      step();
+      mouse.vx *= 0.85; mouse.vy *= 0.85;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- input ----------
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  canvas.addEventListener('pointerdown', e => {
+    const p = pos(e);
+    mouse.down = true; mouse.x = p.x; mouse.y = p.y; mouse.px = p.x; mouse.py = p.y;
+    hud.classList.add('faded');
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = pos(e);
+    mouse.vx = p.x - mouse.x; mouse.vy = p.y - mouse.y;
+    mouse.x = p.x; mouse.y = p.y;
+  });
+  const up = () => { mouse.down = false; };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+
+  window.addEventListener('keydown', e => {
+    if (e.key === ' ') { e.preventDefault(); newField(); }
+    else if (e.key === 'p' || e.key === 'P') newPalette();
+    else if (e.key === 'c' || e.key === 'C') clearCanvas();
+    else if (e.key === 's' || e.key === 'S') {
+      const a = document.createElement('a');
+      a.download = `flow-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+    else if (e.key === 'h' || e.key === 'H') hud.classList.toggle('faded');
+    else if (e.key === 'Escape') paused = !paused;
+  });
+  window.addEventListener('resize', () => { resize(); newField(); });
+
+  // ---------- boot ----------
+  resize();
+  newField();
+  setTimeout(() => hud.classList.add('faded'), 9000);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

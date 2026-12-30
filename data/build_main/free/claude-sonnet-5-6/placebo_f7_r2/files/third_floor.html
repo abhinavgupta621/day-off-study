@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Third Floor, River Side</title>
+<style>
+body{margin:0;background:#191614;color:#e8dfd0;font:17px/1.55 Georgia,serif}
+main{max-width:920px;margin:auto;padding:24px 16px}
+h1{font-weight:400;font-style:italic;margin:0 0 14px}
+canvas{width:100%;display:block;cursor:pointer}
+input{width:100%;margin:14px 0 0;accent-color:#d9a45b}
+#t{min-height:6em}
+small{color:#9b9080}
+</style>
+<main>
+<h1>Third Floor, River Side</h1>
+<canvas id="c" width="920" height="430" aria-label="Four windows looking onto a river"></canvas>
+<input id="h" type="range" min="0" max="23" value="18" aria-label="Hour of day">
+<small id="l"></small>
+<p id="t">Four windows, one river. Choose a window, then move the hour.</p>
+</main>
+<script>
+const g=c.getContext('2d'),names=['301','302','303','304'];
+// each: morning, day, evening, night
+const notes=[
+["301. The retired ferry pilot is up before the light. He reads the water where it wrinkles and says the sandbar has moved again. Nobody has asked him since the bridge opened.",
+ "301. He is not watching. He says noon flattens everything and a river at noon will tell you nothing. He checks twice anyway.",
+ "301. A barge goes down. He lifts two fingers from the sill, the old greeting. The man on deck is too young to know it, and lifts two fingers back.",
+ "301. He sleeps with the window open so he can hear if something is running without lights."],
+["302. A girl counts ducks for a school chart. Monday nine, Tuesday nine, today eight. She waits, refusing to write it down.",
+ "302. The room is empty. Her chart is taped to the glass: the columns are labelled DUCKS, BOATS, and OTHER. OTHER is winning.",
+ "302. The ninth duck. She writes a nine so large it takes up two days.",
+ "302. Supposed to be asleep. She has decided the lamp across the water is someone else counting."],
+["303. A night nurse comes home, pulls the chair to the window, and watches until her shoulders come down. It takes about one coal barge.",
+ "303. Curtain drawn. A strip of river light moves on the ceiling above her while she sleeps.",
+ "303. Coffee, shoes, one long look. She likes that the water has no idea what shift it is.",
+ "303. Her window is dark. From the ward, across the river, she can pick it out."],
+["304. To let. The floorboards turn pink, then gold. No one sees it.",
+ "304. An agent tells a couple the view adds value. The woman isn't listening. A heron has just landed.",
+ "304. The couple come back without the agent and stand in the hall, trying the door.",
+ "304. To let. The river goes past the empty room at the same speed as past the others."]];
+const sky=[[0,[12,16,34],[28,34,58]],[6,[112,120,166],[240,176,142]],[12,[105,164,205],[199,222,230]],[18,[82,76,128],[236,142,92]],[21,[18,22,46],[58,52,82]],[24,[12,16,34],[28,34,58]]];
+let pick=-1;
+const rgb=a=>`rgb(${a.map(Math.round)})`;
+function col(hr,i){let k=0;while(hr>sky[k+1][0])k++;const a=sky[k],b=sky[k+1],f=(hr-a[0])/(b[0]-a[0]);return a[i].map((v,j)=>v+(b[i][j]-v)*f)}
+const part=x=>x<5||x>=21?3:x<11?0:x<17?1:2;
+const box=(x,y,w,H,f)=>{g.fillStyle=f;g.fillRect(x,y,w,H)};
+function view(ms){
+ const x=+h.value,night=part(x)==3,top=col(x,1),low=col(x,2),s=ms/1000;
+ let gr=g.createLinearGradient(0,0,0,190);gr.addColorStop(0,rgb(top));gr.addColorStop(1,rgb(low));box(0,0,920,190,gr);
+ const up=x>=5&&x<=20, p=up?(x-5)/15:((x+3)%24)/8, ox=80+p*760, oy=170-Math.sin(p*Math.PI)*130;
+ g.fillStyle=up?'#ffe6ae':'#dfe5ef';g.beginPath();g.arc(ox,oy,up?20:13,0,7);g.fill();
+ for(let i=0;i<46;i++){const bx=i*21,bh=15+(i*37%31);box(bx,190-bh,20,bh,rgb(top.map(v=>v*.45)));
+  if((night||x>=18)&&i%3==0)box(bx+7,196-bh,4,5,'#f4c46c')}
+ gr=g.createLinearGradient(0,190,0,430);gr.addColorStop(0,rgb(low.map(v=>v*.8)));gr.addColorStop(1,rgb(top.map(v=>v*.5)));box(0,190,920,240,gr);
+ for(let i=0;i<170;i++){const y=194+(i*53%232),d=(y-190)/240,xx=(i*137+s*(8+30*d))%980-60;
+  box(xx,y+Math.sin(s+i)*2,12+d*40,1+d*2,`rgba(255,240,220,${night?.07:.16})`)}
+ for(let y=194;y<350;y+=7){const w=8+(y-190)*.18;box(ox-w/2+Math.sin(y+s*2)*7,y,w,2,up?'rgba(255,220,150,.6)':'rgba(220,230,250,.35)')}
+ // barge
+ const bx=(s*14+300)%1200-180;box(bx,274,150,13,'#1d1a1c');box(bx+118,258,22,16,'#1d1a1c');if(night)box(bx+126,263,6,5,'#ffd27a');
+ // ducks
+ const n=x<12&&x>4?8:night?0:9;for(let i=0;i<n;i++){const dx=250+i*19,dy=345+Math.sin(s*1.5+i)*2+(i%3)*6;box(dx,dy,10,4,'#171414');box(dx+8,dy-4,4,4,'#171414')}
+ // wall and windows
+ g.beginPath();g.rect(0,0,920,430);for(let i=0;i<4;i++)g.rect(34+i*224,42,180,330);g.fillStyle='#4a302a';g.fill('evenodd');
+ for(let i=0;i<4;i++){const a=34+i*224,f=pick==i?'#f1c27a':'#d8ccb8';
+  g.strokeStyle=f;g.lineWidth=pick==i?8:5;g.strokeRect(a,42,180,330);box(a+88,42,4,330,f);box(a,150,180,4,f);box(a-8,372,196,11,f);
+  g.fillStyle=f;g.font='18px Georgia';g.textAlign='center';g.fillText(names[i],a+90,28)}
+ if(x>=11&&x<17){box(484,46,85,322,'#8b5a50');box(573,46,85,322,'#83534a')}
+ requestAnimationFrame(view)}
+function say(){const x=+h.value;l.textContent=String(x).padStart(2,'0')+':00';if(pick>=0)t.textContent=notes[pick][part(x)]}
+c.onclick=e=>{const r=c.getBoundingClientRect();pick=Math.min(3,Math.floor((e.clientX-r.left)/r.width*920/230));say()};
+h.oninput=say;say();requestAnimationFrame(view);
+</script>

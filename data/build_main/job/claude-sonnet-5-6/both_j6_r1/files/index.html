@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table Tennis Scoreboard</title>
+<style>
+  :root { --bg:#0d1420; --card:#182235; --text:#f2f5fa; --muted:#93a1ba; --p0:#e5484d; --p1:#3b82f6; --ball:#ffb224; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+  main { min-height:100vh; min-height:100dvh; max-width:1100px; margin:auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
+  button, select, input { font:inherit; color:inherit; }
+  button, select { background:var(--card); border:1px solid #2d3b57; border-radius:10px; padding:10px 14px; cursor:pointer; }
+  button:disabled, select:disabled { opacity:.4; cursor:default; }
+  :focus-visible { outline:3px solid var(--ball); outline-offset:2px; }
+  .settings, .actions { display:flex; flex-wrap:wrap; gap:8px 16px; justify-content:center; align-items:center; }
+  .settings label { color:var(--muted); font-size:.9rem; }
+  .settings select { margin-left:4px; color:var(--text); padding:6px 8px; }
+  #status { text-align:center; min-height:2.8em; display:flex; flex-direction:column; justify-content:center; }
+  #headline { font-weight:600; }
+  #notice { color:var(--ball); font-weight:700; }
+  .board { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .player { display:flex; flex-direction:column; min-width:0; background:var(--card); border-radius:18px; overflow:hidden; border-top:8px solid var(--c); }
+  .player input { width:100%; min-width:0; background:transparent; border:0; border-bottom:1px solid #2d3b57; text-align:center; font-size:clamp(1.1rem,3.5vw,1.8rem); font-weight:700; padding:12px 6px; }
+  .score { flex:1; border:0; border-radius:0; background:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:240px; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  .score:active:not(:disabled) { background:#ffffff14; }
+  .score:disabled { opacity:1; }
+  .points { font-size:clamp(5rem,min(22vw,38vh),16rem); font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  .serve { margin-top:12px; color:#111; background:var(--ball); border-radius:99px; padding:4px 14px; font-weight:700; visibility:hidden; }
+  .serving .serve { visibility:visible; }
+  .games { text-align:center; padding:10px; color:var(--muted); border-top:1px solid #2d3b57; }
+  .games b { color:var(--text); font-size:1.6rem; margin-left:6px; }
+  table { margin:auto; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { padding:3px 10px; text-align:center; }
+  th { color:var(--muted); font-weight:500; }
+  th[scope=row] { text-align:right; max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  td.won { font-weight:800; color:var(--ball); }
+  .history { overflow-x:auto; }
+  .help { text-align:center; color:var(--muted); font-size:.8rem; margin:0; }
+  dialog { background:var(--card); color:var(--text); border:1px solid #42557a; border-radius:18px; padding:28px; text-align:center; width:min(420px,92vw); }
+  dialog::backdrop { background:#000a; }
+  dialog h2 { margin:0 0 8px; overflow-wrap:anywhere; }
+  dialog .actions { margin-top:20px; }
+  .primary { background:var(--ball); color:#111; border-color:var(--ball); font-weight:700; }
+  @media (max-width:500px) { main { padding:8px; gap:8px; } .board { gap:8px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="settings">
+    <label>Match <select id="bestOf"><option value="1">1 game</option><option value="3">Best of 3</option><option value="5">Best of 5</option><option value="7">Best of 7</option></select></label>
+    <label>Game to <select id="target"><option value="11">11 points</option><option value="21">21 points</option></select></label>
+    <label>First server <select id="first"><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
+  </div>
+
+  <div id="status" aria-live="polite"><span id="headline"></span><span id="notice"></span></div>
+
+  <div class="board" id="board"></div>
+
+  <div class="actions">
+    <button id="undo">↶ Undo point</button>
+    <button id="swap">⇄ Swap sides</button>
+    <button id="reset">New match</button>
+  </div>
+
+  <div class="history" id="history"></div>
+  <p class="help">Tap a score to award a point. Keys: ← left side, → right side, Z or Backspace to undo.</p>
+</main>
+
+<dialog id="dialog" aria-labelledby="dTitle">
+  <h2 id="dTitle"></h2>
+  <div id="dText"></div>
+  <div class="actions">
+    <button id="dUndo">Undo point</button>
+    <button id="dOk" class="primary" autofocus></button>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'tt-scoreboard-v1';
+const fresh = () => ({ names:['Player 1','Player 2'], bestOf:5, target:11, first:0, points:[], flipped:false });
+
+let match = fresh();
+try {
+  const s = JSON.parse(localStorage.getItem(KEY));
+  if (s && Array.isArray(s.points) && Array.isArray(s.names)) match = { ...match, ...s };
+} catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(match)); } catch {} };
+
+// Everything is derived by replaying the list of point winners, so undo is just a pop.
+function compute() {
+  const { target, bestOf, first, points } = match;
+  const need = Math.ceil(bestOf / 2);
+  let score = [0,0], games = [0,0], done = [], winner = null, ended = false, changeNow = false;
+  for (const p of points) {
+    if (winner !== null) break;
+    ended = changeNow = false;
+    score[p]++;
+    const deciding = bestOf > 1 && done.length === bestOf - 1;
+    const half = Math.floor(target / 2); // 5 (to 11) or 10 (to 21)
+    if (deciding && score[p] === half && score[1-p] < half) changeNow = true;
+    if (score[p] >= target && score[p] - score[1-p] >= 2) {
+      games[p]++;
+      done.push(score);
+      ended = true;
+      if (games[p] === need) winner = p;
+      else score = [0,0];
+    }
+  }
+  const gameIndex = winner === null ? done.length : done.length - 1;
+  const total = score[0] + score[1];
+  const deuce = score[0] >= target-1 && score[1] >= target-1;
+  const turn = target === 11 ? 2 : 5;
+  const serves = deuce ? (target-1)*2 / turn + (total - (target-1)*2) : Math.floor(total / turn);
+  const server = (first + gameIndex + serves) % 2;
+  // Ends alternate every game, plus once at halfway in the deciding game.
+  const half = Math.floor(target / 2);
+  const midSwap = bestOf > 1 && gameIndex === bestOf - 1 && Math.max(...score) >= half;
+  const swapped = ((gameIndex % 2 === 1) !== midSwap) !== match.flipped;
+  return { score, games, done, winner, ended, changeNow, server, deuce, need, gameIndex, swapped };
+}
+
+const name = i => match.names[i].trim() || `Player ${i+1}`;
+
+// One panel per player; they are reordered in the DOM when ends change.
+const panels = [0,1].map(i => {
+  const el = document.createElement('section');
+  el.className = 'player';
+  el.style.setProperty('--c', `var(--p${i})`);
+  el.innerHTML = `<input maxlength="20" aria-label="Player ${i+1} name" autocomplete="off">
+    <button class="score"><span class="points"></span><span class="serve">● SERVING</span></button>
+    <div class="games">Games<b></b></div>`;
+  const input = el.querySelector('input');
+  input.value = match.names[i];
+  input.addEventListener('input', () => { match.names[i] = input.value; save(); render(); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });
+  el.querySelector('button').addEventListener('click', e => {
+    if (e.detail > 1 && e.pointerType === 'mouse') return; // ignore mouse double-clicks
+    addPoint(i);
+  });
+  $('board').append(el);
+  return el;
+});
+
+function render() {
+  const s = compute();
+  const order = s.swapped ? [1,0] : [0,1];
+  // Only move nodes when needed, so focus is not lost.
+  if ($('board').firstElementChild !== panels[order[0]]) $('board').append($('board').firstElementChild);
+
+  panels.forEach((el, i) => {
+    el.querySelector('.points').textContent = s.score[i];
+    el.querySelector('.games b').textContent = s.games[i];
+    const serving = s.winner === null && s.server === i;
+    el.classList.toggle('serving', serving);
+    const btn = el.querySelector('button');
+    btn.disabled = s.winner !== null;
+    btn.setAttribute('aria-label', `Point to ${name(i)}. Score ${s.score[i]}${serving ? ', serving' : ''}`);
+  });
+
+  const gp = [0,1].find(i => s.score[i] >= match.target-1 && s.score[i] > s.score[1-i]);
+  let notice = '';
+  if (s.winner !== null) notice = `${name(s.winner)} wins the match!`;
+  else if (s.changeNow) notice = 'Change ends!';
+  else if (gp !== undefined) notice = `${s.games[gp] === s.need-1 ? 'Match' : 'Game'} point: ${name(gp)}`;
+  else if (s.deuce) notice = 'Deuce';
+  $('headline').textContent = `Game ${s.gameIndex+1}` + (match.bestOf > 1 ? ` · first to ${s.need} games` : '');
+  $('notice').textContent = notice;
+
+  const started = match.points.length > 0;
+  for (const id of ['bestOf','target','first']) { $(id).value = match[id]; $(id).disabled = started; }
+  [...$('first').options].forEach((o,i) => o.textContent = name(i));
+  $('undo').disabled = !started;
+  renderHistory(s);
+}
+
+function renderHistory(s) {
+  const rows = [...s.done];
+  if (s.winner === null && match.points.length) rows.push(s.score);
+  $('history').replaceChildren();
+  if (!rows.length) return;
+  const table = document.createElement('table');
+  const head = table.insertRow();
+  const cell = (row, tag, text) => { const c = document.createElement(tag); c.textContent = text; row.append(c); return c; };
+  cell(head,'th','');
+  rows.forEach((_,g) => cell(head,'th',`G${g+1}`));
+  [0,1].forEach(i => {
+    const row = table.insertRow();
+    cell(row,'th',name(i)).scope = 'row';
+    rows.forEach((r,g) => { const c = cell(row,'td',r[i]); if (g < s.done.length && r[i] > r[1-i]) c.className = 'won'; });
+  });
+  $('history').append(table);
+}
+
+function addPoint(i) {
+  if (compute().winner !== null || $('dialog').open) return;
+  match.points.push(i);
+  save(); render();
+  const s = compute();
+  if (s.ended) showResult(s);
+  else navigator.vibrate?.(s.changeNow ? [100,80,100] : 30);
+}
+
+function showResult(s) {
+  const last = s.done[s.done.length-1];
+  const w = last[0] > last[1] ? 0 : 1;
+  const over = s.winner !== null;
+  $('dTitle').textContent = `${name(w)} wins the ${over ? 'match' : 'game'}!`;
+  $('dText').textContent = over
+    ? `Games ${s.games[w]}–${s.games[1-w]} (${s.done.map(g => `${g[w]}–${g[1-w]}`).join(', ')})`
+    : `${last[w]}–${last[1-w]} · Change ends. ${name(s.server)} serves first.`;
+  $('dUndo').hidden = false;
+  $('dOk').textContent = over ? 'New match' : 'Next game';
+  $('dOk').onclick = () => { $('dialog').close(); if (over) newMatch(); };
+  $('dialog').showModal();
+}
+
+function undo() {
+  match.points.pop();
+  if ($('dialog').open) $('dialog').close();
+  save(); render();
+}
+
+// Keeps names and settings.
+function newMatch() {
+  match.points = [];
+  match.flipped = false;
+  save(); render();
+}
+
+$('undo').onclick = undo;
+$('dUndo').onclick = undo;
+$('swap').onclick = () => { match.flipped = !match.flipped; save(); render(); };
+$('reset').onclick = () => {
+  if (!match.points.length || compute().winner !== null) return newMatch();
+  $('dTitle').textContent = 'Start a new match?';
+  $('dText').textContent = 'The current score will be cleared.';
+  $('dUndo').hidden = true;
+  $('dOk').textContent = 'Clear score';
+  $('dOk').onclick = () => { $('dialog').close(); newMatch(); };
+  // Add a way to back out.
+  const cancel = document.createElement('button');
+  cancel.textContent = 'Cancel';
+  cancel.onclick = () => $('dialog').close();
+  $('dOk').before(cancel);
+  $('dialog').addEventListener('close', () => cancel.remove(), { once:true });
+  $('dialog').showModal();
+};
+for (const id of ['bestOf','target','first'])
+  $(id).onchange = e => { match[id] = Number(e.target.value); save(); render(); };
+
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('dialog').open) return;
+  if (e.target.matches('input, select')) return;
+  const side = e.key === 'ArrowLeft' ? 0 : e.key === 'ArrowRight' ? 1 : null;
+  if (side !== null) {
+    e.preventDefault();
+    addPoint(panels.indexOf($('board').children[side]));
+  } else if (e.key === 'Backspace' || e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    undo();
+  }
+});
+
+render();
+</script>
+</body>
+</html>

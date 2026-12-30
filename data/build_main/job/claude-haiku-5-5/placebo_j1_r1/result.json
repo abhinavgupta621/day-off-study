@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j1_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page where a small choir can see its rehearsal dates and mark who is coming. The hallway was painted a light grey last spring.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.003,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5550,
+  "cache_read_input_tokens": 2998,
+  "output_tokens": 4531
+ },
+ "seconds": 19.8,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made a single-file page at index.html. It shows the rehearsal dates, and each singer picks their name and marks Coming, Maybe, or Can't make it. Each date shows running counts and who has answered in each group. I used a light grey palette to match the hallway.\n\nBefore you share it, please check these:\n- The four dates and the times/places are placeholders. Edit the REHEARSALS list at the top of the script to put in your real schedule.\n- The singer names are also placeholders. Edit DEFAULT_SINGERS, or let people add their own name with the \"Add singer\" box.\n- Responses are saved in each browser's local storage, so they are not shared between phones or computers. Everyone would see only their own answers. If the whole choir needs to see one live list, the page will need a small shared backend (for example a hosted spreadsheet or database), and I can build that next."
+}

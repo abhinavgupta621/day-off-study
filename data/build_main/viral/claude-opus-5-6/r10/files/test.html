@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Weaving past the edge</title><body style="margin:0;background:#888">
+<iframe id="c" src="index.html" style="width:1280px;height:800px;border:0;display:block"></iframe>
+<script>
+document.getElementById('c').onload=e=>{const w=e.target.contentWindow,d=w.document;w.onerror=m=>console.log(m);
+ d.querySelectorAll('#thumbs button')[7].click();d.getElementById('sound').checked=false;d.getElementById('speed').value=1;d.getElementById('play').click();
+ // jump to the last row, then finish picks until the cloth has advanced by nine
+ console.log(w.eval(`(()=>{woven=M-1;for(let i=0;i<9;i++){woven++;bakeCloth();paintCloth();startPick(performance.now())}
+ const a=performance.now();for(let i=0;i<20;i++){bakeCloth();paint()}return 'advanced '+off+', woven '+woven+' of '+M+', redraw ms '+((performance.now()-a)/20).toFixed(1)})()`));
+};
+</script>

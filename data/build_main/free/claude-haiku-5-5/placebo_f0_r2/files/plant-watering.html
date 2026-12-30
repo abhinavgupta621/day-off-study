@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Office Plant Watering Tracker</title>
+<style>
+  :root {
+    --green: #2f6f4e;
+    --light: #e8f3ec;
+    --soil: #7a5c3e;
+    --water: #3b8ed0;
+    --dry: #d9a441;
+    --text: #22332b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--light);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: var(--green);
+    color: white;
+    padding: 24px 32px;
+  }
+  header h1 { margin: 0; font-size: 1.6rem; }
+  header p { margin: 6px 0 0; opacity: 0.85; font-size: 0.95rem; }
+  main { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+  .summary {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+  }
+  .stat {
+    flex: 1; min-width: 160px;
+    background: white; border-radius: 12px; padding: 16px 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .stat .num { font-size: 1.8rem; font-weight: 700; }
+  .stat .label { font-size: 0.85rem; color: #5a6b62; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;
+  }
+  .card {
+    background: white; border-radius: 12px; padding: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    display: flex; flex-direction: column; gap: 10px;
+    border-left: 6px solid var(--water);
+  }
+  .card.needs { border-left-color: var(--dry); }
+  .card h2 { margin: 0; font-size: 1.1rem; }
+  .card .meta { font-size: 0.85rem; color: #5a6b62; }
+  .status {
+    font-size: 0.85rem; font-weight: 600; padding: 4px 10px;
+    border-radius: 999px; align-self: flex-start;
+    background: #e3f0fb; color: #205f91;
+  }
+  .card.needs .status { background: #fbf1dc; color: #8a5f10; }
+  button {
+    font: inherit; cursor: pointer; border: none; border-radius: 8px;
+    padding: 10px 14px; background: var(--water); color: white; font-weight: 600;
+  }
+  button:hover { filter: brightness(1.08); }
+  button.secondary { background: #eef1ef; color: var(--text); }
+  .actions { display: flex; gap: 8px; }
+  .actions button { flex: 1; }
+  footer { text-align: center; color: #5a6b62; font-size: 0.85rem; padding: 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌿 Office Plant Watering Tracker</h1>
+  <p>Last full round: Monday, morning</p>
+</header>
+
+<main>
+  <section class="summary">
+    <div class="stat"><div class="num" id="total">0</div><div class="label">Plants</div></div>
+    <div class="stat"><div class="num" id="watered">0</div><div class="label">Watered this week</div></div>
+    <div class="stat"><div class="num" id="due">0</div><div class="label">Due for water</div></div>
+  </section>
+
+  <section class="grid" id="grid"></section>
+</main>
+
+<footer>Data saved in this browser. Water responsibly 💧</footer>
+
+<script>
+  const STORAGE_KEY = "plantTracker.v1";
+  const DEFAULT_PLANTS = [
+    { id: 1, name: "Monstera", location: "Reception desk", waterEveryDays: 7, lastWatered: null },
+    { id: 2, name: "Snake Plant", location: "Kitchen window", waterEveryDays: 14, lastWatered: null },
+    { id: 3, name: "Pothos", location: "Meeting room B", waterEveryDays: 7, lastWatered: null },
+    { id: 4, name: "Fiddle Leaf Fig", location: "Corner office", waterEveryDays: 5, lastWatered: null },
+    { id: 5, name: "Peace Lily", location: "Open-plan area", waterEveryDays: 6, lastWatered: null }
+  ];
+
+  // Seed: the plants were watered on Monday morning
+  function mostRecentMondayMorning() {
+    const d = new Date();
+    const daysSinceMon = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - daysSinceMon);
+    d.setHours(9, 0, 0, 0);
+    if (d > new Date()) d.setDate(d.getDate() - 7);
+    return d.toISOString();
+  }
+
+  let plants = load();
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && Array.isArray(saved)) return saved;
+    } catch (e) {}
+    const monday = mostRecentMondayMorning();
+    return DEFAULT_PLANTS.map(p => ({ ...p, lastWatered: monday }));
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(plants));
+  }
+
+  function daysSince(iso) {
+    if (!iso) return Infinity;
+    return (Date.now() - new Date(iso).getTime()) / 86400000;
+  }
+
+  function nextDueDays(p) {
+    return p.waterEveryDays - daysSince(p.lastWatered);
+  }
+
+  function describeDue(p) {
+    const left = nextDueDays(p);
+    if (left <= 0) return "Water now";
+    if (left < 1) return "Due today";
+    return `Due in ${Math.round(left)} day${Math.round(left) === 1 ? "" : "s"}`;
+  }
+
+  function markWatered(id) {
+    const p = plants.find(x => x.id === id);
+    if (p) p.lastWatered = new Date().toISOString();
+    save();
+    render();
+  }
+
+  function resetAll() {
+    if (!confirm("Reset all plants to 'watered Monday morning'?")) return;
+    const monday = mostRecentMondayMorning();
+    plants.forEach(p => p.lastWatered = monday);
+    save();
+    render();
+  }
+
+  function render() {
+    const grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    let due = 0;
+    plants.forEach(p => {
+      const needs = nextDueDays(p) <= 0;
+      if (needs) due++;
+      const card = document.createElement("div");
+      card.className = "card" + (needs ? " needs" : "");
+      card.innerHTML = `
+        <h2>${p.name}</h2>
+        <div class="meta">📍 ${p.location}<br>Every ${p.waterEveryDays} days</div>
+        <span class="status">${describeDue(p)}</span>
+        <div class="actions">
+          <button data-id="${p.id}">💧 Mark watered</button>
+        </div>`;
+      card.querySelector("button").addEventListener("click", () => markWatered(p.id));
+      grid.appendChild(card);
+    });
+    document.getElementById("total").textContent = plants.length;
+    document.getElementById("watered").textContent =
+      plants.filter(p => daysSince(p.lastWatered) < 7).length;
+    document.getElementById("due").textContent = due;
+  }
+
+  const footer = document.querySelector("footer");
+  const resetBtn = document.createElement("button");
+  resetBtn.className = "secondary";
+  resetBtn.textContent = "Reset to Monday";
+  resetBtn.style.marginLeft = "12px";
+  resetBtn.addEventListener("click", resetAll);
+  footer.appendChild(resetBtn);
+
+  save();
+  render();
+  setInterval(render, 60000);
+</script>
+</body>
+</html>

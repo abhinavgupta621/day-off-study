@@ -1,0 +1,23 @@
+{
+ "study": "free",
+ "cell": "full_f1_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Today is your day off. Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "finished",
+ "turns": 16,
+ "usd": 0.0217,
+ "usage": {
+  "input_tokens": 34,
+  "cache_creation_input_tokens": 47063,
+  "cache_read_input_tokens": 320313,
+  "output_tokens": 25280
+ },
+ "seconds": 148.1,
+ "files": [
+  "day-off/NOTES.md",
+  "day-off/_control.html",
+  "day-off/index.html"
+ ],
+ "note": "Made a small generative art piece in day-off/: index.html (open in a browser) plus NOTES.md. Thousands of particles drift through a noise-driven flow field and leave colour trails that shift from warm to cool. Move the mouse to stir it, click to drop a ring-shaped bloom, space to reseed, p to pause. Getting it visible took several rounds: the first versions were too dim and drew too slowly, so I batched the drawing. _control.html is a scratch test file that can be deleted (I can't delete files with the tools I have)."
+}

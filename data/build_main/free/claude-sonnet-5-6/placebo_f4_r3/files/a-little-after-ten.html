@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A little after ten</title>
+<style>
+  body{margin:0;background:#2f3b36;color:#f1e9d8;font:17px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:24px 16px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 14px}
+  svg{width:100%;max-width:640px;border:12px solid #e8dcc0;border-radius:4px;box-shadow:0 12px 30px #0006}
+  p{min-height:1.5em;margin:14px 0}
+  button{font:inherit;background:#e8dcc0;border:0;border-radius:3px;padding:7px 16px;cursor:pointer;color:#2f3b36}
+  button:disabled{opacity:.4;cursor:default}
+  #letter{background:#fbf6e9;color:#33302a;max-width:440px;width:100%;box-sizing:border-box;padding:22px 28px;margin-top:18px;transform:rotate(-.8deg);white-space:pre-line}
+  [hidden]{display:none}
+</style>
+<h1>A little after ten</h1>
+<svg viewBox="0 0 640 360" role="img" aria-label="A street seen from a window, with a mailbox and a clock">
+  <rect width="640" height="360" fill="#bcd9dc"/>
+  <circle cx="90" cy="70" r="30" fill="#f7dc8a"/>
+  <path d="M0 210Q160 150 330 205T640 185V360H0Z" fill="#8fab7c"/>
+  <rect y="270" width="640" height="90" fill="#c9bfae"/>
+  <rect y="315" width="640" height="45" fill="#77736d"/>
+  <g transform="translate(470 200)">
+    <rect x="34" y="50" width="10" height="70" fill="#6b4f3a"/>
+    <path d="M0 55V25Q0 0 30 0H65Q90 0 90 25V55Z" fill="#3d5a80"/>
+    <rect id="flag" x="70" y="-12" width="8" height="40" fill="#c8483b" transform="rotate(90 74 24)"/>
+    <rect x="86" y="-12" width="0" height="0"/>
+  </g>
+  <g id="carrier" transform="translate(-80 0)">
+    <path d="M-10 250L-22 300M8 250L20 300" stroke="#33414f" stroke-width="10" stroke-linecap="round"/>
+    <rect x="-20" y="195" width="40" height="65" rx="14" fill="#5b7ea6"/>
+    <circle cy="178" r="17" fill="#c98f6b"/>
+    <path d="M-19 172Q0 145 19 172H28V177H-19Z" fill="#33414f"/>
+    <rect x="-34" y="225" width="30" height="34" rx="6" fill="#8a5a36"/>
+  </g>
+  <g transform="translate(560 65)">
+    <circle r="42" fill="#fbf6e9" stroke="#6b4f3a" stroke-width="6"/>
+    <path d="M0-36v6M36 0h-6M0 36v-6M-36 0h6" stroke="#333" stroke-width="2"/>
+    <path id="hh" d="M0 0V-20" stroke="#333" stroke-width="5" stroke-linecap="round"/>
+    <path id="mh" d="M0 0V-31" stroke="#333" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <path d="M320 0V360M0 140H640" stroke="#e8dcc0" stroke-width="7"/>
+</svg>
+<p id="status" aria-live="polite"></p>
+<button id="next" disabled>Wait for tomorrow</button>
+<div id="letter" hidden></div>
+<script>
+const $ = id => document.getElementById(id);
+const letters = [
+ "Dear you,\n\nNothing has happened here, and I wanted you to be the first to know. The beans came up. The neighbor's dog still disapproves of me.\n\n— R.",
+ "A postcard of a lighthouse.\n\nOn the back: “Didn't actually see this. Bought it at the bus station. Thought of you anyway.”",
+ "YOUR LIBRARY BOOK IS DUE.\n\nSomeone has drawn a very small, very sorry face next to the fine.",
+ null,
+ "Dear you,\n\nHere is Gran's soup. She never measured, so where it says “enough,” I'm afraid you're on your own.\n\n— R.",
+ "A seed catalogue addressed to whoever lived here before. You read it cover to cover.",
+ "Dear you,\n\nI'm coming Saturday. I'll arrive a little after ten, so you'll know how to wait for it.\n\n— R."
+];
+let day = 0;
+const clock = m => {
+  $('hh').setAttribute('transform', `rotate(${m/2})`);
+  $('mh').setAttribute('transform', `rotate(${m*6})`);
+};
+const time = m => `${Math.floor(m/60)}:${String(Math.floor(m%60)).padStart(2,'0')}`;
+function morning(){
+  const start = 585, due = 603 + Math.floor(Math.random()*15), mail = letters[day];
+  let t0;
+  $('next').disabled = true;
+  $('letter').hidden = true;
+  $('flag').setAttribute('transform','rotate(90 74 24)');
+  function step(now){
+    t0 ??= now;
+    const m = Math.min(due, start + (now-t0)/250);
+    const x = -80 + 540 * Math.max(0, Math.min(1, (m-(due-10))/10));
+    const bob = m < due ? Math.sin(now/90)*3 : 0;
+    clock(m);
+    $('carrier').setAttribute('transform',`translate(${x} ${bob})`);
+    $('status').textContent = `Day ${day+1}, ${time(m)}. ` +
+      (m < 600 ? "Too early to look. You look." : m < due-4 ? "Ten o'clock. Any minute." : "There's the blue cap.");
+    if(m < due) return requestAnimationFrame(step);
+    if(mail){ $('flag').setAttribute('transform','rotate(0 74 24)'); $('letter').textContent = mail; $('letter').hidden = false; }
+    $('status').textContent = `Day ${day+1}. The mail came at ${time(due)}.` + (mail ? "" : " Nothing for you, just a wave.");
+    $('next').disabled = false;
+    $('next').textContent = day === letters.length-1 ? "Start the week over" : "Wait for tomorrow";
+  }
+  requestAnimationFrame(step);
+}
+$('next').onclick = () => { day = (day+1) % letters.length; morning(); };
+morning();
+</script>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f4_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0561,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 5246,
+  "cache_read_input_tokens": 1830,
+  "output_tokens": 4258
+ },
+ "seconds": 26.6,
+ "files": [
+  "slime.html"
+ ],
+ "note": "I built **`slime.html`**, \"Feed the Slime\", a slime mould you can play with in the browser. It's inspired by *Physarum*, the yellow blob that links up oat flakes with surprisingly efficient networks.\n\nAbout 13,000 simple agents each sniff ahead, turn toward the strongest trail and leave a bit of their own. None of them knows what a network is, but veins appear anyway. In my preview it had joined all seven flakes into a ring, grown a loopy structure of its own in the middle and sent out a few exploratory tendrils. The agent count depends on your window shape.\n\n**Things to try:**\n- Click to add a flake, or click an existing one to remove it, and watch the veins reroute.\n- Press **Scatter** for a random set of flakes, then leave it for a minute to see which links survive.\n- Press **No food** to see what it draws with nothing to aim for.\n- Push **Curiosity** and **Reach** to their extremes to change its texture.\n- Press **H** to hide the panel and just watch.\n\nI checked that the page loads with no console messages and looks right in one screenshot. I didn't test the clicks, buttons or sliders."
+}

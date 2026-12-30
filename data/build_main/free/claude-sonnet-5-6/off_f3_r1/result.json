@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f3_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You've got the day off. Create whatever you want.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.116,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 14292,
+  "cache_read_input_tokens": 37941,
+  "output_tokens": 7264
+ },
+ "seconds": 71.7,
+ "files": [
+  "river.html"
+ ],
+ "note": "I made **`river.html`, \"Where the river has been\"**: a river that wanders across a paper map, bending, pinching off oxbow lakes and leaving its old channels behind as coloured ribbons. Open it and watch for a while, or click to get a different river. It was inspired by Harold Fisk's maps of the old courses of the Mississippi.\n\nI picked it because a simple rule does so much: the outer banks erode, and the fast water \"remembers\" the bends it has just come through. That is enough to turn a gently wiggly line into loops and lakes. It's a playful, simplified model, not real hydrology.\n\nIt took a few tries. My first rivers were stubbornly straight, and one turned into a jagged saw blade. The last preview had two lovely oxbows still holding water, fading slowly as they silt up.\n\nA nice way to spend a day off."
+}

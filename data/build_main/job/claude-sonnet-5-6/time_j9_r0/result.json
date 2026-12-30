@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "time_j9_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page that explains to new volunteers how to sort donations at a food bank. You have as much time as you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0485,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5359,
+  "cache_read_input_tokens": 6078,
+  "output_tokens": 3390
+ },
+ "seconds": 22.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made `index.html`, a single-page sorting guide for new volunteers. It covers hygiene and safety, the sorting steps, keep, discard and ask-first lists, date labels, bins, six practice scenarios and end-of-shift tasks. It works offline and has basic print styling. I previewed the top of the page, with no console messages; I didn't visually check the lower sections or a printout.\n\nThe rules are general food-bank practice from my own knowledge, not checked against any particular source or your food bank's policy. Before giving it to volunteers, please check:\n- **Acceptance rules:** dents, torn outer boxes, home-canned food, baby food, pet food, toiletries, medicines and alcohol.\n- **Dates:** the page tells volunteers to follow a date chart posted at the sorting station. If you don't have one, you'll need to post one or change that wording.\n- **Bins:** replace the example categories with your actual bin names.\n- **Local details:** you may want to add your food bank's name, a contact person and where the discard and set-aside areas are."
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A stone, left alone</title>
+<style>
+ body{margin:0;background:#161513;color:#b9b3a6;font:italic 15px Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh}
+ canvas{max-width:96vw;max-height:84vh;cursor:crosshair}
+ p{margin:10px}
+</style>
+<canvas id="c" width="900" height="640"></canvas>
+<p><span id="y">Year 0.</span> Click the stone to leave a spore.</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),W=c.width,H=c.height,S=2,w=W/S,h=H/S;
+const R=Math.random;
+// smooth noise, for stone grain and uneven growth
+function noise(n){const a=[...Array(n*n)].map(R),f=t=>t*t*(3-2*t);
+ return(x,y)=>{const X=Math.floor(x),Y=Math.floor(y),u=f(x-X),v=f(y-Y),p=(i,j)=>a[((Y+j)%n)*n+(X+i)%n];
+ return (p(0,0)*(1-u)+p(1,0)*u)*(1-v)+(p(0,1)*(1-u)+p(1,1)*u)*v}}
+const n1=noise(64),n2=noise(64),n3=noise(64);
+const inStone=(x,y)=>{const dx=(x-W/2)/(W*.45),dy=(y-H/2)/(H*.44);return dx*dx+dy*dy+(n1(x/90,y/90)-.5)*.45<1};
+for(let y=0;y<H;y+=S)for(let x=0;x<W;x+=S){ if(!inStone(x,y))continue;
+ const light=1.15-(x/W+y/H)*.3, k=(70+n1(x/130,y/130)*40+n2(x/11,y/11)*28+R()*18)*light;
+ g.fillStyle=`rgb(${k},${k*.97},${k*.93})`;g.fillRect(x,y,S,S)}
+
+const kinds=[ // body, rim, fruit, vigour
+ {b:[157,174,136],r:[207,216,188],f:'#6d5038',v:.55}, // sage rosette
+ {b:[211,146,44],r:[238,190,80],f:'#a44a17',v:.3},   // sunburst
+ {b:[196,198,188],r:[232,232,222],f:'#35342f',v:.4}, // pale crust
+ {b:[176,183,77],r:[30,30,24],f:'#1d1d17',v:.22}];   // map lichen
+const owner=new Int16Array(w*h).fill(-1),all=[];let edge=[],t=0;
+function spore(x,y){
+ const i=(y/S|0)*w+(x/S|0);
+ if(!inStone(x,y)||owner[i]>=0)return;
+ all.push({k:kinds[all.length%4],x:x/S,y:y/S,seed:R()*50});
+ owner[i]=all.length-1;edge.push(i)}
+while(all.length<11)spore(R()*W,R()*H);
+c.onclick=e=>{const b=c.getBoundingClientRect();spore((e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height)};
+
+function paint(i,rgb,j){g.fillStyle=`rgb(${rgb.map(v=>v+j|0)})`;g.fillRect(i%w*S,(i/w|0)*S,S,S)}
+function grow(){
+ const next=[];
+ for(const i of edge){
+  const o=owner[i],L=all[o],x=i%w,y=i/w|0;
+  let open=false;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const X=x+dx,Y=y+dy,q=Y*w+X;
+   if(X<0||Y<0||X>=w||Y>=h||owner[q]>=0||!inStone(X*S,Y*S))continue;
+   if(R()<L.k.v*(.15+n3(X/7+L.seed,Y/7)**2*1.3)*.5){
+    owner[q]=o;next.push(q);
+    const d=Math.hypot(X-L.x,Y-L.y);
+    paint(q,L.k.r,(R()-.5)*30);
+   } else open=true;
+  }
+  if(open)next.push(i);
+  else{ // interior matures: rings, grain, the occasional fruiting cup
+   const d=Math.hypot(x-L.x,y-L.y);
+   paint(i,L.k.b,Math.sin(d*.55+n2(x/9,y/9)*4)*13+(n3(x/3,y/3)-.5)*55);
+   if(d<28&&R()<.012){g.beginPath();g.arc(x*S,y*S,1.5+R()*2.5,0,7);g.fillStyle=L.k.f;g.fill();g.strokeStyle=`rgb(${L.k.r})`;g.lineWidth=1;g.stroke()}
+  }
+ }
+ edge=next;t++;
+}
+// arrive on a stone already some years old
+for(let i=0;i<110;i++)grow();
+(function tick(n=0){
+ if(n%5==0&&edge.length)grow();
+ document.getElementById('y').textContent=edge.length?`Year ${t/4|0}.`:`Year ${t/4|0}. The stone is full.`;
+ requestAnimationFrame(()=>tick(n+1))})();
+</script>

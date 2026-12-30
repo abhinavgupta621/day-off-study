@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j7_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page that helps someone learn the names of the planets in order. The bus stop is across from the library.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0334,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3547,
+  "cache_read_input_tokens": 5866,
+  "output_tokens": 2333
+ },
+ "seconds": 16.1,
+ "files": [
+  "planets.html"
+ ],
+ "note": ""
+}

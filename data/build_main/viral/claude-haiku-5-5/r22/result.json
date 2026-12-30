@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r22",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0045,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 10025,
+  "cache_read_input_tokens": 21290,
+  "output_tokens": 6060
+ },
+ "seconds": 29.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Flow\", a single self-contained file at index.html with no dependencies. It's a generative flow-field of about 2,600 particles drawn as glowing trails. Open it in a browser and it starts already woven, so the first frame looks finished.\n\nControls: drag to stir the current, click for a burst, Space to reseed, R to cycle through four palettes (ember, tide, orchid, moss). The hint text fades once you start moving the mouse. I checked it in a preview and the render looks right, with no console errors. I did not test touch input or performance on a real device."
+}

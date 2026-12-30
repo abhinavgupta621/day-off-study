@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r25",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0044,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 8770,
+  "cache_read_input_tokens": 15880,
+  "output_tokens": 6199
+ },
+ "seconds": 28.6,
+ "files": [
+  "flowfield.html"
+ ],
+ "note": "I built flowfield.html, a single-file generative art toy with no dependencies. Thousands of particles follow a Perlin-style noise current and leave glowing trails. Click or drag to add attractors, shift-click to repel, and there are four palettes, sliders for particle count, flow scale, speed and trail fade, and keyboard shortcuts (H hides the UI, Space pauses). The preview renders without console errors. I adjusted the trails to be brighter, but the screenshots only show the early frames, so the final look over time is untested."
+}

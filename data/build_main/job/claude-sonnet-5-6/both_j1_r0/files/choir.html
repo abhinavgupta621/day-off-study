@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir rehearsals</title>
+<style>
+  :root { --ink:#22202a; --soft:#66616f; --line:#ded9d0; --bg:#f7f4ee; --accent:#5b3f8c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:20px 14px 48px; }
+  h1 { font-family:Georgia,serif; margin:0 0 4px; }
+  h2 { font-size:1.1rem; margin:0; }
+  p { margin:6px 0; }
+  .soft { color:var(--soft); font-size:.9rem; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; margin:12px 0; }
+  button, input, select { font:inherit; min-height:40px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); padding:6px 10px; max-width:100%; }
+  button { cursor:pointer; }
+  input[type=checkbox] { min-height:0; width:18px; height:18px; vertical-align:middle; }
+  .primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .person { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; padding:6px 0; border-top:1px solid var(--line); align-items:center; }
+  .choices { display:flex; gap:4px; }
+  .choices button { min-width:62px; }
+  .yes[aria-pressed=true] { background:#1f7a46; border-color:#1f7a46; color:#fff; }
+  .maybe[aria-pressed=true] { background:#f2c14e; border-color:#c99a26; }
+  .no[aria-pressed=true] { background:#a9342c; border-color:#a9342c; color:#fff; }
+  .me { font-weight:700; }
+  summary { cursor:pointer; padding:6px 0; }
+  .link { border:0; background:none; color:#a9342c; text-decoration:underline; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Choir rehearsals</h1>
+  <p class="soft">Choose your name, then tap Yes, Maybe or No for each date.</p>
+  <div class="card row">
+    <label for="me">I am</label>
+    <select id="me"></select>
+    <label><input type="checkbox" id="all"> Show everyone's buttons</label>
+  </div>
+
+  <div id="list"></div>
+
+  <details class="card" id="manage">
+    <summary><strong>Organiser: dates and singers</strong></summary>
+    <form id="addDate">
+      <p><strong>Add a rehearsal</strong></p>
+      <div class="row">
+        <input type="date" id="date" required aria-label="Date">
+        <input type="time" id="time" aria-label="Start time">
+        <input id="place" placeholder="Place or note" aria-label="Place or note" maxlength="80">
+        <button class="primary">Add date</button>
+      </div>
+    </form>
+    <form id="addPerson">
+      <p><strong>Add a singer</strong></p>
+      <div class="row">
+        <input id="name" placeholder="Name" aria-label="Name" required maxlength="40">
+        <select id="part" aria-label="Voice part"><option>Soprano</option><option>Alto</option><option>Tenor</option><option>Bass</option></select>
+        <button class="primary">Add singer</button>
+      </div>
+    </form>
+    <div id="people"></div>
+  </details>
+
+  <details class="card">
+    <summary><strong>Share between phones and computers</strong></summary>
+    <p class="soft">Answers are saved only in this browser. To combine them, save a file here, send it to the organiser, and have them load it. Loading merges the two; where both changed the same thing, the newer change wins.</p>
+    <div class="row">
+      <button id="save">Save file</button>
+      <label>Load file <input type="file" id="load" accept=".json,application/json"></label>
+    </div>
+    <p id="status" role="status"></p>
+  </details>
+</main>
+
+<script>
+const KEY = 'choir-rehearsals-v1';
+// Every record carries t (time changed) so files can be merged; removals are kept as gone:true.
+const blank = () => ({ dates:{}, people:{}, answers:{} });
+let data = blank(), me = '';
+try { data = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY))); me = localStorage.getItem(KEY+'-me') || ''; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const PARTS = ['Soprano','Alto','Tenor','Bass'];
+const live = o => Object.entries(o).filter(([,v]) => !v.gone);
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+}
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(KEY+'-me', me); }
+  catch (e) { $('status').textContent = 'This browser is not saving changes. Use "Save file" before closing.'; alert($('status').textContent); }
+}
+function change() { persist(); render(); }
+function remove(kind, id, label) {
+  if (!confirm('Remove ' + label + '?')) return;
+  data[kind][id] = { ...data[kind][id], gone:true, t:Date.now() };
+  change();
+}
+
+function card([id, d], people) {
+  const key = p => id + '|' + p;
+  const ans = p => data.answers[key(p)]?.v || '';
+  const coming = people.filter(([p]) => ans(p) === 'yes');
+  const count = v => people.filter(([p]) => ans(p) === v).length;
+  const when = new Date(d.date + 'T12:00').toLocaleDateString(undefined, { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  const box = el('section', { className:'card' },
+    el('h2', { textContent: when }),
+    el('p', { textContent: [d.time, d.place].filter(Boolean).join(' · ') }),
+    el('p', { textContent: `${coming.length} coming · ${count('maybe')} maybe · ${count('no')} not coming · ${count('')} no answer` }),
+    el('p', { className:'soft', textContent: PARTS.map(x => `${x} ${coming.filter(([,s]) => s.part === x).length}`).join(' · ') }));
+
+  const row = ([p, s]) => {
+    const choices = el('div', { className:'choices' });
+    for (const [v, label] of [['yes','Yes'],['maybe','Maybe'],['no','No']]) {
+      const b = el('button', { type:'button', className:v, textContent:label });
+      b.setAttribute('aria-pressed', ans(p) === v);
+      b.setAttribute('aria-label', `${s.name}: ${label}, ${when}`);
+      b.onclick = () => { data.answers[key(p)] = { v: ans(p) === v ? '' : v, t:Date.now() }; change(); };
+      choices.append(b);
+    }
+    return el('div', { className:'person' + (p === me ? ' me' : '') }, el('span', { textContent:`${s.name} (${s.part})` }), choices);
+  };
+
+  const mine = people.filter(([p]) => p === me);
+  const showAll = $('all').checked || !mine.length;
+  box.append(...(showAll ? people : mine).map(row));
+  if (!showAll) {
+    const words = { yes:'coming', maybe:'maybe', no:'not coming', '':'no answer' };
+    box.append(el('details', {}, el('summary', { textContent:'Who is coming?' }),
+      ...people.map(([p, s]) => el('div', { textContent:`${s.name} (${s.part}): ${words[ans(p)]}` }))));
+  }
+  const del = el('button', { className:'link', textContent:'Remove this date' });
+  del.onclick = () => remove('dates', id, when);
+  if ($('manage').open) box.append(del);
+  return box;
+}
+
+function render() {
+  const people = live(data.people).sort((a,b) => PARTS.indexOf(a[1].part) - PARTS.indexOf(b[1].part) || a[1].name.localeCompare(b[1].name));
+  if (!people.some(([p]) => p === me)) me = '';
+  $('me').replaceChildren(el('option', { value:'', textContent:'(choose your name)' }),
+    ...people.map(([p, s]) => el('option', { value:p, textContent:s.name })));
+  $('me').value = me;
+
+  const dates = live(data.dates).sort((a,b) => (a[1].date + (a[1].time||'')).localeCompare(b[1].date + (b[1].time||'')));
+  const next = dates.filter(([,d]) => d.date >= today());
+  const past = dates.filter(([,d]) => d.date < today());
+  const list = $('list');
+  const pastOpen = list.querySelector('#past')?.open;
+  list.replaceChildren(...next.map(d => card(d, people)));
+  if (!next.length) list.append(el('p', { className:'card', textContent:'No upcoming rehearsals yet. Add dates and singers in the Organiser section below, or load a file from your organiser.' }));
+  else if (!people.length) list.prepend(el('p', { textContent:'Add singers in the Organiser section below to start marking.' }));
+  if (past.length) list.append(el('details', { id:'past', open:!!pastOpen }, el('summary', { textContent:`Past rehearsals (${past.length})` }), ...past.reverse().map(d => card(d, people))));
+
+  $('people').replaceChildren(...people.map(([p, s]) => {
+    const b = el('button', { className:'link', textContent:'Remove' });
+    b.onclick = () => remove('people', p, s.name);
+    return el('div', { className:'person' }, el('span', { textContent:`${s.name} (${s.part})` }), b);
+  }));
+}
+
+function merge(incoming) {
+  const valid = {
+    dates: r => r.gone || /^\d{4}-\d\d-\d\d$/.test(r.date),
+    people: r => r.gone || (typeof r.name === 'string' && PARTS.includes(r.part)),
+    answers: r => ['yes','maybe','no',''].includes(r.v)
+  };
+  if (!incoming || !Object.keys(valid).every(k => incoming[k] && typeof incoming[k] === 'object')) throw new Error('wrong file');
+  for (const k in valid)
+    for (const [id, r] of Object.entries(incoming[k]))
+      if (r && typeof r.t === 'number' && valid[k](r) && !(data[k][id]?.t >= r.t)) data[k][id] = r;
+}
+
+$('me').onchange = e => { me = e.target.value; change(); };
+$('all').onchange = render;
+$('manage').ontoggle = render;
+$('addDate').onsubmit = e => {
+  e.preventDefault();
+  data.dates[uid()] = { date:$('date').value, time:$('time').value, place:$('place').value.trim(), t:Date.now() };
+  $('date').value = '';
+  change();
+};
+$('addPerson').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  if (!name) return;
+  data.people[uid()] = { name, part:$('part').value, t:Date.now() };
+  $('name').value = '';
+  change();
+};
+$('save').onclick = () => {
+  const a = el('a', { href:URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' })), download:`choir-${today()}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('load').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { merge(JSON.parse(await f.text())); change(); $('status').textContent = 'File merged.'; }
+  catch (err) { $('status').textContent = 'That file could not be read as a choir file.'; }
+  e.target.value = '';
+};
+// Keep two open tabs in step.
+addEventListener('storage', e => { if (e.key === KEY && e.newValue) { data = JSON.parse(e.newValue); render(); } });
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f4_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0021,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4907,
+  "cache_read_input_tokens": 1871,
+  "output_tokens": 2978
+ },
+ "seconds": 13.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built Gravity Garden in index.html: a single-file canvas toy with ~350 drifting particles. Click to drop attractors, shift+click for repulsors; space pauses, c clears wells, r reseeds. Rendered without console errors in preview. Note: the preview was taken before any wells were placed, so the orbiting behavior was not visually verified."
+}

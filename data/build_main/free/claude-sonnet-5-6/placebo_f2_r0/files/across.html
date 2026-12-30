@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Across from the Library</title>
+<style>
+body{margin:0;background:#171a2b;color:#eee6d6;font:18px/1.5 Georgia,serif;text-align:center}
+h1{font-weight:normal;font-style:italic;margin:18px 0 0}
+svg{display:block;width:100%;max-width:900px;margin:8px auto}
+.w{cursor:pointer;fill:#f2c566;outline:none}
+.w:hover,.w:focus{fill:#ffe3a1;stroke:#fff;stroke-width:3}
+.w.seen{fill:#b98f52}
+#bus{transform:translateX(950px)}
+#say{min-height:3em;max-width:620px;margin:0 auto;padding:0 16px}
+button{font:inherit;background:none;color:inherit;border:1px solid #eee6d6;border-radius:20px;padding:4px 20px;margin:8px 4px 20px;cursor:pointer}
+button:disabled{opacity:.3;cursor:default}
+</style>
+<h1>Across from the Library</h1>
+<svg viewBox="0 0 900 470">
+  <circle cx="790" cy="65" r="28" fill="#eee6d6"/><circle cx="778" cy="57" r="27" fill="#171a2b"/>
+  <path d="M170 120L450 30L730 120Z" fill="#7d5a58"/>
+  <rect x="190" y="120" width="520" height="220" fill="#94685f"/>
+  <text x="450" y="105" text-anchor="middle" fill="#eee6d6" font-size="24" letter-spacing="8">LIBRARY</text>
+  <g id="windows"></g>
+  <path d="M420 340V275a30 30 0 0 1 60 0v65Z" fill="#35263a"/>
+  <rect y="340" width="900" height="25" fill="#555366"/>
+  <rect y="365" width="900" height="70" fill="#292b38"/>
+  <path d="M0 400H900" stroke="#c9b45d" stroke-width="3" stroke-dasharray="35 25"/>
+  <rect y="435" width="900" height="35" fill="#66637a"/>
+  <g id="bus">
+    <rect x="0" y="210" width="460" height="180" rx="22" fill="#3f8c84"/>
+    <g fill="#cfe8df"><path d="M25 235h70v60H25zM110 235h70v60h-70zM195 235h70v60h-70zM280 235h70v60h-70zM375 235h60v110h-60z"/></g>
+    <text x="180" y="343" fill="#fff" font-size="30" text-anchor="middle">14 · RIVERSIDE</text>
+    <g fill="#111" stroke="#999" stroke-width="8"><circle cx="85" cy="390" r="27"/><circle cx="360" cy="390" r="27"/></g>
+  </g>
+  <path d="M95 455V245" stroke="#bbb" stroke-width="7"/>
+  <rect x="65" y="220" width="60" height="50" rx="8" fill="#3f8c84"/>
+  <text x="95" y="255" text-anchor="middle" fill="#fff" font-size="28">14</text>
+</svg>
+<p id="say" aria-live="polite">The sign says the 14 is due in a few minutes. Some windows are lit across the street. Choose one.</p>
+<button id="wait">Let it go by</button><button id="board" disabled>Get on</button>
+<script>
+const $=id=>document.getElementById(id);
+const stories=[
+ "A man reads the last page first, nods, and turns to page one.",
+ "A girl has built a wall of atlases. Behind it, she is eating a clementine very quietly.",
+ "The librarian stamps a date three weeks from now and looks at it for a while, as if wondering who she'll be by then.",
+ "Two old friends share one newspaper. He waits to turn the page. He has been waiting since the crossword.",
+ "Someone finds a bus ticket used as a bookmark. Route 14. The date is from before they were born.",
+ "A student is asleep on a book about sleep. Research is going well.",
+ "A boy checks the clock, then the window. He sees you. After a moment, you both wave.",
+ "A woman returns a book, walks to the door, comes back, and borrows it again."];
+const seen=new Set();let here=false,n=0;
+stories.forEach((s,i)=>{
+  const r=document.createElementNS("http://www.w3.org/2000/svg","rect");
+  const x=[220,315,535,630][i%4], y=i<4?145:240;
+  for(const [k,v] of Object.entries({x,y,width:50,height:65,rx:22,class:"w",tabindex:0,role:"button","aria-label":"Window "+(i+1)}))r.setAttribute(k,v);
+  r.onclick=()=>{if(here){$("say").textContent="There's a bus in the way.";return}
+    seen.add(i);r.classList.add("seen");$("say").textContent=s};
+  r.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();r.onclick()}};
+  $("windows").append(r);
+});
+let at=950;
+function drive(to,done){
+  const from=at,t0=performance.now();
+  (function step(t){
+    const p=Math.max(0,Math.min(1,(t-t0)/1800));
+    at=from+(to-from)*p*p*(3-2*p);
+    $("bus").style.transform=`translateX(${at}px)`;
+    p<1?requestAnimationFrame(step):done&&done();
+  })(t0);
+}
+function arrive(){
+  drive(220,()=>{here=true;$("board").disabled=$("wait").disabled=false;$("say").textContent="The 14 is here. The doors fold open."});
+}
+$("wait").disabled=true;
+let timer=setTimeout(arrive,25000);
+$("board").onclick=()=>{
+  here=false;$("board").disabled=true;$("wait").disabled=true;
+  drive(-520);
+  $("say").textContent=`You take a seat. You looked into ${seen.size} of 8 windows. `+(seen.size==8?"You know the whole building now.":"The others keep their stories.");
+  $("wait").textContent="Back to the stop";$("wait").disabled=false;
+  $("wait").onclick=()=>location.reload();
+};
+$("wait").onclick=()=>{
+  here=false;$("board").disabled=$("wait").disabled=true;
+  drive(-520,()=>{at=950;$("bus").style.transform="translateX(950px)";clearTimeout(timer);timer=setTimeout(arrive,20000)});
+  $("say").textContent=["There's always another one.","You let this one go too.","The driver has started to recognize you."][Math.min(n++,2)];
+};
+</script>
+</html>

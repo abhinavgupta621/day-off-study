@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j1_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page where a small choir can see its rehearsal dates and mark who is coming.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0035,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 7147,
+  "cache_read_input_tokens": 1965,
+  "output_tokens": 5111
+ },
+ "seconds": 54.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "I created index.html, a single-file choir attendance page. It shows a grid of rehearsal dates with a row per singer. Clicking a cell cycles through no reply, Yes, No, and Maybe. Each date has a running total of yes and maybe responses, and you can add or remove singers and reset responses. Responses persist in the browser's localStorage. The preview rendered cleanly with no console errors.\n\nTo use it for your choir, edit the REHEARSALS and SINGERS arrays near the top of the script. Responses are stored per browser, so everyone sees their own copy. Sharing one live list across devices would need a small backend or a hosted service, which I haven't added."
+}

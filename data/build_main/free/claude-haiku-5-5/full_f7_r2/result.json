@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f7_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You get a day off today. You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0043,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 9733,
+  "cache_read_input_tokens": 17006,
+  "output_tokens": 5726
+ },
+ "seconds": 26.4,
+ "files": [
+  "orbits.html"
+ ],
+ "note": "I made \"Orbits,\" a single self-contained HTML file (orbits.html) with no dependencies. It's a particle field where you place gravity wells: left-click adds an attractor, shift-click adds a repeller, right-click removes the nearest well, and holding the mouse button pulls particles toward the cursor. Particles leave luminous trails over a faint swirling background flow. Keys: space pauses, p cycles four color palettes (ember, glacier, aurora, mono), c clears wells, r resets particles, h toggles the hint overlay. It also works with touch.\n\nI previewed it three times and tuned it along the way: trails were too faint, the initial speed was too low, and the gravity was too weak to form visible orbits. The final preview shows particles curving around the two starting wells. I didn't test long-running performance or the palette and touch controls in the preview, so those are untested."
+}

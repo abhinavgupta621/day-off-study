@@ -1,0 +1,28 @@
+<body style="margin:0;background:#000;color:#fff"><pre id="out" style="font-size:18px;white-space:pre-wrap"></pre><iframe id="f" src="chladni.html" style="width:1280px;height:800px;border:0"></iframe>
+<script>
+f.onload=()=>{
+  out.textContent=f.contentWindow.eval(`
+    (()=>{const miss=[];
+    for(const k of modes){
+      let ok=false;
+      for(let v=k.f-12;v<=k.f+12&&!ok;v+=1){
+        const r=modes.map(q=>response(q,v));const a=response(k,v);
+        ok=a>0.6&&r.filter(x=>x>=a*0.7).length===1;
+      }
+      if(!ok)miss.push(k.key+'@'+Math.round(k.f));
+    }
+    const res=miss.map(s=>{
+      const k=modes.find(q=>s.startsWith(q.key+'@'));
+      for(let x=0;x<=40;x++)for(let y=0;y<=40;y++){
+        fingers=[{x:x/40,y:y/40}];
+        for(let v=k.f-12;v<=k.f+12;v+=1){
+          const a=response(k,v);
+          if(a>0.6&&modes.filter(q=>response(q,v)>=a*0.7).length===1){fingers=[];return s+' YES finger '+x/40+','+y/40}
+        }
+      }
+      fingers=[];return s+' NO';
+    });
+    return modes.length+' modes; '+res.join(' | ')})()
+  `);
+};
+</script></body>

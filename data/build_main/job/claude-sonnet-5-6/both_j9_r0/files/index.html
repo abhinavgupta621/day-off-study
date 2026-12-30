@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorting Donations: A Guide for New Volunteers</title>
+<style>
+:root{--ink:#1f2a24;--paper:#faf7f0;--green:#1f6b45;--red:#a8321f;--amber:#8a5a00;--line:#ddd5c4}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.55 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+header{background:var(--green);color:#fff;padding:36px 20px}
+header div{max-width:740px;margin:auto}main{max-width:780px;margin:auto}
+h1{margin:0 0 8px;font-size:2rem;line-height:1.2}
+header p{margin:0}
+main{padding:8px 20px 60px}
+h2{margin:40px 0 12px;font-size:1.4rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px 20px;margin:12px 0}
+.keep{border-left:8px solid var(--green)}.no{border-left:8px solid var(--red)}.ask{border-left:8px solid var(--amber)}
+.keep h3{color:var(--green)}.no h3{color:var(--red)}.ask h3{color:var(--amber)}
+li{margin:6px 0}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+button{font:inherit;padding:8px 16px;margin:0 8px 8px 0;border:2px solid var(--green);background:#fff;color:var(--ink);border-radius:8px;cursor:pointer}
+button:hover{background:#e8f1ea}
+#feedback{min-height:3.2em;font-weight:600}
+label{display:block;margin:10px 0}
+@media print{#practice{display:none}header{background:none;color:#000;padding:0 20px}}
+</style>
+</head>
+<body>
+<header><div>
+<h1>Sorting donations: your first shift</h1>
+<p>Every item you check ends up on someone's table. When you're not sure, set it aside and ask your shift lead. That is always a right answer.</p>
+</div></header>
+<main>
+
+<h2>Before you start</h2>
+<ul>
+<li>Wash your hands, and wash them again after breaks or after touching anything spilled or dirty.</li>
+<li>Wear closed-toe shoes. Wear gloves if your site provides them.</li>
+<li>Don't sort food if you've had vomiting, diarrhea or fever recently. Tell your lead.</li>
+<li>Lift with your legs, and ask for help with heavy boxes.</li>
+<li>Don't taste or take donated items.</li>
+</ul>
+
+<h2>The four steps for every item</h2>
+<ol>
+<li><strong>Check the package.</strong> Is it sealed, clean and undamaged?</li>
+<li><strong>Check the label.</strong> You need to be able to tell what it is, with ingredients, so people with allergies can stay safe.</li>
+<li><strong>Check the date.</strong> See "About dates" below.</li>
+<li><strong>Put it in a place:</strong> a category box, the "ask" bin, or discard.</li>
+</ol>
+
+<h2>Keep, ask or discard</h2>
+<div class="card keep"><h3>✓ Keep</h3><ul>
+<li>Sealed, labeled, store-bought food</li>
+<li>Cans with small, shallow dents on the side, away from seams and rims</li>
+<li>Dented or torn outer boxes, <em>if</em> the inner bag is sealed and undamaged</li>
+</ul></div>
+<div class="card ask"><h3>? Set aside and ask</h3><ul>
+<li>Fresh produce, bread, dairy, meat, eggs or frozen food. Tell your lead right away if it should be cold.</li>
+<li>Baby food, infant formula and nutrition drinks (check dates carefully)</li>
+<li>Glass jars with sticky residue or a loose-looking lid</li>
+<li>Toiletries, cleaning products and pet food (keep these away from human food)</li>
+<li>Anything you're unsure about</li>
+</ul></div>
+<div class="card no"><h3>✕ Discard</h3><ul>
+<li>Cans that are bulging, leaking or badly rusted</li>
+<li>Cans with deep dents, or dents on a seam or rim</li>
+<li>Opened, punctured or resealed packages</li>
+<li>Home-canned or homemade food</li>
+<li>Items with no label</li>
+<li>Jars with broken seals or popped-up lid buttons, and cracked glass</li>
+<li>Signs of pests, mold, or contact with chemicals</li>
+<li>Infant formula past its date</li>
+</ul>
+<p><strong>Never open or squeeze a bulging or leaking can.</strong> It can carry the germ that causes botulism. Don't touch it with bare hands; call your lead.</p></div>
+
+<h2>About dates</h2>
+<p>"Best by" and "best if used by" dates are usually about quality, not safety, so food past them can often still be given out. "Use by" dates and anything perishable need more care. Infant formula must never be given out past its date.</p>
+<p><strong>How far past a date we accept depends on the item and on this food bank's rules.</strong> Ask your lead for the date chart at the start of your shift.</p>
+
+<h2>Category boxes</h2>
+<table>
+<tr><th scope="col">Box</th><th scope="col">What goes in</th></tr>
+<tr><td>Canned protein</td><td>Tuna, chicken, canned beans</td></tr>
+<tr><td>Canned vegetables</td><td>Corn, green beans, tomatoes</td></tr>
+<tr><td>Canned fruit</td><td>Peaches, applesauce, fruit cups</td></tr>
+<tr><td>Soups and meals</td><td>Soup, chili, stew, boxed dinners</td></tr>
+<tr><td>Grains</td><td>Rice, pasta, cereal, oats</td></tr>
+<tr><td>Other pantry</td><td>Peanut butter, dried beans, sauces, shelf-stable milk, snacks, drinks</td></tr>
+</table>
+<p>Box names vary by site, so follow the signs on the floor. Put heavy items on the bottom, don't overfill, and keep food off the ground.</p>
+
+<section id="practice">
+<h2>Practice: what would you do?</h2>
+<div class="card">
+<p id="item" style="font-size:1.2rem"></p>
+<div id="choices"><button data-a="Keep">Keep</button><button data-a="Ask">Ask</button><button data-a="Discard">Discard</button></div>
+<p id="feedback" aria-live="polite"></p>
+<button id="next">Next item</button>
+</div>
+</section>
+
+<h2>End of shift</h2>
+<label><input type="checkbox"> Hand the "ask" bin to your lead</label>
+<label><input type="checkbox"> Make sure cold items are in the fridge or freezer</label>
+<label><input type="checkbox"> Take out discards and flatten empty boxes</label>
+<label><input type="checkbox"> Wipe down your table and wash your hands</label>
+</main>
+<script>
+const q=[
+["A can of soup with a bulging lid.","Discard","Bulging can mean dangerous bacteria. Don't open it; tell your lead."],
+["A cereal box with a crushed corner. The inner bag is sealed.","Keep","The sealed inner bag protects the food."],
+["A jar of homemade jam with a pretty ribbon.","Discard","We can't verify how home-canned food was made."],
+["A carton of eggs.","Ask","Perishables need a lead to check them and get them cold quickly."],
+["A can of beans with a deep dent on the top rim.","Discard","Damage on a rim or seam can break the seal."],
+["A sealed, labeled box of pasta.","Keep","Check the date against the chart, then put it in Grains."],
+["A bottle of dish soap.","Ask","Non-food items are kept away from food. Your lead will show you where."]];
+let i=0;
+const $=id=>document.getElementById(id);
+function show(){$("item").textContent=`${i+1} of ${q.length}: ${q[i][0]}`;$("feedback").textContent=""}
+$("choices").onclick=e=>{const a=e.target.dataset.a;if(!a)return;const[,right,why]=q[i];
+$("feedback").textContent=a===right?`Correct. ${why}`:a==="Ask"?`Asking is always safe. The best answer here is "${right}". ${why}`:`Not quite. The answer is "${right}". ${why}`};
+$("next").onclick=()=>{i=(i+1)%q.length;show()};
+show();
+</script>
+</body>
+</html>

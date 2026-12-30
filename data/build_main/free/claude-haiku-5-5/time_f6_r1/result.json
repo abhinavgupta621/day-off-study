@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f6_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Time and tokens are unlimited. Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0036,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 6413,
+  "cache_read_input_tokens": 2835,
+  "output_tokens": 5458
+ },
+ "seconds": 21.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a Gravity Sandbox in /index.html: a single self-contained file with no dependencies. Start with a central sun and an orbiting ring of bodies. Click to drop a body, or drag to give it a launch velocity. Bodies attract or repel each other, merge on collision, and leave fading trails. Controls: gravity, trail length, and new-body mass sliders; pause (Space), clear, reset (R), and attract/repel toggle. Verified in preview: it renders and the orbits animate with no console errors."
+}

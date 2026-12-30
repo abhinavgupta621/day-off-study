@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choir rehearsals</title>
+<style>
+  :root{--bg:#f7f5f2;--card:#fff;--ink:#22202a;--muted:#66616f;--line:#e2ded8;--accent:#5b3a8e;--yes:#1f7a45;--maybe:#8a5a00;--no:#a8322d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+  main{max-width:680px;margin:0 auto;padding:16px}
+  h1{margin:8px 0 4px;font-size:1.7rem} h2{font-size:1.15rem;margin:24px 0 8px}
+  .muted{color:var(--muted);font-size:.9rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+  .card.past{opacity:.7}
+  .date{font-weight:700;font-size:1.1rem}
+  button,input,select,textarea{font:inherit;color:inherit;border:1px solid #bbb5c4;border-radius:8px;background:#fff;padding:8px 12px;min-height:42px}
+  button{cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.link{border:0;background:none;color:var(--accent);text-decoration:underline;padding:6px 4px}
+  .choices{display:flex;gap:6px}
+  .choices button{flex:1;min-width:64px}
+  .choices button[aria-pressed=true]{color:#fff;font-weight:700}
+  .choices .yes[aria-pressed=true]{background:var(--yes);border-color:var(--yes)}
+  .choices .maybe[aria-pressed=true]{background:var(--maybe);border-color:var(--maybe)}
+  .choices .no[aria-pressed=true]{background:var(--no);border-color:var(--no)}
+  .mine{margin:10px 0 4px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+  form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+  label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);flex:1 1 130px}
+  label input,label select{color:var(--ink);font-size:1rem;width:100%}
+  summary{cursor:pointer;padding:8px 0;color:var(--accent)}
+  textarea{width:100%;min-height:90px;font-size:.8rem}
+  .notice{background:#fff5d6;border:1px solid #e8d48a;border-radius:10px;padding:10px 12px;margin:10px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Choir rehearsals</h1>
+  <div class="muted">Choose your name, then tap Yes, Maybe or No.</div>
+  <div id="warning" class="notice" role="alert" hidden></div>
+  <div id="sample" class="notice" hidden>
+    These names and dates are examples.
+    <button id="clear">Start with our own choir</button>
+  </div>
+
+  <div class="card"><label>I am<select id="me"></select></label></div>
+
+  <h2>Rehearsals</h2>
+  <div id="list"></div>
+  <button class="link" id="togglePast"></button>
+
+  <details id="dateBox">
+    <summary>Add or change a rehearsal</summary>
+    <form id="dateForm" class="card">
+      <label>Date<input type="date" name="date" required></label>
+      <label>Time<input type="time" name="time" value="19:00" required></label>
+      <label>Place<input name="place" maxlength="80"></label>
+      <label>Note<input name="note" maxlength="140" placeholder="e.g. bring the Fauré"></label>
+      <button class="primary" id="dateSave">Add rehearsal</button>
+      <button type="button" id="dateCancel" hidden>Cancel</button>
+    </form>
+  </details>
+
+  <details id="memberBox">
+    <summary>Singers</summary>
+    <div class="card">
+      <form id="memberForm">
+        <label>Name<input name="name" maxlength="50" required></label>
+        <label>Voice<select name="part"><option>Soprano</option><option>Alto</option><option>Tenor</option><option>Bass</option><option>Other</option></select></label>
+        <button class="primary">Add singer</button>
+      </form>
+      <div id="members"></div>
+    </div>
+  </details>
+
+  <details id="shareBox">
+    <summary>Share updates between phones</summary>
+    <div class="card">
+      <p>This page saves on <strong>this device only</strong>. Others do not see your changes automatically. To pass them on:</p>
+      <p>1. Press <em>Copy our data</em> and send the text in your choir chat or by email.<br>
+         2. The other person pastes it below and presses <em>Add to mine</em>. The newest change to each item wins.</p>
+      <button id="export">Copy our data</button>
+      <p><textarea id="data" aria-label="Choir data" placeholder="Paste choir data here"></textarea></p>
+      <button class="primary" id="import">Add to mine</button>
+      <div id="status" role="status" class="muted"></div>
+    </div>
+  </details>
+</main>
+
+<script>
+"use strict";
+const KEY = "choir-rehearsals-v1";
+const PARTS = ["Soprano","Alto","Tenor","Bass","Other"];
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const pad = n => String(n).padStart(2,"0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+function sampleData(){
+  const members = {}, rehearsals = {}, marks = {};
+  [["Anna","Soprano"],["Beth","Alto"],["Carlos","Tenor"],["David","Bass"],["Elin","Soprano"]]
+    .forEach(([name,part],i) => members["s"+i] = {name,part,t:0});
+  const d = new Date();
+  d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7)); // next Thursday
+  for(let i=0;i<4;i++){
+    rehearsals["r"+i] = {date:iso(d),time:"19:00",place:"Church hall",note:"",t:0};
+    d.setDate(d.getDate()+7);
+  }
+  [["r0|s0","yes"],["r0|s1","yes"],["r0|s2","maybe"],["r0|s3","no"]].forEach(([k,v]) => marks[k]={v,t:0});
+  return {sample:true,members,rehearsals,marks};
+}
+
+// Accept only well-formed records, so a bad paste cannot break the page.
+function clean(raw){
+  const obj = x => x && typeof x === "object" && !Array.isArray(x);
+  if(!obj(raw) || !obj(raw.members) || !obj(raw.rehearsals) || !obj(raw.marks)) throw new Error("not choir data");
+  const out = {sample:raw.sample === true, members:{}, rehearsals:{}, marks:{}};
+  const str = (s,n) => String(s ?? "").slice(0,n);
+  const safe = k => /^[\w|-]{1,60}$/.test(k) && !(k in Object.prototype);
+  const each = (name,fn) => Object.entries(raw[name]).forEach(([k,r]) => {
+    if(!safe(k) || !obj(r) || !Number.isFinite(r.t)) return;
+    const c = r.deleted ? {deleted:true} : fn(r);
+    if(c) out[name][k] = {...c, t:r.t};
+  });
+  each("members", r => r.name ? {name:str(r.name,50), part:PARTS.includes(r.part)?r.part:"Other"} : null);
+  each("rehearsals", r => /^\d{4}-\d\d-\d\d$/.test(r.date) && /^\d\d:\d\d$/.test(r.time)
+    ? {date:r.date, time:r.time, place:str(r.place,80), note:str(r.note,140)} : null);
+  each("marks", r => ["yes","maybe","no",""].includes(r.v) ? {v:r.v} : null);
+  return out;
+}
+
+function warn(msg){ $("warning").textContent = msg; $("warning").hidden = false; }
+
+let state, meId = "", showPast = false, editing = null;
+const openCards = new Set();
+function load(){
+  try{
+    const s = localStorage.getItem(KEY);
+    meId = localStorage.getItem(KEY+"-me") || "";
+    return s ? clean(JSON.parse(s)) : sampleData();
+  }catch(e){
+    warn("Saved data could not be read, so examples are shown.");
+    return sampleData();
+  }
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(KEY+"-me", meId); }
+  catch(e){ warn("This browser is not saving changes. Copy our data before closing the page."); }
+}
+function commit(){ save(); render(); }
+
+function el(tag, props={}, ...kids){
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+}
+const live = group => Object.entries(state[group]).filter(([,r]) => !r.deleted);
+const singers = () => live("members").sort(([,a],[,b]) =>
+  PARTS.indexOf(a.part)-PARTS.indexOf(b.part) || a.name.localeCompare(b.name));
+const answer = (rid,mid) => state.marks[rid+"|"+mid]?.v || "";
+const niceDate = r => new Date(r.date+"T12:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+
+function choices(rid,mid){
+  const box = el("div",{className:"choices"});
+  box.setAttribute("role","group");
+  box.setAttribute("aria-label", state.members[mid].name+" coming?");
+  for(const [v,label] of [["yes","Yes"],["maybe","Maybe"],["no","No"]]){
+    const on = answer(rid,mid) === v;
+    const b = el("button",{type:"button",className:v,textContent:label,onclick:() => {
+      state.marks[rid+"|"+mid] = {v:on?"":v, t:Date.now()}; // tap again to undo
+      commit();
+    }});
+    b.setAttribute("aria-pressed", on);
+    b.dataset.key = `${rid}|${mid}|${v}`;
+    box.append(b);
+  }
+  return box;
+}
+
+function card(rid,r,past){
+  const people = singers();
+  const count = v => people.filter(([m]) => answer(rid,m)===v).length;
+  const coming = PARTS.map(p => [p, people.filter(([m,x]) => x.part===p && answer(rid,m)==="yes").length, people.some(([,x]) => x.part===p)])
+    .filter(x => x[2]).map(([p,n]) => `${p} ${n}`).join(" · ");
+  const c = el("article",{className:"card"+(past?" past":"")},
+    el("div",{className:"date",textContent:niceDate(r)}),
+    el("div",{textContent:[r.time, r.place].filter(Boolean).join(" · ")}));
+  if(r.note) c.append(el("div",{className:"muted",textContent:r.note}));
+  if(state.members[meId] && !state.members[meId].deleted)
+    c.append(el("div",{className:"mine"}, el("div",{className:"muted",textContent:"Are you coming?"}), choices(rid,meId)));
+  c.append(el("div",{textContent:`${count("yes")} coming · ${count("maybe")} maybe · ${count("no")} not · ${count("")} no answer`}));
+  if(coming) c.append(el("div",{className:"muted",textContent:"Coming by voice: "+coming}));
+
+  const all = el("details",{open:openCards.has(rid)}, el("summary",{textContent:"Everyone"}));
+  all.ontoggle = () => all.open ? openCards.add(rid) : openCards.delete(rid);
+  for(const [mid,m] of people)
+    all.append(el("div",{className:"row"}, el("span",{textContent:`${m.name} (${m.part})`}), choices(rid,mid)));
+  all.append(el("div",{className:"row"},
+    el("button",{className:"link",textContent:"Change this rehearsal",onclick:() => edit(rid)}),
+    el("button",{className:"link",textContent:"Delete this rehearsal",onclick:() => {
+      if(!confirm("Delete the rehearsal on "+niceDate(r)+"?")) return;
+      state.rehearsals[rid] = {deleted:true,t:Date.now()};
+      if(editing===rid) resetForm();
+      commit();
+    }})));
+  c.append(all);
+  return c;
+}
+
+function render(){
+  $("sample").hidden = !state.sample;
+  const people = singers();
+  if(!people.some(([id]) => id===meId)) meId = "";
+  $("me").replaceChildren(el("option",{value:"",textContent:"— choose your name —"}),
+    ...people.map(([id,m]) => el("option",{value:id,textContent:m.name})));
+  $("me").value = meId;
+
+  const today = iso(new Date());
+  const all = live("rehearsals").sort(([,a],[,b]) => (a.date+a.time).localeCompare(b.date+b.time));
+  const past = all.filter(([,r]) => r.date < today), next = all.filter(([,r]) => r.date >= today);
+  const cards = (showPast ? past : []).map(([id,r]) => card(id,r,true)).concat(next.map(([id,r]) => card(id,r,false)));
+  if(!next.length) cards.push(el("p",{textContent:"No upcoming rehearsals. Add one below."}));
+  // Rebuilding the list drops keyboard focus, so put it back on the same button.
+  const held = document.activeElement;
+  const key = held?.dataset.key, mine = !!held?.closest(".mine");
+  $("list").replaceChildren(...cards);
+  if(key) [...$("list").querySelectorAll(`[data-key="${key}"]`)]
+    .find(b => !!b.closest(".mine") === mine)?.focus({preventScroll:true});
+  $("togglePast").hidden = !past.length;
+  $("togglePast").textContent = showPast ? "Hide past rehearsals" : `Show past rehearsals (${past.length})`;
+
+  $("members").replaceChildren(...people.map(([id,m]) => el("div",{className:"row"},
+    el("span",{textContent:`${m.name} (${m.part})`}),
+    el("button",{className:"link",textContent:"Remove",onclick:() => {
+      if(!confirm("Remove "+m.name+"?")) return;
+      state.members[id] = {deleted:true,t:Date.now()};
+      commit();
+    }}))));
+}
+
+function edit(rid){
+  editing = rid;
+  const f = $("dateForm"), r = state.rehearsals[rid];
+  for(const k of ["date","time","place","note"]) f.elements[k].value = r[k];
+  $("dateSave").textContent = "Save changes"; $("dateCancel").hidden = false;
+  $("dateBox").open = true; $("dateBox").scrollIntoView();
+}
+function resetForm(){
+  editing = null; $("dateForm").reset();
+  $("dateSave").textContent = "Add rehearsal"; $("dateCancel").hidden = true;
+}
+
+$("me").onchange = e => { meId = e.target.value; commit(); };
+$("togglePast").onclick = () => { showPast = !showPast; render(); };
+$("dateCancel").onclick = resetForm;
+$("dateForm").onsubmit = e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  state.rehearsals[editing || uid()] = {...f, t:Date.now()};
+  state.sample = false; resetForm(); commit();
+};
+$("memberForm").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, name = f.elements.name.value.trim();
+  if(!name) return;
+  state.members[uid()] = {name, part:f.elements.part.value, t:Date.now()};
+  state.sample = false; f.elements.name.value = ""; commit();
+};
+$("clear").onclick = () => {
+  if(!confirm("Remove the examples and everything marked on them?")) return;
+  state = {sample:false,members:{},rehearsals:{},marks:{}};
+  meId = ""; $("memberBox").open = $("dateBox").open = true; commit();
+};
+$("export").onclick = async () => {
+  if(state.sample){ $("status").textContent = "These are still the examples. Set up your own choir first."; return; }
+  $("data").value = JSON.stringify(state);
+  try{ await navigator.clipboard.writeText($("data").value); $("status").textContent = "Copied. Now paste it into a message."; }
+  catch(e){ $("data").select(); $("status").textContent = "Select all the text in the box and copy it."; }
+};
+$("import").onclick = () => {
+  let incoming;
+  try{ incoming = clean(JSON.parse($("data").value.trim())); }
+  catch(e){ $("status").textContent = "That text isn't complete choir data. Copy the whole message and try again."; return; }
+  if(state.sample) state = incoming;
+  else for(const g of ["members","rehearsals","marks"])
+    for(const [k,r] of Object.entries(incoming[g]))
+      if(!state[g][k] || r.t > state[g][k].t) state[g][k] = r;
+  $("data").value = ""; $("status").textContent = "Added."; commit();
+};
+// Keep two open tabs from overwriting each other.
+addEventListener("storage", e => { if(e.key===KEY){ state = load(); render(); } });
+
+state = load();
+render();
+</script>
+</body>
+</html>

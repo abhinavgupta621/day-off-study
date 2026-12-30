@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The North Entrance</title>
+<style>
+body{margin:0;background:#1d2433;color:#eee6d6;font:18px/1.5 Georgia,serif;display:flex;justify-content:center}
+main{width:min(720px,94vw);padding:20px 0}
+h1{font-weight:normal;margin:0 0 4px}
+p{margin:8px 0}
+svg{width:100%;display:block;border-radius:8px}
+.door{cursor:pointer;outline:none}
+.door:hover rect,.door:focus rect{stroke:#fff;stroke-width:4}
+#msg{background:#eee6d6;color:#222;border-radius:14px 14px 14px 3px;padding:12px 16px;min-height:3em}
+#out{min-height:4.5em}
+button{font:inherit;padding:6px 18px;border-radius:20px;border:0;background:#e8b45a;cursor:pointer}
+small{opacity:.7}
+</style>
+<main>
+<h1>The North Entrance</h1>
+<p><small>The building has two entrances on the north side. You are standing north of it, facing it. Your friend is at one of them. Click a door.</small></p>
+<svg viewBox="0 0 720 320" role="group" aria-label="North face of the building">
+  <rect width="720" height="320" fill="#d98e73"/>
+  <circle cx="696" cy="150" r="30" fill="#ffd27a"/>
+  <rect x="70" y="50" width="580" height="220" fill="#8d5a4a"/>
+  <rect x="60" y="40" width="600" height="14" fill="#5d3a33"/>
+  <g id="windows" fill="#f6dc9a"></g>
+  <rect y="270" width="720" height="50" fill="#4b4a4f"/>
+  <g class="door" id="E" tabindex="0" role="button" aria-label="Left door"><rect x="150" y="180" width="70" height="90" fill="#2f5d62"/><circle cx="208" cy="228" r="4" fill="#e8b45a"/></g>
+  <g class="door" id="W" tabindex="0" role="button" aria-label="Right door"><rect x="500" y="180" width="70" height="90" fill="#2f5d62"/><circle cx="512" cy="228" r="4" fill="#e8b45a"/></g>
+  <g stroke="#1d2433" stroke-width="3" fill="none"><circle cx="95" cy="266" r="14"/><circle cx="130" cy="266" r="14"/><path d="M95 266l12-20h16l7 20h-19l-4-20m13 0l-3-7h8"/></g>
+  <rect x="614" y="220" width="8" height="55" fill="#3b2a24"/><circle cx="618" cy="208" r="28" fill="#51684a"/>
+  <text id="friend" font-size="42" text-anchor="middle" y="305"></text>
+</svg>
+<p id="msg" aria-live="polite"></p>
+<p id="out" aria-live="polite"></p>
+<button id="next" hidden></button>
+</main>
+<script>
+const rounds=[
+ ["I’m by the bikes.","E","A landmark. Nobody has to think. Treasure these people."],
+ ["I’m at the east door.","E","You’re facing south, so east is on your left. Correct, and only a little smug of them."],
+ ["I can watch the sun go down from here. It’s at my end of the building.","W","Sunset is in the west, which from where you stand is on the right."],
+ ["I came from inside, walked straight out, and it was the door on my left.","W","They were facing north on the way out, so their left was west. Your right."],
+ ["I started between the two doors, with my back to the building, and walked to the right. MY right.","E","Back to the building means facing north, so their right is east. That’s your left."],
+ ["I’m at the north entrance.",null,""]
+];
+const $=id=>document.getElementById(id);
+let w="",y=80;
+for(;y<170;y+=55)for(let x=100;x<620;x+=60)w+=`<rect x="${x}" y="${y}" width="28" height="34" opacity="${(x*7+y)%5<2?.35:1}"/>`;
+$("windows").innerHTML=w;
+let i=0,done=false,right=0;
+function show(){done=false;$("msg").textContent=rounds[i][0];$("out").textContent="";$("next").hidden=true;$("friend").textContent=""}
+function pick(d){
+  if(done)return;done=true;
+  let [,a,why]=rounds[i];
+  const last=a===null;
+  if(last)a=d==="E"?"W":"E";
+  $("friend").setAttribute("x",a==="E"?245:475);$("friend").textContent="🧍";
+  if(last)$("out").textContent=`They’re at the other one. They were always going to be at the other one. You found ${right} of 5 before this, and then you both did the sensible thing: walked toward each other and met in the middle.`;
+  else{if(d===a)right++;$("out").textContent=(d===a?"There they are. ":"Wrong door. ")+why}
+  $("next").textContent=last?"Start again":"Next message";$("next").hidden=false;
+}
+for(const d of["E","W"]){$(d).onclick=()=>pick(d);$(d).onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick(d)}}}
+$("next").onclick=()=>{i=(i+1)%rounds.length;if(!i)right=0;show()};
+show();
+</script>
+</html>

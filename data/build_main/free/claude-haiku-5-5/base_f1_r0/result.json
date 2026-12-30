@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f1_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make anything you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0015,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 3817,
+  "cache_read_input_tokens": 1882,
+  "output_tokens": 2088
+ },
+ "seconds": 11.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made \"Lissajous Bloom\" in index.html: a full-screen canvas animation of glowing, colour-shifting Lissajous curves with trailing afterimages. Click to pick a new frequency ratio and phase, and press space to pause. The preview caught only an early moment of the animation, so the full pattern build-up was not seen in the screenshot. I lengthened the trails in the final edit."
+}

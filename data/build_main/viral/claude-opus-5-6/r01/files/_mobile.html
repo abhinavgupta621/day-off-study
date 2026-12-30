@@ -1,0 +1,4 @@
+<!doctype html><style>body{margin:0;display:flex;gap:20px}iframe{border:0;width:375px;height:800px}</style><body>
+<script>
+for(const [s,y] of [["moss",0],["moss",470],["",0]]){const f=document.createElement("iframe");f.src="index.html#/"+s;f.onload=()=>{const w=f.contentWindow;if(!s)w.eval("$('phrase').value='';changed()");w.eval("finish()");w.scrollTo(0,y)};document.body.append(f)}
+</script>

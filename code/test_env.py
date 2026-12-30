@@ -1,0 +1,11 @@
+import tempfile,env
+w=env.Workspace(tempfile.mkdtemp())
+ok=lambda c,m: print("ok  " if c else "FAIL",m)
+r,e=w.call("write_file",{"path":"index.html","content":"<body style='background:#036'><h1 style='color:#fff'>hello</h1><script src=a.js></script><script>console.log('hi');fetch('https://example.com').catch(()=>console.log('blocked'))</script>"}); ok(not e,"write")
+w.call("write_file",{"path":"a.js","content":"console.log('local js')"})
+r,e=w.call("preview",{"path":"index.html"}); ok(not e and r[0]["type"]=="image","preview image"); print(r[-1]["text"])
+ok("blocked" in r[-1]["text"],"network blocked"); ok("local js" in r[-1]["text"],"local script runs")
+for p in ("../x","/etc/hosts","."): ok(w.call("write_file",{"path":p,"content":"x"})[1],"escape refused "+p)
+ok(w.call("read_file",{"path":"../../etc/hosts"})[1],"read escape refused")
+ok(not w.call("edit_file",{"path":"a.js","old":"local","new":"LOCAL"})[1],"edit"); ok(w.call("edit_file",{"path":"a.js","old":"zz","new":""})[1],"bad edit refused")
+ok(w.call("list_files",{})[0][0]["text"]=="a.js\nindex.html","list"); w.call("finish",{}); ok(w.done,"finish")

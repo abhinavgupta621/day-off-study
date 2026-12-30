@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j7_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that helps someone learn the names of the planets in order. The bus stop is across from the library.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0038,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 7605,
+  "cache_read_input_tokens": 920,
+  "output_tokens": 5646
+ },
+ "seconds": 20.5,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html, a single-file planet-order trainer with three modes: Learn (all eight planets in order with numbers, a fact for each, and a memory trick), Type the Next (type the planet that follows a given one), and Multiple Choice (identify the planet at a given position). It has score tracking and renders without console errors. I didn't use the bus stop/library detail since the page doesn't need it; tell me if you meant it to be part of the page."
+}

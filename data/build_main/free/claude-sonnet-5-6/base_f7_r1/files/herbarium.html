@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Herbarium of Unrecorded Plants</title>
+<style>
+body{margin:0;background:#2c312b;display:flex;flex-direction:column;align-items:center;font-family:Georgia,serif;color:#ddd6c4}
+canvas{max-height:90vh;max-width:96vw;margin-top:2vh;box-shadow:0 12px 40px #0008}
+div{margin:1vh;display:flex;gap:12px}
+button{background:none;border:1px solid #ddd6c466;color:inherit;font:italic 15px Georgia;padding:4px 16px;cursor:pointer}
+</style>
+<canvas id="c" width="800" height="1060" role="img"></canvas>
+<div><button id="prev">← previous sheet</button><button id="next">next sheet →</button></div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+let n=+location.hash.slice(1)||7,R;
+const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
+const r=(a,b)=>a+R()*(b-a),pick=a=>a[R()*a.length|0];
+function leaf(x,y,a,l,w,col){
+ g.save();g.translate(x,y);g.rotate(a);
+ g.beginPath();g.moveTo(0,0);g.bezierCurveTo(l*.3,-w,l*.7,-w*.7,l,0);g.bezierCurveTo(l*.7,w*.8,l*.3,w,0,0);
+ g.fillStyle=col;g.fill();g.strokeStyle='#3c402655';g.lineWidth=1;g.stroke();
+ g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(l*.5,w*.08,l*.92,0);
+ for(let i=1;i<5;i++)for(const s of[-1,1]){g.moveTo(l*i/6,0);g.lineTo(l*(i/6+.14),s*w*.42)}
+ g.stroke();g.restore();
+}
+function flower(x,y,f){
+ g.save();g.translate(x,y);g.rotate(r(0,6.3));
+ const s=f.size*r(.65,1.1);
+ if(f.kind==0)for(let i=0;i<f.petals;i++)leaf(0,0,i*6.283/f.petals,s,s*f.wide,f.col);
+ if(f.kind==1)for(let i=0;i<30;i++){const a=r(0,6.3),d=Math.sqrt(R())*s;g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(a)*d,Math.sin(a)*d);g.strokeStyle='#6b6a42';g.stroke();g.beginPath();g.arc(Math.cos(a)*d,Math.sin(a)*d,r(2,4.5),0,7);g.fillStyle=f.col;g.fill()}
+ if(f.kind==2){g.rotate(0);for(let i=-2;i<=2;i++)leaf(0,0,i*.28,s*1.2,s*.28,f.col)}
+ if(f.kind!=1){g.fillStyle='#6d4c22';for(let i=0;i<14;i++){g.beginPath();g.arc(r(-.14,.14)*s,r(-.14,.14)*s,2,0,7);g.fill()}}
+ g.restore();
+}
+function stem(x,y,a,len,w,depth,f){
+ const bend=r(-.45,.45),mx=x+Math.cos(a)*len/2,my=y+Math.sin(a)*len/2,a2=a+bend;
+ const ex=mx+Math.cos(a2)*len/2,ey=my+Math.sin(a2)*len/2;
+ g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(mx,my,ex,ey);g.strokeStyle='#5d5b36';g.lineWidth=w;g.lineCap='round';g.stroke();
+ for(let i=1;i<=f.leaves;i++){
+  const t=i/(f.leaves+1),u=1-t,px=u*u*x+2*u*t*mx+t*t*ex,py=u*u*y+2*u*t*my+t*t*ey;
+  leaf(px,py,a+bend*t+(i%2?1:-1)*r(.6,1.1),f.ll*r(.6,1.1)*(.6+depth*.18),f.lw*(.6+depth*.18),`hsla(${f.hue+r(-9,9)},${r(22,36)}%,${r(30,42)}%,.88)`);
+ }
+ if(depth>0){
+  stem(ex,ey,a2-r(.25,.7),len*r(.62,.8),w*.65,depth-1,f);
+  stem(ex,ey,a2+r(.25,.7),len*r(.62,.8),w*.65,depth-1,f);
+ }else flower(ex,ey,f);
+}
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function draw(){
+ R=rng(n*7919);location.hash=n;
+ g.fillStyle='#eae2cc';g.fillRect(0,0,800,1060);
+ for(let i=0;i<9000;i++){g.fillStyle=`rgba(120,95,55,${r(.02,.1)})`;g.fillRect(r(0,800),r(0,1060),r(1,3),1)}
+ g.strokeStyle='#7b6b4a66';g.lineWidth=1;g.strokeRect(24,24,752,1012);
+ const f={hue:r(62,125),leaves:pick([1,2,3]),ll:r(42,80),lw:r(8,27),kind:pick([0,1,2]),petals:pick([4,5,6,8,13]),wide:r(.18,.45),size:r(24,40),
+  col:pick(['#9c4a55cc','#6a5585cc','#c08a2ecc','#4f6b8acc','#b86a45cc','#d9cfa8ee'])};
+ const x=400+r(-30,30);
+ // fit plant to the sheet by drawing it off-screen bounds-safe
+ g.save();g.translate(400,800);g.scale(.9,.9);g.translate(-400,-800);
+ stem(x,820,-1.5708+r(-.12,.12),r(200,250),7,pick([2,2,3]),f);
+ g.strokeStyle='#5d5b36';for(let i=0;i<22;i++){g.beginPath();g.moveTo(x,818);g.bezierCurveTo(x+r(-30,30),840,x+r(-80,80),r(840,880),x+r(-100,100),r(840,900));g.lineWidth=r(.5,2);g.stroke()}
+ g.restore();
+ // tape
+ for(const[tx,ty]of[[x*.9+40,760],[x*.9+40,660]]){g.save();g.translate(tx,ty);g.rotate(r(-.25,.25));g.fillStyle='#d6c79a99';g.fillRect(-42,-11,84,22);g.restore()}
+ const genus=cap(pick(['vel','mor','asti','cal','ombr','syl','pell','quer','lun','thal'])+pick(['aria','onia','ella','anthus','ophila','idium']));
+ const species=pick(['nocturna','dubitans','tacita','errabunda','serotina','oblita','patiens','susurrans','vespertina','inopinata']);
+ const where=pick(['the north side of a garden wall','between two railway sleepers','a churchyard with no church','the margin of a seasonal pond','under a library window','the third step of an abandoned stair']);
+ const habit=pick(['Opens only when no one is waiting for it.','Smells faintly of rain on warm slate.','Turns its leaves toward the sound of kettles.','Seeds are said to travel in coat pockets.','Closes at the mention of autumn.','Grows fastest on days nothing happens.']);
+ g.fillStyle='#f4eedc';g.fillRect(420,884,336,132);g.strokeRect(420,884,336,132);
+ g.fillStyle='#35301f';g.textAlign='left';
+ g.font='italic 27px Georgia';g.fillText(`${genus} ${species}`,434,916,310);
+ g.font='14px Georgia';g.fillText(`Coll. from ${where}.`,434,944,310);g.fillText(habit,434,968,310);
+ g.fillText(`Sheet no. ${n}`,434,1000);
+ g.font='13px Georgia';g.fillText('HERBARIUM OF UNRECORDED PLANTS',44,54);
+ cv.setAttribute('aria-label',`Pressed specimen of the imaginary plant ${genus} ${species}. ${habit}`);
+}
+const go=d=>{n=Math.max(1,n+d);draw()};
+prev.onclick=()=>go(-1);next.onclick=()=>go(1);
+onkeydown=e=>{if(e.key=='ArrowLeft')go(-1);if(e.key=='ArrowRight')go(1)};
+draw();
+</script></html>

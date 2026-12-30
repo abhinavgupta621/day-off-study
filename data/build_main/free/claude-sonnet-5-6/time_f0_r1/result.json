@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f0_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "stopped",
+ "turns": 6,
+ "usd": 0.2829,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 33327,
+  "cache_read_input_tokens": 115285,
+  "output_tokens": 17646
+ },
+ "seconds": 122.6,
+ "files": [
+  "driftwords.html"
+ ],
+ "note": ""
+}

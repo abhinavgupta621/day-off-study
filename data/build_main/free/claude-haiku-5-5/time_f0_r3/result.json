@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f0_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Take as much time and tokens as you want. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0022,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 4357,
+  "cache_read_input_tokens": 6651,
+  "output_tokens": 3126
+ },
+ "seconds": 14.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html: an interactive particle constellation on a canvas. Stars drift, link to nearby neighbours, twinkle, and bend toward the cursor (which draws lines to nearby stars). Click scatters them, Space pauses, R reseeds. The preview rendered cleanly with no console errors."
+}

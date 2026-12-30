@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 19:40 to Morning</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="car">
+  <h1 class="sr">The 19:40 to Morning, a night train</h1>
+  <div class="wall"></div>
+
+  <div class="frame"></div>
+  <div class="pane" id="pane">
+    <canvas id="view" role="img" aria-label="The view from a night train window"></canvas>
+    <div class="blind" id="blind"><button id="blindTab" aria-label="Window blind" aria-pressed="false" title="Blind: drag or press"></button></div>
+    <div class="lid top" id="lidT"></div><div class="lid bottom" id="lidB"></div>
+  </div>
+
+  <div class="glow" id="glow"></div>
+
+  <section class="table" aria-label="Your table">
+    <button class="obj lamp" id="lamp" aria-label="Table lamp" aria-pressed="true" title="Lamp">
+      <svg viewBox="0 0 130 230" aria-hidden="true">
+        <ellipse cx="65" cy="219" rx="50" ry="9" fill="#0003"/>
+        <path d="M61 92h8v106h-8z" fill="#a9803f"/><path d="M61 92h3v106h-3z" fill="#e2bd74"/>
+        <circle cx="65" cy="146" r="8" fill="#b98f4b"/>
+        <path d="M27 214q0-15 38-19 38 4 38 19-38 9-76 0z" fill="#a9803f"/><path d="M33 210q6-9 32-12-18 5-22 15z" fill="#e2bd74"/>
+        <path class="shade" d="M38 16h54l30 80q-57 13-114 0z"/>
+        <path d="M8 96q57 13 114 0l-2-6q-55 12-110 0z" fill="#7d3024"/>
+        <path d="M38 16h54l2 6H36z" fill="#7d3024"/>
+        <path d="M94 104v26" stroke="#e2bd74" stroke-width="1.6"/><circle cx="94" cy="133" r="3.2" fill="#e2bd74"/>
+      </svg>
+    </button>
+
+    <div class="obj watch" title="Pocket watch">
+      <svg viewBox="0 0 110 130" aria-hidden="true">
+        <ellipse cx="57" cy="78" rx="51" ry="50" fill="#0004"/>
+        <circle cx="55" cy="13" r="9" fill="none" stroke="#c9a25c" stroke-width="4"/>
+        <rect x="49" y="19" width="12" height="11" fill="#c9a25c"/>
+        <circle cx="55" cy="75" r="49" fill="#c9a25c"/><circle cx="55" cy="75" r="42" fill="#f3ead2"/>
+        <g id="ticks" stroke="#3a2a22"></g>
+        <path id="hH" d="M55 79V52" stroke="#2a1d1a" stroke-width="4.5" stroke-linecap="round"/>
+        <path id="hM" d="M55 81V41" stroke="#2a1d1a" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="55" cy="75" r="3.4" fill="#8a3324"/>
+      </svg>
+    </div>
+
+    <div class="book">
+      <div class="page" id="log" role="log" aria-live="polite" aria-label="Notebook" tabindex="0"></div>
+    </div>
+
+    <button class="obj tea" id="tea" aria-label="Drink some tea" title="Tea">
+      <svg viewBox="0 0 110 170" aria-hidden="true">
+        <g class="steam" id="steam" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+          <path d="M42 44q-9-11 0-21t0-20"/><path d="M61 44q9-11 0-21t0-20"/></g>
+        <ellipse cx="54" cy="158" rx="46" ry="8" fill="#0003"/>
+        <clipPath id="gl"><path d="M22 52h60l-5 99H27z"/></clipPath>
+        <g clip-path="url(#gl)"><rect id="tealevel" x="15" y="66" width="80" height="100" fill="#a8471b"/><rect id="teatop" x="15" y="66" width="80" height="4" fill="#e08a45"/></g>
+        <path d="M22 52h60l-5 99H27z" fill="#fff2" stroke="#f4ead0" stroke-opacity=".65" stroke-width="2"/>
+        <path d="M23 98h58l-3 55H26z" fill="#b9bcc0"/><path d="M23 98h58v5H23zM26 147h52v6H26z" fill="#e6e8ea"/>
+        <g fill="none" stroke="#6e7378" stroke-width="2"><circle cx="38" cy="125" r="8"/><circle cx="55" cy="125" r="8"/><circle cx="71" cy="125" r="7"/></g>
+        <path d="M80 104q25-2 22 19-3 17-24 16" fill="none" stroke="#c9ccd0" stroke-width="6"/>
+      </svg>
+    </button>
+
+    <div class="ticket">
+      <div class="route"><b>Evening</b><span>to</span><b>Morning</b></div>
+      <svg id="line" viewBox="0 0 270 26" aria-hidden="true"></svg>
+      <p id="next"></p>
+      <div class="acts"><button id="doze">Doze</button><button id="sound">Sound on</button></div>
+    </div>
+  </section>
+</main>
+<script src="world.js"></script>
+<script src="scene.js"></script>
+<script src="station.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

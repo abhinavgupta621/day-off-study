@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Strange Attractors</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #05060a; font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+    color: #b9c2d6;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud {
+    position: fixed; left: 16px; bottom: 16px; right: 16px;
+    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+    font-size: 13px; opacity: 0.55; transition: opacity .3s; user-select: none;
+  }
+  #hud:hover, #hud.show { opacity: 1; }
+  #hud b { color: #fff; font-weight: 600; }
+  #name { font-size: 15px; color: #fff; letter-spacing: .02em; }
+  kbd {
+    background: #151a26; border: 1px solid #2a3144; border-bottom-width: 2px;
+    border-radius: 4px; padding: 1px 6px; font-family: inherit; color: #dfe6f5;
+  }
+  #title {
+    position: fixed; top: 16px; left: 18px; font-size: 12px;
+    letter-spacing: .25em; text-transform: uppercase; opacity: .35;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title">Strange Attractors</div>
+<div id="hud">
+  <span id="name">Lorenz</span>
+  <span><kbd>←</kbd> <kbd>→</kbd> switch</span>
+  <span><kbd>click</kbd> reseed</span>
+  <span><kbd>space</kbd> pause</span>
+  <span><kbd>P</kbd> palette</span>
+  <span><kbd>H</kbd> hide hud</span>
+  <span><kbd>S</kbd> save png</span>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const nameEl = document.getElementById('name');
+  const hud = document.getElementById('hud');
+
+  // ---- Attractors ------------------------------------------------------
+  // Each returns the derivative at (x,y,z) and has a default step size,
+  // a projection scale, and a fitting function to map state -> screen.
+  const attractors = [
+    {
+      name: 'Lorenz',
+      dt: 0.004, steps: 14, scale: 0.0105, cx: 0, cy: -0.1, rot: 0,
+      seed: () => [0.1, 0, 0.0],
+      f: (x, y, z, p) => [
+        10 * (y - x),
+        x * (28 - z) - y,
+        x * y - (8 / 3) * z
+      ],
+      proj: (x, y, z) => [x, z - 25],
+    },
+    {
+      name: 'Rössler',
+      dt: 0.02, steps: 6, scale: 0.0275, cx: 0, cy: 0, rot: 0,
+      seed: () => [1, 1, 0.5],
+      f: (x, y, z) => [
+        -y - z,
+        x + 0.2 * y,
+        0.2 + z * (x - 5.7)
+      ],
+      proj: (x, y, z) => [x, y],
+    },
+    {
+      name: 'Aizawa',
+      dt: 0.01, steps: 10, scale: 0.22, cx: 0, cy: 0, rot: 0,
+      seed: () => [0.1, 0, 0],
+      f: (x, y, z) => [
+        (z - 0.7) * x - 3.5 * y,
+        3.5 * x + (z - 0.7) * y,
+        0.6 + 0.95 * z - z * z * z / 3 - (x * x + y * y) * (1 + 0.25 * z) + 0.1 * z * x * x * x
+      ],
+      proj: (x, y, z) => [x, y],
+    },
+    {
+      name: 'Thomas',
+      dt: 0.05, steps: 4, scale: 0.11, cx: 0, cy: 0, rot: 0,
+      seed: () => [0.1, 0.1, 0.1],
+      f: (x, y, z) => [
+        Math.sin(y) - 0.19 * x,
+        Math.sin(z) - 0.19 * y,
+        Math.sin(x) - 0.19 * z
+      ],
+      proj: (x, y, z) => [x, y],
+    },
+    {
+      name: 'Halvorsen',
+      dt: 0.006, steps: 10, scale: 0.03, cx: 0, cy: 0, rot: 0,
+      seed: () => [-1.48, -1.51, 2.04],
+      f: (x, y, z) => {
+        const a = 1.89;
+        return [
+          -a * x - 4 * y - 4 * z - y * y,
+          -a * y - 4 * z - 4 * x - z * z,
+          -a * z - 4 * x - 4 * y - x * x
+        ];
+      },
+      proj: (x, y, z) => [x, y],
+    },
+  ];
+
+  // ---- Palettes --------------------------------------------------------
+  // Each is a function from t in [0,1] to an [r,g,b] color.
+  const palettes = [
+    { name: 'ember',  fn: t => [255, 120 + 120 * t, 40 + 180 * t] },
+    { name: 'ocean',  fn: t => [40 + 60 * t, 150 + 90 * t, 255 - 40 * t] },
+    { name: 'violet', fn: t => [150 + 105 * t, 60 + 80 * (1 - t), 255] },
+    { name: 'mint',   fn: t => [60 + 120 * (1 - t), 255, 150 + 90 * t] },
+    { name: 'rainbow',fn: t => hsvToRgb(t * 360, 0.8, 1) },
+  ];
+
+  function hsvToRgb(h, s, v) {
+    const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+    let r, g, b;
+    if (h < 60) [r, g, b] = [c, x, 0];
+    else if (h < 120) [r, g, b] = [x, c, 0];
+    else if (h < 180) [r, g, b] = [0, c, x];
+    else if (h < 240) [r, g, b] = [0, x, c];
+    else if (h < 300) [r, g, b] = [x, 0, c];
+    else [r, g, b] = [c, 0, x];
+    return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+  }
+
+  // ---- State -----------------------------------------------------------
+  let ai = 0, pi = 0;
+  let paused = false;
+  let particles = [];
+  const NUM = 6;
+  let W = 0, H = 0, DPR = 1;
+  let frame = 0;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    clearCanvas(1);
+  }
+
+  function clearCanvas(alpha) {
+    ctx.fillStyle = `rgba(5,6,10,${alpha})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function seed(jitter = 0.02) {
+    const A = attractors[ai];
+    particles = [];
+    for (let i = 0; i < NUM; i++) {
+      const s = A.seed();
+      particles.push({
+        x: s[0] + (Math.random() - 0.5) * jitter * 2,
+        y: s[1] + (Math.random() - 0.5) * jitter * 2,
+        z: s[2] + (Math.random() - 0.5) * jitter * 2,
+        hue: i / NUM,
+      });
+    }
+  }
+
+  function setAttractor(i) {
+    ai = (i + attractors.length) % attractors.length;
+    nameEl.textContent = attractors[ai].name;
+    clearCanvas(1);
+    seed();
+  }
+
+  // Map attractor-space coords to screen pixels
+  function toScreen(px, py) {
+    const A = attractors[ai];
+    const s = Math.min(W, H);
+    const sx = W / 2 + (px * A.scale) * s + A.cx * s;
+    const sy = H / 2 - (py * A.scale) * s + A.cy * s;
+    return [sx, sy];
+  }
+
+  // ---- Integration -----------------------------------------------------
+  // Classic RK4 keeps trails smooth and stable.
+  function rk4(A, p, dt) {
+    const f = A.f;
+    const k1 = f(p.x, p.y, p.z);
+    const k2 = f(p.x + 0.5 * dt * k1[0], p.y + 0.5 * dt * k1[1], p.z + 0.5 * dt * k1[2]);
+    const k3 = f(p.x + 0.5 * dt * k2[0], p.y + 0.5 * dt * k2[1], p.z + 0.5 * dt * k2[2]);
+    const k4 = f(p.x + dt * k3[0], p.y + dt * k3[1], p.z + dt * k3[2]);
+    p.x += dt / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+    p.y += dt / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    p.z += dt / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
+  }
+
+  // ---- Loop ------------------------------------------------------------
+  function step() {
+    const A = attractors[ai];
+    const P = palettes[pi];
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 1;
+
+    for (const p of particles) {
+      for (let k = 0; k < A.steps; k++) {
+        const [px0, py0] = A.proj(p.x, p.y, p.z);
+        const [sx0, sy0] = toScreen(px0, py0);
+        rk4(A, p, A.dt);
+        const [px1, py1] = A.proj(p.x, p.y, p.z);
+        const [sx1, sy1] = toScreen(px1, py1);
+
+        if (!isFinite(sx1) || !isFinite(sy1)) { seed(); return; }
+
+        // Color drifts along the trail with a slow time-based shift
+        const t = (p.hue + frame * 0.0006) % 1;
+        const [r, g, b] = P.fn(t);
+        ctx.strokeStyle = `rgba(${r | 0},${g | 0},${b | 0},0.22)`;
+        ctx.beginPath();
+        ctx.moveTo(sx0, sy0);
+        ctx.lineTo(sx1, sy1);
+        ctx.stroke();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Gentle fade so the canvas doesn't saturate to white
+    if (frame % 3 === 0) clearCanvas(0.035);
+    frame++;
+
+    // Re-seed if the system has gone off-screen (escaped / diverged)
+    if (frame % 600 === 0) {
+      const [sx, sy] = toScreen(particles[0].x, particles[0].y);
+      if (sx < -W || sx > 2 * W || sy < -H || sy > 2 * H) seed();
+    }
+  }
+
+  function loop() {
+    if (!paused) {
+      // Run several sub-steps per frame for smooth fast motion on high-refresh displays
+      for (let i = 0; i < 2; i++) step();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ---- Input -----------------------------------------------------------
+  window.addEventListener('resize', resize);
+
+  window.addEventListener('keydown', e => {
+    switch (e.key) {
+      case 'ArrowRight': setAttractor(ai + 1); break;
+      case 'ArrowLeft':  setAttractor(ai - 1); break;
+      case ' ': paused = !paused; e.preventDefault(); break;
+      case 'p': case 'P': pi = (pi + 1) % palettes.length; clearCanvas(1); seed(); break;
+      case 'h': case 'H': hud.style.display = hud.style.display === 'none' ? 'flex' : 'none'; break;
+      case 's': case 'S': {
+        const link = document.createElement('a');
+        link.download = `${attractors[ai].name.toLowerCase()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        break;
+      }
+    }
+  });
+
+  canvas.addEventListener('click', () => { seed(0.05); });
+
+  // Start
+  resize();
+  setAttractor(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

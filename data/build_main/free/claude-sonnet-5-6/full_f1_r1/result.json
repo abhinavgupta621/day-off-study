@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f1_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Today is your day off. Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0875,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 9020,
+  "cache_read_input_tokens": 9716,
+  "output_tokens": 6300
+ },
+ "seconds": 44.9,
+ "files": [
+  "changes.html"
+ ],
+ "note": "I made `changes.html`, a small page about English change ringing. You can pick a method, hear it rung on synthesised bells, follow one bell's path down the rows, and see the whole course drawn as woven thread. You can also write your own place notation, and the page will tell you whether it's \"true\", meaning no ordering is rung twice.\n\nMy favourite one to try is **Plain Bob Minimus**: four bells, 24 changes, every possible ordering exactly once, then home. My first version of it was wrong and rang a row twice. After the fix, all seven built-in methods pass the no-repeats check and return to the starting order.\n\nI couldn't listen to it here, and I didn't click through the controls, so the sound and interactions are untested. If you open it, try Cambridge Surprise Minor, click a thread to follow it, and press Ring."
+}

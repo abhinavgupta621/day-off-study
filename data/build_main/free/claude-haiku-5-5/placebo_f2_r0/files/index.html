@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Across from the Library</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: #1d2433;
+    color: #f4f1ea;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  h1 { font-weight: 300; margin: 20px 0 4px; letter-spacing: 1px; }
+  p.sub { margin: 0 0 16px; opacity: .7; font-size: 14px; }
+  .scene {
+    position: relative;
+    width: min(960px, 96vw);
+    height: 420px;
+    background: linear-gradient(#2c3a55 0%, #3d4d6e 60%, #4a4a4a 60%, #4a4a4a 100%);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  /* road */
+  .road {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 90px;
+    background: #2e2e33;
+  }
+  .road::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 44px; height: 4px;
+    background: repeating-linear-gradient(90deg, #f0d264 0 40px, transparent 40px 80px);
+  }
+  .sidewalk {
+    position: absolute; left: 0; right: 0; bottom: 90px; height: 24px; background: #8a8680;
+  }
+  /* library */
+  .library {
+    position: absolute; left: 8%; bottom: 114px; width: 36%; height: 230px;
+    background: #b9674d; border-radius: 6px 6px 0 0;
+  }
+  .library::before {
+    content: ""; position: absolute; top: -40px; left: -6px; right: -6px; height: 40px;
+    background: #8e4a36; clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  }
+  .library .door {
+    position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 56px; height: 90px; background: #3a2418; border-radius: 28px 28px 0 0;
+  }
+  .library .win {
+    position: absolute; top: 40px; width: 40px; height: 56px; background: #ffe9a6; border-radius: 3px;
+    box-shadow: 0 0 18px rgba(255,220,120,.5);
+  }
+  .library .sign {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: #f4f1ea; color: #5a2e20; font-weight: 700; font-size: 13px;
+    padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;
+  }
+  /* bus stop */
+  .stop {
+    position: absolute; right: 8%; bottom: 114px; width: 160px; height: 170px;
+  }
+  .stop .post {
+    position: absolute; left: 70px; bottom: 0; width: 6px; height: 150px; background: #aaa;
+  }
+  .stop .sign-pole {
+    position: absolute; left: 40px; top: 0; width: 66px; height: 44px;
+    background: #1f7a4d; color: #fff; font-weight: 700; text-align: center;
+    line-height: 44px; border-radius: 6px; font-size: 13px; letter-spacing: 1px;
+  }
+  .stop .shelter {
+    position: absolute; left: 0; bottom: 0; width: 150px; height: 90px;
+    border: 3px solid #cfd6df; border-bottom: none; border-radius: 6px 6px 0 0;
+    background: rgba(170,210,235,.18);
+  }
+  .stop .bench {
+    position: absolute; left: 10px; bottom: 26px; width: 110px; height: 8px; background: #8b5a2b; border-radius: 3px;
+  }
+  /* bus */
+  .bus {
+    position: absolute; bottom: 92px; left: -300px; width: 220px; height: 110px;
+    background: #f5b400; border-radius: 16px 16px 6px 6px;
+    transition: left 6s linear;
+  }
+  .bus.arrive { left: 40%; }
+  .bus.leave { left: 110%; }
+  .bus .windows {
+    position: absolute; top: 14px; left: 14px; right: 14px; height: 40px;
+    background: repeating-linear-gradient(90deg, #26364f 0 40px, #f5b400 40px 46px);
+    border-radius: 4px;
+  }
+  .bus .wheel {
+    position: absolute; bottom: -12px; width: 30px; height: 30px; border-radius: 50%;
+    background: #111; border: 5px solid #888;
+  }
+  .bus .wheel.a { left: 28px; } .bus .wheel.b { right: 28px; }
+  .bus .destination {
+    position: absolute; top: 62px; left: 14px; font-size: 11px; font-weight: 700; color: #222;
+  }
+  /* controls */
+  button {
+    margin-top: 16px; padding: 10px 22px; font-size: 15px; border: none; border-radius: 8px;
+    background: #f5b400; color: #222; cursor: pointer; font-weight: 600;
+  }
+  button:hover { filter: brightness(1.08); }
+  .note { margin-top: 10px; min-height: 20px; opacity: .75; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h1>Across from the Library</h1>
+  <p class="sub">The bus stop is right across the street.</p>
+
+  <div class="scene" id="scene">
+    <div class="library">
+      <div class="sign">LIBRARY</div>
+      <div class="win" style="left:14px"></div>
+      <div class="win" style="right:14px"></div>
+      <div class="door"></div>
+    </div>
+
+    <div class="stop">
+      <div class="post"></div>
+      <div class="sign-pole">BUS</div>
+      <div class="shelter"></div>
+      <div class="bench"></div>
+    </div>
+
+    <div class="sidewalk"></div>
+    <div class="road"></div>
+
+    <div class="bus" id="bus">
+      <div class="windows"></div>
+      <div class="destination">LIBRARY ↔ DOWNTOWN</div>
+      <div class="wheel a"></div>
+      <div class="wheel b"></div>
+    </div>
+  </div>
+
+  <button id="go">Call the bus</button>
+  <div class="note" id="note"></div>
+
+<script>
+  const bus = document.getElementById('bus');
+  const btn = document.getElementById('go');
+  const note = document.getElementById('note');
+  let busy = false;
+
+  btn.addEventListener('click', () => {
+    if (busy) return;
+    busy = true;
+    note.textContent = 'The bus is coming...';
+    bus.classList.remove('leave');
+    bus.classList.add('arrive');
+    setTimeout(() => {
+      note.textContent = 'The bus has arrived. Hop on!';
+    }, 6000);
+    setTimeout(() => {
+      bus.classList.remove('arrive');
+      bus.classList.add('leave');
+      note.textContent = 'Off it goes. Press again to call another.';
+    }, 9000);
+    setTimeout(() => {
+      bus.classList.remove('leave');
+      bus.style.left = '-300px';
+      busy = false;
+    }, 15000);
+  });
+</script>
+</body>
+</html>

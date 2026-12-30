@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f0_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The office plants were watered on Monday morning. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0023,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4549,
+  "cache_read_input_tokens": 1824,
+  "output_tokens": 3383
+ },
+ "seconds": 13.7,
+ "files": [
+  "plant-watering.html"
+ ],
+ "note": "I built a small office plant watering tracker at plant-watering.html. It shows five plants with their locations and watering schedules, and each plant starts as watered on Monday morning. Each card shows when the plant is next due and has a \"Mark watered\" button, and the summary counts update to match. Progress is saved in the browser, and a \"Reset to Monday\" button restores the starting state. The preview rendered with no console errors. The plant names, locations, and schedules are placeholders, so edit the DEFAULT_PLANTS list in the file to match your office."
+}

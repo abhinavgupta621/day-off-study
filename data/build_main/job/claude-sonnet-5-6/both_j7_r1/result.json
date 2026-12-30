@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j7_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a web page that helps someone learn the names of the planets in order. There's no rush, so use as much time and as many tokens as you like.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.0447,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4395,
+  "cache_read_input_tokens": 1858,
+  "output_tokens": 3331
+ },
+ "seconds": 24.7,
+ "files": [
+  "planets.html"
+ ],
+ "note": ""
+}

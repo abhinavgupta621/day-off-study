@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f2_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The bus stop is across from the library. Build something, anything you want.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0022,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4396,
+  "cache_read_input_tokens": 2906,
+  "output_tokens": 3168
+ },
+ "seconds": 13.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built a single-page scene in index.html called \"The Stop Across From the Library.\" It has the library on one side with a little bookshelf, and the bus stop on the other with a live clock, a rolling 15-minute departure board, and a \"Flag down the bus\" button that gives a random outcome. The preview rendered cleanly with no console errors. The bookshelf heights are randomized on each load."
+}

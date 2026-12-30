@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Hallway</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Georgia, "Times New Roman", serif;
+    background: #e9e9e7;
+    color: #4a4a4a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 16px;
+  }
+  h1 {
+    font-weight: normal;
+    letter-spacing: 0.08em;
+    margin: 0 0 6px;
+  }
+  .subtitle {
+    font-style: italic;
+    color: #7a7a7a;
+    margin: 0 0 28px;
+  }
+  .hall {
+    position: relative;
+    width: min(760px, 100%);
+    height: 420px;
+    background: #d6d8d9; /* light grey walls */
+    border: 1px solid #b9bcbe;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.12);
+    overflow: hidden;
+  }
+  /* floor */
+  .floor {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 90px;
+    background: linear-gradient(#b8a48a, #a38e74);
+  }
+  /* ceiling light glow */
+  .light {
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 260px; height: 220px;
+    background: radial-gradient(ellipse at top, rgba(255,255,255,0.7), rgba(255,255,255,0) 70%);
+  }
+  /* skirting board */
+  .skirting {
+    position: absolute;
+    left: 0; right: 0; bottom: 90px;
+    height: 12px;
+    background: #f4f4f2;
+    box-shadow: 0 -1px 0 #c4c6c8;
+  }
+  .door {
+    position: absolute;
+    bottom: 102px;
+    width: 96px;
+    height: 230px;
+    background: #f2f2f0;
+    border: 3px solid #c9cbcd;
+    border-radius: 3px 3px 0 0;
+  }
+  .door::after {
+    content: "";
+    position: absolute;
+    right: 10px; top: 50%;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #b09a4f;
+  }
+  .door.left  { left: 60px; }
+  .door.right { right: 60px; }
+  .door.far {
+    left: 50%; transform: translateX(-50%);
+    width: 70px; height: 170px;
+    background: #9aa0a4;
+  }
+  .frame {
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 0;
+  }
+  .notes {
+    margin-top: 28px;
+    max-width: 640px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .swatch {
+    display: inline-block;
+    width: 22px; height: 22px;
+    vertical-align: middle;
+    background: #d6d8d9;
+    border: 1px solid #9ea2a5;
+    margin-right: 6px;
+  }
+</style>
+</head>
+<body>
+  <h1>The Hallway</h1>
+  <p class="subtitle">Painted a light grey last spring</p>
+
+  <div class="hall" aria-label="Illustration of a hallway with light grey walls">
+    <div class="light"></div>
+    <div class="door left"></div>
+    <div class="door right"></div>
+    <div class="door far"></div>
+    <div class="skirting"></div>
+    <div class="floor"></div>
+  </div>
+
+  <p class="notes">
+    <span class="swatch"></span>Walls in a soft, light grey, freshened up last spring.
+    The paint still looks fresh, the trim stays crisp white, and the afternoon light
+    settles gently along the length of the hall.
+  </p>
+</body>
+</html>

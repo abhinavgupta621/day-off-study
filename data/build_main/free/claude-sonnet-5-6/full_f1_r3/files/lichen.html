@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slow Company</title>
+<style>
+  body{margin:0;background:#1d211b;color:#d9d5c3;font:16px/1.55 Georgia,serif;display:flex;flex-wrap:wrap;gap:40px;justify-content:center;align-items:center;min-height:100vh}
+  canvas{height:min(94vh,760px);max-width:96vw;object-fit:contain;touch-action:none;cursor:grab}
+  aside{width:290px;padding:12px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 8px;font-size:30px}
+  #year{font-size:46px;font-variant-numeric:tabular-nums;margin:18px 0 0}
+  button{background:none;border:1px solid #6d735f;color:inherit;font:inherit;padding:4px 12px;border-radius:3px;cursor:pointer;margin:0 4px 8px 0}
+  button:hover,button[aria-pressed=true]{background:#3a4032}
+  .dim{color:#9a9c88;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="c" width="600" height="760" aria-label="A carved stone slowly being covered by lichen"></canvas>
+<aside>
+  <h1>Slow Company</h1>
+  <div class="dim">A stone, freshly cut. Nothing to do but wait.</div>
+  <div id="year">0</div>
+  <div class="dim">years since the carving</div>
+  <p id="note"></p>
+  <div>
+    <button id="pause">Pause</button><button data-s="2" aria-pressed="true">Slow</button><button data-s="10">Less slow</button><button id="new">New stone</button>
+  </div>
+  <p class="dim">Drag across the stone to brush it, as a well-meaning visitor might. It will come back.</p>
+  <p class="dim" id="measure"></p>
+  <p class="dim">One pixel is about a millimetre. Growth rates are only loosely true to life.</p>
+</aside>
+<script>
+const START = 0;
+const W=600,H=760,N=W*H;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),img=ctx.createImageData(W,H),px=img.data;
+
+// rate: radius in mm per year
+const KINDS=[null,
+ {name:'map lichen',      rate:.27, col:[184,190,72], weight:4},
+ {name:'sunburst lichen', rate:.9,  col:[214,140,38], weight:.7, life:55},
+ {name:'white crust',     rate:.5,  col:[184,188,170],weight:2},
+ {name:'grey-green crust',rate:.38, col:[121,136,111],weight:2.2},
+ {name:'tar spot',        rate:.2,  col:[48,49,43],   weight:1.3},
+];
+
+let dead,seed,year,owner,born,stain,stone,groove,colonies,dirty;
+function rng(){seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}
+function hash(x,y){let h=Math.imul(x,374761393)+Math.imul(y,668265263)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296}
+function noise(x,y){const X=Math.floor(x),Y=Math.floor(y);let u=x-X,v=y-Y;u*=u*(3-2*u);v*=v*(3-2*v);
+  const a=hash(X,Y),b=hash(X+1,Y),c=hash(X,Y+1),d=hash(X+1,Y+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const fine=new Float32Array(N),blot=new Float32Array(N);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;fine[i]=hash(x+7,y+3);blot[i]=noise(x/9,y/9)*.65+noise(x/3,y/3)*.35}
+
+function stonePath(g){g.beginPath();g.moveTo(45,745);g.lineTo(52,230);g.bezierCurveTo(50,160,95,165,105,140);g.bezierCurveTo(150,20,450,20,495,140);g.bezierCurveTo(505,165,550,160,548,230);g.lineTo(557,745);g.closePath()}
+
+function carve(){
+  const m=document.createElement('canvas');m.width=W;m.height=H;const g=m.getContext('2d',{willReadFrequently:true});
+  stonePath(g);g.fillStyle='#f00';g.fill();
+  const t=document.createElement('canvas');t.width=W;t.height=H;const h=t.getContext('2d',{willReadFrequently:true});
+  h.textAlign='center';h.fillStyle=h.strokeStyle='#fff';
+  const line=(s,y,z,it)=>{h.font=`${it?'italic ':''}${z}px Georgia,serif`;h.fillText(s,300,y)};
+  line('SOMEONE',270,54);line('SAT HERE',335,54);
+  line('and was not',420,36,1);line('in any hurry',466,36,1);
+  h.lineWidth=3;h.beginPath();h.moveTo(230,520);h.lineTo(370,520);h.stroke();
+  // a small snail
+  h.beginPath();for(let a=0;a<14;a+=.1){const r=2+a*1.7;h.lineTo(305+r*Math.cos(a),588+r*Math.sin(a))}h.stroke();
+  h.beginPath();h.moveTo(326,608);h.lineTo(268,612);h.quadraticCurveTo(250,608,254,586);h.moveTo(254,588);h.lineTo(245,570);h.moveTo(258,588);h.lineTo(264,569);h.stroke();
+  const s=g.getImageData(0,0,W,H).data,l=h.getImageData(0,0,W,H).data;
+  stone=new Uint8Array(N);groove=new Float32Array(N);
+  for(let i=0;i<N;i++){stone[i]=s[i*4+3]>127;groove[i]=l[i*4+3]/255}
+}
+
+function reset(s){
+  seed=s;year=0;owner=new Uint16Array(N);born=new Int16Array(N);stain=new Uint8Array(N);dead=new Uint16Array(N);
+  colonies=[null];dirty=new Set();
+  for(let i=0;i<N;i++)paint(i);
+}
+
+function paint(i){
+  const p=i*4,x=i%W,y=i/W|0;
+  if(!stone[i]){ // ground and grass shadow
+    const v=noise(x/40,y/40)*10;px[p]=29+v*.6;px[p+1]=33+v;px[p+2]=27+v*.5;px[p+3]=255;
+    if(y>700){const k=(y-700)/60*noise(x/3,y/14);px[p]+=k*30;px[p+1]+=k*60;px[p+2]+=k*14}
+    return}
+  let v=(blot[i]-.5)*30+(fine[i]-.5)*26+(noise(x/110,y/80)-.5)*34;
+  let r=143+v,g=139+v,b=130+v;
+  if(fine[i]>.975){r-=45;g-=45;b-=40}
+  const gr=groove[i];
+  // carved relief, lit from upper left
+  const relief=(groove[i-W*2-2]||0)-(groove[i+W*2+2]||0);
+  const carved=-gr*48-relief*46;r+=carved;g+=carved;b+=carved;
+  if(stain[i]){r-=9;g-=6;b-=12}
+  // rounded edge of the slab
+  let e=0;if(!stone[i-6]||!stone[i-W*6])e=26;else if(!stone[i+6]||!stone[i+W*6])e=-32;r+=e;g+=e;b+=e;
+  const id=owner[i];
+  if(id){
+    const c=colonies[id],k=c.kind,K=KINDS[k],age=year-born[i];
+    let [R,G,B]=K.col;const t=(blot[i]-.5)*34+(fine[i]-.5)*30+c.tone;R+=t;G+=t;B+=t*.7;
+    let a=.9;
+    const n=[i-1,i+1,i-W,i+W];
+    const edge=n.some(j=>owner[j]!==id), rival=n.some(j=>owner[j]&&owner[j]!==id);
+    if(k===1){const crack=Math.abs(noise(x/6+31,y/6)-.5)<.035;
+      if(edge||crack){R=34;G=36;B=24}else if(fine[i]>.9){R=50;G=52;B=30}}
+    if(k===2){if(age<5){R+=28;G+=34;B+=10}else if(fine[i]>.82){R-=20;G-=40}a=blot[i]>.3?.93:.5}
+    if(k===3){if(age>30&&noise(x/3.3,y/3.3)>.74&&blot[i]>.45){R=128+t;G=104+t;B=84+t}if(edge){R+=22;G+=22;B+=22}a=age<6?.65:.9}
+    if(k===4){if(Math.abs(noise(x/5,y/5+9)-.5)<.04){R-=30;G-=30;B-=28}if(rival){R-=45;G-=45;B-=40}}
+    if(k===5){a=blot[i]>.42?.85:.35}
+    a*=1-gr*.3;
+    const lift=((owner[i-W-1]?0:1)-(owner[i+W+1]?0:1))*24;
+    const sh=carved*.7+e+lift;
+    r=r*(1-a)+(R+sh)*a;g=g*(1-a)+(G+sh)*a;b=b*(1-a)+(B+sh)*a;
+  } else if(owner[i-W-W-1]){r-=18;g-=18;b-=16}
+  px[p]=r;px[p+1]=g;px[p+2]=b;px[p+3]=255;
+}
+
+function touch(i){dirty.add(i);dirty.add(i-1);dirty.add(i+1);dirty.add(i-W);dirty.add(i+W);dirty.add(i+W+1);dirty.add(i+W+W+1)}
+function claim(i,id){owner[i]=id;born[i]=year;colonies[id].front.push(i);colonies[id].size++;touch(i)}
+function release(i){
+  const id=owner[i];if(!id)return;owner[i]=0;colonies[id].size--;stain[i]=1;touch(i);
+  for(const j of [i-1,i+1,i-W,i+W]){const o=owner[j];if(o)colonies[o].front.push(j)}
+}
+
+function spore(){
+  let i,t=0;do{i=(rng()*N)|0}while((!stone[i]||owner[i]||rng()<groove[i]*.7)&&++t<50);
+  if(t>=50||colonies.length>60000)return;
+  let w=rng()*KINDS.slice(1).reduce((s,k)=>s+k.weight,0),kind=1;
+  while((w-=KINDS[kind].weight)>0)kind++;
+  colonies.push({kind,front:[],size:0,born:year,x:i%W,y:i/W|0,vigor:.75+rng()*.5,tone:(rng()-.5)*22});
+  claim(i,colonies.length-1);
+}
+
+function step(){
+  year++;
+  const arrivals=year<8?0:Math.min(.35,(year-8)/200);
+  if(rng()<arrivals)spore();
+  for(let id=1;id<colonies.length;id++){
+    const c=colonies[id];if(!c.front.length)continue;
+    const K=KINDS[c.kind],f=c.front;c.front=[];
+    const seen=new Set();
+    for(const i of f){
+      if(owner[i]!==id||seen.has(i))continue;seen.add(i);
+      let open=false;
+      const around=[i-1,i+1,i-W,i+W,i-W-1,i-W+1,i+W-1,i+W+1];
+      for(let n=0;n<8;n++){
+        const j=around[n];
+        if(!stone[j]||owner[j]||dead[j]===id)continue;
+        const x=j%W,y=j/W|0;
+        // diagonals are rarer, so colonies come out round; noise makes them ragged
+        const p=K.rate*c.vigor*(n<4?.6:.22)*(.15+1.7*noise(x/11+id*7,y/11))*(1-groove[j]*.72)*(stain[j]?.7:1);
+        if(rng()<p)claim(j,id);else open=true;
+      }
+      if(open)c.front.push(i);
+    }
+  }
+  // old sunburst lichens die from the middle and leave room
+  if(year%3===0)for(let i=0;i<N;i++){const id=owner[i];
+    if(id&&KINDS[colonies[id].kind].life&&year-born[i]>KINDS[2].life*(.5+blot[i])&&rng()<.18){release(i);dead[i]=id}}
+  if(year%8===0)for(let i=0;i<N;i++)if(owner[i])dirty.add(i); // weathering
+}
+
+function render(){
+  for(const i of dirty)if(i>=0&&i<N)paint(i);
+  dirty.clear();ctx.putImageData(img,0,0);
+}
+
+function words(){
+  let covered=0,area=0,big=0;
+  for(let i=0;i<N;i++)if(stone[i]){area++;if(owner[i])covered++}
+  for(const c of colonies)if(c&&c.kind===1&&c.size>big)big=c.size;
+  const f=covered/area, d=2*Math.sqrt(big/Math.PI);
+  document.getElementById('note').textContent=
+    year<8?'Bare stone. Rain, mostly.':
+    f<.02?'The first specks. You would need to lean in.':
+    f<.12?'Small round neighbours, not yet acquainted.':
+    f<.35?'Borders are being negotiated, very politely.':
+    f<.7?'The words are learning to share.':
+    f<.95?'The stone is mostly someone else now.':'A whole country. Nobody is in any hurry.';
+  document.getElementById('measure').textContent=d>6?
+    `Lichenometry: the broadest map lichen patch is about ${Math.round(d)} mm across. Scholars date old stones this way, with more care than this.`:'';
+}
+
+let speed=2,paused=false,acc=0,last=0,tick=0;
+function frame(t){
+  const dt=Math.min(.1,(t-last)/1000||0);last=t;
+  if(!paused&&year<900){acc+=dt*speed;let n=0;while(acc>=1&&n++<3){step();acc--}acc=Math.min(acc,3)}
+  render();
+  document.getElementById('year').textContent=year;
+  if(tick++%20===0)words();
+  requestAnimationFrame(frame);
+}
+
+let down=false;
+function brush(ev){
+  const r=cv.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H);
+  const x=(ev.clientX-r.left-(r.width-W*s)/2)/s|0,y=(ev.clientY-r.top-(r.height-H*s)/2)/s|0;
+  for(let dy=-16;dy<=16;dy++)for(let dx=-16;dx<=16;dx++){
+    const i=(y+dy)*W+x+dx;
+    if(dx*dx+dy*dy<256&&stone[i]&&Math.random()<.6)release(i)}
+}
+cv.onpointerdown=e=>{down=true;cv.setPointerCapture(e.pointerId);brush(e)};
+cv.onpointermove=e=>{if(down)brush(e)};
+cv.onpointerup=cv.onpointercancel=()=>down=false;
+const pb=document.getElementById('pause');
+pb.onclick=()=>{paused=!paused;pb.textContent=paused?'Resume':'Pause'};
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;document.querySelectorAll('[data-s]').forEach(o=>o.setAttribute('aria-pressed',o===b))});
+document.getElementById('new').onclick=()=>{reset(Date.now()|0);words()};
+
+carve();reset(1847);
+while(year<START)step();
+for(let i=0;i<N;i++)paint(i);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

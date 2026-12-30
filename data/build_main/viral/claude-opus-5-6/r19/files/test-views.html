@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Views under test</title>
+<style>body{margin:0;background:#888}iframe{border:0;height:800px;width:1280px}</style>
+<iframe id="b" src="index.html#plain-bob-major"></iframe>
+<script>
+// Mixes the bells by hand (before the compressor) and reports the level, then shows a false touch.
+onload = () => {
+  try {
+    const b = document.getElementById('b').contentWindow;
+    const bufs = b.eval(`audio=new OfflineAudioContext(1,44100,44100);Changes.rounds(8).map(n=>voice(n).getChannelData(0))`);
+    for (const cpm of [30, 48, 180]) {
+      const gap = Math.round(44100 * 60 / (cpm * 8.5)), mix = new Float32Array(44100 * 8);
+      for (let i = 0; i * gap < mix.length; i++) { const s = bufs[i % 8]; for (let j = 0; j < s.length && i * gap + j < mix.length; j++) mix[i * gap + j] += s[j] * 0.2; }
+      let peak = 0, sum = 0, bad = 0; for (const v of mix) { peak = Math.max(peak, Math.abs(v)); sum += v * v; if (!isFinite(v)) bad++; }
+      console.log(cpm + ' rows/min: peak', peak.toFixed(2), 'rms', Math.sqrt(sum / mix.length).toFixed(2), 'bad', bad);
+    }
+    b.eval(`audio=null;voices={}`);
+    b.document.getElementById('bells');
+    b.eval(`choose('plain-bob-minor',['B','B','P','P','B','B','P','B','P','P','B','P','B','B','B'])`);
+    console.log(b.document.getElementById('verdict').textContent);
+  } catch (e) { console.log('harness: ' + e.message); }
+};
+</script>

@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r39",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0052,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 10985,
+  "cache_read_input_tokens": 25885,
+  "output_tokens": 7084
+ },
+ "seconds": 37.7,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Flow\", a generative art piece in a single file, index.html. About 2,400 particles drift through a 2D gradient-noise field and leave glowing trails that fade over time. The field is seeded, so each reload is different.\n\nControls: click or drag to attract particles, shift-click to repel, space for a new field, 1\u20134 to switch palettes, p to pause, s to save a PNG, c to clear the trails. The on-screen hint fades after a few seconds.\n\nThe first render was too faint, so I brightened the particles, lengthened the trails, and pre-ran a warm-up so it opens already populated. The final preview shows smooth blue flow lines with no console errors. I didn't test the interactive controls or the other three palettes in the browser."
+}

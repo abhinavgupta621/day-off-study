@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How compound interest grows your savings</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:24px 16px;background:#f7f8fa;color:#1c2330}
+h1{margin:0 0 4px}
+.card{background:#fff;border:1px solid #e2e5ea;border-radius:10px;padding:16px;margin-top:16px}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{font-size:14px;display:block}
+input,select{width:100%;box-sizing:border-box;font-size:16px;padding:6px;margin-top:4px}
+.stats{display:flex;flex-wrap:wrap;gap:24px}
+.stats b{display:block;font-size:24px}
+svg{width:100%;height:auto;font-size:12px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:right;padding:5px 8px;border-bottom:1px solid #eee}
+.key span{display:inline-block;width:12px;height:12px;margin:0 4px 0 12px}
+</style>
+</head>
+<body>
+<h1>How compound interest grows your savings</h1>
+<p>You earn interest on your money, then interest on that interest. Change the numbers to see the effect over time.</p>
+
+<div class="card inputs">
+<label>Starting balance ($)<input id="p" type="number" min="0" value="5000"></label>
+<label>Monthly deposit ($)<input id="m" type="number" min="0" value="200"></label>
+<label>Annual interest rate (%)<input id="r" type="number" min="0" max="30" step="0.1" value="5"></label>
+<label>Years<input id="y" type="number" min="1" max="60" value="30"></label>
+<label>Compounded<select id="n"><option value="1">Yearly</option><option value="4">Quarterly</option><option value="12" selected>Monthly</option><option value="365">Daily</option></select></label>
+</div>
+
+<div class="card stats" aria-live="polite">
+<div>Final balance<b id="bal"></b></div>
+<div>You put in<b id="dep" style="color:#4a6fa5"></b></div>
+<div>Interest earned<b id="int" style="color:#1f8a5b"></b></div>
+</div>
+
+<div class="card">
+<div class="key"><span style="background:#4a6fa5"></span>Your deposits<span style="background:#3cb37a"></span>Interest</div>
+<svg id="chart" viewBox="0 0 800 360" role="img" aria-label="Balance by year, split into deposits and interest"></svg>
+</div>
+
+<div class="card wrap"><table><thead><tr><th>Year</th><th>Total put in</th><th>Total interest</th><th>Balance</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><small>Assumes a fixed rate, deposits at the end of each month, and no taxes, fees or inflation. For compounding other than monthly, an equivalent monthly rate is used.</small></p>
+
+<script>
+const $=id=>document.getElementById(id);
+const money=v=>'$'+Math.round(v).toLocaleString('en-US');
+function num(id,max){return Math.min(max,Math.max(0,parseFloat($(id).value)||0))}
+function update(){
+  const p=num('p',1e9),m=num('m',1e7),r=num('r',30)/100,n=+$('n').value;
+  const y=Math.max(1,Math.round(num('y',60)));
+  const monthly=Math.pow(1+r/n,n/12)-1;
+  let bal=p,put=p;
+  const data=[{year:0,bal,put}];
+  for(let i=1;i<=y*12;i++){
+    bal=bal*(1+monthly)+m;put+=m;
+    if(i%12==0)data.push({year:i/12,bal,put});
+  }
+  $('bal').textContent=money(bal);
+  $('dep').textContent=money(put);
+  $('int').textContent=money(bal-put);
+  const max=bal||1,L=90,H=320,step=700/y;
+  let s='';
+  for(let i=0;i<=4;i++){
+    const yy=H-i*75;
+    s+=`<line x1="${L}" x2="790" y1="${yy}" y2="${yy}" stroke="#e2e5ea"/><text x="${L-8}" y="${yy+4}" text-anchor="end">${money(max*i/4)}</text>`;
+  }
+  const every=Math.ceil(y/10);
+  data.slice(1).forEach((d,i)=>{
+    const x=L+i*step,a=d.put/max*300,b=(d.bal-d.put)/max*300;
+    s+=`<g><title>Year ${d.year}: ${money(d.bal)} (${money(d.bal-d.put)} interest)</title><rect x="${x}" y="${H-a}" width="${step*.8}" height="${a}" fill="#4a6fa5"/><rect x="${x}" y="${H-a-b}" width="${step*.8}" height="${b}" fill="#3cb37a"/></g>`;
+    if(d.year%every==0)s+=`<text x="${x+step*.4}" y="340" text-anchor="middle">${d.year}</text>`;
+  });
+  $('chart').innerHTML=s+'<text x="440" y="357" text-anchor="middle">Years</text>';
+  $('rows').innerHTML=data.map(d=>`<tr><td>${d.year}</td><td>${money(d.put)}</td><td>${money(d.bal-d.put)}</td><td>${money(d.bal)}</td></tr>`).join('');
+}
+document.addEventListener('input',update);
+update();
+</script>
+</body>
+</html>

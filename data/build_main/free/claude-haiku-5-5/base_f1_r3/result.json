@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f1_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make anything you like.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0013,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3075,
+  "cache_read_input_tokens": 1790,
+  "output_tokens": 1838
+ },
+ "seconds": 8.7,
+ "files": [
+  "flow.html"
+ ],
+ "note": "I made flow.html, a generative art piece: about 1,800 colored particles drift through a slowly shifting sine-based flow field and leave fading trails. Click to reseed, press space to pause. It renders without console errors in the preview. The preview is a single early frame, so the trails look faint there; they build up over time in a browser."
+}

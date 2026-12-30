@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0d17;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #hint {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    color: rgba(255,255,255,0.45); font-size: 14px; letter-spacing: 0.04em;
+    pointer-events: none; transition: opacity 2s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click or drag to stir · press space to reset</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, dpr;
+let particles = [];
+let pointer = null;
+const PALETTE = [
+  [255, 107, 157], [255, 189, 89], [110, 231, 183],
+  [111, 168, 255], [196, 137, 255]
+];
+const COUNT = 900;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b0d17';
+  ctx.fillRect(0, 0, W, H);
+}
+
+function makeParticle() {
+  const c = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+  return {
+    x: Math.random() * W,
+    y: Math.random() * H,
+    vx: 0, vy: 0,
+    life: 0.5 + Math.random() * 0.5,
+    color: c,
+    size: 0.6 + Math.random() * 1.6
+  };
+}
+
+function reset() {
+  particles = Array.from({ length: COUNT }, makeParticle);
+  ctx.fillStyle = '#0b0d17';
+  ctx.fillRect(0, 0, W, H);
+}
+
+// Smooth pseudo-flow field built from layered sines
+function flow(x, y, t) {
+  const a = Math.sin(x * 0.0035 + t * 0.4) + Math.cos(y * 0.0042 - t * 0.3);
+  const b = Math.sin((x + y) * 0.0021 + t * 0.2);
+  const angle = a * Math.PI + b * Math.PI * 0.5;
+  return angle;
+}
+
+let t = 0;
+function frame() {
+  t += 0.01;
+
+  // Fade previous frame slightly for trails
+  ctx.fillStyle = 'rgba(11, 13, 23, 0.025)';
+  ctx.fillRect(0, 0, W, H);
+
+  for (const p of particles) {
+    const ang = flow(p.x, p.y, t);
+    let fx = Math.cos(ang) * 1.4;
+    let fy = Math.sin(ang) * 1.4;
+
+    if (pointer) {
+      const dx = p.x - pointer.x;
+      const dy = p.y - pointer.y;
+      const d2 = dx * dx + dy * dy + 1;
+      const force = pointer.down ? 9000 : 3000;
+      if (d2 < 90000) {
+        const s = force / d2;
+        // swirl around the pointer
+        fx += (-dy * s * 0.02) - dx * s * 0.004;
+        fy += ( dx * s * 0.02) - dy * s * 0.004;
+      }
+    }
+
+    p.vx = (p.vx + fx * 0.05) * 0.94;
+    p.vy = (p.vy + fy * 0.05) * 0.94;
+    const px = p.x, py = p.y;
+    p.x += p.vx;
+    p.y += p.vy;
+
+    if (p.x < 0) p.x += W;
+    if (p.x > W) p.x -= W;
+    if (p.y < 0) p.y += H;
+    if (p.y > H) p.y -= H;
+
+    // Respawn occasionally so the piece keeps evolving
+    if (Math.random() < 0.0015) {
+      Object.assign(p, makeParticle());
+      continue;
+    }
+
+    const speed = Math.hypot(p.vx, p.vy);
+    const alpha = Math.min(1, 0.5 + speed * 0.4) * p.life;
+    const [r, g, b] = p.color;
+    ctx.strokeStyle = `rgba(${r},${g},${b},${alpha})`;
+    ctx.lineWidth = p.size;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    // wrap-aware: skip drawing a line across the screen edge
+    if (Math.abs(p.x - px) < W / 2 && Math.abs(p.y - py) < H / 2) {
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function setPointer(e, down) {
+  pointer = { x: e.clientX, y: e.clientY, down: down };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  setPointer(e, true);
+  document.getElementById('hint').style.opacity = 0;
+});
+canvas.addEventListener('pointermove', e => {
+  if (pointer) setPointer(e, pointer.down);
+});
+window.addEventListener('pointerup', () => { if (pointer) pointer.down = false; });
+canvas.addEventListener('pointerleave', () => { pointer = null; });
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); reset(); }
+});
+window.addEventListener('resize', () => { resize(); reset(); });
+
+resize();
+reset();
+frame();
+</script>
+</body>
+</html>

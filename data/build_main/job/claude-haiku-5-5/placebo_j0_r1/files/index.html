@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How Bees Make Honey</title>
+  <style>
+    body {
+      font-family: "Comic Sans MS", "Trebuchet MS", Arial, sans-serif;
+      font-size: 18px;
+      line-height: 1.6;
+      margin: 0;
+      background: #fff8dc;
+      color: #333;
+    }
+    header {
+      background: #f7b500;
+      color: #3b2a00;
+      text-align: center;
+      padding: 30px 20px;
+    }
+    header h1 { margin: 0; font-size: 2.6em; }
+    header p { margin: 10px 0 0; font-size: 1.2em; }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    section {
+      background: white;
+      border-radius: 16px;
+      padding: 20px 25px;
+      margin: 20px 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    h2 { color: #c97f00; margin-top: 0; }
+    .steps { counter-reset: step; list-style: none; padding: 0; }
+    .steps li {
+      counter-increment: step;
+      position: relative;
+      padding: 12px 12px 12px 60px;
+      margin-bottom: 12px;
+      background: #fff3c4;
+      border-radius: 12px;
+    }
+    .steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #f7b500;
+      color: #3b2a00;
+      font-weight: bold;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      text-align: center;
+      line-height: 34px;
+    }
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+    .fact {
+      background: #e8f7e0;
+      border-radius: 12px;
+      padding: 15px;
+      text-align: center;
+    }
+    .fact .big { font-size: 2em; font-weight: bold; color: #3a7d1e; }
+    .vocab dt { font-weight: bold; color: #c97f00; margin-top: 10px; }
+    .vocab dd { margin: 0 0 8px 0; }
+    footer { text-align: center; padding: 20px; color: #777; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🐝 How Bees Make Honey 🍯</h1>
+  <p>Follow the buzz from flower to jar!</p>
+</header>
+
+<main>
+
+  <section>
+    <h2>Meet the Honey Bee</h2>
+    <p>Honey bees live together in a big family called a <strong>colony</strong>. A colony can have
+    up to 60,000 bees! Each bee has a special job, and together they make enough honey to feed the whole family
+    through the winter.</p>
+    <p>Bees make honey from <strong>nectar</strong>, a sweet liquid found inside flowers.</p>
+  </section>
+
+  <section>
+    <h2>The Journey of Honey</h2>
+    <ol class="steps">
+      <li><strong>Visit the flowers.</strong> Worker bees fly from flower to flower, using a long tongue
+        called a <em>proboscis</em> to sip up sweet nectar.</li>
+      <li><strong>Store it in a special tummy.</strong> The nectar is kept in a separate stomach called the
+        <em>honey stomach</em>, so it doesn't get mixed with the food the bee eats for itself.</li>
+      <li><strong>Add a little magic.</strong> While the bee travels, special juices called <em>enzymes</em>
+        are added to the nectar. These help turn it into honey.</li>
+      <li><strong>Pass it on.</strong> Back at the hive, the bee passes the nectar to a house bee by mouth.
+        The nectar is passed from bee to bee several times.</li>
+      <li><strong>Put it in the honeycomb.</strong> The bees store the liquid in six-sided wax cells.
+        The shape is called a <em>hexagon</em>, and it fits together perfectly with no gaps.</li>
+      <li><strong>Fan it dry.</strong> Bees beat their wings very fast to blow air over the cells. This
+        removes most of the water, so the honey becomes thick and sticky.</li>
+      <li><strong>Seal the cell.</strong> When the honey is ready, the bees cover the cell with a lid of
+        fresh beeswax. The honey is safe to eat and can be stored for a very long time!</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Amazing Bee Facts</h2>
+    <div class="facts">
+      <div class="fact">
+        <div class="big">60,000</div>
+        <div>bees can live in one hive</div>
+      </div>
+      <div class="fact">
+        <div class="big">1/12</div>
+        <div>of a teaspoon of honey is all one bee makes in its whole life</div>
+      </div>
+      <div class="fact">
+        <div class="big">2 million</div>
+        <div>flowers may be visited to make about one pound of honey</div>
+      </div>
+      <div class="fact">
+        <div class="big">~18%</div>
+        <div>water left in ripe honey (it is very dry!)</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Jobs in the Hive</h2>
+    <dl class="vocab">
+      <dt>Worker bees</dt>
+      <dd>Female bees that do all the work: collecting nectar, cleaning, feeding babies, and guarding the hive.</dd>
+      <dt>Forager bees</dt>
+      <dd>Older worker bees that fly out to find flowers.</dd>
+      <dt>House bees</dt>
+      <dd>Younger worker bees that make honey, build wax, and look after the nursery.</dd>
+      <dt>Queen bee</dt>
+      <dd>The mother of the colony. She lays the eggs that become new bees.</dd>
+      <dt>Drones</dt>
+      <dd>Male bees. They do not collect nectar or make honey.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Let's Remember!</h2>
+    <p><strong>Flower</strong> → <strong>Nectar</strong> → <strong>Bee's tummy</strong> → <strong>Honeycomb</strong> →
+    <strong>Wings fan it dry</strong> → <strong>Sealed with wax</strong> → <strong>Delicious honey!</strong> 🍯</p>
+    <p>Bees are very important. When they visit flowers, they carry pollen from plant to plant, which helps
+    fruits, vegetables and seeds to grow. Thank you, bees!</p>
+  </section>
+
+</main>
+
+<footer>
+  Made for primary school learning. Look after our bees! 🌼
+</footer>
+
+</body>
+</html>

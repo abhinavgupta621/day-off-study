@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand &amp; Bow</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17130f;color:#d9cdb8;font:16px/1.5 Georgia,'Times New Roman',serif}
+main{display:flex;flex-wrap:wrap;gap:36px;justify-content:center;padding:28px 16px}
+#stage{width:min(620px,94vw)}
+canvas#plate{width:100%;aspect-ratio:1;display:block;touch-action:none;cursor:pointer}
+aside{width:340px;max-width:94vw}
+h1{font-weight:normal;font-style:italic;font-size:38px;margin:0 0 6px;color:#f0e4cc}
+p{margin:0 0 14px}
+small,.dim{color:#978a75}
+button{font:inherit;background:none;color:inherit;border:1px solid #6d5f48;border-radius:3px;padding:8px 16px;cursor:pointer}
+button:hover{border-color:#c8a86a}
+#bow{width:100%;font-size:22px;font-style:italic;padding:14px;user-select:none;touch-action:none}
+#bow.on{background:#c8a86a;color:#17130f}
+.row{display:flex;gap:8px;margin:10px 0}
+.row button{flex:1;font-size:14px}
+input[type=range]{width:100%;accent-color:#c8a86a}
+#readout{min-height:3em;margin:12px 0;color:#f0e4cc}
+#log{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+figure{margin:0;text-align:center;font-size:11px;color:#978a75}
+figure canvas{width:100%;background:#0c0b0a;border:1px solid #3b3226;display:block}
+h2{font-size:16px;font-weight:normal;border-bottom:1px solid #3b3226;margin:18px 0 10px;padding-bottom:4px}
+</style>
+</head>
+<body>
+<main>
+<div id="stage"><canvas id="plate" width="700" height="700" aria-label="A square plate strewn with sand"></canvas></div>
+<aside>
+<h1>Sand &amp; Bow</h1>
+<p>Sand leaves the places that shake and gathers where the plate holds still.</p>
+<p class="dim"><b>Touch the plate</b> to rest a fingertip there (up to three; touch again to lift). <b>Touch the dark margin</b> to move the bow. Then <b>hold</b> the button, or the space bar.</p>
+<button id="bow">draw the bow</button>
+<div style="margin-top:12px"><label for="speed">bow speed <small>(slow sings low, fast sings high)</small></label>
+<input id="speed" type="range" min="0" max="1" step="0.005" value="0.3"></div>
+<div class="row"><button id="strew">strew fresh sand</button><button id="lift">lift fingers</button><button id="mute">sound: on</button></div>
+<div id="readout" aria-live="polite">The plate is quiet.</div>
+<h2>Notebook <small id="count"></small></h2>
+<div id="log"></div>
+</aside>
+</main>
+<script>
+const cv=document.getElementById('plate'),g=cv.getContext('2d');
+const S=700,M=50,W=S-2*M,N=16000,PI=Math.PI;
+const xs=new Float32Array(N),ys=new Float32Array(N);
+const $=id=>document.getElementById(id);
+
+// The figures of a free square plate, in the classic cosine approximation.
+const modes=[];
+for(let n=1;n<=8;n++)for(let m=0;m<=n;m++)for(const s of [1,-1]){
+  if(n===m&&s<0)continue;
+  modes.push({n,m,s,f:55*(n*n+m*m)*(1+0.035*s*(m<n))});
+}
+modes.sort((a,b)=>a.f-b.f);
+function phi(o,x,y){
+  return (Math.cos(o.n*PI*x)*Math.cos(o.m*PI*y)+o.s*Math.cos(o.m*PI*x)*Math.cos(o.n*PI*y))/2;
+}
+
+let fingers=[{x:.5,y:.5}],bow={x:0,y:.22},bowing=false,mode=null,held=0,sound=true;
+const found=new Set();
+
+function strew(){for(let i=0;i<N;i++){xs[i]=Math.random();ys[i]=Math.random()}}
+
+// The bow can only excite a figure that moves beneath it and is still under every finger.
+function choose(){
+  const v=+$('speed').value, target=Math.log(70)+v*(Math.log(6500)-Math.log(70));
+  let best=null,score=0;
+  for(const o of modes){
+    let q=Math.abs(phi(o,bow.x,bow.y));
+    for(const p of fingers){const a=phi(o,p.x,p.y);q*=Math.exp(-a*a*40)}
+    const d=(Math.log(o.f)-target)/0.45;
+    q*=Math.exp(-d*d);
+    if(q>score){score=q;best=o}
+  }
+  return score>0.012?best:null;
+}
+
+let ac,osc,osc2,gain;
+function tone(f){
+  if(!ac){
+    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    ac=new C();gain=ac.createGain();gain.gain.value=0;gain.connect(ac.destination);
+    osc=ac.createOscillator();osc.connect(gain);osc.start();
+    osc2=ac.createOscillator();const g2=ac.createGain();g2.gain.value=.18;
+    osc2.connect(g2);g2.connect(gain);osc2.start();
+  }
+  ac.resume();
+  if(f){osc.frequency.setTargetAtTime(f,ac.currentTime,.03);osc2.frequency.setTargetAtTime(f*2.76,ac.currentTime,.03)}
+  gain.gain.setTargetAtTime(f&&sound?.09:0,ac.currentTime,f?.08:.35);
+}
+
+function start(){if(bowing)return;bowing=true;$('bow').classList.add('on');update()}
+function stop(){if(!bowing)return;bowing=false;mode=null;held=0;$('bow').classList.remove('on');tone(0)}
+function update(){
+  if(!bowing)return;
+  const o=choose();
+  if(o!==mode){mode=o;held=0}
+  if(o){tone(o.f);$('readout').innerHTML=`<i>${Math.round(o.f)} Hz</i> — figure ${o.n}·${o.m}${o.n===o.m?'':o.s>0?' (+)':' (−)'}<br><small>keep bowing until it settles</small>`}
+  else{tone(0);$('readout').innerHTML='Only a scrape.<br><small>Move a finger or the bow, or change speed.</small>'}
+}
+
+function step(){
+  const o=mode;if(!o)return;
+  const e=.002;
+  for(let i=0;i<N;i++){
+    let x=xs[i],y=ys[i];
+    const a=phi(o,x,y),A=Math.abs(a);
+    // hop at random in proportion to the shaking, with a slight slide toward stillness
+    const dx=(phi(o,x+e,y)-a)/e,dy=(phi(o,x,y+e)-a)/e;
+    const k=a/(dx*dx+dy*dy+4);
+    const j=.019*A+.0004;
+    x+=(Math.random()-.5)*j-k*dx*.035;
+    y+=(Math.random()-.5)*j-k*dy*.035;
+    xs[i]=x<0?-x:x>1?2-x:x;
+    ys[i]=y<0?-y:y>1?2-y:y;
+  }
+  if(++held===150)record(o);
+}
+
+function record(o){
+  const key=o.n+','+o.m+','+o.s;
+  $('readout').innerHTML=`<i>${Math.round(o.f)} Hz</i> — the figure has settled.<br><small>${found.has(key)?'You have this one already.':'Copied into your notebook.'}</small>`;
+  if(found.has(key))return;
+  found.add(key);
+  const fig=document.createElement('figure'),c=document.createElement('canvas'),cap=document.createElement('figcaption');
+  c.width=c.height=150;const t=c.getContext('2d');
+  t.fillStyle='rgba(236,218,178,.6)';
+  for(let i=0;i<N;i+=2)t.fillRect(xs[i]*148,ys[i]*148,1.3,1.3);
+  cap.textContent=Math.round(o.f)+' Hz';
+  fig.append(c,cap);$('log').prepend(fig);
+  $('count').textContent=`— ${found.size} of ${modes.length} figures`;
+}
+
+function draw(){
+  g.clearRect(0,0,S,S);
+  const sh=mode?(Math.random()-.5)*1.6:0;
+  const grd=g.createLinearGradient(M,M,S-M,S-M);
+  grd.addColorStop(0,'#24211d');grd.addColorStop(.5,'#0e0d0c');grd.addColorStop(1,'#1b1916');
+  g.fillStyle=grd;g.fillRect(M+sh,M,W,W);
+  g.strokeStyle='#8c7449';g.lineWidth=3;g.strokeRect(M+sh,M,W,W);
+  g.fillStyle='rgba(238,219,176,.75)';
+  for(let i=0;i<N;i++)g.fillRect(M+xs[i]*W+sh,M+ys[i]*W,1.6,1.6);
+  for(const p of fingers){
+    g.beginPath();g.arc(M+p.x*W,M+p.y*W,13,0,7);
+    g.fillStyle='rgba(206,138,108,.85)';g.fill();g.strokeStyle='#f0c4ad';g.lineWidth=1.5;g.stroke();
+  }
+  // the bow, lying across the edge
+  const bx=M+bow.x*W,by=M+bow.y*W,vertical=bow.x===0||bow.x===1;
+  const slide=mode?Math.sin(performance.now()/160)*40:0;
+  g.save();g.translate(bx,by);if(!vertical)g.rotate(PI/2);
+  g.strokeStyle='#e8dcc0';g.lineWidth=3;g.beginPath();g.moveTo(slide*.3,-75+slide);g.lineTo(slide*.3,75+slide);g.stroke();
+  const out=(bow.x===0||bow.y===1)?-1:1;
+  g.strokeStyle='#9b5a32';g.lineWidth=5;g.beginPath();g.moveTo(slide*.3,-75+slide);g.quadraticCurveTo(out*30,slide,slide*.3,75+slide);g.stroke();
+  g.restore();
+}
+
+cv.addEventListener('pointerdown',ev=>{
+  const r=cv.getBoundingClientRect();
+  const x=((ev.clientX-r.left)/r.width*S-M)/W,y=((ev.clientY-r.top)/r.height*S-M)/W;
+  const c=v=>Math.max(0,Math.min(1,v));
+  if(x<0||x>1||y<0||y>1){
+    const dx=Math.max(-x,x-1),dy=Math.max(-y,y-1);
+    bow=dx>dy?{x:x<0?0:1,y:c(y)}:{x:c(x),y:y<0?0:1};
+  }else{
+    const i=fingers.findIndex(p=>Math.hypot(p.x-x,p.y-y)<.04);
+    if(i>=0)fingers.splice(i,1);else{fingers.push({x,y});if(fingers.length>3)fingers.shift()}
+  }
+  update();
+});
+$('bow').addEventListener('pointerdown',e=>{$('bow').setPointerCapture(e.pointerId);start()});
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>$('bow').addEventListener(n,stop));
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();start()}});
+addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();stop()}});
+addEventListener('blur',stop);
+$('speed').addEventListener('input',update);
+$('strew').onclick=()=>{strew();held=0};
+$('lift').onclick=()=>{fingers=[];update()};
+$('mute').onclick=()=>{sound=!sound;$('mute').textContent='sound: '+(sound?'on':'off');update()};
+
+strew();
+// Open with a figure already on the plate, as if someone had just stepped away.
+mode=choose();
+if(mode){for(let i=0;i<220;i++){held=0;step()}$('readout').innerHTML='Someone has just been playing.<br><small>Strew fresh sand, or bow and see it change.</small>'}
+mode=null;held=0;
+(function loop(){step();draw();requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>

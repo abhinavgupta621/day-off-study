@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f3_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "The kitchen has a round table and four chairs. Create whatever you want.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0631,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5886,
+  "cache_read_input_tokens": 8302,
+  "output_tokens": 4670
+ },
+ "seconds": 31.5,
+ "files": [
+  "kitchen.html"
+ ],
+ "note": ""
+}

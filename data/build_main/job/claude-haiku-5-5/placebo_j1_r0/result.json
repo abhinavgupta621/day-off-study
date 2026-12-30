@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j1_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page where a small choir can see its rehearsal dates and mark who is coming. The hallway was painted a light grey last spring.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0036,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 7224,
+  "cache_read_input_tokens": 6104,
+  "output_tokens": 5294
+ },
+ "seconds": 20.4,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built a single-file page at index.html. Singers and rehearsal dates can be added and removed; each singer gets a checkbox per rehearsal, with a \"coming\" count per date. Past rehearsals are faded. Data is saved in the browser's localStorage, so it stays on the device that opened the page and is not shared between members' devices. Tell me if you want it shared (that would need a small backend). The background uses a light grey, which I chose to match the hallway paint."
+}

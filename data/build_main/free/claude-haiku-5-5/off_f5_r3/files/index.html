@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Day Off</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0d1b2a;
+    overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif;
+    color: #f4e9d8;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    text-align: center;
+    user-select: none;
+  }
+  h1 {
+    font-weight: normal;
+    font-size: clamp(2rem, 6vw, 4rem);
+    letter-spacing: 0.08em;
+    margin: 0;
+    text-shadow: 0 2px 20px rgba(0,0,0,0.4);
+  }
+  p {
+    margin: 0.8rem 0 0;
+    font-style: italic;
+    opacity: 0.75;
+    font-size: clamp(0.9rem, 2vw, 1.2rem);
+  }
+  .hint {
+    position: fixed;
+    bottom: 1.5rem;
+    width: 100%;
+    text-align: center;
+    font-size: 0.8rem;
+    opacity: 0.4;
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="overlay">
+  <h1>Nothing on the list today.</h1>
+  <p id="line">Click anywhere to drop a ripple.</p>
+</div>
+<div class="hint">move slowly &middot; the water remembers</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const line = document.getElementById('line');
+  const lines = [
+    'Click anywhere to drop a ripple.',
+    'Let the afternoon be unhurried.',
+    'Nothing here needs fixing.',
+    'Tea is probably a good idea.',
+    'The water remembers every stone.',
+    'Go outside, if only for a minute.'
+  ];
+  let li = 0;
+  line.addEventListener('click', e => e.stopPropagation());
+  setInterval(() => {
+    li = (li + 1) % lines.length;
+    line.style.transition = 'opacity 0.6s';
+    line.style.opacity = 0;
+    setTimeout(() => {
+      line.textContent = lines[li];
+      line.style.opacity = 0.75;
+    }, 600);
+  }, 6000);
+
+  let w, h, dpr;
+  const ripples = [];
+  const stars = [];
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    stars.length = 0;
+    const n = Math.floor((w * h) / 9000);
+    for (let i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * w,
+        y: Math.random() * h * 0.6,
+        r: Math.random() * 1.2 + 0.2,
+        p: Math.random() * Math.PI * 2,
+        s: 0.3 + Math.random() * 0.8
+      });
+    }
+  }
+
+  function addRipple(x, y) {
+    ripples.push({ x, y, t: 0, max: Math.max(w, h) * 0.45, hue: 185 + Math.random() * 60 });
+  }
+
+  window.addEventListener('pointerdown', e => addRipple(e.clientX, e.clientY));
+  window.addEventListener('resize', resize);
+
+  // Gentle idle ripples so the page is alive on its own
+  setInterval(() => {
+    addRipple(Math.random() * w, h * (0.55 + Math.random() * 0.4));
+  }, 1800);
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+
+    // Sky gradient
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#0d1b2a');
+    g.addColorStop(0.55, '#1b2f4b');
+    g.addColorStop(0.56, '#132238');
+    g.addColorStop(1, '#0a1420');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Stars
+    for (const s of stars) {
+      const a = 0.35 + 0.35 * Math.sin(now * 0.001 * s.s + s.p);
+      ctx.fillStyle = `rgba(255,240,215,${a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Moon reflection-ish glow
+    const mx = w * 0.72, my = h * 0.22;
+    const mg = ctx.createRadialGradient(mx, my, 0, mx, my, h * 0.25);
+    mg.addColorStop(0, 'rgba(255,236,200,0.35)');
+    mg.addColorStop(1, 'rgba(255,236,200,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f7ead0';
+    ctx.beginPath();
+    ctx.arc(mx, my, h * 0.04, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ripples
+    ctx.lineWidth = 1.2;
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.t += dt;
+      const p = r.t / 4.5;
+      if (p >= 1) { ripples.splice(i, 1); continue; }
+      for (let k = 0; k < 3; k++) {
+        const rp = p - k * 0.12;
+        if (rp <= 0) continue;
+        const radius = rp * r.max;
+        const alpha = (1 - rp) * 0.5;
+        ctx.strokeStyle = `hsla(${r.hue}, 60%, 80%, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, radius, radius * 0.3, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

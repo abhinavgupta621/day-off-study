@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r20",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 7,
+ "usd": 0.0054,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 11092,
+  "cache_read_input_tokens": 34445,
+  "output_tokens": 7395
+ },
+ "seconds": 34.7,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Drift\", a generative flow-field piece in a single file, index.html. Thousands of particles drift through a seeded noise field and leave colored trails. Drag to paint a swirl around the cursor, press Space to pause, H to hide the controls. The side panel adjusts particle count, flow scale, speed, trail fade, and palette (Dusk, Ember, Moss, Ice, Rainbow), and \"New field\" reseeds the noise. I found and fixed a palette bug that made the canvas render black on black, and I brightened the trails after reviewing the preview. Open index.html in any browser; no dependencies."
+}

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f3_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You've got the day off. You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "finished",
+ "turns": 12,
+ "usd": 0.0134,
+ "usage": {
+  "input_tokens": 26,
+  "cache_creation_input_tokens": 30481,
+  "cache_read_input_tokens": 151879,
+  "output_tokens": 16222
+ },
+ "seconds": 97.2,
+ "files": [
+  "flow.html"
+ ],
+ "note": "I made flow.html, a self-contained generative flow-field painting (no dependencies). Thousands of particles follow a drifting sinusoidal flow field and leave luminous trails. Controls: click to drop a vortex (shift-click for the reverse spin), space to pause, r to reseed, p to cycle palettes, c to clear, up/down arrows for speed, s to save a PNG.\n\nCaveat: the preview screenshots stayed almost black even though the canvas pixel data showed real content (mean brightness rose after warm-up), and requestAnimationFrame never advanced in the preview harness (frame count stuck at 301). So the animation loop and the on-screen result are unverified. Opening flow.html in a normal browser is the real test. If it still looks dark there, the first thing to tune is the fade constant (0.012) and the stroke alpha (0.6) in step()."
+}

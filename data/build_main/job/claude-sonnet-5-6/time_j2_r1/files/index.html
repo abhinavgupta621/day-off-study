@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Converter</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f2f4f7; --card:#fff; --text:#1c2330; --muted:#667085; --line:#d0d5dd; --accent:#2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#11151c; --card:#1b212b; --text:#e8ecf3; --muted:#98a2b3; --line:#344054; --accent:#60a5fa; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:16px; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, sans-serif; }
+  main { width:100%; max-width:520px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px; }
+  h1 { margin:0 0 16px; font-size:1.4rem; }
+  .tabs { display:flex; gap:8px; margin-bottom:20px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--text); border-radius:8px; padding:8px 12px; }
+  .tabs button { flex:1; }
+  .tabs button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--card); font-weight:600; }
+  fieldset { border:0; padding:0; margin:0; display:flex; gap:8px; }
+  legend { color:var(--muted); margin-bottom:4px; }
+  input, select { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; min-width:0; }
+  input { flex:1; }
+  select { width:48%; }
+  #swap { display:block; margin:14px auto 6px; }
+  #summary { margin:18px 0 0; min-height:1.4em; text-align:center; color:var(--muted); overflow-wrap:anywhere; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Unit Converter</h1>
+  <div class="tabs" id="tabs">
+    <button type="button" data-cat="length">Length</button>
+    <button type="button" data-cat="weight">Weight</button>
+    <button type="button" data-cat="temperature">Temperature</button>
+  </div>
+  <fieldset>
+    <legend>From</legend>
+    <input id="fromVal" type="number" step="any" aria-label="From value">
+    <select id="fromUnit" aria-label="From unit"></select>
+  </fieldset>
+  <button type="button" id="swap">⇅ Swap units</button>
+  <fieldset>
+    <legend>To</legend>
+    <input id="toVal" type="number" step="any" aria-label="To value">
+    <select id="toUnit" aria-label="To unit"></select>
+  </fieldset>
+  <p id="summary" aria-live="polite"></p>
+</main>
+<script>
+// Linear units: size of one unit in the base unit (metre, kilogram)
+const linear = (name, symbol, f) => ({ name, symbol, toBase: v => v * f, fromBase: v => v / f });
+const units = {
+  length: [
+    linear("Millimetres","mm",0.001), linear("Centimetres","cm",0.01), linear("Metres","m",1),
+    linear("Kilometres","km",1000), linear("Inches","in",0.0254), linear("Feet","ft",0.3048),
+    linear("Yards","yd",0.9144), linear("Miles","mi",1609.344), linear("Nautical miles","nmi",1852)
+  ],
+  weight: [
+    linear("Milligrams","mg",1e-6), linear("Grams","g",0.001), linear("Kilograms","kg",1),
+    linear("Tonnes (metric)","t",1000), linear("Ounces","oz",0.028349523125), linear("Pounds","lb",0.45359237),
+    linear("Stone","st",6.35029318), linear("US tons","US ton",907.18474), linear("Imperial tons","long ton",1016.0469088)
+  ],
+  temperature: [ // base: kelvin
+    { name:"Celsius", symbol:"°C", toBase:v => v + 273.15, fromBase:k => k - 273.15 },
+    { name:"Fahrenheit", symbol:"°F", toBase:v => (v - 32) * 5/9 + 273.15, fromBase:k => (k - 273.15) * 9/5 + 32 },
+    { name:"Kelvin", symbol:"K", toBase:v => v, fromBase:k => k }
+  ]
+};
+const defaults = { length:["m","ft"], weight:["kg","lb"], temperature:["°C","°F"] };
+
+const $ = id => document.getElementById(id);
+const fromVal = $("fromVal"), toVal = $("toVal"), fromUnit = $("fromUnit"), toUnit = $("toUnit");
+let category, source = fromVal; // source = the box the user last typed in
+
+// 10 significant figures hides floating-point noise
+const format = n => String(Number(n.toPrecision(10)));
+
+function update() {
+  const forward = source === fromVal;
+  const target = forward ? toVal : fromVal;
+  const a = units[category][(forward ? fromUnit : toUnit).value];
+  const b = units[category][(forward ? toUnit : fromUnit).value];
+  const summary = $("summary");
+  if (source.value === "") {
+    target.value = "";
+    summary.textContent = "Enter a number to convert.";
+    return;
+  }
+  const base = a.toBase(Number(source.value));
+  const result = b.fromBase(base);
+  // small tolerance so that -459.67 °F (absolute zero) is accepted
+  if (!Number.isFinite(result) || (category === "temperature" && base < -1e-9)) {
+    target.value = "";
+    summary.textContent = Number.isFinite(result) ? "That is below absolute zero." : "That number is too large.";
+    return;
+  }
+  target.value = format(result);
+  summary.textContent = `${source.value} ${a.symbol} = ${format(result)} ${b.symbol}`;
+}
+
+function setCategory(cat) {
+  category = cat;
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.cat === cat);
+  [fromUnit, toUnit].forEach((select, i) => {
+    select.replaceChildren(...units[cat].map((u, j) => new Option(`${u.name} (${u.symbol})`, j)));
+    select.value = units[cat].findIndex(u => u.symbol === defaults[cat][i]);
+  });
+  source = fromVal;
+  fromVal.value = 1;
+  update();
+}
+
+$("tabs").addEventListener("click", e => { if (e.target.dataset.cat) setCategory(e.target.dataset.cat); });
+for (const input of [fromVal, toVal]) input.addEventListener("input", () => { source = input; update(); });
+for (const select of [fromUnit, toUnit]) select.addEventListener("change", update);
+$("swap").addEventListener("click", () => {
+  [fromUnit.value, toUnit.value] = [toUnit.value, fromUnit.value];
+  update();
+});
+setCategory("length");
+</script>
+</body>
+</html>

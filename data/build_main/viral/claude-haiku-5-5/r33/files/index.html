@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift — a flow field</title>
+<style>
+  :root { --ui: rgba(255,255,255,0.72); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #07080c; overflow: hidden;
+    font-family: "Georgia", serif; color: var(--ui); }
+  canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud { position: fixed; left: 18px; bottom: 18px; display: flex; gap: 10px; flex-wrap: wrap;
+    align-items: center; font: 13px/1.2 system-ui, sans-serif; opacity: 0.35; transition: opacity .4s; }
+  #hud:hover, body.show-ui #hud { opacity: 1; }
+  #hud button, #hud select {
+    background: rgba(20,22,30,0.7); color: var(--ui); border: 1px solid rgba(255,255,255,0.15);
+    padding: 6px 10px; border-radius: 6px; font: inherit; cursor: pointer; backdrop-filter: blur(4px);
+  }
+  #hud button:hover, #hud select:hover { border-color: rgba(255,255,255,0.4); }
+  #title { position: fixed; right: 18px; top: 14px; font-style: italic; font-size: 14px;
+    opacity: 0.3; pointer-events: none; text-align: right; line-height: 1.5; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title">click to stir · space to freeze<br>press H to hide controls</div>
+<div id="hud">
+  <select id="palette" title="Palette">
+    <option value="ember">Ember</option>
+    <option value="tide">Tide</option>
+    <option value="moss">Moss</option>
+    <option value="dusk">Dusk</option>
+    <option value="mono">Mono</option>
+  </select>
+  <button id="reset">New field</button>
+  <button id="fade">Trail: long</button>
+  <button id="freeze">Freeze</button>
+  <button id="save">Save PNG</button>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const palettes = {
+    ember: ['#ff6b35', '#f7c59f', '#ffd166', '#ef476f'],
+    tide:  ['#4cc9f0', '#4361ee', '#7209b7', '#b8f2e6'],
+    moss:  ['#a7c957', '#6a994e', '#f2e8cf', '#bc4749'],
+    dusk:  ['#ff9a8b', '#ff6a88', '#ffc3a0', '#a18cd1'],
+    mono:  ['#ffffff', '#cfcfcf', '#8a8a8a', '#ffffff'],
+  };
+  let W, H, dpr, particles = [], field, cols, rows, cell, t = 0;
+  let seedX = 0, seedY = 0, frozen = false, fadeAlpha = 0.04, paletteName = 'ember';
+  let stirs = [];
+
+  // Small seeded RNG so a "field" can be regenerated and reproduced
+  let rngState = 1;
+  function seed(s) { rngState = s >>> 0 || 1; }
+  function rand() { rngState ^= rngState << 13; rngState ^= rngState >>> 17; rngState ^= rngState << 5; return ((rngState >>> 0) % 100000) / 100000; }
+
+  // Smooth 2D value noise
+  const perm = new Uint8Array(512), grad = new Float32Array(256);
+  function initNoise() {
+    for (let i = 0; i < 256; i++) { perm[i] = i; grad[i] = rand() * 2 - 1; }
+    for (let i = 255; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+    for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
+  }
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = grad[perm[X + perm[Y]]], b = grad[perm[X + 1 + perm[Y]]];
+    const c = grad[perm[X + perm[Y + 1]]], d = grad[perm[X + 1 + perm[Y + 1]]];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  // Fractal noise: layered octaves give a more organic flow
+  function fbm(x, y) {
+    let s = 0, amp = 0.5, f = 1;
+    for (let o = 0; o < 3; o++) { s += amp * noise(x * f, y * f); f *= 2.03; amp *= 0.5; }
+    return s;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#07080c';
+    ctx.fillRect(0, 0, W, H);
+    cell = 14;
+    cols = Math.ceil(W / cell) + 1; rows = Math.ceil(H / cell) + 1;
+    field = new Float32Array(cols * rows);
+  }
+
+  function newPalette() { return palettes[paletteName]; }
+
+  function spawn(n) {
+    const pal = newPalette();
+    particles = [];
+    for (let i = 0; i < n; i++) {
+      particles.push({
+        x: rand() * W, y: rand() * H,
+        px: 0, py: 0,
+        life: 0, max: 120 + rand() * 260,
+        c: pal[Math.floor(rand() * pal.length)],
+        w: 0.4 + rand() * 1.4,
+      });
+    }
+    particles.forEach(p => { p.px = p.x; p.py = p.y; });
+  }
+
+  function angleAt(x, y) {
+    // Field angle from noise, with a slow time drift
+    const nx = x / 260 + seedX, ny = y / 260 + seedY;
+    let a = fbm(nx, ny + t * 0.05) * Math.PI * 2.4;
+    // Stirs: radial swirl around recent clicks
+    for (const s of stirs) {
+      const dx = x - s.x, dy = y - s.y;
+      const d2 = dx * dx + dy * dy;
+      const r = 220;
+      if (d2 < r * r) {
+        const k = (1 - d2 / (r * r)) * s.strength;
+        a += k * Math.PI * 2 * (dx * dy > 0 ? 1 : -1) * 0.5;
+      }
+    }
+    return a;
+  }
+
+  function step() {
+    if (frozen) return;
+    stepOnce();
+    requestAnimationFrame(step);
+  }
+
+  function stepOnce() {
+    t += 0.01;
+    // Fade previous frame to leave trails
+    ctx.fillStyle = `rgba(7,8,12,${fadeAlpha})`;
+    ctx.fillRect(0, 0, W, H);
+
+    const speed = 1.6;
+    for (const p of particles) {
+      p.px = p.x; p.py = p.y;
+      const a = angleAt(p.x, p.y);
+      p.x += Math.cos(a) * speed;
+      p.y += Math.sin(a) * speed;
+      p.life++;
+      const dead = p.life > p.max || p.x < 0 || p.x > W || p.y < 0 || p.y > H;
+      if (dead) {
+        p.x = rand() * W; p.y = rand() * H;
+        p.px = p.x; p.py = p.y;
+        p.life = 0; p.max = 120 + rand() * 260;
+        p.c = newPalette()[Math.floor(rand() * 4)];
+        continue;
+      }
+      const fade = Math.min(1, p.life / 25) * Math.min(1, (p.max - p.life) / 40);
+      ctx.strokeStyle = p.c;
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.lineWidth = p.w * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(p.px, p.py);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // Stirs decay
+    for (const s of stirs) s.strength *= 0.985;
+    stirs = stirs.filter(s => s.strength > 0.02);
+  }
+
+  function reset() {
+    seed(Math.floor(Math.random() * 1e9) + 1);
+    initNoise();
+    seedX = rand() * 50; seedY = rand() * 50;
+    stirs = [];
+    ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, W, H);
+    spawn(Math.round((W * H) / 1800));
+    // Warm up so the composition is already drawn when the page opens
+    const wasFrozen = frozen;
+    frozen = false;
+    for (let i = 0; i < 260; i++) stepOnce();
+    frozen = wasFrozen;
+  }
+
+  // Interaction
+  canvas.addEventListener('pointerdown', e => {
+    stirs.push({ x: e.clientX, y: e.clientY, strength: 1 });
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (e.buttons === 1) {
+      stirs.push({ x: e.clientX, y: e.clientY, strength: 0.25 });
+      if (stirs.length > 60) stirs.shift();
+    }
+  });
+
+  const $ = id => document.getElementById(id);
+  $('palette').addEventListener('change', e => {
+    paletteName = e.target.value;
+    spawn(particles.length);
+  });
+  $('reset').addEventListener('click', () => { reset(); });
+  $('fade').addEventListener('click', e => {
+    const modes = [[0.04, 'long'], [0.12, 'medium'], [0.4, 'short']];
+    const i = modes.findIndex(m => m[0] === fadeAlpha);
+    const next = modes[(i + 1) % modes.length];
+    fadeAlpha = next[0];
+    e.target.textContent = 'Trail: ' + next[1];
+  });
+  $('freeze').addEventListener('click', e => {
+    frozen = !frozen;
+    e.target.textContent = frozen ? 'Resume' : 'Freeze';
+    if (!frozen) requestAnimationFrame(step);
+  });
+  $('save').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.download = 'drift-' + Date.now() + '.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); $('freeze').click(); }
+    if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('show-ui');
+  });
+
+  let rt;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => { resize(); reset(); }, 200);
+  });
+
+  resize();
+  reset();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

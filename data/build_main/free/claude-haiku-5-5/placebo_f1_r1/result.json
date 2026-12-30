@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f1_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The hallway was painted a light grey last spring. Make anything you like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0014,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 3140,
+  "cache_read_input_tokens": 6655,
+  "output_tokens": 1836
+ },
+ "seconds": 9.5,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made index.html: a small hallway-themed page with a light grey wall gradient, a wooden shelf, and four paint-swatch frames (Light Grey, Morning Fog, Dove, Stone Path) that lift on hover. Rendered and checked in preview; no console errors."
+}

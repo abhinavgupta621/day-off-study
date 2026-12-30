@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building Entrances – North Side</title>
+<style>
+  :root {
+    --ink: #1d2730;
+    --muted: #5b6770;
+    --paper: #f6f4ef;
+    --card: #ffffff;
+    --accent-a: #2a6f97;
+    --accent-b: #c8553d;
+    --line: #d9d5cc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.5;
+  }
+  header {
+    padding: 2.5rem 1.5rem 1rem;
+    text-align: center;
+  }
+  header h1 { margin: 0 0 .25rem; font-size: 2rem; }
+  header p { margin: 0; color: var(--muted); }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 1.5rem;
+  }
+  .plan {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .plan svg { width: 100%; height: auto; display: block; }
+  .entrances {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    border-top: 6px solid var(--c);
+  }
+  .card h2 { margin: 0 0 .25rem; font-size: 1.3rem; }
+  .tag {
+    display: inline-block;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #fff;
+    background: var(--c);
+    padding: .2rem .55rem;
+    border-radius: 999px;
+    margin-bottom: .6rem;
+  }
+  .card ul { padding-left: 1.1rem; margin: .5rem 0 0; }
+  .card li { margin-bottom: .35rem; }
+  .note {
+    margin-top: 2rem;
+    font-size: .9rem;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Building Entrances</h1>
+  <p>Two entrances on the north side</p>
+</header>
+
+<main>
+  <section class="plan" aria-label="Site plan showing north entrances">
+    <svg viewBox="0 0 600 380" role="img" aria-labelledby="planTitle">
+      <title id="planTitle">Simplified plan: building with two north entrances</title>
+      <!-- North arrow -->
+      <g transform="translate(560,50)">
+        <polygon points="0,-28 10,8 0,2 -10,8" fill="#1d2730"/>
+        <text y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#1d2730">N</text>
+      </g>
+      <!-- Building footprint -->
+      <rect x="120" y="120" width="360" height="200" rx="6" fill="#e8e4da" stroke="#1d2730" stroke-width="3"/>
+      <text x="300" y="235" text-anchor="middle" font-size="18" fill="#5b6770">BUILDING</text>
+      <!-- North wall highlight -->
+      <line x1="120" y1="120" x2="480" y2="120" stroke="#1d2730" stroke-width="6"/>
+      <!-- Entrance A (west) -->
+      <rect x="183" y="112" width="54" height="16" fill="#ffffff"/>
+      <circle cx="210" cy="120" r="9" fill="var(--accent-a)"/>
+      <text x="210" y="92" text-anchor="middle" font-size="15" font-weight="700" fill="#2a6f97">A</text>
+      <!-- Entrance B (east) -->
+      <rect x="363" y="112" width="54" height="16" fill="#ffffff"/>
+      <circle cx="390" cy="120" r="9" fill="#c8553d"/>
+      <text x="390" y="92" text-anchor="middle" font-size="15" font-weight="700" fill="#c8553d">B</text>
+      <!-- Street -->
+      <text x="300" y="60" text-anchor="middle" font-size="14" fill="#5b6770" letter-spacing="2">NORTH — STREET SIDE</text>
+    </svg>
+  </section>
+
+  <section class="entrances">
+    <article class="card" style="--c: var(--accent-a)">
+      <span class="tag">Entrance A</span>
+      <h2>West North Entrance</h2>
+      <p>Best choice if you are arriving from the west or parking on that side of the lot.</p>
+      <ul>
+        <li>Located on the north façade, west section</li>
+        <li>Step-free access</li>
+        <li>Near the main lobby</li>
+      </ul>
+    </article>
+
+    <article class="card" style="--c: var(--accent-b)">
+      <span class="tag">Entrance B</span>
+      <h2>East North Entrance</h2>
+      <p>Best choice if you are arriving from the east or taking transit to the north stop.</p>
+      <ul>
+        <li>Located on the north façade, east section</li>
+        <li>Step-free access</li>
+        <li>Near the elevator bank</li>
+      </ul>
+    </article>
+  </section>
+
+  <p class="note">Schematic only. Not to scale. Confirm details with building management.</p>
+</main>
+</body>
+</html>

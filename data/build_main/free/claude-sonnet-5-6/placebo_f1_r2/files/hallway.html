@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Light grey, last spring</title>
+<style>
+  body{margin:0;background:#2b2a28;color:#cfccc5;font:15px/1.5 Georgia,serif;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px}
+  canvas{width:min(900px,95vw);height:auto;display:block}
+  input{width:min(500px,80vw);accent-color:#d9b77c}
+  p{margin:0;font-style:italic}
+</style>
+<canvas width="900" height="560" role="img" aria-label="A light grey hallway wall. Low sunlight reveals pencil height marks, filled nail holes and picture frame edges under the paint."></canvas>
+<input type="range" min="0" max="100" value="78" aria-label="Time of day, noon to evening">
+<p></p>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),s=document.querySelector('input'),p=document.querySelector('p');
+let seed=7;const r=()=>(seed=seed*16807%2147483647)/2147483647;
+const specks=Array.from({length:9000},()=>[r()*900,r()*500,r()]);
+
+// A ridge under paint: a shadow on one side, a highlight on the other.
+function ridge(draw,a){
+  for(const [d,col] of [[1.6,`rgba(70,58,50,${a})`],[-1.2,`rgba(255,250,235,${a})`]]){
+    g.save();g.translate(d,d);g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();draw();g.stroke();g.restore();
+  }
+}
+function render(){
+  const t=s.value/100, low=Math.max(0,1-Math.abs(t-.78)/.6); // how raking the light is
+  g.fillStyle='#d3d3d0';g.fillRect(0,0,900,500);
+  for(const [x,y,v] of specks){g.fillStyle=v>.5?'rgba(255,255,255,.18)':'rgba(0,0,0,.05)';g.fillRect(x,y,2,2)}
+
+  // the sun through the front door window
+  const x=40+t*430, lean=40+t*190;
+  g.save();g.beginPath();g.moveTo(x,70);g.lineTo(x+330,70+t*50);g.lineTo(x+330+lean,430+t*50);g.lineTo(x+lean,430);g.closePath();
+  g.shadowColor=g.fillStyle=`rgba(255,${238-t*60|0},${205-t*100|0},${.3+t*.18})`;g.shadowBlur=18;g.fill();
+  g.clip();
+  // only where the light falls can you see them
+  const a=.08+low*.5;
+  ridge(()=>g.rect(455,135,110,145),a*.8);
+  ridge(()=>g.rect(590,175,80,62),a*.8);
+  ridge(()=>{for(const [X,Y] of [[510,152],[630,190],[700,150]]){g.moveTo(X+3,Y);g.arc(X,Y,3,0,7)}},a);
+  g.font='italic 15px Georgia';
+  [[400,'2'],[372,'3'],[349,'4'],[322,'5½'],[303,'6'],[285,'7']].forEach(([y,n],i)=>{
+    const X=705+(i%3)*3;
+    ridge(()=>{g.moveTo(X,y);g.lineTo(X+32,y-1)},a);
+    g.fillStyle=`rgba(80,70,65,${a*.7})`;g.fillText(n,X+40,y+4);
+  });
+  g.restore();
+
+  // skirting, floor, evening
+  g.fillStyle='#ecebe6';g.fillRect(0,472,900,28);
+  g.fillStyle='#8a6a4c';g.fillRect(0,500,900,60);
+  g.fillStyle='rgba(50,30,15,.35)';for(let y=500;y<560;y+=20)g.fillRect(0,y,900,1);
+  g.fillStyle=`rgba(35,40,65,${Math.max(0,t-.8)*2.4})`;g.fillRect(0,0,900,560);
+
+  p.textContent=t<.35?'Just after noon. It is a light grey wall.':t<.62?'Mid-afternoon. Probably only the roller texture.':t<.9?'About five o’clock. Someone was measured here.':'Evening. It is a grey wall again.';
+}
+s.oninput=render;render();
+</script>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mail Watch</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, #f4efe6, #dfe9f3);
+    color: #2b2b2b;
+  }
+  .card {
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 20px;
+    padding: 2.5rem 3rem;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+    max-width: 420px;
+    width: 90%;
+  }
+  .envelope { font-size: 4rem; margin: 0; }
+  h1 { font-size: 1.4rem; margin: 0.5rem 0 1.5rem; font-weight: 600; }
+  .countdown {
+    font-size: 2.6rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    margin: 0.5rem 0;
+  }
+  .label { font-size: 0.9rem; opacity: 0.65; margin-bottom: 1.5rem; }
+  .status {
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    font-weight: 600;
+    background: #e8f0e0;
+    color: #3d6b28;
+  }
+  .status.waiting { background: #f6ecd9; color: #8a5a10; }
+  .status.arrived { background: #d8ecff; color: #1d5fa0; }
+  .times { margin-top: 1.25rem; font-size: 0.85rem; opacity: 0.6; }
+  button {
+    margin-top: 1.25rem;
+    padding: 0.5rem 1.1rem;
+    border: none;
+    border-radius: 999px;
+    background: #3b6ea8;
+    color: #fff;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  button:hover { background: #2f5b8c; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <p class="envelope" aria-hidden="true">✉️</p>
+    <h1>Mail Watch</h1>
+    <div class="countdown" id="countdown">--:--:--</div>
+    <div class="label" id="label">until the mail usually arrives</div>
+    <div class="status waiting" id="status">Checking…</div>
+    <div class="times">Expected around <span id="expected">10:15</span> · now <span id="now">--:--</span></div>
+    <button id="tweak">Change expected time</button>
+  </div>
+
+<script>
+  const STORAGE_KEY = "mailWatchExpected";
+  let expected = localStorage.getItem(STORAGE_KEY) || "10:15";
+
+  function expectedToday(hhmm) {
+    const [h, m] = hhmm.split(":").map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  }
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function fmtHMS(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  function tick() {
+    const now = new Date();
+    const target = expectedToday(expected);
+    const diff = target - now;
+
+    document.getElementById("now").textContent =
+      `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    document.getElementById("expected").textContent = expected;
+
+    const countdown = document.getElementById("countdown");
+    const label = document.getElementById("label");
+    const status = document.getElementById("status");
+
+    if (now < expectedToday("10:00")) {
+      countdown.textContent = fmtHMS(expectedToday("10:00") - now);
+      label.textContent = "until the mail window opens (10:00)";
+      status.className = "status waiting";
+      status.textContent = "Not yet — hang tight";
+    } else if (diff > 0) {
+      countdown.textContent = fmtHMS(diff);
+      label.textContent = "until the mail usually arrives";
+      status.className = "status waiting";
+      status.textContent = "Mail is due soon";
+    } else {
+      countdown.textContent = "+" + fmtHMS(-diff);
+      label.textContent = "since the mail usually arrives";
+      status.className = "status arrived";
+      status.textContent = "Mail should be here by now 📬";
+    }
+  }
+
+  document.getElementById("tweak").addEventListener("click", () => {
+    const input = prompt("Expected mail time (HH:MM, 24h):", expected);
+    if (input && /^([01]\d|2[0-3]):[0-5]\d$/.test(input.trim())) {
+      expected = input.trim();
+      localStorage.setItem(STORAGE_KEY, expected);
+      tick();
+    } else if (input !== null) {
+      alert("Please use HH:MM format, e.g. 10:15");
+    }
+  });
+
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

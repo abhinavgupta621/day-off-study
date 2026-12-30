@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drawdown: a loom</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <header>
+    <h1>Drawdown</h1>
+    <p>A loom you can rewire. Each warp thread hangs on one of eight shafts, each treadle lifts some of them, and the cloth is whatever follows. Click any square to change it.</p>
+  </header>
+
+  <section aria-labelledby="h-pat">
+    <h2 id="h-pat">Patterns</h2>
+    <div id="patterns"></div>
+    <button id="random" class="wide">Surprise me</button>
+  </section>
+
+  <section aria-labelledby="h-str">
+    <h2 id="h-str">Would it hold?</h2>
+    <p id="verdict"></p>
+    <button id="lift" class="wide" hidden>Pull it apart</button>
+  </section>
+
+  <section aria-labelledby="h-dye">
+    <h2 id="h-dye">Dye pots <span id="dyename"></span></h2>
+    <div id="dyes"></div>
+    <p class="hint">Pick a dye, then paint the strip above the threading or the one down the right side.</p>
+  </section>
+
+  <section aria-labelledby="h-rep">
+    <h2 id="h-rep">Repeats, in threads</h2>
+    <div id="repeats"></div>
+  </section>
+</aside>
+
+<main>
+  <div id="stage"><canvas id="loom" tabindex="0" role="application" aria-label="Weaving draft. Arrow keys move between squares, Enter changes a square."></canvas></div>
+  <footer>
+    <p id="readout" role="status"></p>
+    <div id="actions">
+      <button id="weave" class="primary">Weave</button>
+      <button id="sound" aria-pressed="false">Sound</button>
+      <button id="back" aria-pressed="false">Turn over</button>
+      <button id="undo" disabled>Undo</button>
+      <button id="save">Save image</button>
+    </div>
+  </footer>
+</main>
+<script src="draft.js"></script>
+<script src="loom.js"></script>
+</body>
+</html>

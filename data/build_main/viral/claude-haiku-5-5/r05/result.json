@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r05",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0059,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 11939,
+  "cache_read_input_tokens": 26755,
+  "output_tokens": 8247
+ },
+ "seconds": 37.8,
+ "files": [
+  "harmonograph.html"
+ ],
+ "note": "I built a single-file interactive harmonograph at harmonograph.html. It simulates two pendulum pairs with decaying amplitude and draws the pen path live on a canvas. The side panel has sliders for the four frequencies, decay, speed and line weight, four gradient palettes, randomize, clear, pause and PNG export, plus keyboard shortcuts (Space, R, C, S). Clicking the canvas restarts with new phases.\n\nI fixed two issues during preview: the pen was drifting off-canvas, and the default speed was too slow to fill the figure. The last preview only captured the first moments of the drawing. I didn't watch it run for long, so the full figures are untested in practice. Pause and speed are the fastest ways to inspect the pattern if the defaults look sparse."
+}

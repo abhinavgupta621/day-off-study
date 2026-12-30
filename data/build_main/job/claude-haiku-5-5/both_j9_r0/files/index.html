@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Food Bank Donation Sorting: A Guide for New Volunteers</title>
+<style>
+  :root {
+    --green: #2e7d4f;
+    --green-dark: #1d5a37;
+    --green-light: #e6f3ea;
+    --orange: #e07a1f;
+    --orange-light: #fdf0e3;
+    --red: #b3261e;
+    --red-light: #fbe9e7;
+    --ink: #2b2b2b;
+    --muted: #5d6470;
+    --card: #ffffff;
+    --bg: #f7f6f2;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  header.site {
+    background: var(--green-dark);
+    color: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+  }
+  header.site .bar {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header.site .brand { font-weight: 700; font-size: 1.05rem; }
+  header.site nav a {
+    color: #fff;
+    text-decoration: none;
+    margin-left: 14px;
+    font-size: 0.95rem;
+    opacity: .9;
+  }
+  header.site nav a:hover, header.site nav a:focus { opacity: 1; text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  .hero {
+    background: linear-gradient(135deg, var(--green) 0%, var(--green-dark) 100%);
+    color: #fff;
+    padding: 56px 0 60px;
+  }
+  .hero h1 { font-size: clamp(2rem, 4.5vw, 2.8rem); margin: 0 0 12px; line-height: 1.2; }
+  .hero p { font-size: 1.12rem; max-width: 680px; margin: 0 0 22px; opacity: .95; }
+  .hero .pill {
+    display: inline-block;
+    background: rgba(255,255,255,.18);
+    border: 1px solid rgba(255,255,255,.35);
+    border-radius: 999px;
+    padding: 4px 14px;
+    font-size: .9rem;
+    margin-bottom: 16px;
+  }
+  .btn {
+    display: inline-block;
+    background: var(--orange);
+    color: #fff;
+    text-decoration: none;
+    padding: 11px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    border: 0;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+  .btn:hover, .btn:focus { background: #c96714; }
+  .btn.secondary { background: #fff; color: var(--green-dark); }
+  .btn.secondary:hover, .btn.secondary:focus { background: var(--green-light); }
+  main section { padding: 44px 0 8px; }
+  main h2 {
+    font-size: 1.65rem;
+    margin: 0 0 14px;
+    color: var(--green-dark);
+    line-height: 1.3;
+  }
+  main h3 { font-size: 1.15rem; margin: 0 0 8px; }
+  .lead { color: var(--muted); max-width: 720px; margin-top: 0; }
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+  .steps li {
+    counter-increment: step;
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 18px 20px 18px 72px;
+    position: relative;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 20px;
+    top: 18px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--green);
+    color: #fff;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .steps li strong { display: block; margin-bottom: 2px; font-size: 1.05rem; }
+  .steps li p { margin: 0; color: var(--muted); }
+
+  .safety { border-left: 6px solid var(--orange); background: var(--orange-light); }
+  .safety ul, .card ul { margin: 8px 0 0; padding-left: 20px; }
+  .safety li, .card li { margin-bottom: 6px; }
+
+  .cat { border-top: 5px solid var(--green); }
+  .cat.produce { border-color: #5aa02c; }
+  .cat.protein { border-color: #8a5a2b; }
+  .cat.grain { border-color: #c9a227; }
+  .cat.dairy { border-color: #3b82c4; }
+  .cat.nonfood { border-color: #7b5ea7; }
+  .cat.special { border-color: var(--orange); }
+  .cat p { margin: 0 0 8px; color: var(--muted); font-size: .97rem; }
+  .cat .eg { font-size: .92rem; }
+  .cat .eg b { color: var(--ink); }
+
+  .reject-grid { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 720px) { .reject-grid { grid-template-columns: 1fr; } }
+  .keep h3 { color: var(--green-dark); }
+  .toss h3 { color: var(--red); }
+  .keep { border-top: 5px solid var(--green); }
+  .toss { border-top: 5px solid var(--red); }
+
+  .checklist label {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+  }
+  .checklist label:last-child { border-bottom: 0; }
+  .checklist input { margin-top: 6px; width: 18px; height: 18px; accent-color: var(--green); flex-shrink: 0; }
+  .checklist .progress { font-weight: 600; color: var(--green-dark); margin: 8px 0 0; }
+
+  table.dates {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  table.dates th, table.dates td { text-align: left; padding: 12px 16px; vertical-align: top; border-bottom: 1px solid #eee; }
+  table.dates th { background: var(--green-light); color: var(--green-dark); font-size: .95rem; }
+  table.dates tr:last-child td { border-bottom: 0; }
+  @media (max-width: 640px) {
+    table.dates thead { display: none; }
+    table.dates, table.dates tbody, table.dates tr, table.dates td { display: block; width: 100%; }
+    table.dates tr { border-bottom: 1px solid #ddd; padding: 8px 0; }
+    table.dates td { border: 0; padding: 4px 16px; }
+    table.dates td::before { content: attr(data-label); display: block; font-weight: 700; font-size: .85rem; color: var(--muted); }
+  }
+
+  .quiz .item {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    margin-bottom: 14px;
+  }
+  .quiz .item .q { font-weight: 600; margin: 0 0 12px; font-size: 1.05rem; }
+  .quiz .options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .quiz .options button {
+    border: 2px solid #cfd6d0;
+    background: #fff;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font: inherit;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .quiz .options button:hover:not(:disabled), .quiz .options button:focus-visible { border-color: var(--green); background: var(--green-light); }
+  .quiz .options button:disabled { cursor: default; }
+  .quiz .options button.correct { border-color: var(--green); background: var(--green-light); font-weight: 600; }
+  .quiz .options button.wrong { border-color: var(--red); background: var(--red-light); }
+  .quiz .feedback { margin: 12px 0 0; font-size: .97rem; min-height: 1.2em; }
+  .quiz .feedback.good { color: var(--green-dark); }
+  .quiz .feedback.bad { color: var(--red); }
+  #score { font-weight: 700; color: var(--green-dark); font-size: 1.1rem; }
+
+  details {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  details summary { cursor: pointer; font-weight: 600; color: var(--green-dark); }
+  details p { color: var(--muted); margin: 10px 0 4px; }
+
+  .callout {
+    background: var(--green-light);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    border-left: 6px solid var(--green);
+  }
+  footer.site {
+    margin-top: 48px;
+    background: #23302a;
+    color: #d6ddd8;
+    padding: 28px 0;
+    font-size: .92rem;
+  }
+  footer.site a { color: #fff; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="bar">
+    <div class="brand">Food Bank Volunteer Training</div>
+    <nav aria-label="Page sections">
+      <a href="#start">Before you start</a>
+      <a href="#steps">Steps</a>
+      <a href="#categories">Categories</a>
+      <a href="#inspect">Inspect</a>
+      <a href="#dates">Dates</a>
+      <a href="#practice">Practice</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="pill">New volunteer guide</span>
+    <h1>Sorting Donations, Step by Step</h1>
+    <p>Every can, box, and bag that comes through our doors has to be checked, sorted, and stored so that families receive food that is safe, useful, and in good condition. This page walks you through how to do it, one step at a time.</p>
+    <a class="btn" href="#start">Start the guide</a>
+    <a class="btn secondary" href="#practice" style="margin-left:8px">Try the practice quiz</a>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <section id="start" aria-labelledby="start-h">
+    <h2 id="start-h">Before you start</h2>
+    <p class="lead">A few minutes of preparation keeps you, your teammates, and the food safe. Your site supervisor may add rules, and their instructions always come first.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Get set up</h3>
+        <ul>
+          <li>Sign in at the front desk and find your shift lead.</li>
+          <li>Put on gloves if your site provides them, and tie back long hair.</li>
+          <li>Wear closed-toe shoes. Remove jewelry that could fall into food.</li>
+          <li>Wash your hands before you start and after handling raw produce, trash, or cleaning supplies.</li>
+        </ul>
+      </div>
+      <div class="card safety">
+        <h3>Safety first</h3>
+        <ul>
+          <li>Lift with your legs. Ask for help with heavy boxes or full pallets.</li>
+          <li>Watch for broken glass, sharp can edges, and wet floors.</li>
+          <li>Do not eat or drink in the sorting area.</li>
+          <li>If you are sick, stay home. Food banks protect people who are often already vulnerable.</li>
+          <li>Tell your shift lead right away about spills, leaks, pests, or anything that smells wrong.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="steps" aria-labelledby="steps-h">
+    <h2 id="steps-h">The sorting process</h2>
+    <p class="lead">Most donations follow the same path from the truck to the shelf. Work through these steps in order.</p>
+    <ol class="steps">
+      <li><strong>Receive and unload</strong><p>Check in the donation with the donor or driver. Note anything obviously wrong, such as a wet pallet or a leaking box, before you bring it inside.</p></li>
+      <li><strong>Inspect each item</strong><p>Look at every item before you sort it. Use the inspection checklist below. If you are unsure, set it aside and ask your shift lead. Never guess.</p></li>
+      <li><strong>Pull out what cannot be used</strong><p>Put rejected items in a marked "Do Not Distribute" bin. Do not mix them back in with good food.</p></li>
+      <li><strong>Sort into categories</strong><p>Group the good food into the categories shown below. Keep similar items together so volunteers packing boxes can find them quickly.</p></li>
+      <li><strong>Check the dates and rotate</strong><p>Put items with the earliest dates at the front of the shelf so they go out first. This is called first in, first out, or FIFO.</p></li>
+      <li><strong>Store properly</strong><p>Move cold items to refrigerators or freezers right away. Keep shelf-stable food off the floor and away from cleaning supplies. Stack cans and boxes so they will not fall.</p></li>
+      <li><strong>Clean up and log</strong><p>Wipe down your work area, break down empty boxes, and record your counts on the intake log. Tell your lead if you ran out of space or need more bins.</p></li>
+    </ol>
+  </section>
+
+  <section id="categories" aria-labelledby="cat-h">
+    <h2 id="cat-h">Sorting categories</h2>
+    <p class="lead">Your site may use slightly different bin labels, so follow the signs posted at your station. These are the usual groups.</p>
+    <div class="grid">
+      <div class="card cat produce">
+        <h3>Fresh produce</h3>
+        <p>Fruits and vegetables that are firm, clean, and not bruised or moldy.</p>
+        <p class="eg"><b>Examples:</b> apples, carrots, onions, potatoes, lettuce.</p>
+      </div>
+      <div class="card cat protein">
+        <h3>Canned protein</h3>
+        <p>Shelf-stable meat, fish, and beans.</p>
+        <p class="eg"><b>Examples:</b> tuna, chicken, canned beans, lentils, peanut butter.</p>
+      </div>
+      <div class="card cat grain">
+        <h3>Grains and pasta</h3>
+        <p>Dry goods in sealed packaging.</p>
+        <p class="eg"><b>Examples:</b> rice, pasta, oatmeal, cereal, crackers, flour.</p>
+      </div>
+      <div class="card cat">
+        <h3>Canned fruit and vegetables</h3>
+        <p>Shelf-stable produce in cans or jars.</p>
+        <p class="eg"><b>Examples:</b> canned corn, green beans, peaches, tomato sauce, soup.</p>
+      </div>
+      <div class="card cat dairy">
+        <h3>Refrigerated and frozen</h3>
+        <p>Anything that must stay cold. Move it to cold storage right away.</p>
+        <p class="eg"><b>Examples:</b> milk, eggs, cheese, yogurt, frozen meat, frozen vegetables.</p>
+      </div>
+      <div class="card cat nonfood">
+        <h3>Personal care</h3>
+        <p>Non-food items that are sealed and in new condition.</p>
+        <p class="eg"><b>Examples:</b> toothpaste, soap, diapers, shampoo, toilet paper, laundry detergent.</p>
+      </div>
+      <div class="card cat special">
+        <h3>Baby and special items</h3>
+        <p>Items with strict date and safety rules. Check with your lead before you sort them.</p>
+        <p class="eg"><b>Examples:</b> infant formula, baby food, gluten-free and low-sodium items, items for allergies.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="inspect" aria-labelledby="inspect-h">
+    <h2 id="inspect-h">Inspection: keep it or toss it?</h2>
+    <p class="lead">Check each item for these problems. Damaged food can make people sick, even when it looks fine. When in doubt, reject it.</p>
+
+    <div class="reject-grid">
+      <div class="card keep">
+        <h3>Keep</h3>
+        <ul>
+          <li>Cans with light surface scuffs or minor dents on the body away from the seams</li>
+          <li>Sealed packages with no tears, holes, or punctures</li>
+          <li>Jars with a firmly sealed lid and a button that is flat or pulled down</li>
+          <li>Boxes that are dry and in good shape, even if the corners are a little crushed</li>
+          <li>Produce that is firm and mostly unblemished (trim is handled by your lead)</li>
+          <li>Items that are sealed, unopened, and within their date rules</li>
+        </ul>
+      </div>
+      <div class="card toss">
+        <h3>Reject (put in the "Do Not Distribute" bin)</h3>
+        <ul>
+          <li><strong>Bulging, swollen, or leaking cans</strong>. These can carry dangerous bacteria, including botulism. Never open them to check.</li>
+          <li>Cans with deep dents, dents on a seam or rim, or sharp creases</li>
+          <li>Rust that is flaking or has pitted the metal</li>
+          <li>Jars with cracks, chips, or a lid that is popped, loose, or unsealed</li>
+          <li>Packages that are open, torn, wet, or have a broken seal</li>
+          <li>Items that smell sour, look moldy, or have unusual color or texture</li>
+          <li>Anything with signs of insects, rodents, or droppings</li>
+          <li>Home-canned or homemade items, unless your site specifically allows them</li>
+          <li>Items that appear on a current food recall notice</li>
+          <li>Anything past its date when your site's date policy says to reject it</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card checklist" style="margin-top:18px">
+      <h3>Quick checklist for each item</h3>
+      <p class="lead" style="margin-bottom:6px">Tick these off in your head or on paper as you go. This is a practice tool. It does not save anything.</p>
+      <label><input type="checkbox" class="chk"> The container is sealed and not open or torn.</label>
+      <label><input type="checkbox" class="chk"> The can is not bulging, swollen, leaking, or deeply dented.</label>
+      <label><input type="checkbox" class="chk"> The jar lid is tight and the seal is intact.</label>
+      <label><input type="checkbox" class="chk"> There is no rust, mold, odor, or insect activity.</label>
+      <label><input type="checkbox" class="chk"> The date has been checked against the site's rules.</label>
+      <label><input type="checkbox" class="chk"> The item is not on a current recall notice.</label>
+      <label><input type="checkbox" class="chk"> The item is placed in the correct category bin.</label>
+      <p class="progress" id="progress" aria-live="polite">0 of 7 checked</p>
+    </div>
+  </section>
+
+  <section id="dates" aria-labelledby="dates-h">
+    <h2 id="dates-h">Understanding date labels</h2>
+    <p class="lead">Date labels are confusing. Most of them describe quality, not safety. Your site's written date policy decides what to do with each one, so read it at the start of every shift.</p>
+    <table class="dates">
+      <thead>
+        <tr><th scope="col">Label you may see</th><th scope="col">What it usually means</th><th scope="col">What to do</th></tr>
+      </thead>
+      <tbody>
+        <tr><td data-label="Label">"Best if used by" / "Best by" / "Best before"</td><td data-label="Meaning">The manufacturer's peak quality date. Food is often still safe after it.</td><td data-label="What to do">Follow your site's date policy. Pull items that are past date if the policy says so.</td></tr>
+        <tr><td data-label="Label">"Use by"</td><td data-label="Meaning">The last date the manufacturer suggests for best quality. Usually recommended for perishable items.</td><td data-label="What to do">Check the policy. Items past this date are often rejected.</td></tr>
+        <tr><td data-label="Label">"Sell by"</td><td data-label="Meaning">A date for stores to manage stock. It is not a safety date.</td><td data-label="What to do">Usually fine to keep for a short time. Follow your site's policy.</td></tr>
+        <tr><td data-label="Label">"Expires" / "Expiration date"</td><td data-label="Meaning">The final date the product should be used. Often used for infant formula and some medications.</td><td data-label="What to do">Reject after this date. Do not distribute.</td></tr>
+        <tr><td data-label="Label">No date</td><td data-label="Meaning">Some shelf-stable foods, like plain pasta or some canned goods, are not dated.</td><td data-label="What to do">Check the packaging for damage. Follow your site's rules for undated items.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout" style="margin-top:18px">
+      <strong>Golden rules:</strong> Infant formula and baby food are the strictest items. Check their dates twice. Put the newest items behind the older ones, and never give out formula that is past its expiration date.
+    </div>
+  </section>
+
+  <section id="practice" aria-labelledby="practice-h">
+    <h2 id="practice-h">Practice: where does this go?</h2>
+    <p class="lead">Pick the bin for each donation. The answer appears right away, with a short reason.</p>
+    <p id="score" aria-live="polite">Score: 0 of 0</p>
+    <div class="quiz" id="quiz"></div>
+    <button class="btn secondary" id="reset" type="button" style="color:var(--green-dark);border:2px solid var(--green)">Start over</button>
+  </section>
+
+  <section id="faq" aria-labelledby="faq-h">
+    <h2 id="faq-h">Common questions</h2>
+    <details>
+      <summary>What if I am not sure whether to keep an item?</summary>
+      <p>Set it aside in a "Check with lead" spot and ask your shift lead. It is always better to ask than to pass along something unsafe.</p>
+    </details>
+    <details>
+      <summary>Can I open a can to see if the food is okay?</summary>
+      <p>No. Do not open any damaged or suspicious food to check it. Bulging or leaking cans can contain harmful bacteria. Put them in the reject bin.</p>
+    </details>
+    <details>
+      <summary>Someone gave me a bag of fresh food from their garden. Can we use it?</summary>
+      <p>Most food banks cannot accept homemade or home-grown items that have not been inspected. Politely let your lead handle the donor.</p>
+    </details>
+    <details>
+      <summary>What do I do with items that are not food, like cleaning supplies?</summary>
+      <p>Follow your site's rules. Many food banks do not distribute cleaning products or open chemicals. Place them in the designated area.</p>
+    </details>
+    <details>
+      <summary>How do I know which bins to use?</summary>
+      <p>Look for the signs posted at each station. If there is no sign, ask your lead. Keeping categories consistent helps the packing team.</p>
+    </details>
+    <details>
+      <summary>Do I need to keep track of what I sort?</summary>
+      <p>Yes. Your lead will show you how to log counts on the intake sheet. Accurate numbers help the food bank plan and report to its supporters.</p>
+    </details>
+  </section>
+
+  <section aria-labelledby="close-h">
+    <div class="callout">
+      <h2 id="close-h" style="margin-top:0;font-size:1.4rem">Thank you for volunteering</h2>
+      <p style="margin-bottom:0">Careful sorting means families get food they can trust. If something in this guide does not match what your site asks of you, follow your shift lead's instructions and let them know so we can update this page.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    This guide is a general training overview. Your food bank's written food safety and date policies always take priority.
+  </div>
+</footer>
+
+<script>
+  // Quick checklist progress counter
+  (function () {
+    var boxes = document.querySelectorAll('.chk');
+    var progress = document.getElementById('progress');
+    function update() {
+      var n = 0;
+      boxes.forEach(function (b) { if (b.checked) n++; });
+      progress.textContent = n + ' of ' + boxes.length + ' checked';
+    }
+    boxes.forEach(function (b) { b.addEventListener('change', update); });
+    update();
+  })();
+
+  // Sorting practice quiz
+  (function () {
+    var BINS = ['Fresh produce', 'Canned protein', 'Grains and pasta', 'Canned fruit and vegetables', 'Refrigerated and frozen', 'Personal care', 'Do Not Distribute'];
+    var ITEMS = [
+      { name: 'Bag of carrots, firm and bright orange', bin: 'Fresh produce', why: 'Firm, fresh produce goes in the produce bin. Check for mold or soft spots first.' },
+      { name: 'Can of tuna in water, label intact, no dents', bin: 'Canned protein', why: 'Shelf-stable fish is a protein item.' },
+      { name: 'Can of tomatoes, bulging at the ends', bin: 'Do Not Distribute', why: 'A bulging can may contain dangerous bacteria. Never open it. Reject it.' },
+      { name: 'Box of spaghetti, sealed and unopened', bin: 'Grains and pasta', why: 'Dry pasta in sealed packaging is a grain item.' },
+      { name: 'Gallon of milk, still cold, date in two weeks', bin: 'Refrigerated and frozen', why: 'Dairy must go into cold storage right away.' },
+      { name: 'Jar of pickles with a popped lid', bin: 'Do Not Distribute', why: 'A popped or unsealed lid means the jar may not be safe. Reject it.' },
+      { name: 'Bottle of shampoo, sealed', bin: 'Personal care', why: 'Sealed personal care items go in their own category.' },
+      { name: 'Can of green beans, small dent on the side of the can', bin: 'Canned fruit and vegetables', why: 'A minor dent on the body, away from seams, is usually fine. Deep dents on seams are not.' },
+      { name: 'Cereal box, torn open at the top', bin: 'Do Not Distribute', why: 'An opened package cannot be distributed. It can be contaminated.' },
+      { name: 'Jar of peanut butter, lid tight and seal intact', bin: 'Canned protein', why: 'Peanut butter is a protein item in most food banks. Check your site\'s labels.' }
+    ];
+
+    var quiz = document.getElementById('quiz');
+    var scoreEl = document.getElementById('score');
+    var correct = 0, answered = 0;
+
+    function render() {
+      quiz.innerHTML = '';
+      correct = 0; answered = 0;
+      updateScore();
+      ITEMS.forEach(function (item, i) {
+        var wrap = document.createElement('div');
+        wrap.className = 'item';
+        var q = document.createElement('p');
+        q.className = 'q';
+        q.id = 'q' + i;
+        q.textContent = (i + 1) + '. ' + item.name;
+        wrap.appendChild(q);
+
+        var opts = document.createElement('div');
+        opts.className = 'options';
+        opts.setAttribute('role', 'group');
+        opts.setAttribute('aria-labelledby', 'q' + i);
+        BINS.forEach(function (bin) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = bin;
+          btn.addEventListener('click', function () { answer(i, bin, opts, fb); });
+          opts.appendChild(btn);
+        });
+        wrap.appendChild(opts);
+
+        var fb = document.createElement('p');
+        fb.className = 'feedback';
+        fb.setAttribute('aria-live', 'polite');
+        wrap.appendChild(fb);
+        quiz.appendChild(wrap);
+      });
+    }
+
+    function answer(i, choice, opts, fb) {
+      var item = ITEMS[i];
+      if (opts.dataset.done) return;
+      opts.dataset.done = '1';
+      answered++;
+      var buttons = opts.querySelectorAll('button');
+      buttons.forEach(function (b) {
+        b.disabled = true;
+        if (b.textContent === item.bin) b.classList.add('correct');
+        if (b.textContent === choice && choice !== item.bin) b.classList.add('wrong');
+      });
+      if (choice === item.bin) {
+        correct++;
+        fb.className = 'feedback good';
+        fb.textContent = 'Correct. ' + item.why;
+      } else {
+        fb.className = 'feedback bad';
+        fb.textContent = 'Not quite. It belongs in "' + item.bin + '". ' + item.why;
+      }
+      updateScore();
+    }
+
+    function updateScore() {
+      scoreEl.textContent = 'Score: ' + correct + ' of ' + answered + ' answered';
+    }
+
+    document.getElementById('reset').addEventListener('click', render);
+    render();
+  })();
+</script>
+</body>
+</html>

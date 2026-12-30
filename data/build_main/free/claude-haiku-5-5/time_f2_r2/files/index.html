@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0b0d17;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hint {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.35);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">move the mouse · click to scatter · press space to pause</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+
+  let w, h, dpr;
+  const mouse = { x: -9999, y: -9999, active: false };
+  let paused = false;
+  let particles = [];
+
+  const COUNT_BASE = 90;
+  const LINK_DIST = 130;
+  const MOUSE_RADIUS = 180;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const target = Math.round(COUNT_BASE * (w * h) / (1280 * 800));
+    while (particles.length < target) particles.push(makeParticle());
+    particles.length = Math.min(particles.length, target);
+  }
+
+  function makeParticle(x, y) {
+    const hue = 180 + Math.random() * 120; // cyan through violet
+    return {
+      x: x ?? Math.random() * w,
+      y: y ?? Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: (Math.random() - 0.5) * 0.6,
+      r: 1 + Math.random() * 1.8,
+      hue,
+    };
+  }
+
+  function step() {
+    for (const p of particles) {
+      // gentle attraction toward the mouse
+      if (mouse.active) {
+        const dx = mouse.x - p.x;
+        const dy = mouse.y - p.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < MOUSE_RADIUS * MOUSE_RADIUS && d2 > 1) {
+          const d = Math.sqrt(d2);
+          const f = (1 - d / MOUSE_RADIUS) * 0.04;
+          p.vx += (dx / d) * f;
+          p.vy += (dy / d) * f;
+        }
+      }
+      // friction and speed cap
+      p.vx *= 0.995;
+      p.vy *= 0.995;
+      const s = Math.hypot(p.vx, p.vy);
+      const max = 1.6;
+      if (s > max) { p.vx = (p.vx / s) * max; p.vy = (p.vy / s) * max; }
+      // keep a minimum drift so nothing stalls
+      if (s < 0.15) { p.vx += (Math.random() - 0.5) * 0.05; p.vy += (Math.random() - 0.5) * 0.05; }
+
+      p.x += p.vx;
+      p.y += p.vy;
+
+      // wrap around edges
+      if (p.x < -20) p.x = w + 20;
+      if (p.x > w + 20) p.x = -20;
+      if (p.y < -20) p.y = h + 20;
+      if (p.y > h + 20) p.y = -20;
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = 'rgba(11, 13, 23, 0.35)';
+    ctx.fillRect(0, 0, w, h);
+
+    // links
+    ctx.lineWidth = 1;
+    for (let i = 0; i < particles.length; i++) {
+      const a = particles[i];
+      for (let j = i + 1; j < particles.length; j++) {
+        const b = particles[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < LINK_DIST * LINK_DIST) {
+          const t = 1 - Math.sqrt(d2) / LINK_DIST;
+          ctx.strokeStyle = `hsla(${(a.hue + b.hue) / 2}, 80%, 65%, ${t * 0.35})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // dots
+    for (const p of particles) {
+      ctx.fillStyle = `hsla(${p.hue}, 90%, 72%, 0.9)`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function frame() {
+    if (!paused) {
+      step();
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+    hint.style.opacity = 0;
+  });
+  window.addEventListener('mouseleave', () => { mouse.active = false; });
+
+  canvas.addEventListener('click', e => {
+    for (const p of particles) {
+      const dx = p.x - e.clientX;
+      const dy = p.y - e.clientY;
+      const d = Math.hypot(dx, dy) || 1;
+      const kick = Math.max(0, 1 - d / 300) * 6;
+      p.vx += (dx / d) * kick;
+      p.vy += (dy / d) * kick;
+    }
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+
+  window.addEventListener('resize', resize);
+
+  resize();
+  particles = Array.from({ length: particles.length }, () => makeParticle());
+  ctx.fillStyle = '#0b0d17';
+  ctx.fillRect(0, 0, w, h);
+  frame();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f7_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0981,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 9734,
+  "cache_read_input_tokens": 10360,
+  "output_tokens": 7166
+ },
+ "seconds": 45.2,
+ "files": [
+  "chladni.html"
+ ],
+ "note": "I made \"Where the Sand Rests\" (chladni.html), a Chladni plate. About 26,000 grains of sand are shaken across a dark steel square until they settle along the lines where it isn't vibrating.\n\nOpen it in a browser and you can:\n- pick one of 28 figures, ordered by pitch\n- drag through the sand and watch the pattern repair itself\n- slide the balance between the two waves to morph one figure into another\n- turn on sound to hear each figure's tone, or press \"Wander\" to cycle through them\n\nIt's an idealised model, so a real metal plate would give somewhat different shapes and pitches, and the page says so. I checked the opening screen in the preview, with no console messages, but I didn't test the controls, dragging or sound."
+}

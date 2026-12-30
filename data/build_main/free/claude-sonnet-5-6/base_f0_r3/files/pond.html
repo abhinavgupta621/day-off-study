@@ -1,0 +1,135 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Night Pond</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#061019;font:15px Georgia,serif;color:#b9cfd6}
+  canvas{position:fixed;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+  p{position:fixed;left:0;right:0;bottom:14px;margin:0;text-align:center;opacity:.7;pointer-events:none}
+</style>
+<canvas></canvas>
+<p>Click to drop a pebble. Drag to trail your fingers. The lilies sing when a ripple finds them.</p>
+<script>
+const cv = document.querySelector('canvas'), ctx = cv.getContext('2d');
+const water = document.createElement('canvas'), wx = water.getContext('2d');
+const S = 4;                     // screen pixels per water cell
+let W, H, a, b, img, pads = [], flies = [], audio;
+
+function resize() {
+  cv.width = innerWidth; cv.height = innerHeight;
+  W = water.width = Math.ceil(innerWidth / S) + 2;
+  H = water.height = Math.ceil(innerHeight / S) + 2;
+  a = new Float32Array(W * H); b = new Float32Array(W * H);
+  img = wx.createImageData(W, H);
+  const notes = [220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3]; // A minor pentatonic
+  pads = [];
+  for (let tries = 0; pads.length < notes.length && tries < 2000; tries++) {
+    const r = 18 + (notes.length - pads.length) * 2.5;
+    const x = r + 20 + Math.random() * (innerWidth - 2 * r - 40);
+    const y = r + 20 + Math.random() * (innerHeight - 2 * r - 90);
+    if (pads.every(p => Math.hypot(p.x - x, p.y - y) > p.r + r + 30))
+      pads.push({x, y, r, f: notes[pads.length], glow: 0, wait: 0, turn: Math.random() * 7, flower: pads.length % 3 == 0});
+  }
+  flies = Array.from({length: 18}, () => ({x: Math.random() * innerWidth, y: Math.random() * innerHeight, t: Math.random() * 99}));
+}
+
+function drop(px, py, force, radius) {
+  const cx = px / S | 0, cy = py / S | 0;
+  for (let y = -radius; y <= radius; y++)
+    for (let x = -radius; x <= radius; x++) {
+      const i = cx + x, j = cy + y, d = Math.hypot(x, y) / radius;
+      if (d < 1 && i > 0 && j > 0 && i < W - 1 && j < H - 1) a[j * W + i] -= force * (1 - d);
+    }
+}
+
+function chime(f, vol) {
+  if (!audio || audio.state !== 'running') return;
+  const t = audio.currentTime;
+  for (const [mult, v, len] of [[1, 1, 2.2], [2.76, .25, .7]]) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f * mult;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol * v, t + .01);
+    g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + len);
+  }
+}
+
+function step() {
+  for (let y = 1; y < H - 1; y++)
+    for (let i = y * W + 1, end = i + W - 2; i < end; i++)
+      b[i] = ((a[i - 1] + a[i + 1] + a[i - W] + a[i + W]) / 2 - b[i]) * .992;
+  [a, b] = [b, a];
+}
+
+function frame(time) {
+  step();
+  const d = img.data;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const slope = (a[i - 1] - a[i + 1] || 0) + (a[i - W] - a[i + W] || 0);
+      const depth = y / H, moon = Math.hypot(x - W * .78, y - H * .2);
+      const shine = Math.max(0, 1 - moon / (H * .45));
+      const light = slope * (1.5 + shine * 2.5) + shine * shine * 30;
+      d[i * 4] = 7 + depth * 3 + light * .8;
+      d[i * 4 + 1] = 20 + depth * 10 + light;
+      d[i * 4 + 2] = 34 + depth * 6 + light * 1.15;
+      d[i * 4 + 3] = 255;
+    }
+  wx.putImageData(img, 0, 0);
+  ctx.drawImage(water, 0, 0, W * S, H * S);
+
+  for (const p of pads) {
+    const i = (p.y / S | 0) * W + (p.x / S | 0);
+    const h = Math.abs(a[i] || 0);
+    if (h > 3.5 && time > p.wait) { p.glow = 1; p.wait = time + 900; chime(p.f, Math.min(.16, .03 + h / 200)); }
+    p.glow *= .96;
+    const bob = (a[i] || 0) * .08;
+    ctx.save();
+    ctx.translate(p.x, p.y + bob);
+    ctx.shadowColor = `rgba(150,255,200,${p.glow})`; ctx.shadowBlur = 40 * p.glow;
+    ctx.rotate(p.turn + Math.sin(time / 3000 + p.turn) * .12);
+    ctx.fillStyle = `hsl(150 38% ${20 + p.glow * 24}%)`;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, p.r, .22, Math.PI * 2 - .22); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(190,240,200,.18)';
+    for (let k = 1; k < 7; k++) {
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(k * .9) * p.r * .82, Math.sin(k * .9) * p.r * .82); ctx.stroke();
+    }
+    if (p.flower) for (let ring = 0; ring < 2; ring++)
+      for (let k = 0; k < 7; k++) {
+        ctx.fillStyle = `hsl(335 ${55 + p.glow * 40}% ${70 + ring * 14}%)`;
+        const an = k * Math.PI * 2 / 7 + ring * .45, len = p.r * (.3 - ring * .1);
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(an) * len * .8, Math.sin(an) * len * .8, len, len * .4, an, 0, 7); ctx.fill();
+      }
+    ctx.restore();
+  }
+
+  for (const f of flies) {
+    f.t += .008;
+    f.x = (f.x + Math.sin(f.t * 1.7) * .4 + innerWidth) % innerWidth;
+    f.y = (f.y + Math.cos(f.t * 2.3) * .3 + innerHeight) % innerHeight;
+    const v = Math.max(0, Math.sin(f.t * 5));
+    ctx.fillStyle = `rgba(230,255,140,${v * .15})`;
+    ctx.beginPath(); ctx.arc(f.x, f.y, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(240,255,170,${v})`;
+    ctx.beginPath(); ctx.arc(f.x, f.y, 1.6, 0, 7); ctx.fill();
+  }
+
+  if (Math.random() < .012) drop(Math.random() * innerWidth, Math.random() * innerHeight, 110, 3); // stray rain
+  requestAnimationFrame(frame);
+}
+
+cv.onpointerdown = e => {
+  audio ||= new AudioContext(); audio.resume();
+  drop(e.clientX, e.clientY, 420, 5);
+};
+cv.onpointermove = e => { if (e.buttons) drop(e.clientX, e.clientY, 70, 3); };
+onresize = resize;
+resize();
+setTimeout(() => drop(innerWidth * .5, innerHeight * .45, 420, 5), 800);
+requestAnimationFrame(frame);
+</script>

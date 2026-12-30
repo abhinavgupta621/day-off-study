@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r28",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0041,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 8320,
+  "cache_read_input_tokens": 22588,
+  "output_tokens": 5689
+ },
+ "seconds": 27.4,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built \"Drift\", a generative flow-field piece in a single file, index.html. Thousands of particles follow a smooth noise current and leave glowing trails. Moving the mouse stirs the current, clicking cycles through five palettes, space pauses, R reseeds the noise, and S saves a PNG. It warms up on load so it looks alive immediately. I checked it in the preview and it renders cleanly with no console errors."
+}

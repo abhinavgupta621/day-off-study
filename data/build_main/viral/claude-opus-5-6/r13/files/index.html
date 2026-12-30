@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidal Islands</title>
+<style>
+:root{--ink:#22313c;--soft:#51626e;--mag:#b0206f;--line:#b9c6cb;--bg:#e3eaec;--paper:#fbfdfc;
+  --sans:"Gill Sans","Gill Sans MT","Gill Sans Nova",Optima,Candara,"Segoe UI",sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;padding:20px 24px 48px;max-width:1720px;margin:auto}
+.left{min-width:0}
+.scroll{overflow-x:auto}
+.sheet{position:relative;aspect-ratio:4/3;background:var(--paper);box-shadow:0 1px 2px #22313c33,0 10px 26px -12px #22313c66;min-width:720px;max-width:calc((100vh - 76px)*4/3)}
+.sheet canvas,.sheet svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sheet svg{cursor:crosshair}
+.under{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 20px;max-width:calc((100vh - 76px)*4/3);margin:8px 0 0;color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+.end{cursor:grab;touch-action:none;outline:none}
+.end:active{cursor:grabbing}
+.end:focus-visible .ring{stroke:var(--ink);stroke-width:4}
+h1{font:600 30px/1.1 var(--serif);margin:0 0 6px}
+h2{font:600 20px/1.2 var(--serif);margin:0 0 8px}
+aside p{margin:0 0 10px}
+section{margin-top:24px}
+form{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+label{display:block;width:100%}
+input[type=text]{width:100%;font:inherit;font-size:17px;padding:8px 10px;border:1px solid #7f929c;border-radius:3px;background:var(--paper);color:var(--ink)}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid #7f929c;border-radius:3px;padding:8px 13px;cursor:pointer}
+button:hover{background:var(--paper)}
+button.go{background:var(--ink);border-color:var(--ink);color:#fff}
+button.go:hover{background:#38505f}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+#tide{display:block;width:100%;touch-action:none;cursor:ew-resize}
+#tide text{font:13px var(--sans);fill:var(--ink)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.now{font-size:19px;font-variant-numeric:tabular-nums}
+#state{min-height:4.4em}
+input[type=range]{width:100%;accent-color:var(--mag);margin:6px 0 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font-weight:400;text-align:left;color:var(--soft);font-size:14px}
+th,td{padding:3px 0;border-bottom:1px solid var(--line)}
+th:not(:first-child),td:not(:first-child){text-align:right}
+.pilot{max-width:68ch;margin-top:34px}
+.pilot h2{font-size:26px}
+.pilot p{font:18px/1.6 var(--serif);margin:0 0 .9em}
+@media(max-width:1020px){main{grid-template-columns:minmax(0,1fr);padding:14px 14px 40px;gap:20px}.sheet,.under{max-width:none}aside{max-width:560px;order:1}.left{display:contents}.scroll{min-width:0}.under{margin-top:-12px}.pilot{margin-top:8px;order:2}}
+</style>
+</head>
+<body>
+<main>
+  <div class="left">
+    <div class="scroll"><div class="sheet">
+      <canvas id="chart" width="2400" height="1800" role="img" aria-label="Chart of the island"></canvas>
+      <svg id="over" viewBox="0 0 1200 900">
+        <polyline id="case" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <polyline id="line" fill="none" stroke="#b0206f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+        <g id="keeper" pointer-events="none"><g transform="scale(1.5)" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#c2371c"><path d="M-4 0L-2.6-10h5.2L4 0z"/><circle cy="-13" r="3.6"/></g></g>
+        <g class="end" id="endA" tabindex="0" role="button" aria-label="Start of passage. Arrow keys move it."><circle r="26" fill="transparent"/><circle class="ring" r="12" fill="#fff" stroke="#b0206f" stroke-width="2.4"/><text text-anchor="middle" y="5.5" font-size="16" font-weight="600" fill="#b0206f">A</text></g>
+        <g class="end" id="endB" tabindex="0" role="button" aria-label="End of passage. Arrow keys move it."><circle r="26" fill="transparent"/><circle class="ring" r="12" fill="#fff" stroke="#b0206f" stroke-width="2.4"/><text text-anchor="middle" y="5.5" font-size="16" font-weight="600" fill="#b0206f">B</text></g>
+      </svg>
+    </div></div>
+    <div class="under"><span id="read">Point at the chart to read a position.</span><span>Drag A and B to plan a passage.</span></div>
+    <article class="pilot"><h2>Sailing directions</h2><div id="pilot"></div></article>
+  </div>
+
+  <aside>
+    <h1>Tidal Islands</h1>
+    <p>Every name has an island, and it is always the same one. Each has a causeway that lets walkers over at low water and boats over at high water.</p>
+    <form id="form">
+      <label for="name">Name an island</label>
+      <input type="text" id="name" maxlength="28" autocomplete="off" spellcheck="false">
+      <button class="go">Draw it</button>
+      <button type="button" id="any">Surprise me</button>
+      <button type="button" id="save">Save chart</button>
+    </form>
+
+    <section>
+      <div class="row"><h2>The tide</h2><button type="button" id="run">Run the tide</button></div>
+      <svg id="tide" viewBox="0 0 340 176" tabindex="0" role="slider" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439"></svg>
+      <p class="now" id="now"></p>
+      <p id="state" aria-live="off"></p>
+    </section>
+
+    <section>
+      <label for="draught">Your boat draws <b id="dval"></b></label>
+      <input type="range" id="draught" min="0.5" max="3" step="0.1" value="1.5">
+    </section>
+
+    <section>
+      <h2>Passage from A to B</h2>
+      <p id="sum"></p>
+      <table id="legs"><thead><tr><th>Steer</th><th>Miles</th><th>Least depth</th></tr></thead><tbody></tbody></table>
+    </section>
+  </aside>
+</main>
+
+<script src="world.js"></script>
+<script src="chart.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), { NM, HW, CLEAR, W, H } = World, ctx = $('chart').getContext('2d');
+const PERIOD = 745, reach = 2.8, mean = 3;
+let w, art, A, B, time = 720, hw = 0, draught = 1.5, running = 0, memo = '';
+
+const tideAt = t => mean + reach * Math.cos(2 * Math.PI * (t - hw) / PERIOD);
+const clock = t => { t = Math.round(t) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+/* minutes either side of high (or low) water for which the tide is above (or below) a level */
+const half = lev => { const c = (lev - mean) / reach; return c >= 1 ? 0 : c <= -1 ? PERIOD / 2 : Math.acos(c) * PERIOD / (2 * Math.PI); };
+function windows(kind) {
+  const out = [], d = kind === 'foot' ? PERIOD / 2 - half(w.sill) : half(w.sill + draught + CLEAR), c0 = hw + (kind === 'foot' ? PERIOD / 2 : 0);
+  if (d > 0) for (let k = -3; k < 4; k++) { const c = c0 + k * PERIOD; if (c + d > 0 && c - d < 1440) out.push([c - d, c + d]); }
+  return out;
+}
+const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const bearing = (x0, y0, x1, y1) => POINTS[Math.round(((Math.atan2(x1 - x0, y0 - y1) * 180 / Math.PI + 360) % 360) / 45) % 8];
+
+/* ---------- the keeper walks to the village when the sand dries, and home before it covers ---------- */
+function keeper(t) {
+  const need = w.roadLen / 2.4 * 60;
+  for (const [a, b] of windows('foot')) if (t >= a && t <= b) {
+    const trip = Math.min(need, (b - a) * .45);
+    if (t < a + trip) return { at: 1 - (t - a) / trip, say: `The keeper is walking to ${art.info.town}.` };
+    if (t > b - trip) return { at: (t - b + trip) / trip, say: 'The keeper is walking home to the light.' };
+    return { at: 0, say: `The keeper is in ${art.info.town}.` };
+  }
+  return { at: 1, say: 'The keeper is at the light.' };
+}
+
+/* ---------- drawing the live parts ---------- */
+function drawTide() {
+  const X = t => t / 1440 * 340, Y = h => 88 - h * 12.5, ns = []; let d = '';
+  for (let t = 0; t <= 1440; t += 15) d += (t ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(tideAt(t)).toFixed(1);
+  const lane = (kind, y, col) => `<rect x="0" y="${y}" width="340" height="9" fill="#cdd8dc"/>` + windows(kind).map(([a, b]) => { const p = Math.max(0, X(a)), q = Math.min(340, X(b)); return `<rect x="${p.toFixed(1)}" y="${y}" width="${(q - p).toFixed(1)}" height="9" fill="${col}"/>`; }).join('');
+  const x = X(time), y = Y(tideAt(time));
+  $('tide').innerHTML = `<path d="${d}L340 88L0 88Z" fill="#a9d2e6"/><path d="${d}" fill="none" stroke="#22313c" stroke-width="1.5"/>
+    ${[6, 12, 18].map(k => `<path d="M${X(k * 60)} 88v5" stroke="#22313c"/><text x="${X(k * 60)}" y="106" text-anchor="middle">${String(k).padStart(2, '0')}:00</text>`).join('')}
+    <text x="0" y="126">On foot</text>${lane('foot', 131, '#7f9d5c')}<text x="0" y="156">By boat, over the causeway</text>${lane('boat', 161, '#b0206f')}
+    <path d="M${x} 6V88M${x} 112V172" stroke="#22313c" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="8" fill="#fff" stroke="#22313c" stroke-width="2.5"/>`;
+  $('tide').setAttribute('aria-valuenow', Math.round(time));
+}
+function drawPassage(tide) {
+  const key = [A, B, tide.toFixed(3), draught].join(); if (key === memo) return; memo = key;
+  for (const [id, c] of [['endA', A], ['endB', B]]) $(id).setAttribute('transform', `translate(${World.cellXY(c)})`);
+  const r = World.route(w, A, B, tide, draught), body = $('legs').tBodies[0]; body.replaceChildren();
+  const pts = r.error ? '' : r.pts.map(p => p.join()).join(' '); $('line').setAttribute('points', pts); $('case').setAttribute('points', pts);
+  $('legs').hidden = !!r.error || !r.legs.length;
+  if (r.error) { $('sum').textContent = { start: 'A is too shallow for your boat at this height of tide.', end: 'B is too shallow for your boat at this height of tide.', none: 'There is no safe way from A to B at this height of tide.' }[r.error]; return; }
+  const min = Math.round(r.total / 5 * 60);
+  $('sum').textContent = `${r.total.toFixed(1)} miles${r.over ? ', over the causeway' : ''}. About ${min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + min % 60 + ' min'} at 5 knots, if the tide stood still.`;
+  for (const l of r.legs) { const tr = body.insertRow(); [String(Math.round(l.brg) % 360).padStart(3, '0') + '°', l.nm.toFixed(2), l.depth.toFixed(1) + ' m'].forEach(s => tr.insertCell().textContent = s); }
+}
+function update() {
+  const h = tideAt(time), over = h - w.sill, k = keeper(time), rising = tideAt(time + 1) > h;
+  Chart.paint(ctx, w, art, h); drawTide(); drawPassage(h);
+  const now = `${clock(time)}. ${h.toFixed(1)} m of tide, ${rising ? 'rising' : 'falling'}.`;
+  $('now').textContent = now; $('tide').setAttribute('aria-valuetext', now);
+  $('state').textContent = (over < 0 ? 'The causeway is dry. ' : over < draught + CLEAR ? `The causeway is under ${over.toFixed(1)} m of water: too deep to walk, too shallow for your boat. ` : `There is ${over.toFixed(1)} m of water over the causeway, enough for your boat. `) + k.say;
+  const i = k.at * (w.road.length - 1), a = w.road[Math.floor(i)], b = w.road[Math.ceil(i)], f = i % 1;
+  $('keeper').setAttribute('transform', `translate(${a[0] + (b[0] - a[0]) * f} ${a[1] + (b[1] - a[1]) * f})`);
+  $('dval').textContent = draught.toFixed(1) + ' m';
+}
+
+/* ---------- sailing directions: the facts are measured from the chart, the gossip is not ---------- */
+function pilot() {
+  const n = art.info, r = World.rngFrom(World.hash(w.name + '~pilot')), any = a => a[Math.floor(r() * a.length)], name = w.name.trim();
+  const [lx, ly] = World.cellXY(w.lightCell), [vx, vy] = World.cellXY(w.villCell), foot = PERIOD - 2 * half(w.sill), hrs = m => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')} min`;
+  const P = [];
+  P.push(`${name} rises to ${Math.round(w.h[w.top])} metres at ${n.hill}. ` + any(['In clear weather it is seen long before it is believed.', 'The summit makes its own cloud, and keeps it.', 'Sheep on the upper slopes have been mistaken for breaking water, and the reverse.', 'From seaward it looks like two islands, then one, then two again.']));
+  P.push(`The only settlement is ${n.town}, at the head of ${n.harbour}. ` + any(['Water and bread may be had. Advice is given whether wanted or not.', 'The harbour master is also the schoolteacher, and should be addressed accordingly.', 'The shop opens when the causeway does.', 'Visitors are welcome and are talked about for years.', 'The inn has one room. It faces the wrong way, but the breakfast is good.']));
+  P.push(`${n.islet} lies to the ${bearing(vx, vy, lx, ly)} and is joined to ${name} by ${n.cause}, a causeway whose lowest part dries ${w.sill.toFixed(1)} metres. It can be walked for about ${hrs(foot)} around each low water. ` + any(['The keeper of the light crosses to the village on every tide that allows it, and has been late only once.', 'A post halfway along is carved with the names of those who thought there was time.', 'Strangers should start back when the keeper does.', 'The post crosses on foot, the coal by boat, and the doctor by whichever comes first.']));
+  P.push(`The light on ${n.islet} shows ${n.light.n === 1 ? 'one flash' : ['', '', 'two', 'three', 'four'][n.light.n] + ' flashes'} every ${n.light.s} seconds and is visible for ${n.light.nm} miles.`);
+  const dang = n.rocks.map(q => q.h > HW ? `${q.name}, always above water, stands` : q.h > 0 ? `${q.name}, which covers near high water, lies` : `${q.name}, with ${(-q.h).toFixed(1)} metres over it at the lowest tides, lies`).map((s, i) => { const q = n.rocks[i]; return `${s} ${(Math.hypot(q.x - lx, q.y - ly) / NM).toFixed(1)} miles ${bearing(lx, ly, q.x, q.y)} of the light`; });
+  if (dang.length) P.push(dang.join('. ') + '. ' + n.banks.map(b => `${b.name} has as little as ${b.d.toFixed(1)} metres. `).join(''));
+  if (n.wreck) P.push(`The wreck marked ${bearing(W / 2, H / 2, n.wreck.x, n.wreck.y)} of the island, in ${Math.round(n.wreck.d)} metres, is the ${n.wreck.ship}, lost in ${n.wreck.year}. ` + any(['All hands walked ashore, which is still argued over.', 'Her cargo was umbrellas.', 'Her bell hangs in the school and is rung for lunch.', 'The cat was saved, and most of the present cats are descended from it.']));
+  $('pilot').replaceChildren(...P.map(s => Object.assign(document.createElement('p'), { textContent: s })));
+}
+
+/* ---------- loading an island ---------- */
+function load(name) {
+  name = (name || '').trim().slice(0, 28) || 'Hesksay';
+  const next = World.make(name); if (!next) { $('pilot').textContent = 'The surveyors could not find that one. Try another name.'; return; }
+  stop(); w = next; art = Chart.build(w); A = w.a; B = w.b; memo = '';
+  hw = 60 + World.hash(name.toLowerCase() + '~tide') % 680;
+  time = [-1, 0, 1].map(k => hw + PERIOD * (k + .5)).filter(t => t >= 0 && t < 1440).sort((a, b) => Math.abs(a - 720) - Math.abs(b - 720))[0];
+  $('name').value = name; document.title = name + ' – Tidal Islands'; $('chart').setAttribute('aria-label', `Chart of ${name}`);
+  pilot(); update();
+  const box = document.querySelector('.scroll'); // on small screens, open with the causeway in view
+  box.scrollLeft = w.road[w.sillAt][0] / W * box.scrollWidth - box.clientWidth / 2;
+}
+const fromHash = () => { let s = location.hash.slice(1); try { s = decodeURIComponent(s); } catch (e) {} return s; };
+const go = name => { const s = encodeURIComponent(name.trim()); if (location.hash.slice(1) === s) load(name); else location.hash = s; };
+addEventListener('hashchange', () => load(fromHash()));
+$('form').onsubmit = e => { e.preventDefault(); if ($('name').value.trim()) go($('name').value); else $('name').focus(); };
+$('any').onclick = () => go(Chart.islandName(Math.random));
+
+/* ---------- controls ---------- */
+let last = 0, raf = 0;
+function stop() { running = 0; cancelAnimationFrame(raf); $('run').textContent = 'Run the tide'; }
+function tick(ts) { if (!running) return; const dt = Math.min(60, ts - last); last = ts; time = (time + dt * .045) % 1440; update(); raf = requestAnimationFrame(tick); }
+$('run').onclick = () => { if (running) return stop(); running = 1; $('run').textContent = 'Stop'; last = performance.now(); raf = requestAnimationFrame(tick); };
+const T = $('tide'), setT = e => { const b = T.getBoundingClientRect(); time = Math.max(0, Math.min(1439, (e.clientX - b.left) / b.width * 1440)); update(); };
+T.onpointerdown = e => { stop(); T.setPointerCapture(e.pointerId); setT(e); };
+T.onpointermove = e => { if (T.hasPointerCapture(e.pointerId)) setT(e); };
+T.onkeydown = e => { const d = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10, PageUp: 60, PageDown: -60 }[e.key]; if (!d && e.key !== 'Home' && e.key !== 'End') return; e.preventDefault(); stop(); time = e.key === 'Home' ? 0 : e.key === 'End' ? 1439 : Math.max(0, Math.min(1439, time + d)); update(); };
+$('draught').oninput = e => { draught = +e.target.value; update(); };
+
+const O = $('over'), at = e => { const b = O.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; };
+function move(id, x, y) { // snap to the nearest water that will float the boat now
+  const m = World.seaCost(w.h, tideAt(time), draught), c = World.nearest(k => m[k] !== Infinity, x, y); if (c < 0) return;
+  if (id === 'endA') A = c; else B = c; drawPassage(tideAt(time));
+}
+for (const id of ['endA', 'endB']) {
+  const el = $(id);
+  el.onpointerdown = e => { el.setPointerCapture(e.pointerId); e.stopPropagation(); };
+  el.onpointermove = e => { if (el.hasPointerCapture(e.pointerId)) move(id, ...at(e)); };
+  el.onkeydown = e => { const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); const [x, y] = World.cellXY(id === 'endA' ? A : B); move(id, x + d[0] * 12, y + d[1] * 12); };
+}
+O.addEventListener('pointermove', e => {
+  const [x, y] = at(e); if (x < 38 || y < 38 || x > W - 38 || y > H - 38) return;
+  const v = w.h[World.cellAt(x, y)], t = tideAt(time), [la, lo] = Chart.geo(art.info, x, y);
+  $('read').textContent = `${Chart.dm(la, 'N', 'S', 2)} ${Chart.dm(lo, 'W', 'E', 2)}, ` + (v > HW ? `${Math.round(v)} m up` : v > t ? 'sand, dry for now' : `${(t - v).toFixed(1)} m of water now`);
+});
+$('save').onclick = () => $('chart').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = w.name.trim() + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+
+load(fromHash());
+</script>
+</body>
+</html>

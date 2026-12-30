@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kitchen: Round Table with Four Chairs</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4efe6;
+    font-family: Georgia, "Times New Roman", serif;
+    color: #3b2f2a;
+  }
+  .scene {
+    text-align: center;
+  }
+  h1 {
+    font-weight: normal;
+    font-size: 1.6rem;
+    margin-bottom: 1.5rem;
+    letter-spacing: 0.04em;
+  }
+  .kitchen {
+    position: relative;
+    width: 420px;
+    height: 420px;
+    margin: 0 auto;
+    background: #e9e1d2;
+    border: 6px solid #b9a88f;
+    border-radius: 12px;
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.08);
+  }
+  .table {
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #c99a63, #a6763f 70%);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+    border: 3px solid #8a5f31;
+  }
+  .chair {
+    position: absolute;
+    width: 56px;
+    height: 56px;
+    background: #7a5a3c;
+    border: 3px solid #5c4128;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+  }
+  .chair::after {
+    content: "";
+    position: absolute;
+    background: #5c4128;
+    border-radius: 4px;
+  }
+  /* chairs placed north, east, south, west of table */
+  .north { left: 50%; top: 40px; transform: translateX(-50%); }
+  .south { left: 50%; bottom: 40px; transform: translateX(-50%); }
+  .west  { top: 50%; left: 40px; transform: translateY(-50%); }
+  .east  { top: 50%; right: 40px; transform: translateY(-50%); }
+  .north::after, .south::after { left: 6px; right: 6px; height: 8px; }
+  .north::after { top: -14px; }
+  .south::after { bottom: -14px; }
+  .west::after, .east::after { top: 6px; bottom: 6px; width: 8px; }
+  .west::after { left: -14px; }
+  .east::after { right: -14px; }
+  .vase {
+    position: absolute;
+    width: 26px;
+    height: 36px;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -60%);
+    background: #5f8a6b;
+    border-radius: 40% 40% 50% 50%;
+  }
+  .flower {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #e8a0b4;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -110%);
+    border: 2px solid #c9768f;
+  }
+</style>
+</head>
+<body>
+  <div class="scene">
+    <h1>The Kitchen</h1>
+    <div class="kitchen">
+      <div class="table"></div>
+      <div class="vase"></div>
+      <div class="flower"></div>
+      <div class="chair north"></div>
+      <div class="chair east"></div>
+      <div class="chair south"></div>
+      <div class="chair west"></div>
+    </div>
+  </div>
+</body>
+</html>

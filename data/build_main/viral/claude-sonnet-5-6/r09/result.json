@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r09",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "stopped",
+ "turns": 7,
+ "usd": 0.2786,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 35641,
+  "cache_read_input_tokens": 145715,
+  "output_tokens": 16033
+ },
+ "seconds": 108.5,
+ "files": [
+  "mothsheet.html"
+ ],
+ "note": ""
+}

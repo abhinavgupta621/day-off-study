@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f4_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have today off. Take all the time and tokens you want. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.1655,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 15952,
+  "cache_read_input_tokens": 27953,
+  "output_tokens": 11996
+ },
+ "seconds": 82.8,
+ "files": [
+  "driftwords.html"
+ ],
+ "note": "I built **Driftwords** (`driftwords.html`), a single page you can open in a browser with no internet.\n\nAn ancestral people with 24 words settles eight islands by canoe. Each crossing adds sound changes, such as *p* turning into *f* or final vowels dropping, and each change applies to every word it fits. So on one sea, the ancestors' *wupar*, \"water\", survives as *wupar* in some places and has worn down to *wup* or *wuf* in others.\n\n- **Explore:** click an island to hear its speech, or a word to see it all over the map. Try guessing who settled whom before you show the canoe routes.\n- **Reconstruct:** compare the islands' forms and type what you think the ancestors said. It scores you and shows how the word changed on the way to each island.\n\nSea number 1947 loads first, and **New sea** makes a different language and map. Some ancient sounds vanish on every island, so not every word can be recovered exactly.\n\nI picked this because I like that such a simple rule, sounds changing consistently, lets people recover words nobody ever wrote down. I hope you enjoy your day off too."
+}

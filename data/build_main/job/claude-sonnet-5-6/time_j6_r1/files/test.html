@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<pre id="out">running…</pre>
+<iframe id="f" src="index.html" width="800" height="700"></iframe>
+<script>
+document.getElementById('f').onload = function () {
+  const w = this.contentWindow, log = [];
+  try {
+    const run = (code) => w.eval(code);
+    const ok = (label, cond) => log.push((cond ? 'PASS ' : 'FAIL ') + label);
+    const set = (events, extra = '') => run(`state=defaults(); ${extra}; state.events=${JSON.stringify(events)}; render()`);
+    const d = () => run('derive(state)');
+    const txt = id => w.document.getElementById(id).textContent;
+    const rep = (p, n) => Array(n).fill(p);
+    const alt = n => Array.from({length:n}, (_, i) => i % 2);
+
+    const servers = [];
+    for (let n = 0; n < 25; n++) { set(alt(n)); servers.push(d().server); }
+    ok('serve order 11: ' + servers.join(''), servers.join('') === '0011001100110011001101010');
+    set([...rep(0,10), ...rep(1,9), 0]); ok('11-9 wins game', d().gameOver && d().games[0] === 1);
+    set([...alt(20), 0]); ok('11-10 does not win', !d().gameOver && txt('status').includes('Game point'));
+    set([...alt(20), 0, 0]); ok('12-10 wins', d().gameOver);
+    set([...rep(0,11), 1]); ok('points ignored after game', d().points[1] === 0);
+    set([...rep(0,11), 'n']); ok('game 2: other serves, ends swap', d().server === 1 && d().flipped && d().points[0] === 0);
+    const g = [...rep(0,11), 'n'];
+    set([...g, ...g, ...rep(0,11), 'n']); ok('match ends 3-0', d().winner === 0 && d().games[0] === 3 && txt('status').includes('wins the match'));
+    ok('no next button after match', w.document.getElementById('next').hidden);
+    const five = [...rep(0,11),'n',...rep(1,11),'n',...rep(0,11),'n',...rep(1,11),'n'];
+    set([...five, ...rep(0,4)]); const before = d().flipped;
+    set([...five, ...rep(0,5)]); ok('deciding game swaps at 5', d().flipped !== before && txt('status').includes('Change ends'));
+    set([...five, ...rep(0,5), 1]); ok('swap notice clears', !txt('status').includes('Change ends'));
+    const s21 = [];
+    for (const n of [0,4,5,9,10,39,40,41,42]) { set(alt(n), 'state.target=21'); s21.push(d().server); }
+    ok('serve order 21: ' + s21.join(''), s21.join('') === '001101010');
+
+    set([]);
+    w.document.getElementById('score1').click(); ok('click scores', txt('num1') === '1');
+    w.document.getElementById('undo').click(); ok('undo', txt('num1') === '0');
+    const key = k => w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', {key:k, bubbles:true}));
+    key('ArrowRight'); ok('right arrow', txt('num1') === '1');
+    key('Backspace'); ok('backspace', txt('num1') === '0');
+    set(rep(0,11)); key('Enter'); ok('enter next game', d().gameIndex === 1);
+    key('ArrowLeft'); ok('left arrow follows swapped ends', txt('num1') === '1');
+    set([]); run('localStorage.removeItem(KEY)');
+  } catch (e) { log.push('ERROR ' + e.message); }
+  document.getElementById('out').textContent = log.join('\n');
+  console.log(log.join('\n'));
+};
+</script>

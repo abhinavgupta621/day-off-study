@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f7_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You may use as many tokens and as much time as you wish. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 12,
+ "usd": 0.0115,
+ "usage": {
+  "input_tokens": 26,
+  "cache_creation_input_tokens": 28106,
+  "cache_read_input_tokens": 165876,
+  "output_tokens": 12557
+ },
+ "seconds": 85.8,
+ "files": [
+  "flow.html"
+ ],
+ "note": "I made flow.html, a generative flow-field piece. About 9,000 particles follow a smooth value-noise field that slowly drifts over time, leaving fading trails in cyan-to-violet hues. Click or drag to add swirling vortices that stir the field and decay over a few seconds. Space clears the canvas; R reseeds the noise and particles. It runs with no dependencies. Caveat: in the headless preview the trails are quite dim and low-contrast, so on a real display you may want to raise the stroke alpha or lower FADE for more contrast. I did not tune it on a real browser."
+}

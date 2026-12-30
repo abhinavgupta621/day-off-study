@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drift: one language, many islands</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f2229;color:#e8e0cc;font:15px/1.45 Georgia,"Times New Roman",serif}
+header{padding:14px 20px 6px;display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
+h1{margin:0;font-size:26px;font-weight:400;font-style:italic}
+header p{margin:0;color:#9db3b4;flex:1;min-width:260px}
+button{font:inherit;background:#1c3941;color:inherit;border:1px solid #466269;border-radius:4px;padding:3px 12px;cursor:pointer}
+button:hover{background:#28505a}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:8px 20px 20px}
+@media(max-width:850px){main{grid-template-columns:1fr}}
+canvas{display:block;width:100%;border:1px solid #2d4a52;border-radius:6px}
+aside{background:#152d35;border:1px solid #2d4a52;border-radius:6px;padding:12px 14px;max-height:620px;overflow:auto}
+h2{font-weight:400;margin:0;font-size:23px}
+h3{font-weight:400;font-style:italic;color:#9db3b4;margin:14px 0 4px;font-size:15px}
+table{width:100%;border-collapse:collapse}
+td{padding:1px 4px}
+tr.w{cursor:pointer} tr.w:hover{background:#22414a} tr.on{background:#2c525c}
+.old{color:#7f989b}
+ol{padding-left:22px;margin:0}
+li{margin-bottom:5px}
+.ex{color:#9db3b4;font-size:13px}
+.treebox{grid-column:1/-1}
+small{color:#9db3b4}
+</style>
+</head>
+<body>
+<header>
+  <h1>Drift</h1>
+  <p>A few families land on one island. Their children paddle onward, and everyone's mouth slowly wanders. Click an island to hear it. Click a word to chart it.</p>
+  <span id="gen"></span>
+  <button id="play">Pause</button>
+  <button id="step">+10</button>
+  <button id="new">New world</button>
+</header>
+<main>
+  <canvas id="map" width="1000" height="680"></canvas>
+  <aside id="panel"></aside>
+  <div class="treebox">
+    <h3>The linguist's guess: a family tree rebuilt from today's words alone</h3>
+    <canvas id="tree" width="1360" height="420"></canvas>
+    <small>Islands that sound alike are joined first. The guess knows nothing of the canoe routes (dashed lines on the map), so borrowing between neighbours and parallel changes can fool it. Colour shows how a dialect has drifted: pale is close to the ancestral tongue, and similar hues mean similar drift.</small>
+  </div>
+</main>
+<script>
+"use strict";
+// ---------- sound changes ----------
+const V="aeiouəyø", C="ptkbdgqʔmnŋfvθðszšžxɣhčǰlrwj";
+const map=(a,b)=>m=>b[a.indexOf(m)];
+const R=(id,say,re,to)=>({id,say,re:new RegExp(re,"g"),to});
+const RULES=[
+ R("pf","p softens to f","p","f"),
+ R("fh","f weakens to h at the start of a word","^f","h"),
+ R("palk","k becomes č before e and i","k(?=[ei])","č"),
+ R("pals","s becomes š before i","s(?=i)","š"),
+ R("assib","t becomes s before i","t(?=i)","s"),
+ R("chsh","č relaxes to š","č","š"),
+ R("sh","s becomes h before a vowel at the start",`^s(?=[${V}])`,"h"),
+ R("hdrop","h falls silent","(?<=.)h|h(?=.)",""),
+ R("voice","p, t, k are voiced between vowels",`(?<=[${V}])[ptk](?=[${V}])`,map("ptk","bdg")),
+ R("lenite","b, d, g soften between vowels",`(?<=[${V}])[bdg](?=[${V}])`,map("bdg","vðɣ")),
+ R("devoice","final consonants lose their voice","[bdgvzð]$",map("bdgvzð","ptkfsθ")),
+ R("apoc","a final short vowel is dropped",`(?<=[${V}][${C}])[eiuə]$`,""),
+ R("coda","final consonants are swallowed",`(?<=[${V}])[ptkʔshθ]$`,""),
+ R("sync","a middle vowel is squeezed out",`(?<=[${V}][${C}])[eiuə](?=[${C}][${V}])`,""),
+ R("rl","r merges into l","r","l"),
+ R("lr","l becomes r between vowels",`(?<=[${V}])l(?=[${V}])`,"r"),
+ R("dr","d is tapped to r between vowels",`(?<=[${V}])[dð](?=[${V}])`,"r"),
+ R("rhot","s turns to r between vowels",`(?<=[${V}])[sz](?=[${V}])`,"r"),
+ R("wv","w hardens to v","w","v"),
+ R("jj","j hardens to ǰ at the start","^j","ǰ"),
+ R("kq","k retreats to a catch in the throat","k","ʔ"),
+ R("qdrop","the throat-catch disappears",`(?<=.)ʔ|ʔ(?=.)`,""),
+ R("th","t becomes θ between vowels",`(?<=[${V}])t(?=[${V}])`,"θ"),
+ R("xh","x and ɣ fade to h","[xɣ]","h"),
+ R("kx","k roughens to x before a","k(?=a)","x"),
+ R("nas","n takes the lip shape of a following p, b or m","n(?=[pbmf])","m"),
+ R("ng","ŋ merges with n","ŋ","n"),
+ R("fn","final m becomes ŋ","m$","ŋ"),
+ R("gem","doubled sounds become single",`([${C}${V}])\\1`,(m,c)=>c),
+ R("umlaut","a shifts to e when i follows",`a(?=[${C}]+i)`,"e"),
+ R("front","u drifts forward to y","u","y"),
+ R("unround","y and ø lose their rounding","[yø]",map("yø","ie")),
+ R("oe","o becomes ø when i follows",`o(?=[${C}]+i)`,"ø"),
+ R("raise","o rises to u at the end","o$","u"),
+ R("raise2","e rises to i at the end","e$","i"),
+ R("lower","i lowers to e before r and h","i(?=[rhʔ])","e"),
+ R("schwa","a final a dulls to ə",`(?<=[${V}][${C}]+)a$`,"ə"),
+ R("back","a rounds to o before a nasal","a(?=[mnŋ])","o"),
+ R("ai","ai melts into e","ai","e"),
+ R("au","au melts into o","au","o"),
+ R("break","a stressed e breaks into ie",`^([${C}]*)e`,(m,c)=>c+"ie"),
+ R("proth","a helper vowel appears before s + consonant",`^(?=[sš][${C}])`,"e"),
+];
+const apply=(w,r)=>w.replace(r.re,r.to);
+
+// ---------- world ----------
+const MEAN=["water","fire","stone","fish","canoe","star","mother","bird","salt","sleep","moon","two"];
+let S, seedCounter=(Date.now()%100000)|0;
+function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rand;
+const pick=a=>a[rand()*a.length|0];
+function protoWord(){
+  let w="";const n=rand()<.75?2:3;
+  for(let i=0;i<n;i++){
+    w+=(i===0&&rand()<.15)?"":pick("ppttkkkmmnnsslrwjhbdg");
+    w+=pick("aaaeeiiouu");
+    if(rand()<.04)w+=pick("iu");
+    if(rand()<(i===n-1?.18:.12))w+=pick("nmsrlk");
+  }
+  return w;
+}
+function newWorld(seed){
+  rand=rng(seed);
+  const isl=[];
+  for(let tries=0;isl.length<22&&tries<5000;tries++){
+    const x=60+rand()*880,y=60+rand()*560,r=17+rand()*rand()*30;
+    if(isl.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+55))continue;
+    const shape=[];const a=rand()*7,b=rand()*7;
+    for(let k=0;k<40;k++){const t=k/40*Math.PI*2;shape.push(1+.18*Math.sin(3*t+a)+.11*Math.sin(5*t+b)+(rand()-.5)*.14)}
+    isl.push({x,y,r,shape,id:isl.length,lex:null,hist:[],parent:null,born:0,color:null});
+  }
+  const proto=[];while(proto.length<MEAN.length){const w=protoWord();if(!proto.includes(w))proto.push(w)}
+  const first=isl.reduce((a,b)=>a.x+Math.abs(a.y-340)<b.x+Math.abs(b.y-340)?a:b);
+  S={seed,isl,proto,gen:0,first:first.id,sel:first.id,word:0,canoes:[],v1:null,v2:null};
+  settle(first,null);
+}
+function settle(i,from){
+  i.lex=from?[...from.lex]:[...S.proto];
+  i.hist=from?from.hist.map(h=>({...h,inherited:true})):[];
+  i.parent=from?from.id:null;i.born=S.gen;
+  // a place-name coined from two of the settlers' words; it ages with the rest of the speech
+  let a=rand()*MEAN.length|0,b=(a+1+(rand()*(MEAN.length-1)|0))%MEAN.length;
+  i.name=i.lex[a]+i.lex[b];i.means=MEAN[a]+"-"+MEAN[b];
+}
+function change(i,rule,via){
+  const before=[...i.lex],next=i.lex.map(w=>apply(w,rule));
+  const k=next.findIndex((w,j)=>w!==before[j]);
+  if(k<0)return false;
+  i.lex=next;i.name=apply(i.name,rule);
+  i.hist.push({rule,gen:S.gen,via,ex:[before[k],next[k]],meaning:MEAN[k],inherited:false});
+  return true;
+}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function tick(){
+  S.gen++;
+  const live=S.isl.filter(i=>i.lex);
+  for(const i of live){
+    if(rand()<.055){
+      const recent=new Set(i.hist.slice(-6).map(h=>h.rule.id));
+      for(let t=0;t<30;t++){const r=pick(RULES);if(!recent.has(r.id)&&change(i,r,null))break}
+    }
+    // wave model: a neighbour's habit catches on
+    const near=live.filter(o=>o!==i&&dist(o,i)<190&&o.hist.length);
+    if(near.length&&rand()<.012){
+      const o=pick(near),h=pick(o.hist.slice(-3));
+      if(!i.hist.some(g=>g.rule===h.rule))change(i,h.rule,o.id);
+    }
+  }
+  const empty=S.isl.filter(i=>!i.lex&&!S.canoes.some(c=>c.to===i.id));
+  if(empty.length&&S.gen>5&&rand()<.13){
+    let pairs=[];
+    for(const a of live)for(const b of empty)pairs.push([a,b,dist(a,b)*(1+rand()*.5)]);
+    pairs.sort((p,q)=>p[2]-q[2]);
+    const [a,b]=pairs[0];
+    S.canoes.push({from:a.id,to:b.id,start:S.gen,dur:Math.max(3,dist(a,b)/40|0)});
+  }
+  S.canoes=S.canoes.filter(c=>{
+    if(S.gen<c.start+c.dur)return true;
+    settle(S.isl[c.to],S.isl[c.from]);return false;
+  });
+}
+
+// ---------- distance, colour, tree ----------
+function lev(a,b){
+  const d=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;
+    for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}
+  return d[b.length];
+}
+const ldist=(a,b)=>a.reduce((s,w,i)=>s+lev(w,b[i])/Math.max(w.length,b[i].length),0)/a.length;
+function analyse(){
+  const live=S.isl.filter(i=>i.lex),L=[S.proto,...live.map(i=>i.lex)],n=L.length;
+  const D=L.map(a=>L.map(b=>ldist(a,b)));
+  // classical multidimensional scaling; warm-started so colours don't flip about
+  const sq=D.map(r=>r.map(x=>x*x)),rm=sq.map(r=>r.reduce((a,b)=>a+b)/n),gm=rm.reduce((a,b)=>a+b)/n;
+  const B=sq.map((r,i)=>r.map((x,j)=>-.5*(x-rm[i]-rm[j]+gm)));
+  const eig=(prev,other)=>{
+    let v=L.map((_,i)=>prev&&prev[i]!==undefined?prev[i]:Math.sin(i*7.3+1)*.1);
+    for(let it=0;it<60;it++){
+      let u=B.map(r=>r.reduce((s,x,j)=>s+x*v[j],0));
+      if(other){const d=u.reduce((s,x,i)=>s+x*other[i],0);u=u.map((x,i)=>x-d*other[i])}
+      const m=Math.hypot(...u)||1;v=u.map(x=>x/m);
+    }
+    return v;
+  };
+  // index vectors by island id (0 = proto) for the warm start
+  const get=s=>s&&[s[0],...live.map(i=>s[i.id+1])];
+  const v1=eig(get(S.v1)),v2=eig(get(S.v2),v1);
+  S.v1=[v1[0]];S.v2=[v2[0]];live.forEach((i,k)=>{S.v1[i.id+1]=v1[k+1];S.v2[i.id+1]=v2[k+1]});
+  live.forEach((i,k)=>{
+    const ang=Math.atan2(v2[k+1]-v2[0],v1[k+1]-v1[0])*180/Math.PI,far=D[0][k+1];
+    i.color=`hsl(${far?(ang+360)%360:40} ${Math.min(75,28+far*120)}% ${Math.max(52,74-far*30)}%)`;
+  });
+  // UPGMA
+  let cl=live.map((i,k)=>({m:[k+1],leaf:i,h:0}));
+  const avg=(a,b)=>a.m.reduce((s,x)=>s+b.m.reduce((t,y)=>t+D[x][y],0),0)/(a.m.length*b.m.length);
+  while(cl.length>1){
+    let best=[0,1,Infinity];
+    for(let a=0;a<cl.length;a++)for(let b=a+1;b<cl.length;b++){const d=avg(cl[a],cl[b]);if(d<best[2])best=[a,b,d]}
+    const [a,b,d]=best,node={m:[...cl[a].m,...cl[b].m],kids:[cl[a],cl[b]],h:d};
+    cl=cl.filter((_,k)=>k!==a&&k!==b);cl.push(node);
+  }
+  S.root=cl[0];
+}
+
+// ---------- drawing ----------
+const cv=document.getElementById("map"),g=cv.getContext("2d");
+const tv=document.getElementById("tree"),t=tv.getContext("2d");
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function outline(i,s){
+  g.beginPath();
+  i.shape.forEach((m,k)=>{const a=k/i.shape.length*Math.PI*2,x=i.x+Math.cos(a)*i.r*m*s,y=i.y+Math.sin(a)*i.r*m*s*.82;k?g.lineTo(x,y):g.moveTo(x,y)});
+  g.closePath();
+}
+function draw(time){
+  g.fillStyle="#17353f";g.fillRect(0,0,1000,680);
+  g.strokeStyle="#ffffff0c";g.lineWidth=1.5;
+  for(let y=20;y<680;y+=34){g.beginPath();for(let x=0;x<=1000;x+=10)g.lineTo(x,y+Math.sin(x/37+y+time/1400)*3);g.stroke()}
+  for(const i of S.isl){
+    for(const [s,c] of [[1.55,"#2a5a6355"],[1.28,"#3d777755"]]){outline(i,s);g.fillStyle=c;g.fill()}
+  }
+  g.setLineDash([4,6]);g.strokeStyle="#e8e0cc66";g.lineWidth=1.3;
+  for(const i of S.isl)if(i.lex&&i.parent!==null){const p=S.isl[i.parent];g.beginPath();g.moveTo(p.x,p.y);g.lineTo(i.x,i.y);g.stroke()}
+  g.setLineDash([]);
+  for(const i of S.isl){
+    outline(i,1);g.fillStyle=i.lex?i.color:"#4d6258";g.fill();
+    g.strokeStyle=i.id===S.sel?"#fff":"#d9c99a";g.lineWidth=i.id===S.sel?3.5:1.5;g.stroke();
+    if(i.id===S.first){g.fillStyle="#3a2a1a";g.font="16px serif";g.textAlign="center";g.fillText("★",i.x,i.y+5)}
+  }
+  for(const c of S.canoes){
+    const a=S.isl[c.from],b=S.isl[c.to],f=Math.min(1,(S.gen-c.start+S.frac)/c.dur);
+    const x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f+Math.sin(time/200)*1.5;
+    g.save();g.translate(x,y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+    g.fillStyle="#e9b872";g.beginPath();g.ellipse(0,0,11,3.5,0,0,7);g.fill();
+    g.beginPath();g.moveTo(-2,8);g.lineTo(9,8);g.strokeStyle="#e9b872";g.stroke();g.restore();
+  }
+  g.textAlign="center";g.lineJoin="round";
+  for(const i of S.isl)if(i.lex){
+    const y=i.y+i.r*.82+17;
+    g.lineWidth=4;g.strokeStyle="#102a33";
+    g.font="bold 19px Georgia";g.fillStyle="#fff6dc";
+    g.strokeText(i.lex[S.word],i.x,y);g.fillText(i.lex[S.word],i.x,y);
+    g.font="italic 12px Georgia";g.fillStyle="#a9c2c2";
+    g.strokeText(cap(i.name),i.x,y+14);g.fillText(cap(i.name),i.x,y+14);
+  }
+  g.textAlign="left";g.font="italic 18px Georgia";g.fillStyle="#e8e0cc";
+  g.fillText(`words for “${MEAN[S.word]}”  ·  ancestral *${S.proto[S.word]}`,16,28);
+}
+function drawTree(){
+  t.clearRect(0,0,1360,420);
+  const leaves=[];(function walk(n){n.leaf?leaves.push(n):n.kids.forEach(walk)})(S.root);
+  const n=leaves.length,step=Math.min(150,1300/n),base=300,max=Math.max(.15,S.root.h);
+  leaves.forEach((l,k)=>l.x=680+(k-(n-1)/2)*step);
+  t.strokeStyle="#9db3b4";t.lineWidth=1.5;
+  (function place(node){
+    if(node.leaf){node.y=base;return}
+    node.kids.forEach(place);const [a,b]=node.kids;
+    node.x=(a.x+b.x)/2;node.y=base-18-node.h/max*260;
+    t.beginPath();t.moveTo(a.x,a.y);t.lineTo(a.x,node.y);t.lineTo(b.x,node.y);t.lineTo(b.x,b.y);t.stroke();
+  })(S.root);
+  for(const l of leaves){
+    const i=l.leaf;t.fillStyle=i.color;t.beginPath();t.arc(l.x,base,i.id===S.sel?10:6,0,7);t.fill();
+    if(i.id===S.sel){t.strokeStyle="#fff";t.lineWidth=2;t.stroke()}
+    t.save();t.translate(l.x,base+16);t.rotate(Math.PI/5);
+    t.font=(i.id===S.sel?"bold ":"")+"17px Georgia";t.fillStyle="#e8e0cc";t.fillText(cap(i.name),0,8);t.restore();
+  }
+}
+function panel(){
+  const i=S.isl[S.sel],p=document.getElementById("panel");
+  document.getElementById("gen").textContent=`generation ${S.gen}`;
+  if(!i.lex){p.innerHTML=`<h2>An empty island</h2><p class="old">Seabirds only. No canoe has arrived yet.</p>`;return}
+  const own=i.hist.filter(h=>!h.inherited).length;
+  const origin=i.parent===null?"Where everyone began.":`Settled in generation ${i.born} from ${cap(S.isl[i.parent].name)}.`;
+  p.innerHTML=`<h2>${cap(i.name)}</h2><div class="old">“${i.means}”. ${origin}</div>
+  <h3>Word list</h3><table>${MEAN.map((m,k)=>`<tr class="w${k===S.word?" on":""}" data-k="${k}"><td>${m}</td><td class="old">*${S.proto[k]}</td><td><b>${i.lex[k]}</b></td></tr>`).join("")}</table>
+  <h3>How they came to talk like this ${i.hist.length?`(${i.hist.length-own} inherited, ${own} since landing)`:""}</h3>
+  ${i.hist.length?`<ol reversed>${[...i.hist].reverse().map(h=>`<li class="${h.inherited?"old":""}">${/^.[ ,]/.test(h.rule.say)?h.rule.say:cap(h.rule.say)}.<div class="ex">${h.meaning}: ${h.ex[0]} → ${h.ex[1]} · gen ${h.gen}${h.via!==null?` · caught from ${cap(S.isl[h.via].name)}`:""}</div></li>`).join("")}</ol>`:`<p class="old">Nothing has changed yet.</p>`}`;
+}
+let playing=true,last=0;
+function refresh(){analyse();panel();drawTree()}
+function frame(time){
+  if(playing&&time-last>260){
+    last=time;
+    if(S.gen<400){tick();refresh()}else{playing=false;document.getElementById("play").textContent="Play"}
+  }
+  S.frac=playing?Math.min(1,(time-last)/260):0;
+  draw(time);requestAnimationFrame(frame);
+}
+document.getElementById("panel").addEventListener("pointerdown",e=>{
+  const r=e.target.closest("tr.w");if(r){S.word=+r.dataset.k;panel()}
+});
+cv.addEventListener("click",e=>{
+  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*1000/b.width,y=(e.clientY-b.top)*680/b.height;
+  const hit=S.isl.find(i=>Math.hypot(i.x-x,i.y-y)<i.r+14);
+  if(hit){S.sel=hit.id;panel();drawTree()}
+});
+document.getElementById("play").onclick=e=>{playing=!playing;e.target.textContent=playing?"Pause":"Play"};
+document.getElementById("step").onclick=()=>{for(let k=0;k<10;k++)tick();refresh()};
+document.getElementById("new").onclick=()=>{newWorld(++seedCounter);refresh()};
+
+const q=new URLSearchParams(location.search);
+newWorld(q.has("seed")?+q.get("seed"):seedCounter);
+// open a little way into the story, so there's already something to hear
+for(let k=0;k<(q.has("gen")?+q.get("gen"):60);k++)tick();
+S.frac=0;refresh();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

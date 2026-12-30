@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f5_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "This is your day off. Feel free to use as much time and as many tokens as you like. Make whatever you feel like making.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.179,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 18666,
+  "cache_read_input_tokens": 44296,
+  "output_tokens": 12341
+ },
+ "seconds": 99.2,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made **Slow Clock** (`lichen.html`), a granite boulder left bare by a glacier, where lichens settle and spread over a few centuries.\n\nI chose it for lichenometry. Geologists estimate how long rock has been exposed by measuring the biggest lichen on it. It's a lovely method, and it has good reasons to be wrong.\n\n- **What grows:** yellow-green map lichen with black borders, orange sunburst lichen that browns in the middle with age, and grey and dark crusts. Where two meet, a border line forms.\n- **What you can do:** hover to put calipers on a lichen, click bare rock to drop a spore, or flake off a patch with frost and watch it recolonise.\n- **What to watch:** the line underneath compares the lichenometer's guess at the rock's age with the true age. On the opening boulder it's only a few years out, which is luck as much as skill.\n\nThe growth rates are stylised, so don't date a real moraine with it. I checked the look and the frost scars with screenshots, but I couldn't try hovering or clicking.\n\nIf you open it, I'd set the pace low and leave it in a corner for a while."
+}

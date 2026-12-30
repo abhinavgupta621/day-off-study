@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir rehearsals</title>
+<style>
+/* Ink on white paper, on a score-cover blue. Yellow is a singer's highlighter:
+   it is only ever used for "this is you". */
+:root {
+  color-scheme: light;
+  --cover: #c3d2da;
+  --paper: #fff;
+  --ink: #14212b;
+  --soft: #50606b;
+  --rule: #ccd5da;
+  --you: #ffe84d;
+  --error: #9d1f18;
+  --score: "Century Schoolbook", "New Century Schoolbook", "C059", "Schoolbook", Georgia, serif;
+  --ui: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cover); color: var(--ink); font: 1rem/1.5 var(--ui); }
+h1, h2, h3, p, ul, dl { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #1461a8; outline-offset: 2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+#app { max-width: 66rem; margin: 0 auto; padding: 0 1.25rem 4rem; }
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 2rem; padding: 2.25rem 0 1.25rem; }
+h1 { font: 400 clamp(1.9rem, 5vw, 2.9rem)/1.1 var(--score); overflow-wrap: anywhere; text-wrap: balance; }
+h1:focus, h2:focus { outline: none; }
+h2 { font: 400 1.5rem/1.2 var(--score); }
+
+.btn { min-height: 2.75rem; padding: .5rem 1rem; border: 1.5px solid var(--ink); border-radius: 4px; background: transparent; font-weight: 600; }
+.btn:hover { background: rgb(20 33 43 / .08); }
+.btn.main { background: var(--ink); color: #fff; }
+.btn.main:hover { background: #2c404e; }
+.link { padding: .5rem 0; min-height: 2.75rem; border: 0; background: none; text-decoration: underline; text-underline-offset: .2em; font-weight: 600; }
+.link:hover { text-decoration-thickness: 2px; }
+
+.sheet { background: var(--paper); }
+.sheet > * { padding: 1.75rem 2rem; }
+.sheet > * + * { border-top: 1px solid var(--rule); }
+.soft { color: var(--soft); }
+.you { background: var(--you); padding: .05em .3em; margin: 0 -.3em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+.notice { padding: .75rem 1rem; margin-bottom: 1rem; border: 1.5px solid var(--ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1.5rem; }
+.notice.bad { background: #fff; border-color: var(--error); color: var(--error); font-weight: 600; }
+
+/* Who you are */
+.sheet > .me { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; padding-block: .6rem; }
+.me .you, .names .yes .you, .names .maybe .you, .names .no .you { margin: 0; }
+.me .link { margin-left: auto; }
+@media (max-width: 34rem) { .me .link { margin-left: 0; } }
+.pick h2 { margin-bottom: 1rem; }
+.pick-part { display: grid; grid-template-columns: 7.5rem 1fr; align-items: baseline; padding: .35rem 0; }
+.pick-part ul { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pick-part button { min-height: 2.75rem; padding: .4rem .9rem; border: 1px solid #81919b; border-radius: 4px; background: #fff; overflow-wrap: anywhere; }
+.pick-part button:hover { background: var(--you); border-color: var(--ink); }
+
+/* Next rehearsal */
+.next { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2rem 3rem; padding-block: 2.25rem; }
+.next h2 { font-size: clamp(2.1rem, 5.5vw, 3.25rem); line-height: 1.05; margin: .15rem 0 1rem; }
+.next h2 span { display: block; }
+.next .facts { font-size: 1.125rem; }
+.note { margin-top: .5rem; max-width: 34rem; overflow-wrap: anywhere; }
+.facts, .place { overflow-wrap: anywhere; }
+.next .answer { margin-top: 1.5rem; }
+
+.answer { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 4px; overflow: clip; }
+.answer button { display: flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: .4rem .85rem; border: 0; background: #fff; white-space: nowrap; }
+.answer button + button { border-left: 1.5px solid var(--ink); }
+.answer button:hover { background: #e8eef1; }
+.answer button[aria-pressed=true] { background: var(--ink); color: #fff; font-weight: 600; }
+.answer button:focus-visible { outline-offset: -5px; }
+.answer button[aria-pressed=true]:focus-visible { outline-color: #fff; }
+.head { width: 1.05em; height: .85em; flex: none; vertical-align: -.05em; }
+
+/* The parts, bracketed like a choral score */
+.system { position: relative; padding-left: 1.1rem; align-self: start; }
+.system::before { content: ""; position: absolute; inset: 0 auto 0 0; width: .65rem; border: solid var(--ink); border-width: 2px 0 2px 5px; }
+.part { display: grid; grid-template-columns: 6.6rem 1fr auto; gap: 0 .75rem; padding: .7rem 0; align-items: baseline; }
+.part + .part { border-top: 1px solid var(--rule); }
+.part dt { font-family: var(--score); }
+.part dd { margin: 0; }
+.names { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; }
+.names li { display: inline-flex; align-items: baseline; gap: .35rem; overflow-wrap: anywhere; }
+.names .yes { font-weight: 600; }
+.names .no, .names .none { color: var(--soft); }
+.count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Later rehearsals */
+.later li.row { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; gap: .25rem 1.5rem; padding: 1.1rem 0; }
+.later li.row + li.row { border-top: 1px solid var(--rule); }
+.later li.row:last-child { padding-bottom: 0; }
+.later h3 { font: 400 1.25rem/1.3 var(--score); }
+.later h3 span { display: block; }
+.later details { grid-column: 2 / -1; }
+summary { cursor: pointer; padding: .4rem 0; width: fit-content; }
+summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+details .system { margin: .5rem 0 .75rem; }
+
+/* Everyone */
+.scroll { position: relative; overflow-x: auto; margin-top: 1rem; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; }
+th { font-weight: 400; text-align: left; }
+thead th, tfoot td, td { text-align: center; }
+td, thead th { min-width: 4rem; padding: .4rem .5rem; border-left: 1px solid var(--rule); }
+thead th { line-height: 1.25; vertical-align: bottom; }
+thead th b { display: block; font: 400 1.35rem/1.2 var(--score); }
+tr > :first-child { position: sticky; left: 0; background: var(--paper); z-index: 1; border-left: 0; }
+tbody th[scope=row] { border-left: 5px solid var(--ink); padding: .4rem 1rem .4rem .75rem; min-width: 9rem; max-width: 15rem; overflow-wrap: anywhere; }
+tbody th[scope=rowgroup] { font-family: var(--score); padding: 1rem 0 .3rem; }
+tbody td, tbody th[scope=row] { border-top: 1px solid var(--rule); }
+tr.mine > * { background: var(--you); }
+tfoot > tr > * { border-top: 2px solid var(--ink); padding-block: .6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.key { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: .4rem; }
+.past ul { padding-top: .25rem; }
+
+.foot { padding: 1.25rem 0; max-width: 44rem; }
+
+/* Editing */
+.edit fieldset { border: 0; margin: 0; padding: 1.75rem 2rem; min-width: 0; }
+.edit legend { float: left; width: 100%; padding: 0; font: 400 1.5rem/1.2 var(--score); }
+.edit legend + * { clear: both; }
+.edit label { display: block; }
+.edit label > span { display: block; font-size: .9rem; color: var(--soft); }
+.edit input, .edit select { width: 100%; min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid #72838e; border-radius: 4px; background: #fff; }
+.edit .hint { padding: .25rem 0 1rem; }
+.erow { display: grid; gap: .5rem .75rem; align-items: end; }
+.erow.s { grid-template-columns: minmax(0, 20rem) 10rem auto; justify-content: start; margin-bottom: .6rem; }
+.erow.r { grid-template-columns: 10.5rem 9rem 9rem minmax(0, 1fr) auto; padding: 1rem 0; border-top: 1px solid var(--rule); }
+.erow.r .wide { grid-column: 1 / 5; }
+.erow .link { text-align: left; }
+.edit .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.edit .actions p { flex-basis: 100%; color: var(--error); font-weight: 600; }
+.edit .actions p:empty { display: none; }
+.welcome p { max-width: 36rem; margin: .75rem 0 1.5rem; }
+.welcome div { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+@media (max-width: 52rem) {
+  .next { grid-template-columns: minmax(0, 1fr); }
+  .later li.row { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+  .later h3 span { display: inline; }
+  .later details { grid-column: 1; }
+  .later .answer { justify-self: start; }
+  .erow.r { grid-template-columns: 1fr 1fr; }
+  .erow.r > :first-child, .erow.r .place, .erow.r .wide { grid-column: 1 / -1; }
+}
+@media (max-width: 34rem) {
+  #app { padding-inline: 0; }
+  .top, .foot { padding-inline: 1rem; }
+  .notice { margin-inline: 1rem; }
+  .sheet > *, .edit fieldset { padding-inline: 1rem; }
+  .edit.sheet > fieldset { padding-inline: 1rem; }
+  .answer { display: flex; }
+  .later .answer { justify-self: stretch; }
+  .answer button { flex: 1 1 auto; padding-inline: .4rem; }
+  .pick-part { grid-template-columns: 1fr; gap: .3rem; padding: .5rem 0; }
+  .part { grid-template-columns: 1fr auto; }
+  .part dt { grid-area: 1 / 1; }
+  .part .count { grid-area: 1 / 2; }
+  .part .who { grid-area: 2 / 1 / 3 / 3; }
+  tbody th[scope=row] { min-width: 7.5rem; max-width: 9rem; padding-right: .5rem; }
+  .erow.s { grid-template-columns: minmax(0, 1fr) 7.5rem; }
+  .erow.s .link { grid-column: 1 / -1; justify-self: start; padding-top: 0; }
+}
+</style>
+</head>
+<body>
+<div id="app"><p style="padding:3rem 0">Loading rehearsals…</p></div>
+<div id="live" class="vh" role="status"></div>
+<noscript>This page needs JavaScript to show rehearsals.</noscript>
+
+<script>
+'use strict';
+const PARTS = ['Soprano', 'Mezzo', 'Alto', 'Tenor', 'Baritone', 'Bass', 'Director', 'Accompanist', 'Other'];
+const LABEL = { yes: 'Coming', maybe: 'Not sure', no: 'Can’t come' };
+const STORE = 'choir-rehearsals', ME = 'choir-rehearsals-me';
+
+let state = blank();
+let mode = 'local';        // 'local' = this browser only, 'shared' = server.py, 'example' = nothing saved
+let home = 'local';        // the mode to go back to after the example
+let me = null;
+let draft = null, draftWas = '';
+let error = '';
+let pending = 0, writes = 0, queue = Promise.resolve();
+const open = new Set();    // which "names" sections are unfolded
+
+function blank() { return { choir: '', singers: [], rehearsals: [], answers: {} }; }
+const app = document.getElementById('app');
+const $ = id => document.getElementById(id);
+
+/* ---------- small helpers ---------- */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat(9).filter(x => x != null && x !== false));
+  return el;
+}
+/* Noteheads: filled = coming, open = not sure, cross = can't come */
+function head(a) {
+  const span = document.createElement('span');
+  span.innerHTML = '<svg class="head" viewBox="0 0 21 17" aria-hidden="true">' + ({
+    yes: '<ellipse cx="10.5" cy="8.5" rx="9" ry="6.3" transform="rotate(-20 10.5 8.5)" fill="currentColor"/>',
+    maybe: '<ellipse cx="10.5" cy="8.5" rx="8" ry="5.3" transform="rotate(-20 10.5 8.5)" fill="none" stroke="currentColor" stroke-width="2.4"/>',
+    no: '<path d="M4.5 2.5l12 12m0-12l-12 12" stroke="currentColor" stroke-width="2.6" fill="none"/>'
+  })[a] + '</svg>';
+  return span.firstChild;
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return iso(d); };
+const fmt = (s, o) => day(s).toLocaleDateString('en-GB', o);
+const weekday = s => fmt(s, { weekday: 'long' });
+const dayMonth = s => fmt(s, day(s).getFullYear() === new Date().getFullYear()
+  ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' });
+const clock = t => { const [hh, mm] = t.split(':'); return new Date(2000, 0, 1, hh, mm).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+const times = r => r.start ? clock(r.start) + (r.end ? ' to ' + clock(r.end) : '') : '';
+function fromNow(s) {
+  const n = Math.round((day(s) - day(iso(new Date()))) / 864e5);
+  return n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days';
+}
+function isPast(r) {
+  const now = new Date(), today = iso(now);
+  if (r.date !== today) return r.date < today;
+  return !!r.end && r.end < pad(now.getHours()) + ':' + pad(now.getMinutes());
+}
+const sorted = list => [...list].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+const answerOf = (r, s) => (state.answers[r.id] || {})[s.id];
+const groups = () => PARTS.map(p => [p, state.singers.filter(s => s.part === p)]).filter(g => g[1].length);
+const tally = (r, a) => state.singers.filter(s => answerOf(r, s) === a).length;
+function say(text) { $('live').textContent = ''; setTimeout(() => { $('live').textContent = text; }, 50); }
+
+/* ---------- storage ---------- */
+function readLocal(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function writeLocal(key, value) {
+  try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); return true; }
+  catch { return false; }
+}
+async function api(method, path, body) {
+  const res = await fetch('api/' + path, {
+    method, cache: 'no-store',
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body && JSON.stringify(body)
+  });
+  if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });
+  return res.json();
+}
+async function start() {
+  let found = false;
+  if (location.protocol.startsWith('http')) {
+    try {
+      const s = await api('GET', 'state');
+      if (s && Array.isArray(s.singers)) { state = s; mode = 'shared'; found = true; }
+    } catch (e) {
+      // 4xx or a non-JSON reply means there is no choir server here. Anything else is a real fault:
+      // falling back silently would let people save answers nobody else can see.
+      const noServer = (e.status >= 400 && e.status < 500) || e.status === 501 || e instanceof SyntaxError;
+      if (!noServer) {
+        app.replaceChildren(h('div', { class: 'top' }, h('h1', {}, 'The rehearsals couldn’t be loaded')),
+          h('p', {}, 'Check your connection, then '), h('button', { class: 'btn main', onclick: () => location.reload() }, 'Try again'));
+        return;
+      }
+    }
+  }
+  if (!found) {
+    try { state = Object.assign(blank(), JSON.parse(readLocal(STORE) || '{}')); }
+    catch { error = 'The rehearsals saved in this browser couldn’t be read.'; }
+  }
+  home = mode;
+  me = readLocal(ME);
+  if (location.hash === '#example') showExample(); else render();
+  if (home === 'shared') {
+    setInterval(refresh, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  } else {
+    addEventListener('storage', e => {
+      if (e.key === STORE && e.newValue && mode === 'local') { state = JSON.parse(e.newValue); if (!draft) render(); }
+    });
+  }
+}
+async function refresh() {
+  if (mode !== 'shared' || draft || pending || document.hidden) return;
+  const before = writes;
+  try {
+    const s = await api('GET', 'state');
+    if (before !== writes || draft || mode !== 'shared') return;
+    if (JSON.stringify(s) !== JSON.stringify(state)) { state = s; render(); }
+  } catch { /* the next refresh will try again; saving reports its own errors */ }
+}
+function saveLocal() {
+  if (mode !== 'local') return true;
+  const ok = writeLocal(STORE, JSON.stringify(state));
+  error = ok ? '' : 'This browser won’t store data, so changes will be lost when you close the page.';
+  return ok;
+}
+function put(rid, sid, a) {
+  const row = state.answers[rid] || (state.answers[rid] = {});
+  if (a) row[sid] = a; else delete row[sid];
+}
+function setAnswer(r, a) {
+  const sid = me, was = (state.answers[r.id] || {})[sid] || null;
+  if (was === a) a = null;               // pressing your answer again clears it
+  put(r.id, sid, a);
+  error = '';
+  const done = () => say((a ? LABEL[a] : 'Answer cleared') + ', ' + weekday(r.date) + ' ' + dayMonth(r.date));
+  if (mode !== 'shared') { saveLocal(); render(); done(); return; }
+  pending++; writes++;
+  render();
+  queue = queue.then(async () => {
+    try {
+      const s = await api('PUT', 'answer', { rehearsal: r.id, singer: sid, answer: a });
+      pending--;
+      if (!pending) state = s;
+      done();
+    } catch (e) {
+      pending--;
+      if (((state.answers[r.id] || {})[sid] || null) === a) put(r.id, sid, was);
+      error = e.status === 404
+        ? 'Your answer wasn’t saved because the dates or singers have just changed. Reload the page and answer again.'
+        : 'Your answer for ' + dayMonth(r.date) + ' wasn’t saved. Check your connection and try again.';
+    }
+    if (!draft) render();
+  });
+}
+
+/* ---------- main page ---------- */
+function render() {
+  const keep = document.activeElement && document.activeElement.id;
+  if (draft) return renderEdit();
+  document.title = (state.choir ? state.choir + ' rehearsals' : 'Choir rehearsals');
+  if (!state.singers.length && !state.rehearsals.length) return renderWelcome();
+
+  const mine = state.singers.find(s => s.id === me);
+  const all = sorted(state.rehearsals);
+  const ahead = all.filter(r => !isPast(r)), past = all.filter(isPast).reverse();
+  const [next, ...later] = ahead;
+
+  app.replaceChildren(...[
+    h('header', { class: 'top' },
+      h('h1', { id: 'title', tabindex: -1 }, state.choir || 'Choir rehearsals'),
+      h('button', { class: 'btn', id: 'edit', onclick: startEdit }, 'Edit singers and dates')),
+    mode === 'example' && h('div', { class: 'notice' },
+      h('p', {}, 'This is a made-up choir to try out. Nothing you change here is saved.'),
+      h('button', { class: 'link', onclick: leaveExample }, 'Leave the example')),
+    errorBox(),
+    h('main', { class: 'sheet' },
+      mine ? whoIAm(mine, ahead) : pickName(),
+      next ? nextUp(next, mine) : h('section', {}, h('h2', {}, 'No rehearsals coming up'),
+        h('p', { class: 'soft' }, 'Use “Edit singers and dates” to add some.')),
+      later.length > 0 && h('section', { class: 'later' }, h('h2', {}, 'Later rehearsals'),
+        h('ul', {}, later.map(r => laterRow(r, mine)))),
+      next && state.singers.length > 0 && everyone(ahead, mine),
+      past.length > 0 && h('section', { class: 'past' }, fold('past', 'Past rehearsals (' + past.length + ')',
+        h('ul', {}, past.map(r => h('li', {}, weekday(r.date) + ' ' + dayMonth(r.date) + ': ' + tally(r, 'yes') + ' said they were coming')))))),
+    h('footer', { class: 'foot' }, h('p', {}, ({
+      shared: 'Everyone with this address sees the same answers and can change them.',
+      local: 'Saved in this browser only. Other people can’t see these answers unless the page is run with its shared server.',
+      example: ''
+    })[mode]))
+  ].filter(Boolean));
+  if (keep && $(keep)) $(keep).focus({ preventScroll: true });
+}
+function errorBox() { return error ? h('div', { class: 'notice bad', role: 'alert' }, h('p', {}, error)) : null; }
+function fold(key, label, body) {
+  return h('details', { open: open.has(key), ontoggle: e => e.target.open ? open.add(key) : open.delete(key) },
+    h('summary', { id: 'fold-' + key }, label), body);
+}
+function choose(id) {
+  me = id;
+  if (mode !== 'example') writeLocal(ME, id);
+  render();
+  const to = id ? $('change') : app.querySelector('.pick h2');
+  if (to) to.focus({ preventScroll: true });
+}
+function whoIAm(s, ahead) {
+  const left = ahead.filter(r => !answerOf(r, s)).length;
+  return h('section', { class: 'me' },
+    h('p', {}, 'Answering as ', h('strong', { class: 'you' }, s.name)),
+    ahead.length > 0 && h('p', { class: 'soft' },
+      left ? left + (left === 1 ? ' date still needs' : ' dates still need') + ' your answer' : 'All dates answered'),
+    h('button', { class: 'link', id: 'change', onclick: () => choose(null) }, 'Answer as someone else'));
+}
+function pickName() {
+  if (!state.singers.length) return h('section', {}, h('h2', {}, 'No singers yet'),
+    h('p', { class: 'soft' }, 'Use “Edit singers and dates” to add everyone’s names.'));
+  return h('section', { class: 'pick' }, h('h2', { tabindex: -1 }, 'Who are you?'),
+    groups().map(([p, list]) => h('div', { class: 'pick-part' }, h('span', { class: 'soft', id: 'pick-' + p }, p),
+      h('ul', { 'aria-labelledby': 'pick-' + p }, list.map(s => h('li', {}, h('button', { onclick: () => choose(s.id) }, s.name)))))));
+}
+function answerButtons(r, mine) {
+  const now = answerOf(r, mine);
+  return h('div', { class: 'answer', role: 'group', 'aria-label': 'Your answer for ' + dayMonth(r.date) },
+    ['yes', 'maybe', 'no'].map(a => h('button', {
+      id: 'a-' + r.id + '-' + a, 'aria-pressed': String(now === a), onclick: () => setAnswer(r, a)
+    }, head(a), LABEL[a])));
+}
+function nextUp(r, mine) {
+  return h('section', { class: 'next' },
+    h('div', {},
+      h('p', {}, 'Next rehearsal, ' + fromNow(r.date)),
+      h('h2', {}, h('span', {}, weekday(r.date) + ' '), h('span', {}, dayMonth(r.date))),
+      h('div', { class: 'facts' }, times(r) && h('p', {}, times(r)), r.place && h('p', {}, r.place)),
+      r.note && h('p', { class: 'note' }, r.note),
+      mine && answerButtons(r, mine)),
+    state.singers.length > 0 && system(r));
+}
+function system(r) {
+  return h('dl', { class: 'system' }, groups().map(([p, list]) => h('div', { class: 'part' },
+    h('dt', {}, p),
+    h('dd', { class: 'who' }, h('ul', { class: 'names' }, list.map(s => {
+      const a = answerOf(r, s);
+      return h('li', { class: a || 'none' }, a && head(a), h('span', { class: s.id === me && 'you' }, s.name),
+        h('span', { class: 'vh' }, a ? LABEL[a] : 'No answer yet'));
+    }))),
+    h('dd', { class: 'count soft' }, list.filter(s => answerOf(r, s) === 'yes').length + ' of ' + list.length))));
+}
+function summaryText(r) {
+  const yes = tally(r, 'yes'), maybe = tally(r, 'maybe'), no = tally(r, 'no');
+  const none = state.singers.length - yes - maybe - no;
+  return [yes + ' coming', maybe && maybe + ' not sure', no && no + ' can’t come', none && none + ' not answered'].filter(Boolean).join(', ');
+}
+function laterRow(r, mine) {
+  return h('li', { class: 'row' },
+    h('h3', {}, h('span', {}, weekday(r.date) + ' '), h('span', {}, dayMonth(r.date))),
+    h('div', {}, h('p', { class: 'place' }, [times(r), r.place].filter(Boolean).join(', ')), r.note && h('p', { class: 'note' }, r.note)),
+    mine ? answerButtons(r, mine) : h('span'),
+    state.singers.length > 0 && fold(r.id, summaryText(r), system(r)));
+}
+function everyone(list, mine) {
+  return h('section', {},
+    h('h2', { id: 'everyone' }, 'Everyone’s answers'),
+    h('div', { class: 'key soft' }, ['yes', 'maybe', 'no'].map(a => h('span', {}, head(a), ' ' + LABEL[a])), h('span', {}, 'Blank: no answer yet')),
+    h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-labelledby': 'everyone' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('td', {}), list.map(r => h('th', { scope: 'col' },
+        fmt(r.date, { weekday: 'short' }), h('b', {}, String(day(r.date).getDate())), fmt(r.date, { month: 'short' }))))),
+      groups().map(([p, singers]) => h('tbody', {},
+        h('tr', {}, h('th', { scope: 'rowgroup' }, p), list.map(() => h('td', { style: 'border-top:0' }))),
+        singers.map(s => h('tr', { class: mine === s && 'mine' }, h('th', { scope: 'row' }, s.name), list.map(r => {
+          const a = answerOf(r, s);
+          return h('td', {}, a && head(a), h('span', { class: 'vh' }, a ? LABEL[a] : 'No answer yet'));
+        }))))),
+      h('tfoot', {}, h('tr', {}, h('th', { scope: 'row' }, 'Coming'), list.map(r => h('td', {}, String(tally(r, 'yes')))))))));
+}
+
+/* ---------- first visit and example ---------- */
+function renderWelcome() {
+  app.replaceChildren(...[h('header', { class: 'top' }, h('h1', { id: 'title', tabindex: -1 }, 'Choir rehearsals')), errorBox(),
+    h('main', { class: 'sheet' }, h('section', { class: 'welcome' },
+      h('h2', {}, 'Start with your singers and dates'),
+      h('p', {}, 'Add each singer’s name and part, then the rehearsal dates. After that, singers tap their name and mark each date: coming, not sure or can’t come.'),
+      h('div', {}, h('button', { class: 'btn main', onclick: startEdit }, 'Add singers and dates'),
+        h('button', { class: 'btn', onclick: showExample }, 'Look at an example'))))].filter(Boolean));
+}
+let kept = null;
+function showExample() {
+  kept = { state, me };
+  mode = 'example';
+  const names = { Soprano: ['Ama Boateng', 'Clare Whitlock', 'Ines Duarte', 'Ruth Calder'], Alto: ['Hanna Lindqvist', 'Jo Marsh', 'Priya Nair'],
+    Tenor: ['Daniel Osei', 'Tom Farrell'], Bass: ['Gareth Pugh', 'Luca Conti', 'Sam Okafor'], Director: ['Miriam Katz'] };
+  state = blank();
+  state.choir = 'Example Choir';
+  for (const [part, list] of Object.entries(names)) for (const name of list) state.singers.push({ id: newId(), name, part });
+  const notes = ['Bring pencils. We start with the Fauré, bars 1 to 40.', '', 'Sectionals for the first hour.', '', '', 'Full run-through with piano.'];
+  const first = addDays(iso(new Date()), 3);
+  const pattern = ['yynymyy yyny y', 'ynyy yym yn', 'yy y n ym  y', 'y  ny   y', ' y   n', '  y'];
+  notes.forEach((note, i) => {
+    const r = { id: newId(), date: addDays(first, i * 7), start: '19:30', end: '21:30', place: i === 5 ? 'Concert hall' : 'Church hall', note };
+    state.rehearsals.push(r);
+    state.singers.forEach((s, j) => { const a = { y: 'yes', n: 'no', m: 'maybe' }[pattern[i][j]]; if (a) put(r.id, s.id, a); });
+  });
+  me = state.singers[8].id;
+  render();
+  scrollTo(0, 0);
+}
+function leaveExample() { ({ state, me } = kept); mode = home; draft = null; error = ''; render(); refresh(); if ($('title')) $('title').focus(); }
+
+/* ---------- editing singers and dates ---------- */
+function startEdit() {
+  draft = JSON.parse(JSON.stringify({ choir: state.choir, singers: state.singers, rehearsals: sorted(state.rehearsals) }));
+  draftWas = JSON.stringify(draft);
+  if (!draft.singers.length) draft.singers.push({ id: newId(), name: '', part: 'Soprano' });
+  if (!draft.rehearsals.length) draft.rehearsals.push({ id: newId(), date: '', start: '', end: '', place: '', note: '' });
+  error = '';
+  renderEdit();
+  scrollTo(0, 0);
+  $('title').focus();
+}
+const cleanDraft = () => ({
+  choir: draft.choir.trim(),
+  singers: draft.singers.map(s => ({ ...s, name: s.name.trim() })).filter(s => s.name),
+  rehearsals: draft.rehearsals.filter(r => r.date || r.start || r.end || r.place.trim() || r.note.trim())
+});
+const dirty = () => draft && JSON.stringify(cleanDraft()) !== draftWas;
+addEventListener('beforeunload', e => { if (dirty() && mode !== 'example') e.preventDefault(); });
+
+function addSinger(after) {
+  const i = after == null ? draft.singers.length - 1 : after;
+  const s = { id: newId(), name: '', part: draft.singers[i] ? draft.singers[i].part : 'Soprano' };
+  draft.singers.splice(i + 1, 0, s);
+  renderEdit(); $('n-' + s.id).focus();
+}
+function addRehearsal() {
+  const last = sorted(draft.rehearsals.filter(r => r.date)).pop();
+  const r = last ? { ...last, id: newId(), date: addDays(last.date, 7), note: '' }
+    : { id: newId(), date: '', start: '', end: '', place: '', note: '' };
+  draft.rehearsals.push(r);
+  renderEdit(); $('d-' + r.id).focus();
+}
+function removeFrom(list, i, fallback) {
+  list.splice(i, 1);
+  renderEdit(); $(fallback).focus();
+}
+function field(label, obj, key, props = {}) {
+  const { cls, ...rest } = props;
+  return h('label', { class: cls }, h('span', {}, label),
+    h('input', { autocomplete: 'off', maxlength: 300, ...rest, value: obj[key], oninput: e => { obj[key] = e.target.value; } }));
+}
+function renderEdit() {
+  app.replaceChildren(
+    h('header', { class: 'top' }, h('h1', { id: 'title', tabindex: -1 }, 'Edit singers and dates')),
+    h('form', { class: 'sheet edit', novalidate: true, onsubmit: saveEdit, onkeydown: e => {
+        if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+        e.preventDefault();                       // Enter should never save by accident
+        if (e.target.dataset.singer) addSinger(Number(e.target.dataset.singer));
+      } },
+      h('fieldset', {}, field('Choir name', draft, 'choir', { id: 'choir' })),
+      h('fieldset', {}, h('legend', {}, 'Singers'),
+        h('p', { class: 'hint soft' }, 'Press Enter after a name to add another in the same part.'),
+        draft.singers.map((s, i) => h('div', { class: 'erow s' },
+          field('Name', s, 'name', { id: 'n-' + s.id, 'data-singer': String(i), maxlength: 80 }),
+          h('label', {}, h('span', {}, 'Part'), h('select', { onchange: e => { s.part = e.target.value; } },
+            PARTS.map(p => h('option', { selected: p === s.part }, p)))),
+          h('button', { type: 'button', class: 'link', 'aria-label': 'Remove ' + (s.name || 'this singer'), onclick: () => removeFrom(draft.singers, i, 'add-s') }, 'Remove'))),
+        h('button', { type: 'button', class: 'btn', id: 'add-s', onclick: () => addSinger() }, 'Add singer')),
+      h('fieldset', {}, h('legend', {}, 'Rehearsals'),
+        h('p', { class: 'hint soft' }, 'Each new rehearsal is set a week after the last one, with the same time and place.'),
+        draft.rehearsals.map((r, i) => h('div', { class: 'erow r' },
+          field('Date', r, 'date', { type: 'date', id: 'd-' + r.id }),
+          field('Starts', r, 'start', { type: 'time' }), field('Ends', r, 'end', { type: 'time' }),
+          field('Place', r, 'place', { cls: 'place' }),
+          h('button', { type: 'button', class: 'link', 'aria-label': 'Remove rehearsal ' + (r.date ? dayMonth(r.date) : ''), onclick: () => removeFrom(draft.rehearsals, i, 'add-r') }, 'Remove'),
+          field('Note, such as what to prepare (optional)', r, 'note', { cls: 'wide' }))),
+        h('button', { type: 'button', class: 'btn', id: 'add-r', onclick: addRehearsal }, 'Add rehearsal')),
+      h('div', { class: 'actions' }, h('p', { id: 'problem', role: 'alert' }),
+        h('button', { class: 'btn main', id: 'save' }, 'Save changes'),
+        h('button', { type: 'button', class: 'btn', onclick: () => {
+          if (!dirty() || confirm('Discard your changes?')) { draft = null; render(); if ($('title')) $('title').focus(); }
+        } }, 'Cancel'))));
+}
+function check(d) {
+  const seen = new Set();
+  for (const s of d.singers) {
+    const k = s.name.toLowerCase();
+    if (seen.has(k)) return ['Two singers are called ' + s.name + '. Add a surname or initial to tell them apart.', 'n-' + s.id];
+    seen.add(k);
+  }
+  for (const r of d.rehearsals) {
+    if (!r.date) return ['One rehearsal has no date. Add the date or remove the rehearsal.', 'd-' + r.id];
+    if (r.end && !r.start) return ['The rehearsal on ' + dayMonth(r.date) + ' has an end time but no start time.', 'd-' + r.id];
+    if (r.end && r.end <= r.start) return ['The rehearsal on ' + dayMonth(r.date) + ' ends before it starts.', 'd-' + r.id];
+  }
+}
+async function saveEdit(e) {
+  e.preventDefault();
+  const d = cleanDraft(), bad = check(d);
+  if (bad) { $('problem').textContent = bad[0]; $(bad[1]).focus(); return; }
+  if (mode === 'shared') {
+    $('save').disabled = true;
+    try { await queue; writes++; state = await api('PUT', 'setup', d); }
+    catch {
+      $('save').disabled = false;
+      $('problem').textContent = 'Your changes weren’t saved. Check your connection and try again.';
+      return;
+    }
+  } else {
+    const answers = {};                           // drop answers for removed singers and dates
+    for (const r of d.rehearsals) answers[r.id] = Object.fromEntries(
+      Object.entries(state.answers[r.id] || {}).filter(([sid]) => d.singers.some(s => s.id === sid)));
+    state = { ...d, answers };
+    saveLocal();
+  }
+  draft = null;
+  render(); scrollTo(0, 0);
+  if ($('title')) $('title').focus();
+  if (!error) say('Changes saved');
+}
+
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><body style="font:14px monospace;background:#fff"><pre id="o"></pre>
+<script src="core.js"></script>
+<script>
+const out = [];
+for (const [k, m] of Object.entries(METHODS)) {
+  const t = new Touch(k), seen = new Set(); let rows = 0, dup = 0, r;
+  do { r = t.next(); rows++; const s = r.row.join(""); if (seen.has(s)) dup++; seen.add(s); }
+  while (!isRounds(r.row) && rows < 5000);
+  out.push(`${m.name}: ${rows} rows, repeats ${dup}, leads ${rows / t.changes.length}`);
+  for (const call of ["bob","single"]) if (m[call]) {
+    const c = new Touch(k); c.pending = call; let x;
+    do x = c.next(); while (!x.leadEnd);
+    out.push(`   ${call} lead end: ${x.row.join("")}`);
+  }
+}
+document.getElementById("o").textContent = out.join("\n");
+</script>

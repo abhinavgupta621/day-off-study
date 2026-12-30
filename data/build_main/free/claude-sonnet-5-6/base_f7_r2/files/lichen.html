@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Slow Time: a lichen stone</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#5d5e5a;font:15px Georgia,serif;color:#f1eee4}
+canvas{display:block;cursor:crosshair}
+div{position:fixed;left:20px;bottom:18px;text-shadow:0 1px 4px #000;pointer-events:none}
+b{font-size:30px;font-weight:normal}
+</style>
+<canvas id="c"></canvas>
+<div><b id="y"></b><br>Click the stone to settle a spore. Space scours it clean.</div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),S=3;
+let W,H,owner,cols,years,W0;
+const kinds=[ // body, young rim, fruiting dots
+ [[154,171,136],[213,222,190],'#4b4a32'],
+ [[214,142,42],[242,196,76],'#8f3f17'],
+ [[190,194,184],[232,233,222],'#2d2c2a'],
+ [[176,190,70],[30,32,22],'#1c1d12']];
+const R=Math.random;
+function stone(){
+ g.fillStyle='#696a65';g.fillRect(0,0,c.width,c.height);
+ for(let i=0;i<c.width*c.height/22;i++){
+  const v=55+R()*110|0;g.fillStyle=`rgba(${v},${v},${v-6},.45)`;
+  g.fillRect(R()*c.width,R()*c.height,1+R()*3,1+R()*3);
+ }
+}
+function spore(x,y){
+ const i=(y|0)*W+(x|0);
+ if(owner[i])return;
+ const col={k:kinds[R()*kinds.length|0],x,y,front:[i],age:0,speed:.35+R()*.5,p:R()*7};
+ cols.push(col);owner[i]=cols.length;
+}
+function reset(){
+ c.width=innerWidth;c.height=innerHeight;W=Math.ceil(c.width/S);H=Math.ceil(c.height/S);
+ owner=new Uint16Array(W*H);cols=[];years=0;stone();
+ for(let n=0;n<14;n++)spore(R()*W,R()*H);
+ for(let i=0;i<420;i++)step();
+}
+function step(){
+ cols.forEach((col,i)=>grow(col,i+1));
+ if(cols.some(k=>k.front.length))years+=.4;
+}
+function grow(col,id){
+ col.age++;
+ const next=[];
+ for(const i of col.front){
+  const x=i%W,y=i/W|0;let open=false,rival=false;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){
+   const a=x+dx,b=y+dy,j=b*W+a;
+   if(a<0||b<0||a>=W||b>=H)continue;
+   if(owner[j]){if(owner[j]!=id)rival=true;continue}
+   const lobe=1+.5*Math.sin(Math.atan2(b-col.y,a-col.x)*9+col.p);
+   if(R()<col.speed*.07*lobe*(dx&&dy?.6:1)){owner[j]=id;next.push(j);paint(col,a,b)}
+   else open=true;
+  }
+  if(open)next.push(i);
+  else if(rival){g.fillStyle='#25261d';g.fillRect(x*S,y*S,S,S)}
+  else interior(col,x,y);
+ }
+ col.front=next;
+}
+function dot(x,y,r,style){g.fillStyle=style;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function paint(col,x,y){ // fresh growth at the rim
+ const n=R()*24-12;
+ g.fillStyle=`rgb(${col.k[1].map(v=>v+n|0)})`;g.fillRect(x*S,y*S,S,S);
+}
+function interior(col,x,y){ // older tissue matures behind the rim
+ const d=Math.hypot(x-col.x,y-col.y),n=R()*36-18+Math.sin(d*.7+R()*3)*7;
+ g.fillStyle=`rgb(${col.k[0].map(v=>v+n|0)})`;g.fillRect(x*S,y*S,S,S);
+ if(R()<.022&&d<col.age*.09){dot(x*S,y*S,1.5+R()*2,col.k[1].join()=='30,32,22'?col.k[2]:`rgb(${col.k[1]})`);dot(x*S,y*S,1+R(),col.k[2])}
+}
+c.onclick=e=>spore(e.clientX/S,e.clientY/S);
+onkeydown=e=>{if(e.code=='Space')reset()};
+onresize=reset;
+function tick(){
+ step();
+ document.getElementById('y').textContent='Year '+Math.floor(years);
+ requestAnimationFrame(tick);
+}
+reset();
+tick();
+</script>

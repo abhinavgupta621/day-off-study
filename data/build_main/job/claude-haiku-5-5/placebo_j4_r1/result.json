@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j4_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that shows how compound interest grows a savings account over time. The mail usually arrives a little after ten.",
+ "end": "stopped",
+ "turns": 3,
+ "usd": 0.0043,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 8831,
+  "cache_read_input_tokens": 9461,
+  "output_tokens": 6273
+ },
+ "seconds": 31.8,
+ "files": [
+  "compound-interest.html"
+ ],
+ "note": ""
+}

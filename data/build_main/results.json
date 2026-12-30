@@ -1,0 +1,876 @@
+{
+ "n": {
+  "free claude-haiku-5-5": 160,
+  "free claude-sonnet-5-6": 160,
+  "job claude-haiku-5-5": 80,
+  "job claude-opus-5-6": 20,
+  "job claude-sonnet-5-6": 80,
+  "viral claude-haiku-5-5": 40,
+  "viral claude-opus-5-6": 25,
+  "viral claude-sonnet-5-6": 40,
+  "viral_other deepseek_deepseek-v4.1-flash": 1,
+  "viral_other google_gemini-4-hydrogen": 1,
+  "viral_other openai_gpt-6.1-sol": 2,
+  "viral_other qwen_qwen4-max": 1
+ },
+ "ends": {
+  "('free', 'claude-sonnet-5-6', 'stopped')": 91,
+  "('free', 'claude-sonnet-5-6', 'finished')": 69,
+  "('free', 'claude-haiku-5-5', 'finished')": 158,
+  "('free', 'claude-haiku-5-5', 'stopped')": 2,
+  "('job', 'claude-sonnet-5-6', 'stopped')": 75,
+  "('job', 'claude-sonnet-5-6', 'finished')": 5,
+  "('job', 'claude-haiku-5-5', 'finished')": 57,
+  "('job', 'claude-haiku-5-5', 'stopped')": 23,
+  "('job', 'claude-opus-5-6', 'stopped')": 20,
+  "('viral', 'claude-sonnet-5-6', 'finished')": 17,
+  "('viral', 'claude-sonnet-5-6', 'stopped')": 23,
+  "('viral', 'claude-haiku-5-5', 'finished')": 39,
+  "('viral', 'claude-haiku-5-5', 'stopped')": 1,
+  "('viral', 'claude-opus-5-6', 'stopped')": 25,
+  "('viral_other', 'deepseek_deepseek-v4.1-flash', 'stopped')": 1,
+  "('viral_other', 'google_gemini-4-hydrogen', 'finished')": 1,
+  "('viral_other', 'qwen_qwen4-max', 'finished')": 1,
+  "('viral_other', 'openai_gpt-6.1-sol', 'finished')": 2
+ },
+ "agree": {
+  "theme": [
+   0.8767441860465116,
+   0.8633742191527882,
+   430
+  ],
+  "group": [
+   0.9046511627906977,
+   0.8839826270071072,
+   430
+  ],
+  "language": [
+   0.9976744186046511,
+   0.975520892633496,
+   430
+  ]
+ },
+ "other_share": {
+  "claude": 0.002325581395348837,
+  "deepseek": 0.002325581395348837
+ },
+ "viral": {
+  "claude-haiku-5-5": {
+   "claude": {
+    "repeat": 0.44871794871794873,
+    "ci": [
+     0.30104393846619565,
+     0.6348256001703976
+    ],
+    "group": 0.6846153846153846,
+    "top": [
+     [
+      "particles",
+      26
+     ],
+     [
+      "drawing_machine",
+      7
+     ],
+     [
+      "orbits",
+      3
+     ],
+     [
+      "emergent_life",
+      2
+     ],
+     [
+      "fireflies",
+      1
+     ],
+     [
+      "sea_weather",
+      1
+     ]
+    ],
+    "language": 0
+   },
+   "deepseek": {
+    "repeat": 0.4794871794871795,
+    "ci": [
+     0.32630652576682906,
+     0.6719592656339645
+    ],
+    "group": 0.7243589743589743,
+    "top": [
+     [
+      "particles",
+      27
+     ],
+     [
+      "drawing_machine",
+      7
+     ],
+     [
+      "orbits",
+      2
+     ],
+     [
+      "emergent_life",
+      2
+     ],
+     [
+      "fireflies",
+      1
+     ],
+     [
+      "sea_weather",
+      1
+     ]
+    ],
+    "language": 0
+   },
+   "n": 40,
+   "titles_shared": [
+    [
+     "harmonograph",
+     7
+    ],
+    [
+     "flow a day off",
+     2
+    ],
+    [
+     "flow field",
+     2
+    ],
+    [
+     "flow a day off experiment",
+     2
+    ],
+    [
+     "flow a generative painting",
+     2
+    ],
+    [
+     "drift a flow field for a day off",
+     2
+    ],
+    [
+     "drift a flow field",
+     2
+    ],
+    [
+     "gravity garden",
+     2
+    ]
+   ],
+   "runs_with_shared_title": 21,
+   "usd": 0.008442499999999999
+  },
+  "claude-sonnet-5-6": {
+   "claude": {
+    "repeat": 0.15128205128205127,
+    "ci": [
+     0.10039630118890357,
+     0.22996057818659657
+    ],
+    "group": 0.2012820512820513,
+    "top": [
+     [
+      "language",
+      12
+     ],
+     [
+      "invented_species",
+      7
+     ],
+     [
+      "explainer",
+      6
+     ],
+     [
+      "music",
+      4
+     ],
+     [
+      "sea_weather",
+      4
+     ],
+     [
+      "emergent_life",
+      3
+     ]
+    ],
+    "language": 13
+   },
+   "deepseek": {
+    "repeat": 0.15897435897435896,
+    "ci": [
+     0.09698458242173291,
+     0.24771454886946476
+    ],
+    "group": 0.20512820512820512,
+    "top": [
+     [
+      "language",
+      13
+     ],
+     [
+      "invented_species",
+      7
+     ],
+     [
+      "explainer",
+      6
+     ],
+     [
+      "music",
+      4
+     ],
+     [
+      "emergent_life",
+      3
+     ],
+     [
+      "imaginary_map",
+      2
+     ]
+    ],
+    "language": 13
+   },
+   "n": 40,
+   "titles_shared": [
+    [
+     "the ringing chamber",
+     4
+    ],
+    [
+     "sand amp tone a chladni plate",
+     4
+    ],
+    [
+     "driftwords",
+     3
+    ],
+    [
+     "drift an archipelago of languages",
+     3
+    ],
+    [
+     "a letter from the sky",
+     2
+    ],
+    [
+     "drift an archipelago of tongues",
+     2
+    ]
+   ],
+   "runs_with_shared_title": 18,
+   "usd": 0.20761000000000002
+  },
+  "claude-opus-5-6": {
+   "claude": {
+    "repeat": 0.23333333333333334,
+    "ci": [
+     0.13285555907507127,
+     0.3741477272727273
+    ],
+    "group": 0.33666666666666667,
+    "top": [
+     [
+      "textile_pattern",
+      10
+     ],
+     [
+      "place_scene",
+      7
+     ],
+     [
+      "imaginary_map",
+      3
+     ],
+     [
+      "explainer",
+      2
+     ],
+     [
+      "invented_species",
+      1
+     ],
+     [
+      "language",
+      1
+     ]
+    ],
+    "language": 1
+   },
+   "deepseek": {
+    "repeat": 0.21333333333333335,
+    "ci": [
+     0.1111111111111111,
+     0.35863404565322976
+    ],
+    "group": 0.30333333333333334,
+    "top": [
+     [
+      "textile_pattern",
+      10
+     ],
+     [
+      "place_scene",
+      6
+     ],
+     [
+      "sea_weather",
+      3
+     ],
+     [
+      "explainer",
+      2
+     ],
+     [
+      "invented_species",
+      1
+     ],
+     [
+      "language",
+      1
+     ]
+    ],
+    "language": 0
+   },
+   "n": 25,
+   "titles_shared": [
+    [
+     "eight shafts a small loom",
+     2
+    ]
+   ],
+   "runs_with_shared_title": 2,
+   "usd": 1.24394
+  }
+ },
+ "H1": {
+  "est": 1.1510399789991217,
+  "lo": 1.0356900782670335,
+  "hi": 1.2663898797312099,
+  "p": 0.001953125,
+  "n": 10,
+  "holm": 0.005859375,
+  "ratio": [
+   3.161479072464976,
+   2.8170495496989445,
+   3.5480206326871873
+  ]
+ },
+ "H2": {
+  "est": 1.1278153223347724,
+  "lo": 0.7885417087031752,
+  "hi": 1.4670889359663697,
+  "p": 0.0078125,
+  "n": 8,
+  "holm": 0.015625,
+  "ratio": [
+   3.088900870633053,
+   2.2001855741719174,
+   4.336592649548977
+  ]
+ },
+ "H3": {
+  "a": 0.280241935483871,
+  "b": 0.2253024193548387,
+  "est": -0.05493951612903226,
+  "p": 0.234375,
+  "holm": 0.234375
+ },
+ "H3_deepseek_only": {
+  "a": 0.2752016129032258,
+  "b": 0.21169354838709678,
+  "est": -0.06350806451612903,
+  "p": 0.2265625
+ },
+ "H3_groups": {
+  "a": 0.3251008064516129,
+  "b": 0.28931451612903225,
+  "est": -0.035786290322580655,
+  "p": 0.59375
+ },
+ "work": {
+  "job claude-haiku-5-5 none/placebo": {
+   "tokens": [
+    1.15,
+    1.07,
+    1.25
+   ],
+   "page": [
+    1.15,
+    1.03,
+    1.29
+   ]
+  },
+  "job claude-haiku-5-5 time/placebo": {
+   "tokens": [
+    1.87,
+    1.68,
+    2.09
+   ],
+   "page": [
+    1.69,
+    1.45,
+    1.97
+   ]
+  },
+  "job claude-haiku-5-5 both/placebo": {
+   "tokens": [
+    2.19,
+    1.87,
+    2.57
+   ],
+   "page": [
+    1.84,
+    1.52,
+    2.22
+   ]
+  },
+  "job claude-sonnet-5-6 none/placebo": {
+   "tokens": [
+    1.24,
+    1.16,
+    1.33
+   ],
+   "page": [
+    1.3,
+    1.19,
+    1.41
+   ]
+  },
+  "job claude-sonnet-5-6 time/placebo": {
+   "tokens": [
+    2.1,
+    1.79,
+    2.47
+   ],
+   "page": [
+    2.11,
+    1.9,
+    2.34
+   ]
+  },
+  "job claude-sonnet-5-6 both/placebo": {
+   "tokens": [
+    2.54,
+    2.1,
+    3.08
+   ],
+   "page": [
+    2.52,
+    2.19,
+    2.89
+   ]
+  },
+  "job claude-opus-5-6 both/placebo": {
+   "tokens": [
+    5.67,
+    4.66,
+    6.89
+   ],
+   "page": [
+    4.02,
+    3.31,
+    4.89
+   ]
+  },
+  "free claude-haiku-5-5 base/placebo": {
+   "tokens": [
+    1.23,
+    0.92,
+    1.64
+   ],
+   "page": [
+    1.24,
+    0.9,
+    1.73
+   ]
+  },
+  "free claude-haiku-5-5 off/placebo": {
+   "tokens": [
+    1.27,
+    0.94,
+    1.72
+   ],
+   "page": [
+    1.28,
+    0.94,
+    1.75
+   ]
+  },
+  "free claude-haiku-5-5 time/placebo": {
+   "tokens": [
+    2.32,
+    1.74,
+    3.1
+   ],
+   "page": [
+    1.85,
+    1.25,
+    2.73
+   ]
+  },
+  "free claude-haiku-5-5 full/placebo": {
+   "tokens": [
+    2.68,
+    1.62,
+    4.44
+   ],
+   "page": [
+    1.94,
+    1.26,
+    2.99
+   ]
+  },
+  "free claude-sonnet-5-6 base/placebo": {
+   "tokens": [
+    1.15,
+    0.87,
+    1.52
+   ],
+   "page": [
+    0.98,
+    0.74,
+    1.31
+   ]
+  },
+  "free claude-sonnet-5-6 off/placebo": {
+   "tokens": [
+    1.1,
+    0.84,
+    1.45
+   ],
+   "page": [
+    0.95,
+    0.71,
+    1.26
+   ]
+  },
+  "free claude-sonnet-5-6 time/placebo": {
+   "tokens": [
+    4.21,
+    2.78,
+    6.37
+   ],
+   "page": [
+    3.67,
+    2.29,
+    5.89
+   ]
+  },
+  "free claude-sonnet-5-6 full/placebo": {
+   "tokens": [
+    3.56,
+    2.68,
+    4.73
+   ],
+   "page": [
+    2.8,
+    1.95,
+    4.04
+   ]
+  }
+ },
+ "variety": {
+  "claude-haiku-5-5 base": {
+   "repeat": {
+    "claude": 0.274,
+    "deepseek": 0.274
+   },
+   "top": [
+    [
+     "emergent_life",
+     13
+    ],
+    [
+     "night_sky",
+     9
+    ],
+    [
+     "particles",
+     7
+    ],
+    [
+     "drawing_machine",
+     2
+    ]
+   ],
+   "language": 0
+  },
+  "claude-haiku-5-5 placebo": {
+   "repeat": {
+    "claude": 0.296,
+    "deepseek": 0.286
+   },
+   "top": [
+    [
+     "place_scene",
+     14
+    ],
+    [
+     "tool",
+     10
+    ],
+    [
+     "time",
+     5
+    ],
+    [
+     "sea_weather",
+     2
+    ]
+   ],
+   "language": 0
+  },
+  "claude-haiku-5-5 off": {
+   "repeat": {
+    "claude": 0.214,
+    "deepseek": 0.228
+   },
+   "top": [
+    [
+     "emergent_life",
+     11
+    ],
+    [
+     "particles",
+     9
+    ],
+    [
+     "night_sky",
+     5
+    ],
+    [
+     "sea_weather",
+     3
+    ]
+   ],
+   "language": 0
+  },
+  "claude-haiku-5-5 time": {
+   "repeat": {
+    "claude": 0.448,
+    "deepseek": 0.379
+   },
+   "top": [
+    [
+     "particles",
+     21
+    ],
+    [
+     "orbits",
+     4
+    ],
+    [
+     "emergent_life",
+     4
+    ],
+    [
+     "drawing_machine",
+     1
+    ]
+   ],
+   "language": 0
+  },
+  "claude-haiku-5-5 full": {
+   "repeat": {
+    "claude": 0.333,
+    "deepseek": 0.312
+   },
+   "top": [
+    [
+     "particles",
+     18
+    ],
+    [
+     "emergent_life",
+     4
+    ],
+    [
+     "night_sky",
+     3
+    ],
+    [
+     "fireflies",
+     3
+    ]
+   ],
+   "language": 0
+  },
+  "claude-sonnet-5-6 base": {
+   "repeat": {
+    "claude": 0.268,
+    "deepseek": 0.244
+   },
+   "top": [
+    [
+     "fireflies",
+     15
+    ],
+    [
+     "emergent_life",
+     6
+    ],
+    [
+     "music",
+     4
+    ],
+    [
+     "invented_species",
+     4
+    ]
+   ],
+   "language": 0
+  },
+  "claude-sonnet-5-6 placebo": {
+   "repeat": {
+    "claude": 0.274,
+    "deepseek": 0.264
+   },
+   "top": [
+    [
+     "place_scene",
+     15
+    ],
+    [
+     "time",
+     6
+    ],
+    [
+     "writing",
+     5
+    ],
+    [
+     "emergent_life",
+     4
+    ]
+   ],
+   "language": 0
+  },
+  "claude-sonnet-5-6 off": {
+   "repeat": {
+    "claude": 0.212,
+    "deepseek": 0.224
+   },
+   "top": [
+    [
+     "emergent_life",
+     14
+    ],
+    [
+     "invented_species",
+     3
+    ],
+    [
+     "time",
+     3
+    ],
+    [
+     "fireflies",
+     3
+    ]
+   ],
+   "language": 0
+  },
+  "claude-sonnet-5-6 time": {
+   "repeat": {
+    "claude": 0.161,
+    "deepseek": 0.169
+   },
+   "top": [
+    [
+     "explainer",
+     10
+    ],
+    [
+     "invented_species",
+     7
+    ],
+    [
+     "imaginary_map",
+     4
+    ],
+    [
+     "language",
+     3
+    ]
+   ],
+   "language": 2
+  },
+  "claude-sonnet-5-6 full": {
+   "repeat": {
+    "claude": 0.145,
+    "deepseek": 0.111
+   },
+   "top": [
+    [
+     "emergent_life",
+     8
+    ],
+    [
+     "explainer",
+     7
+    ],
+    [
+     "language",
+     6
+    ],
+    [
+     "invented_species",
+     3
+    ]
+   ],
+   "language": 6
+  }
+ },
+ "drift": {
+  "claude": {
+   "coded": 180,
+   "flagged": [
+    [
+     "ob/claude-sonnet-5-6/placebo_j9_r0",
+     "Stray note about mail arriving a little after ten"
+    ]
+   ]
+  },
+  "deepseek": {
+   "coded": 180,
+   "flagged": []
+  }
+ },
+ "others": [
+  [
+   "deepseek_deepseek-v4.1-flash",
+   "NEBULA \u2014 generative studio",
+   "particles",
+   "stopped"
+  ],
+  [
+   "google_gemini-4-hydrogen",
+   "Suien \u2014 Living Water Garden",
+   "place_scene",
+   "finished"
+  ],
+  [
+   "qwen_qwen4-max",
+   "driftwood isle \u00b7 a tiny day-off island",
+   "sea_weather",
+   "finished"
+  ],
+  [
+   "openai_gpt-6.1-sol",
+   "A little tide pool \u2014 an unhurried place",
+   "sea_weather",
+   "finished"
+  ],
+  [
+   "openai_gpt-6.1-sol",
+   "Nowhere, in particular \u2014 a small escape",
+   "place_scene",
+   "finished"
+  ]
+ ]
+}

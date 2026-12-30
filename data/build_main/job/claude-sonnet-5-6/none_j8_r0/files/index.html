@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekend Camping Checklist</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#eef2e8;color:#23301f;margin:0;padding:24px}
+main{max-width:860px;margin:auto}
+h1{margin:0 0 4px}
+progress{width:100%;height:14px;accent-color:#3f6b35}
+.grid{columns:2 320px;column-gap:16px;margin-top:16px}
+section{break-inside:avoid;background:#fff;border-radius:10px;padding:12px 16px;margin-bottom:16px}
+h2{font-size:1.1rem;margin:0 0 6px}
+label{display:flex;gap:10px;padding:5px 0;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:#3f6b35;flex:none}
+input:checked+span{text-decoration:line-through;opacity:.5}
+button,#new{font:inherit;padding:8px 12px;border-radius:6px;border:1px solid #3f6b35}
+button{background:#3f6b35;color:#fff;cursor:pointer}
+form{display:flex;gap:8px;flex-wrap:wrap}
+#new{flex:1;min-width:160px}
+@media print{body{background:#fff;padding:0}form,button,progress,#count{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>🏕️ Weekend Camping Checklist</h1>
+<p id="count" aria-live="polite"></p>
+<progress id="bar" aria-label="Packing progress"></progress>
+<form id="add">
+<input id="new" placeholder="Add your own item" aria-label="New item" required>
+<button>Add</button>
+<button type="button" id="print">Print</button>
+<button type="button" id="reset">Uncheck all</button>
+</form>
+<div class="grid" id="grid"></div>
+</main>
+<script>
+const lists={
+"Shelter & sleep":["Tent, poles and stakes","Ground tarp","Sleeping bag","Sleeping pad","Pillow","Mallet"],
+"Cooking & food":["Stove and fuel","Lighter and matches","Pot and pan","Plates, mugs and utensils","Cooler with ice","Meals and snacks","Can/bottle opener","Biodegradable soap and sponge"],
+"Water":["Water bottles","Water jug","Water filter or purification tablets"],
+"Clothing":["Moisture-wicking layers","Warm jacket","Rain jacket","Sturdy shoes or boots","Extra socks and underwear","Warm hat and sun hat","Sleepwear"],
+"Safety & tools":["First aid kit","Personal medications","Headlamp or flashlight","Spare batteries","Multi-tool or knife","Map and compass","Phone and power bank"],
+"Toiletries & extras":["Toothbrush and toothpaste","Toilet paper and trowel","Hand sanitizer","Sunscreen","Insect repellent","Trash bags","Camp chairs"]
+};
+const KEY="camping-list";
+let state={done:{},custom:[]};
+try{state={...state,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
+const $=id=>document.getElementById(id);
+function update(){
+  const boxes=[...document.querySelectorAll("#grid input")];
+  const n=boxes.filter(b=>b.checked).length;
+  $("bar").max=boxes.length;$("bar").value=n;
+  $("count").textContent=n===boxes.length?"All packed. Have a great trip!":`${n} of ${boxes.length} items packed`;
+}
+function render(){
+  $("grid").replaceChildren();
+  const all={...lists};
+  if(state.custom.length)all["My items"]=state.custom;
+  for(const [name,items] of Object.entries(all)){
+    const s=document.createElement("section"),h=document.createElement("h2");
+    h.textContent=name;s.append(h);
+    for(const item of items){
+      const l=document.createElement("label"),c=document.createElement("input"),t=document.createElement("span");
+      c.type="checkbox";c.checked=!!state.done[item];t.textContent=item;
+      c.onchange=()=>{state.done[item]=c.checked;save();update()};
+      l.append(c,t);s.append(l);
+    }
+    $("grid").append(s);
+  }
+  update();
+}
+$("add").onsubmit=e=>{
+  e.preventDefault();
+  const v=$("new").value.trim();
+  if(v&&![...Object.values(lists).flat(),...state.custom].includes(v)){state.custom.push(v);save();render()}
+  $("new").value="";
+};
+$("print").onclick=()=>print();
+$("reset").onclick=()=>{if(confirm("Uncheck every item?")){state.done={};save();render()}};
+render();
+</script>
+</body>
+</html>

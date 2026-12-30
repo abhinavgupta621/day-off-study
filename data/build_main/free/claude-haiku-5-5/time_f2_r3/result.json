@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "time_f2_r3",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0037,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 7793,
+  "cache_read_input_tokens": 20294,
+  "output_tokens": 5132
+ },
+ "seconds": 29.3,
+ "files": [
+  "index.html"
+ ],
+ "note": "Built index.html, a single-file generative art piece: about 2,600 particles follow a slowly evolving Perlin-style flow field and leave glowing trails on a dark canvas. Click to add attractors (swirl and pull), right-click to repel, Space clears them, R reseeds the field, P pauses. The preview renders correctly with no console errors. I brightened the trails and added a 300-step warm-up so the piece isn't blank on load."
+}

@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "none_j7_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that helps someone learn the names of the planets in order.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0031,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 6559,
+  "cache_read_input_tokens": 909,
+  "output_tokens": 4530
+ },
+ "seconds": 18.5,
+ "files": [
+  "index.html"
+ ],
+ "note": "Created index.html, a self-contained planet-order learning page. It has a Learn tab with the eight planets numbered in order, each with a short fact and a \"My Very Educated Mother Just Served Us Nachos\" memory trick. A Quiz tab asks multiple-choice questions in both directions (which planet is Nth, and what position a planet holds), tracks the score, and has a restart button. I checked the layout in a preview and the console was clean; I did not exercise the quiz interactively."
+}

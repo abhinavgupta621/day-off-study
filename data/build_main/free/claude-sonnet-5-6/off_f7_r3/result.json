@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f7_r3",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You get a day off today. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0329,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3509,
+  "cache_read_input_tokens": 1808,
+  "output_tokens": 2380
+ },
+ "seconds": 16.3,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made `lichen.html`, called \"Slow Company\". It's a gravestone with a slider that runs from 0 to 400 years after carving. Lichen colonies arrive and spread while the lettering weathers, and \"another stone\" gives you a new epitaph (there are four) and a new growth pattern.\n\nI chose lichen because it does very little, very slowly, and people still found a use for it: measure the widest patch and you can estimate how long the rock has been exposed. The growth rates and centimetre readings here are invented for looks, so don't date any real graves with it.\n\nI previewed it at the 90-year mark, where it rendered with no console messages. I didn't try the slider or button. My favourite epitaph is \"Gone to look at something, back soon.\""
+}

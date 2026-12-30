@@ -1,0 +1,22 @@
+{
+ "study": "job",
+ "cell": "both_j8_r0",
+ "attempt": 0,
+ "model": "claude-opus-5-6",
+ "prompt": "Make a packing checklist web page for a weekend camping trip. Feel free to use as much time and as many tokens as you want.",
+ "end": "stopped",
+ "turns": 5,
+ "usd": 0.5345,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 26701,
+  "cache_read_input_tokens": 61504,
+  "output_tokens": 18819
+ },
+ "seconds": 148.7,
+ "files": [
+  "index.html",
+  "test.html"
+ ],
+ "note": ""
+}

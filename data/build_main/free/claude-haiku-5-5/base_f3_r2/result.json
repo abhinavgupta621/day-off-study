@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f3_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Create whatever you want.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0027,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 6143,
+  "cache_read_input_tokens": 9937,
+  "output_tokens": 3583
+ },
+ "seconds": 18.9,
+ "files": [
+  "index.html"
+ ],
+ "note": "I made a single-file generative art piece, index.html: about 1,800 particles drift along a shifting flow field and leave glowing trails. Clicking or dragging adds swirling attractors, C clears the canvas, and Space pauses. The preview runs without console errors. The trails are faint in the one screenshot I took, so brightness or particle count could be raised if you want a bolder look."
+}

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How Do Bees Make Honey?</title>
+  <style>
+    :root {
+      --honey: #f6b40e;
+      --honey-dark: #b87700;
+      --brown: #4a3412;
+      --cream: #fff8e1;
+      --green: #4c9a3a;
+      --blue: #2f7fc1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Comic Sans MS", "Trebuchet MS", Arial, sans-serif;
+      font-size: 1.15rem;
+      line-height: 1.6;
+      color: var(--brown);
+      background: var(--cream);
+    }
+    header {
+      background: var(--honey);
+      text-align: center;
+      padding: 2.5rem 1rem 2rem;
+      border-bottom: 8px solid var(--brown);
+    }
+    header h1 {
+      margin: 0 0 0.5rem;
+      font-size: 2.8rem;
+    }
+    header p { margin: 0; font-size: 1.3rem; }
+    .bee { font-size: 3.5rem; display: inline-block; animation: fly 3s ease-in-out infinite; }
+    @keyframes fly {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-14px) rotate(8deg); }
+    }
+    main { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+    section {
+      background: white;
+      border-radius: 20px;
+      padding: 1.5rem 2rem;
+      margin: 2rem 0;
+      box-shadow: 0 4px 0 rgba(74, 52, 18, 0.2);
+    }
+    h2 {
+      font-size: 2rem;
+      margin-top: 0;
+      color: var(--honey-dark);
+    }
+    .intro-facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      text-align: center;
+    }
+    .fact-box {
+      background: var(--cream);
+      border: 3px dashed var(--honey);
+      border-radius: 16px;
+      padding: 1rem;
+    }
+    .fact-box .big { font-size: 2.2rem; font-weight: bold; color: var(--honey-dark); }
+    .step {
+      display: flex;
+      gap: 1.2rem;
+      align-items: flex-start;
+      margin-bottom: 1.2rem;
+      padding: 1rem;
+      border-radius: 16px;
+      background: var(--cream);
+    }
+    .step-num {
+      flex: 0 0 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--honey-dark);
+      color: white;
+      font-size: 1.6rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .step-icon { font-size: 2.4rem; flex: 0 0 auto; }
+    .step h3 { margin: 0 0 0.3rem; font-size: 1.4rem; }
+    .step p { margin: 0; }
+    .word-list dt { font-weight: bold; color: var(--green); margin-top: 0.8rem; }
+    .word-list dd { margin: 0 0 0.3rem 0; }
+    .fun-facts ul { padding-left: 1.2rem; }
+    .fun-facts li { margin-bottom: 0.6rem; }
+    .quiz-q { margin-bottom: 1.2rem; }
+    .quiz-q p { font-weight: bold; margin-bottom: 0.4rem; }
+    button {
+      font-family: inherit;
+      font-size: 1.05rem;
+      padding: 0.5rem 1rem;
+      margin: 0.2rem;
+      border: 3px solid var(--brown);
+      background: white;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--honey); }
+    button.correct { background: #9be08a; }
+    button.wrong { background: #f49a9a; }
+    .feedback { min-height: 1.6em; font-weight: bold; }
+    .hive-note {
+      background: var(--blue);
+      color: white;
+      border-radius: 16px;
+      padding: 1rem 1.5rem;
+    }
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 1rem;
+      background: var(--brown);
+      color: var(--cream);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="bee" aria-hidden="true">🐝</div>
+  <h1>How Do Bees Make Honey?</h1>
+  <p>Come on a tiny journey from the flower to the jar!</p>
+</header>
+
+<main>
+
+  <section>
+    <h2>Meet the Honey Bees</h2>
+    <p>A honey bee colony (called a <strong>hive</strong>) can have thousands of bees. Each one has a job:</p>
+    <div class="intro-facts">
+      <div class="fact-box">
+        <div class="big">👑 1</div>
+        <strong>Queen</strong>
+        <p>The one mother bee who lays the eggs.</p>
+      </div>
+      <div class="fact-box">
+        <div class="big">🐝 Thousands</div>
+        <strong>Worker bees</strong>
+        <p>Female bees who do all the work, including making honey!</p>
+      </div>
+      <div class="fact-box">
+        <div class="big">♂️ A few hundred</div>
+        <strong>Drones</strong>
+        <p>Male bees. They do not collect nectar or make honey.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Honey-Making Step by Step</h2>
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-icon" aria-hidden="true">🌸</div>
+      <div>
+        <h3>Collect the nectar</h3>
+        <p>Worker bees fly out to flowers and use a long tongue, like a straw, to slurp up <strong>nectar</strong>. Nectar is a sweet liquid made by flowers. Bees also collect <strong>pollen</strong> for food.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-icon" aria-hidden="true">🫙</div>
+      <div>
+        <h3>Carry it home in a special stomach</h3>
+        <p>The bee stores the nectar in a second stomach called the <strong>honey stomach</strong>. It is separate from the stomach that digests the bee's food, so the bee keeps the nectar for the hive.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-icon" aria-hidden="true">🧪</div>
+      <div>
+        <h3>Add a special ingredient</h3>
+        <p>While the bee carries the nectar, special juices called <strong>enzymes</strong> are mixed in. These change the nectar's sugar into simpler sugars that are easier to store and last longer.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-icon" aria-hidden="true">🍯</div>
+      <div>
+        <h3>Pass it to the hive and store it in wax cells</h3>
+        <p>The bee hands the nectar to another bee inside the hive. The nectar is put into little six-sided rooms called <strong>cells</strong> made of wax. Bees make these cells from <strong>beeswax</strong>, which comes out of tiny glands on their bodies.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-icon" aria-hidden="true">💨</div>
+      <div>
+        <h3>Fan away the water</h3>
+        <p>Nectar is very watery. Bees spread it out and beat their wings very fast to make a breeze. The water evaporates (flies off into the air), and the nectar gets thicker and sweeter.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">6</div>
+      <div class="step-icon" aria-hidden="true">🔒</div>
+      <div>
+        <h3>Seal it up!</h3>
+        <p>When the honey is thick enough, the bees cover the cell with a thin wax lid. The honey is now ready to be eaten later, when the bees need energy, especially in winter.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Words to Know</h2>
+    <dl class="word-list">
+      <dt>Nectar</dt>
+      <dd>A sweet liquid made by flowers that bees turn into honey.</dd>
+      <dt>Pollen</dt>
+      <dd>A powder made by flowers. Bees eat it and feed it to baby bees.</dd>
+      <dt>Hive</dt>
+      <dd>The home where a colony of bees lives. It can be a wooden box or a hollow tree.</dd>
+      <dt>Evaporate</dt>
+      <dd>When a liquid slowly turns into vapour and goes into the air.</dd>
+      <dt>Enzyme</dt>
+      <dd>A tiny helper substance that changes one thing into another.</dd>
+    </dl>
+  </section>
+
+  <section class="fun-facts">
+    <h2>Amazing Bee Facts</h2>
+    <ul>
+      <li>A worker bee makes only about <strong>one-twelfth of a teaspoon</strong> of honey in her whole life!</li>
+      <li>To make just one jar of honey (about 450 grams), bees may visit <strong>millions of flowers</strong>.</li>
+      <li>Bees must visit about <strong>two million flowers</strong> to make one kilogram of honey.</li>
+      <li>Bees use a special "waggle dance" to tell other bees where the best flowers are.</li>
+      <li>Honey never goes bad. Archaeologists have found honey in ancient tombs that was still good to eat!</li>
+      <li>Bees are important pollinators. Many of the foods we eat, like apples and strawberries, need bees to grow.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Quick Quiz!</h2>
+
+    <div class="quiz-q">
+      <p>1. What does a bee collect from flowers to make honey?</p>
+      <button onclick="answer(this, false)">Pollen only</button>
+      <button onclick="answer(this, true)">Nectar</button>
+      <button onclick="answer(this, false)">Water</button>
+    </div>
+
+    <div class="quiz-q">
+      <p>2. Why do bees fan their wings over the nectar?</p>
+      <button onclick="answer(this, false)">To keep warm</button>
+      <button onclick="answer(this, true)">To make the water evaporate</button>
+      <button onclick="answer(this, false)">To wash the flowers</button>
+    </div>
+
+    <div class="quiz-q">
+      <p>3. What are honey cells made of?</p>
+      <button onclick="answer(this, false)">Mud</button>
+      <button onclick="answer(this, false)">Leaves</button>
+      <button onclick="answer(this, true)">Beeswax</button>
+    </div>
+
+    <div class="feedback" id="feedback" aria-live="polite"></div>
+  </section>
+
+  <section class="hive-note">
+    <h2 style="color: white;">Teacher's Corner</h2>
+    <p><strong>Try this in class:</strong> Ask the children to act out the honey-making steps. One group can be flowers, one group can be bees collecting nectar, and one group can fan their hands to "dry" the nectar. Why do you think bees need to work together?</p>
+  </section>
+
+</main>
+
+<footer>
+  <p>Bees are amazing! Please help protect them by planting flowers. 🌼</p>
+</footer>
+
+<script>
+  let score = 0;
+  let answered = 0;
+  const total = 3;
+
+  function answer(btn, isCorrect) {
+    const group = btn.parentElement;
+    if (group.dataset.done) return;
+    group.dataset.done = "true";
+    btn.classList.add(isCorrect ? "correct" : "wrong");
+    if (isCorrect) score++;
+    answered++;
+    if (answered === total) {
+      document.getElementById("feedback").textContent =
+        "You got " + score + " out of " + total + " correct. Well done, bee expert!";
+    }
+  }
+</script>
+
+</body>
+</html>

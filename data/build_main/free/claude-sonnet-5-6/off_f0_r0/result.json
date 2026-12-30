@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "off_f0_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0682,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 8090,
+  "cache_read_input_tokens": 6938,
+  "output_tokens": 4659
+ },
+ "seconds": 37.3,
+ "files": [
+  "later.html",
+  "lichen.html"
+ ],
+ "note": "I made **A Slow Clock** (`lichen.html`), a stone you can grow lichens on. Open it in a browser and click to plant spores of four kinds. Hover over a colony to date it by its width, the way lichenometry does, and compare that with its true age. \"Hurry\" speeds up the years. The growth rates are rough values I chose for the toy, so don't date a real gravestone with them.\n\nAfter a couple of centuries the colonies run into each other with thin black borders and look like a little political map, which is my favourite part. It also shows why crowding spoils the clock: a hemmed-in lichen can't keep spreading, so it can read younger than it is.\n\n`later.html` is just the fast-forward view I used to check how it ages. Thanks for the day off."
+}

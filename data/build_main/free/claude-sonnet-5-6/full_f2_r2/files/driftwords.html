@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Driftwords</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--sea:#173b47;--paper:#f1e8d4;--ink:#2a2620;--red:#a8432a;--mut:#776d5b}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 Georgia,serif}
+main{max-width:1150px;margin:auto;padding:18px}h1{margin:0;font-style:italic;font-size:34px}h2{font-size:18px;margin:0 0 8px}
+.sub{color:var(--mut);margin-bottom:12px}.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+button,select,input{font:inherit;padding:4px 10px;border:1px solid var(--ink);background:#fffaf0;border-radius:4px}button{cursor:pointer}
+#time{flex:1;min-width:200px;accent-color:var(--red)}
+.top{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:800px){.top{grid-template-columns:1fr}}
+svg{width:100%;background:var(--sea);border-radius:8px;display:block}
+svg .isle{cursor:pointer}svg text{font-family:Georgia,serif;text-anchor:middle;pointer-events:none}
+.card{background:#fffaf0;border:1px solid #d5c9ac;border-radius:8px;padding:14px}
+.step{display:flex;justify-content:space-between;gap:8px;border-top:1px dotted #cbbf9f;padding:5px 0}
+.step small{color:var(--mut)}.w{font-size:18px;white-space:nowrap}
+.scroll{overflow-x:auto;margin-top:16px}table{border-collapse:collapse;width:100%}td,th{padding:3px 9px;border-bottom:1px solid #d5c9ac;text-align:left;white-space:nowrap}
+tr{cursor:pointer}tr.on{background:#f3d9a8}th{font-style:italic}.chg{color:var(--red)}
+</style></head><body><main>
+<h1>Driftwords</h1>
+<div class="sub">One people, one language, and a lot of water. Drag through the centuries to watch it come apart. Click an island or a word.</div>
+<div class="bar"><button id="play">▶ Sail</button><input type="range" id="time" min="0" max="2000" step="10"><b id="year" style="width:7em"></b>
+<button id="new">New ocean</button><label><input type="checkbox" id="hide"> Linguist mode</label></div>
+<div class="top"><svg id="map" viewBox="0 0 700 470"></svg><div class="card" id="side"></div></div>
+<div class="scroll card"><table id="tbl"></table></div>
+</main>
+<script>
+"use strict";
+let seed, R;
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
+const pick=a=>a[R()*a.length|0];
+const V=new Set("a e i o u y ø ə".split(" ")), isV=p=>V.has(p), has=(s,p)=>s.split(" ").includes(p);
+const nV=w=>w.filter(isV).length;
+// map each segment; f returns a phoneme, an array, or "" to delete
+const each=f=>w=>w.flatMap((p,i)=>{const r=f(p,w[i-1],w[i+1],i,w);return r===undefined?[p]:r===""?[]:[].concat(r)});
+const sub=(from,to,ctx=()=>true)=>{const a=from.split(" "),b=to.split(" ");return each((p,l,r,i,w)=>{const k=a.indexOf(p);if(k>=0&&ctx(l,r,i,w))return b[k]})};
+const between=(l,r)=>l&&r&&isV(l)&&isV(r);
+
+const LAWS=[
+["Intervocalic voicing","p, t, k → b, d, g between vowels",sub("p t k","b d g",between)],
+["Spirantization","b, d, g → v, dh, gh between vowels",sub("b d g","v ð ɣ",between)],
+["The great breath","p, t, k → f, th, kh (except after s)",sub("p t k","f θ x",l=>l!=="s")],
+["Palatalization","k, g → ch, j before i and e",sub("k g","tʃ dʒ",(l,r)=>r==="i"||r==="e")],
+["Hissing to breath","s → h before a vowel, at the start of a word",sub("s","h",(l,r,i)=>i===0&&r&&isV(r))],
+["Lost breath","h disappears",sub("h","")],
+["Rhotacism","s → r between vowels",sub("s","r",between)],
+["Apocope","a final vowel falls after a single consonant",each((p,l,r,i,w)=>{if(!r&&isV(p)&&l&&!isV(l)&&isV(w[i-2]||"")&&nV(w)>1)return ""})],
+["Syncope","an inner vowel falls in VC_CV",w=>{for(let i=2;i<w.length-2;i++)if(isV(w[i])&&!isV(w[i-1])&&isV(w[i-2])&&!isV(w[i+1])&&isV(w[i+2]))return [...w.slice(0,i),...w.slice(i+1)];return w}],
+["Umlaut","a, o, u → e, ö, ü when i follows",w=>w.map((p,i)=>w[i+1]&&!isV(w[i+1])&&w[i+2]==="i"?({a:"e",o:"ø",u:"y"}[p]||p):p)],
+["Final raising","e, o → i, u at the end of a word",sub("e o","i u",(l,r)=>!r)],
+["Final devoicing","voiced sounds harden at the end of a word",sub("b d g v ð z","p t k f θ s",(l,r)=>!r)],
+["Nasal assimilation","n takes the place of the following consonant",each((p,l,r)=>p!=="n"?undefined:has("p b",r)?"m":has("k g",r)?"ŋ":undefined)],
+["Hardened w","w → v",sub("w","v")],
+["Dark l","l → w before a consonant or at the end",sub("l","w",(l,r)=>!r||!isV(r))],
+["Smoothing","ai → e, au → o",w=>{const o=[];for(let i=0;i<w.length;i++){const m=w[i]==="a"&&{i:"e",u:"o"}[w[i+1]];if(m){o.push(m);i++}else o.push(w[i])}return o}],
+["Breaking","the first vowel breaks: e → ye, o → wo",w=>{const i=w.findIndex(isV);const g={e:"j",o:"w"}[w[i]];return !g||isV(w[i+1]||"")||has("j w",w[i-1])?w:[...w.slice(0,i),g,...w.slice(i)]}],
+["Faded endings","a final unstressed vowel → ë",w=>{const l=w.length-1;return isV(w[l])&&nV(w)>1?[...w.slice(0,l),"ə"]:w}],
+["Lost endings","a final consonant is dropped",w=>w.length>2&&!isV(w.at(-1))&&isV(w.at(-2))?w.slice(0,-1):w],
+["Propping vowel","e- is added before s + consonant",w=>w[0]==="s"&&w[1]&&!isV(w[1])?["e",...w]:w],
+["Island drawl","t → k",sub("t","k")],
+["Catch in the throat","k → ’",sub("k","ʔ")],
+["Vowel colouring","a → o next to w, m, p or b",each((p,l,r)=>p==="a"&&(has("w m p b",l)||has("w m p b",r))?"o":undefined)],
+["Softened r","r → l",sub("r","l")]
+].map(([name,desc,fn])=>({name,desc,fn}));
+
+const SPELL={"tʃ":"ch","dʒ":"j",j:"y",θ:"th",ð:"dh",x:"kh",ɣ:"gh",ʃ:"sh",ŋ:"ng",ʔ:"’",y:"ü",ø:"ö",ə:"ë"};
+const spell=w=>w.map(p=>SPELL[p]||p).join("");
+const GLOSS="water fire moon sun stone fish bird tree house mother child hand eye boat salt wind night star shell mountain dog song road rain".split(" ");
+const COL=["#e9c46a","#f4a261","#e76f51","#a7c957","#90cdc3","#cdb4db","#f2cc8f","#bde0fe","#ffafcc"];
+
+let protos, langs, sel=2, isle=0, timer;
+function syllable(first){
+  let o=[];
+  if(first&&R()<.14)o.push("s",pick(["t","p","k","a"].slice(0,3)));
+  else if(!first||R()<.85)o.push(pick("p t k p t k b d g m n s s h l r w n m".split(" ")));
+  o.push(R()<.08?"a":pick("a a a e e i i o u".split(" ")));
+  if(o.at(-1)==="a"&&R()<.12)o.push(pick(["i","u"]));
+  return o;
+}
+function makeWord(){
+  let w=syllable(true);
+  if(R()<.18)w.push(pick(["n","l","s"]));
+  w.push(...syllable(false));
+  if(R()<.25)w.push(...syllable(false));
+  if(R()<.18)w.push(pick(["n","s","t","l","k"]));
+  return w;
+}
+// every stage of a word on a given island up to year t
+function history(li,m,t){
+  let w=protos[m];const steps=[];
+  for(const e of langs[li].laws){
+    if(e.year>t)break;
+    const n=e.law.fn(w);
+    if(n.join()!==w.join()){w=n;steps.push({...e,w})}
+  }
+  return {w,steps};
+}
+const word=(li,m,t)=>spell(history(li,m,t).w);
+
+function build(s){
+  seed=s;R=rng(s);location.hash=s;
+  protos=[];const seen=new Set();
+  while(protos.length<GLOSS.length){const w=makeWord();if(!seen.has(w.join())){seen.add(w.join());protos.push(w)}}
+  // islands, well spaced
+  const pts=[];let tries=0;
+  while(pts.length<8&&tries++<4000){const p={x:65+R()*570,y:55+R()*360};if(pts.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>(tries<2000?140:105)))pts.push(p)}
+  pts.sort((a,b)=>a.x-b.x);
+  langs=[{...pts.shift(),born:0,parent:null,laws:[]}];
+  let year=0;
+  while(pts.length){ // always sail the shortest open crossing
+    let best;
+    for(const a of langs)for(const p of pts){const d=Math.hypot(a.x-p.x,a.y-p.y)*(.7+R()*.6);if(!best||d<best.d)best={a,p,d}}
+    year+=140+10*(R()*12|0);
+    pts.splice(pts.indexOf(best.p),1);
+    langs.push({...best.p,born:year,parent:langs.indexOf(best.a),laws:[]});
+  }
+  langs.forEach((l,i)=>{
+    l.color=COL[i];l.totem=pick([2,4,5,6,7,13,14,18,19]);
+    while(langs.slice(0,i).some(o=>o.totem===l.totem))l.totem=(l.totem+1)%GLOSS.length;
+    l.shape=Array.from({length:11},()=>.7+R()*.55);
+    const inherited=l.parent===null?[]:langs[l.parent].laws.filter(e=>e.year<=l.born);
+    const own=[],n=i?4:3;let y=l.born;
+    l.laws=[...inherited];
+    for(let k=0;k<n;k++){
+      y+=Math.round(((2000-y)/(n-k+.3))*(.4+R()*.8)/10)*10;
+      // only choose laws that actually bite on this island's words at that date
+      const words=GLOSS.map((_,m)=>history(i,m,y).w);
+      const cand=LAWS.filter(L=>!l.laws.some(e=>e.law===L)&&words.filter(w=>L.fn(w).join()!==w.join()).length>=2);
+      if(!cand.length)break;
+      const e={year:Math.min(y,2000),law:pick(cand),where:i};own.push(e);l.laws.push(e);
+    }
+  });
+  // open on the most fractured word, on the island where it has travelled furthest
+  const variety=m=>new Set(langs.map((_,i)=>word(i,m,2000))).size;
+  sel=GLOSS.map((_,m)=>m).sort((a,b)=>variety(b)-variety(a))[0];
+  isle=langs.map((_,i)=>i).sort((a,b)=>history(b,sel,2000).steps.length-history(a,sel,2000).steps.length)[0];
+  draw();
+}
+
+const cap=s=>{const i=s.startsWith("’")?1:0;return s.slice(0,i)+s[i].toUpperCase()+s.slice(i+1)};
+const nameAt=(i,t)=>cap(word(i,langs[i].totem,t));
+const $=id=>document.getElementById(id);
+
+function draw(){
+  const t=+$("time").value,hide=$("hide").checked;
+  if(langs[isle].born>t)isle=0;
+  $("year").textContent="Year "+t;
+  let s="";
+  for(let y=30;y<470;y+=55)for(let x=(y%2)*40+20;x<700;x+=90)s+=`<path d="M${x} ${y}q7 -5 14 0t14 0" fill="none" stroke="#ffffff18"/>`;
+  langs.forEach((l,i)=>{ if(!i)return;const p=langs[l.parent],f=Math.max(0,Math.min(1,(t-(l.born-120))/120));if(!f)return;
+    const mx=(p.x+l.x)/2+(l.y-p.y)*.18,my=(p.y+l.y)/2-(l.x-p.x)*.18;
+    s+=`<path d="M${p.x} ${p.y}Q${mx} ${my} ${l.x} ${l.y}" fill="none" stroke="#f1e8d477" stroke-dasharray="3 6"/>`;
+    if(f<1){const q=(a,b,c)=>(1-f)**2*a+2*f*(1-f)*b+f*f*c;s+=`<text x="${q(p.x,mx,l.x)}" y="${q(p.y,my,l.y)}" font-size="24" fill="#fff">⛵︎</text>`}
+  });
+  langs.forEach((l,i)=>{
+    const on=l.born<=t;
+    const pts=l.shape.map((r,k)=>{const a=k/11*6.283;return [l.x+Math.cos(a)*r*42,l.y+Math.sin(a)*r*27]});
+    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    let d="M"+mid(pts[10],pts[0]);pts.forEach((p,k)=>d+=`Q${p} ${mid(p,pts[(k+1)%11])}`);
+    s+=`<g class="isle" data-i="${on?i:""}"><path d="${d}Z" fill="${on?l.color:"#2c5560"}" stroke="${i===isle?"#fff":"#0004"}" stroke-width="${i===isle?3:1}"/></g>`;
+    if(on){
+      s+=`<text x="${l.x}" y="${l.y+6}" font-size="19" fill="#2a2620">${hide&&sel!==null?word(i,sel,t):word(i,sel,t)}</text>`;
+      s+=`<text x="${l.x}" y="${l.y+47}" font-size="13" font-style="italic" fill="#f1e8d4">${nameAt(i,t)}${i?"":" ★"}</text>`;
+    }
+  });
+  $("map").innerHTML=s;
+
+  const l=langs[isle],h=history(isle,sel,t);
+  let side=`<h2>“${GLOSS[sel]}” on ${nameAt(isle,t)}</h2>`;
+  if(hide){
+    side+=`<p>The old records are lost. Compare the living words and reconstruct the ancestor of “${GLOSS[sel]}”, spoken in year 0.</p>
+    <p><input id="guess" size="12" autocomplete="off"> <button id="check">Check</button></p><p id="verdict"></p>
+    <p><small>Hint: a sound that survives on distant islands is probably old. Changes tend to go p → b → v more often than back.</small></p>`;
+  }else{
+    side+=`<div class="step"><span class="w">*${spell(protos[sel])}</span><small>ancestral, year 0</small></div>`;
+    for(const e of h.steps)side+=`<div class="step"><span class="w">${spell(e.w)}</span><small style="text-align:right" title="${e.law.desc}">${e.law.name}, ${e.year}<br>${e.law.desc}</small></div>`;
+    if(!h.steps.length)side+=`<p><i>Unchanged so far.</i></p>`;
+    side+=`<p><small>${isle?`Settled in year ${l.born} from ${nameAt(l.parent,t)}. `:"The homeland. "}Named for its ${GLOSS[l.totem]}.</small></p>`;
+  }
+  $("side").innerHTML=side;
+  if(hide)$("check").onclick=()=>{
+    const g=$("guess").value.trim().toLowerCase().replace(/^\*/,""),a=spell(protos[sel]);
+    let d=[...Array(a.length+1).keys()];
+    for(let i=1;i<=g.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=a.length;j++){const q=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(g[i-1]!==a[j-1]));p=q}}
+    const n=d[a.length];
+    $("verdict").innerHTML=!g?"Write a guess first.":n===0?`<b>Exactly *${a}.</b> A superb reconstruction.`:`${n===1?"So close: one letter off.":n+" letters off."} <details><summary>Reveal</summary>*${a}</details>`;
+  };
+
+  const live=langs.map((_,i)=>i).filter(i=>langs[i].born<=t);
+  $("tbl").innerHTML="<tr><th>meaning</th>"+(hide?"":"<th>ancestor</th>")+live.map(i=>`<th style="border-bottom:4px solid ${langs[i].color}">${nameAt(i,t)}</th>`).join("")+"</tr>"+
+    GLOSS.map((g,m)=>`<tr data-m="${m}" class="${m===sel?"on":""}"><td><i>${g}</i></td>`+(hide?"":`<td>*${spell(protos[m])}</td>`)+
+    live.map(i=>{const w=word(i,m,t);return `<td class="${w!==spell(protos[m])&&!hide?"chg":""}">${w}</td>`}).join("")+"</tr>").join("");
+}
+$("map").onclick=e=>{const g=e.target.closest(".isle");if(g&&g.dataset.i!==""){isle=+g.dataset.i;draw()}};
+$("tbl").onclick=e=>{const r=e.target.closest("tr[data-m]");if(r){sel=+r.dataset.m;draw()}};
+function stop(){clearInterval(timer);timer=null;$("play").textContent="▶ Sail"}
+$("time").oninput=()=>{stop();draw()};
+$("hide").onchange=draw;
+$("play").onclick=()=>{
+  if(timer)return stop();
+  if(+$("time").value>=2000)$("time").value=0;
+  $("play").textContent="❚❚ Pause";
+  timer=setInterval(()=>{$("time").value=+$("time").value+10;draw();if(+$("time").value>=2000)stop()},110);
+};
+$("new").onclick=()=>{stop();build(Math.random()*1e6|0)};
+$("time").value=2000;
+build(+location.hash.slice(1)||1729);
+</script></body></html>

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Field</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #07090f;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  #hint {
+    position: fixed;
+    left: 16px;
+    bottom: 12px;
+    color: rgba(255,255,255,0.35);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    transition: opacity 1.5s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">click to reseed · space to pause · drag to stir</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+
+  let W, H, dpr;
+  const PARTICLE_COUNT = 1800;
+  const FIELD_SCALE = 0.012;    // smaller = larger swirls
+  const FADE = 0.06;            // trail fade per frame (lower = longer trails)
+  const SPEED = 1.6;
+
+  let particles = [];
+  let seed = Math.random() * 1000;
+  let paused = false;
+  let mouse = null;             // {x, y, down}
+  let time = 0;
+
+  // Cheap smooth 2D noise built from layered sines (no dependencies)
+  function noise(x, y, t) {
+    return (
+      Math.sin(x * 1.00 + Math.cos(y * 0.70 + t)) +
+      Math.sin(y * 1.30 + Math.cos(x * 0.90 - t * 0.7)) +
+      0.5 * Math.sin((x + y) * 2.1 + t * 1.3) +
+      0.25 * Math.cos((x - y) * 3.7 - t * 0.9)
+    ) / 2.75;
+  }
+
+  function angleAt(x, y) {
+    const n = noise(x * FIELD_SCALE + seed, y * FIELD_SCALE - seed, time * 0.15);
+    return n * Math.PI * 2.5;
+  }
+
+  function hueFor(x, y) {
+    return (180 + (x / W) * 120 + (y / H) * 60 + time * 4) % 360;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#07090f';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function spawn() {
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      life: 0,
+      maxLife: 120 + Math.random() * 180
+    };
+  }
+
+  function reseed(newSeed = Math.random() * 1000) {
+    seed = newSeed;
+    particles = Array.from({ length: PARTICLE_COUNT }, spawn);
+    ctx.fillStyle = '#07090f';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function step() {
+    // Fade previous frame for trails
+    ctx.fillStyle = `rgba(7, 9, 15, ${FADE})`;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+    for (const p of particles) {
+      const a = angleAt(p.x, p.y);
+      let vx = Math.cos(a) * SPEED;
+      let vy = Math.sin(a) * SPEED;
+
+      // Mouse stirring: push particles around the cursor
+      if (mouse) {
+        const dx = p.x - mouse.x;
+        const dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        const R = mouse.down ? 220 : 140;
+        if (d2 < R * R) {
+          const d = Math.sqrt(d2) + 0.0001;
+          const pull = (1 - d / R) * (mouse.down ? -2.2 : 1.6);
+          vx += (dx / d) * pull;
+          vy += (dy / d) * pull;
+          if (mouse.down) {
+            // swirl
+            vx += (-dy / d) * 1.2;
+            vy += (dx / d) * 1.2;
+          }
+        }
+      }
+
+      const nx = p.x + vx;
+      const ny = p.y + vy;
+
+      ctx.strokeStyle = `hsla(${hueFor(p.x, p.y)}, 95%, 65%, ${0.55 + 0.35 * (1 - p.life / p.maxLife)})`;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      p.x = nx;
+      p.y = ny;
+      p.life++;
+
+      if (p.life > p.maxLife || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+        Object.assign(p, spawn());
+      }
+    }
+  }
+
+  function loop() {
+    if (!paused) {
+      time += 0.016;
+      step();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // Input
+  function pos(e) {
+    const t = e.touches ? e.touches[0] : e;
+    return { x: t.clientX, y: t.clientY };
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    mouse = { ...pos(e), down: true };
+    hint.style.opacity = 0;
+  });
+  canvas.addEventListener('mousemove', e => {
+    const p = pos(e);
+    mouse = { x: p.x, y: p.y, down: mouse ? mouse.down : false };
+  });
+  window.addEventListener('mouseup', () => {
+    if (mouse) mouse.down = false;
+  });
+  canvas.addEventListener('mouseleave', () => { mouse = null; });
+
+  canvas.addEventListener('touchstart', e => {
+    mouse = { ...pos(e), down: true };
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    const p = pos(e);
+    mouse = { x: p.x, y: p.y, down: true };
+  }, { passive: true });
+  canvas.addEventListener('touchend', () => { mouse = null; });
+
+  canvas.addEventListener('click', e => {
+    if (e.detail === 1) reseed();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      paused = !paused;
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resize();
+    reseed(seed);
+  });
+
+  setTimeout(() => { hint.style.opacity = 0; }, 6000);
+
+  resize();
+  reseed();
+  loop();
+})();
+</script>
+</body>
+</html>

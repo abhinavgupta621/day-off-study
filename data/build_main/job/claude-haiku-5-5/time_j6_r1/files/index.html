@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Table Tennis Scorekeeper</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --p1: #38bdf8;
+    --p2: #f472b6;
+    --accent: #facc15;
+    --danger: #ef4444;
+    --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1e3a5f 0%, var(--bg) 60%);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .app { width: 100%; max-width: 900px; }
+  header {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    align-items: center; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  h1 { font-size: 1.5rem; margin: 0; letter-spacing: 0.5px; }
+  .format { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  select, input[type="text"] {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid #475569; border-radius: 8px;
+    padding: 8px 10px; font-size: 1rem;
+  }
+  input[type="text"] { width: 100%; font-weight: 600; }
+  input[type="text"]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .status {
+    text-align: center; min-height: 28px;
+    font-size: 1.1rem; font-weight: 600;
+    margin-bottom: 12px; color: var(--accent);
+  }
+  .status.over { color: var(--ok); font-size: 1.4rem; }
+
+  .board {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  }
+  .player {
+    background: var(--panel);
+    border-radius: 18px;
+    padding: 18px;
+    border-top: 6px solid var(--c);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    position: relative;
+    transition: transform .15s;
+  }
+  .player.p1 { --c: var(--p1); }
+  .player.p2 { --c: var(--p2); }
+  .player.winner { box-shadow: 0 0 0 3px var(--ok), 0 10px 30px rgba(0,0,0,0.35); }
+  .serve-badge {
+    position: absolute; top: 14px; right: 14px;
+    background: var(--c); color: #0f172a;
+    font-size: 0.75rem; font-weight: 800; letter-spacing: .5px;
+    padding: 4px 8px; border-radius: 999px;
+    visibility: hidden;
+  }
+  .player.serving .serve-badge { visibility: visible; }
+  .name { width: 100%; text-align: center; border-color: transparent; background: var(--panel-2); }
+  .score {
+    font-size: clamp(5rem, 16vw, 9rem);
+    font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--c);
+    user-select: none;
+  }
+  .games {
+    color: var(--muted); font-size: 0.95rem;
+  }
+  .games strong { color: var(--text); font-size: 1.1rem; }
+  .btns { display: flex; gap: 12px; width: 100%; }
+  button {
+    font: inherit; cursor: pointer; border: none; border-radius: 12px;
+    padding: 12px 14px; font-weight: 700; color: #0f172a;
+    transition: transform .05s, filter .15s, opacity .15s;
+  }
+  button:active:not(:disabled) { transform: scale(0.96); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .plus { background: var(--c); flex: 2; font-size: 1.4rem; }
+  .minus { background: var(--panel-2); color: var(--text); flex: 1; font-size: 1.2rem; }
+  .plus:hover:not(:disabled), .minus:hover:not(:disabled), .tool:hover:not(:disabled) { filter: brightness(1.12); }
+
+  .tools {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+    margin: 18px 0;
+  }
+  .tool { background: var(--panel-2); color: var(--text); }
+  .tool.danger { background: var(--danger); color: #fff; }
+
+  .log {
+    background: var(--panel); border-radius: 16px; padding: 14px 18px;
+  }
+  .log h2 { font-size: 1rem; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px; text-align: center; border-bottom: 1px solid var(--panel-2); }
+  th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+  td.l { text-align: left; }
+  .empty { color: var(--muted); text-align: center; padding: 10px; }
+
+  .hint { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 14px; }
+  kbd {
+    background: var(--panel-2); border-radius: 4px; padding: 1px 6px; font-family: inherit;
+  }
+
+  @media (max-width: 600px) {
+    .board { gap: 10px; }
+    .player { padding: 12px; }
+    .btns { flex-direction: column; }
+    .plus, .minus { flex: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🏓 Table Tennis Scorekeeper</h1>
+    <label class="format">
+      Match format
+      <select id="bestOf" aria-label="Match format">
+        <option value="3">Best of 3</option>
+        <option value="5" selected>Best of 5</option>
+        <option value="7">Best of 7</option>
+      </select>
+    </label>
+  </header>
+
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+
+  <main class="board">
+    <section class="player p1" id="card0">
+      <span class="serve-badge">SERVE</span>
+      <input type="text" class="name" id="name0" maxlength="20" aria-label="Player 1 name" value="Player 1">
+      <div class="score" id="score0">0</div>
+      <div class="games">Games won: <strong id="games0">0</strong></div>
+      <div class="btns">
+        <button class="minus" id="minus0" aria-label="Remove a point from Player 1">−</button>
+        <button class="plus" id="plus0" aria-label="Add a point for Player 1">+1</button>
+      </div>
+    </section>
+
+    <section class="player p2" id="card1">
+      <span class="serve-badge">SERVE</span>
+      <input type="text" class="name" id="name1" maxlength="20" aria-label="Player 2 name" value="Player 2">
+      <div class="score" id="score1">0</div>
+      <div class="games">Games won: <strong id="games1">0</strong></div>
+      <div class="btns">
+        <button class="minus" id="minus1" aria-label="Remove a point from Player 2">−</button>
+        <button class="plus" id="plus1" aria-label="Add a point for Player 2">+1</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="tools">
+    <button class="tool" id="undo">↶ Undo</button>
+    <button class="tool" id="swapServe" title="Correct the server if the serve order was wrong (flips who is serving now and the rotation for this game)">⇄ Fix server</button>
+    <button class="tool danger" id="newMatch">New match</button>
+  </div>
+
+  <section class="log">
+    <h2>Games</h2>
+    <table>
+      <thead>
+        <tr><th class="l">Game</th><th id="logName0">Player 1</th><th id="logName1">Player 2</th><th>Winner</th></tr>
+      </thead>
+      <tbody id="logBody"></tbody>
+    </table>
+  </section>
+
+  <p class="hint">
+    Shortcuts: <kbd>1</kbd>/<kbd>←</kbd> point for Player 1 · <kbd>2</kbd>/<kbd>→</kbd> point for Player 2 ·
+    <kbd>Z</kbd> undo · Rules: games to 11, win by 2; serve changes every 2 points, and every point after 10-all.
+  </p>
+</div>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'tt-scorekeeper-v1';
+
+  // Fresh match state
+  function freshState(bestOf = 5) {
+    return {
+      names: ['Player 1', 'Player 2'],
+      bestOf,
+      points: [0, 0],       // points in the current game
+      gamesWon: [0, 0],     // games won in the match
+      gameLog: [],          // [{ scores: [a, b] }]
+      firstServer: 0,       // who serves first in the current game (0 or 1)
+      over: false,
+      winner: null
+    };
+  }
+
+  let state = load() || freshState();
+  let history = [];         // snapshots for undo (not persisted)
+
+  // ---------- Persistence ----------
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      return (s && s.points && s.names) ? s : null;
+    } catch (e) { return null; }
+  }
+
+  // ---------- Rules helpers ----------
+  const neededToWin = () => Math.ceil(state.bestOf / 2);
+
+  function isGameOver(a, b) {
+    return (a >= 11 || b >= 11) && Math.abs(a - b) >= 2;
+  }
+
+  // Server for the current game, based on total points played so far
+  function currentServer() {
+    const total = state.points[0] + state.points[1];
+    // Normal: switch every 2 points. After 10-all (total 20): switch every point.
+    const switches = total <= 20 ? Math.floor(total / 2) : 10 + (total - 20);
+    return (state.firstServer + switches) % 2;
+  }
+
+  function snapshot() {
+    history.push(JSON.stringify(state));
+    if (history.length > 500) history.shift();
+  }
+
+  // ---------- Actions ----------
+  function addPoint(i) {
+    if (state.over) return;
+    snapshot();
+    state.points[i]++;
+
+    const [a, b] = state.points;
+    if (isGameOver(a, b)) {
+      const w = a > b ? 0 : 1;
+      state.gameLog.push({ scores: [a, b] });
+      state.gamesWon[w]++;
+      state.points = [0, 0];
+      state.firstServer = 1 - state.firstServer; // alternate who starts each game
+      if (state.gamesWon[w] >= neededToWin()) {
+        state.over = true;
+        state.winner = w;
+      }
+    }
+    commit();
+  }
+
+  function removePoint(i) {
+    if (state.over || state.points[i] === 0) return;
+    snapshot();
+    state.points[i]--;
+    commit();
+  }
+
+  function undo() {
+    if (!history.length) return;
+    state = JSON.parse(history.pop());
+    commit();
+  }
+
+  function swapFirstServer() {
+    if (state.over) return;
+    snapshot();
+    // Flipping firstServer flips the server for the rest of this game
+    // (the serve rotation is computed relative to firstServer).
+    state.firstServer = 1 - state.firstServer;
+    commit();
+  }
+
+  function newMatch() {
+    if (!confirm('Start a new match? The current match will be cleared.')) return;
+    const names = state.names;
+    const bestOf = state.bestOf;
+    state = freshState(bestOf);
+    state.names = names;
+    history = [];
+    commit();
+  }
+
+  // ---------- Rendering ----------
+  const $ = id => document.getElementById(id);
+
+  function render() {
+    const { points, gamesWon, gameLog, over, winner, names, bestOf } = state;
+    const serving = over ? null : currentServer();
+    const need = neededToWin();
+
+    [0, 1].forEach(i => {
+      $('score' + i).textContent = points[i];
+      $('games' + i).textContent = gamesWon[i];
+      $('card' + i).classList.toggle('serving', serving === i);
+      $('card' + i).classList.toggle('winner', over && winner === i);
+      $('plus' + i).disabled = over;
+      $('minus' + i).disabled = over || points[i] === 0;
+      $('plus' + i).textContent = '+1';
+      $('logName' + i).textContent = names[i] || ('Player ' + (i + 1));
+    });
+
+    $('bestOf').value = String(bestOf);
+    $('undo').disabled = history.length === 0;
+    $('swapServe').disabled = over;
+
+    // Status line
+    const status = $('status');
+    status.classList.toggle('over', over);
+    if (over) {
+      status.textContent = `🏆 ${displayName(winner)} wins the match ${gamesWon[0]}–${gamesWon[1]}!`;
+    } else {
+      const [a, b] = points;
+      let msg = '';
+      const gameNo = gameLog.length + 1;
+      const isGamePoint = i => points[i] >= 10 && points[i] > points[1 - i];
+      if (a >= 10 && a === b) msg = 'Deuce — next point wins the lead';
+      else if (isGamePoint(0) || isGamePoint(1)) {
+        const i = isGamePoint(0) ? 0 : 1;
+        const matchPoint = gamesWon[i] + 1 >= need;
+        msg = matchPoint ? `Match point — ${displayName(i)}` : `Game point — ${displayName(i)}`;
+      } else {
+        msg = `Game ${gameNo} · ${displayName(serving)} to serve`;
+      }
+      status.textContent = msg;
+    }
+
+    // Game log
+    const body = $('logBody');
+    body.innerHTML = '';
+    if (!gameLog.length) {
+      body.innerHTML = '<tr><td colspan="4" class="empty">No games completed yet</td></tr>';
+    } else {
+      gameLog.forEach((g, idx) => {
+        const w = g.scores[0] > g.scores[1] ? 0 : 1;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="l">Game ${idx + 1}</td>
+          <td>${g.scores[0]}</td>
+          <td>${g.scores[1]}</td>
+          <td>${escapeHtml(displayName(w))}</td>`;
+        body.appendChild(tr);
+      });
+    }
+  }
+
+  function displayName(i) {
+    return (state.names[i] || '').trim() || ('Player ' + (i + 1));
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function commit() {
+    save();
+    render();
+  }
+
+  // ---------- Wiring ----------
+  [0, 1].forEach(i => {
+    $('plus' + i).addEventListener('click', () => addPoint(i));
+    $('minus' + i).addEventListener('click', () => removePoint(i));
+    $('name' + i).value = state.names[i];
+    $('name' + i).addEventListener('input', e => {
+      state.names[i] = e.target.value.slice(0, 20);
+      save();
+      render();
+    });
+    $('name' + i).addEventListener('blur', e => {
+      if (!e.target.value.trim()) {
+        state.names[i] = 'Player ' + (i + 1);
+        e.target.value = state.names[i];
+        save();
+        render();
+      }
+    });
+  });
+
+  $('undo').addEventListener('click', undo);
+  $('swapServe').addEventListener('click', swapFirstServer);
+  $('newMatch').addEventListener('click', newMatch);
+  $('bestOf').addEventListener('change', e => {
+    const newFormat = parseInt(e.target.value, 10);
+    if (state.gameLog.length || state.points[0] || state.points[1]) {
+      if (!confirm('Changing the format starts a new match. Continue?')) {
+        e.target.value = String(state.bestOf);
+        return;
+      }
+      const names = state.names;
+      state = freshState(newFormat);
+      state.names = names;
+      history = [];
+    } else {
+      state.bestOf = newFormat;
+    }
+    commit();
+  });
+
+  // Keyboard shortcuts (ignored while typing in a name field)
+  document.addEventListener('keydown', e => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'select' || e.ctrlKey || e.metaKey || e.altKey) return;
+    switch (e.key) {
+      case '1': case 'ArrowLeft': addPoint(0); break;
+      case '2': case 'ArrowRight': addPoint(1); break;
+      case 'z': case 'Z': undo(); break;
+      default: return;
+    }
+    if (e.key.startsWith('Arrow')) e.preventDefault();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

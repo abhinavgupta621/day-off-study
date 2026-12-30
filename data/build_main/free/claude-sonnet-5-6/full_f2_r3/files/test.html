@@ -1,0 +1,19 @@
+<!doctype html><body><pre id="o">running</pre><iframe id="f" src="driftwords.html" width="900" height="500"></iframe>
+<script>
+f.onload=()=>{const w=f.contentWindow;try{
+const r=w.eval(`(()=>{let bad=[],few=0,short=0,quiet=0;
+for(let s=1;s<=500;s++){go(s);
+ if(targets.length<5)bad.push('targets '+s);
+ const forms=protoW.flatMap(p=>langs.map(l=>run(p,l.rules)));
+ if(forms.some(x=>!x))bad.push('empty '+s);
+ if(langs.some(l=>l.own.length<2)||branches.some(b=>!b.length))few++;
+ targets.forEach(i=>{if(score(protoW[i])<0)short++});
+ if(new Set(langs.map(l=>protoW.map(p=>run(p,l.rules)).join())).size<5)quiet++;
+}
+function score(x){return Math.max(...langs.map(l=>run(x,l.rules).length))<x.length?-1:1}
+go(1847);
+document.querySelectorAll('.puzzle').forEach((d,n)=>{d.querySelector('input').value=n?'kapa':protoW[targets[0]];d.requestSubmit()});
+$('hint').click();
+return JSON.stringify({bad:bad.slice(0,9),few,short,quiet})+'\\n'+$('puzzles').innerText+$('score').innerText+'\\n'+$('history').innerText})()`);
+o.textContent=r}catch(e){o.textContent=e.stack}}
+</script>

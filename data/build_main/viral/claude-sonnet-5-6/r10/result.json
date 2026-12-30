@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r10",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "stopped",
+ "turns": 6,
+ "usd": 0.1738,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 22099,
+  "cache_read_input_tokens": 68524,
+  "output_tokens": 10478
+ },
+ "seconds": 79.6,
+ "files": [
+  "sandplate.html"
+ ],
+ "note": ""
+}

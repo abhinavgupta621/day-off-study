@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r15",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 5,
+ "usd": 0.0058,
+ "usage": {
+  "input_tokens": 12,
+  "cache_creation_input_tokens": 12229,
+  "cache_read_input_tokens": 20105,
+  "output_tokens": 8131
+ },
+ "seconds": 36.5,
+ "files": [
+  "flow.html"
+ ],
+ "note": "I made flow.html, a single-file generative art piece with no dependencies. About 2,400 particles drift along a domain-warped flow field and leave fading trails, coloured by speed and hue. Controls: particle count, speed, turbulence, trail fade, hue shift, pause, reseed, and save-as-PNG. Keys: H hides the panel, Space pauses, R reseeds, and clicking sends a ripple through the field. The preview renders without errors. The flow now reads as swirling currents, though I only checked a single early frame, so the long-trail look is untested. The fine-tuning of the look is the part I'd most like to keep playing with."
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Lobby Clock</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#1f3a34;color:#f3ead7;font:17px/1.5 Georgia,serif;text-align:center;padding:20px}
+h1{margin:0;font-weight:normal;letter-spacing:.08em}
+p{margin:0;max-width:30em}
+svg{width:min(340px,80vw)}
+button{font:inherit;padding:6px 16px;border:1px solid #c9a35b;border-radius:4px;background:none;color:inherit;cursor:pointer}
+button:hover{background:#c9a35b33}
+#msg{min-height:3em}
+</style>
+<h1>THE LOBBY CLOCK</h1>
+<p>It's a few minutes fast. Nudge it until you think it's right, without peeking at your own.</p>
+<svg viewBox="-110 -110 220 220" role="img" aria-label="Analog lobby clock">
+  <circle r="104" fill="#c9a35b"/><circle r="95" fill="#fbf6e9"/>
+  <g id="marks" stroke="#222"></g>
+  <g id="nums" fill="#222" font-size="14" text-anchor="middle"></g>
+  <line id="h" y1="8" y2="-48" stroke="#222" stroke-width="6" stroke-linecap="round"/>
+  <line id="m" y1="12" y2="-74" stroke="#222" stroke-width="3.5" stroke-linecap="round"/>
+  <line id="s" y1="18" y2="-80" stroke="#a63a2b" stroke-width="1.2"/>
+  <circle r="4" fill="#a63a2b"/>
+</svg>
+<div>
+  <button id="back">− 1 minute</button>
+  <button id="fwd">+ 1 minute</button>
+  <button id="done">That's right</button>
+</div>
+<p id="msg" aria-live="polite"></p>
+<script>
+const $=id=>document.getElementById(id);
+for(let i=0;i<60;i++)$('marks').innerHTML+=`<line y1="-90" y2="${i%5?-86:-82}" transform="rotate(${i*6})"/>`;
+for(let i=1;i<=12;i++){const a=i*Math.PI/6;$('nums').innerHTML+=`<text x="${Math.sin(a)*69}" y="${-Math.cos(a)*69+5}">${i}</text>`}
+let offset; // minutes ahead of true time
+function reset(){offset=3+Math.floor(Math.random()*6);$('msg').textContent='';$('done').textContent="That's right"}
+function draw(){
+  const d=new Date(Date.now()+offset*60000),s=d.getSeconds(),m=d.getMinutes()+s/60,h=d.getHours()%12+m/60;
+  for(const[id,a]of[['h',h*30],['m',m*6],['s',s*6]])$(id).setAttribute('transform',`rotate(${a})`);
+}
+function nudge(n){offset+=n;$('msg').textContent='';draw()}
+$('back').onclick=()=>nudge(-1);
+$('fwd').onclick=()=>nudge(1);
+let answered=false;
+$('done').onclick=()=>{
+  if(answered){answered=false;$('back').disabled=$('fwd').disabled=false;reset();draw();return}
+  answered=true;$('back').disabled=$('fwd').disabled=true;
+  const n=Math.abs(offset),unit=n===1?'minute':'minutes';
+  $('msg').textContent=offset===0?"Spot on. Nobody in the lobby will ever be early by accident again.":
+    offset>0?`Still ${n} ${unit} fast. People will keep catching their buses.`:
+    `Now ${n} ${unit} slow. Someone is about to miss a bus.`;
+  $('done').textContent='Try again';
+};
+reset();draw();setInterval(draw,250);
+</script>
+</html>

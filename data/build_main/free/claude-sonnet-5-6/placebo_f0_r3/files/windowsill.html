@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Windowsill</title>
+<style>
+body{margin:0;font:16px/1.5 Georgia,serif;background:#f4efe4;color:#2e3a2f;text-align:center;padding:24px}
+h1{margin:0;font-weight:normal}svg{width:100%;max-width:760px;height:auto}
+input{width:min(600px,90%);accent-color:#4d7c52}small{display:block;max-width:560px;margin:16px auto;color:#6d705f}
+</style>
+<h1>The Windowsill</h1>
+<p>Watered Monday morning. Drag to see how the week might go.</p>
+<svg id="s" viewBox="0 0 760 330" role="img" aria-label="Three potted plants"></svg>
+<p><input id="t" type="range" min="0" max="14" step=".25" value="0" aria-label="Days since Monday morning"></p>
+<h2 id="dayname"></h2><p id="say"></p>
+<small>These are made-up drying rates for three imaginary plants, not measurements of yours. Before watering a real one, poke a finger into the soil.</small>
+<script>
+const plants=[{n:"Fern",x:150,d:5,c:"#c8693f"},{n:"Pothos",x:380,d:9,c:"#3f7f8c"},{n:"Snake plant",x:610,d:21,c:"#d4a23a"}];
+const mix=(a,b,k)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*k))})`;
+function leaf(x,y,a,l,w,c){return `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0Q${w} ${-l/2} 0 ${-l}Q${-w} ${-l/2} 0 0" fill="${c}"/>`}
+function draw(){
+ const days=+t.value;
+ let h=`<rect x="40" y="10" width="680" height="280" rx="8" fill="${mix([190,222,235],[236,214,190],(days%1))}"/><path d="M380 10V290M40 120H720" stroke="#fff" stroke-width="7"/><rect x="20" y="284" width="720" height="18" fill="#a88762"/>`;
+ const thirsty=[];
+ for(const p of plants){
+  const m=Math.max(0,1-days/p.d),dry=Math.max(0,1-m/.4),g=mix([66,128,72],[166,142,70],dry);
+  if(m<.2)thirsty.push(p.n.toLowerCase());
+  if(p.n=="Fern")for(let i=-4;i<=4;i++){const a=i*(17+dry*14);h+=leaf(p.x,222,a,125-Math.abs(i)*7,22,g)}
+  else if(p.n=="Pothos")for(let i=0;i<11;i++){const s=i%2?1:-1,x=p.x+s*(12+i*5),y=215-(5-i)*(i<6?15:-9)*(1-dry*.3);h+=`<path d="M${p.x} 220Q${x} 170 ${x} ${y}" fill="none" stroke="${g}" stroke-width="3"/>`+leaf(x,y,s*(70+dry*70),42,30,g)}
+  else for(let i=-2;i<=2;i++)h+=leaf(p.x+i*12,224,i*9,160-Math.abs(i)*28,20,g);
+  h+=`<path d="M${p.x-55} 215H${p.x+55}L${p.x+40} 284H${p.x-40}Z" fill="${p.c}"/><rect x="${p.x-59}" y="210" width="118" height="14" rx="3" fill="${p.c}"/>
+  <text x="${p.x}" y="249" text-anchor="middle" fill="#fff">${p.n}</text><rect x="${p.x-30}" y="260" width="60" height="7" rx="3" fill="#0004"/><rect x="${p.x-30}" y="260" width="${60*m}" height="7" rx="3" fill="#bfe6ff"/>`;
+ }
+ s.innerHTML=h;
+ const i=Math.floor(days);
+ dayname.textContent=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][i%7]+(i>=7?", the following week":"");
+ say.textContent=thirsty.length?"Probably worth checking: the "+thirsty.join(" and the ")+".":"Everyone is fine. Leave the watering can alone.";
+}
+t.oninput=draw;draw();
+</script></html>

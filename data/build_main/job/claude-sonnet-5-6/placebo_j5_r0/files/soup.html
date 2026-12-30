@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Vegetable Soup</title>
+<style>
+  body{font-family:Georgia,serif;background:#f7f3ea;color:#2d2a24;margin:0;line-height:1.6}
+  main{max-width:640px;margin:0 auto;padding:32px 20px}
+  h1{color:#48663a;margin-bottom:4px}
+  .servings{display:flex;align-items:center;gap:10px;background:#fff;padding:12px 16px;border-radius:8px}
+  button{width:40px;height:40px;border:0;border-radius:50%;background:#48663a;color:#fff;font-size:22px;cursor:pointer}
+  button:disabled{opacity:.35;cursor:default}
+  input{width:56px;height:36px;text-align:center;font-size:18px}
+  li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Simple Vegetable Soup</h1>
+  <p>About 45 minutes. A warm, flexible soup from everyday vegetables.</p>
+  <div class="servings">
+    <label for="n">Servings</label>
+    <button id="minus" aria-label="Fewer servings">−</button>
+    <input id="n" type="number" min="1" max="12" value="4">
+    <button id="plus" aria-label="More servings">+</button>
+  </div>
+  <h2>Ingredients</h2>
+  <ul id="list" aria-live="polite"></ul>
+  <h2>Method</h2>
+  <ol>
+    <li>Chop the onion, carrots, celery and potatoes into small, even pieces. Mince the garlic.</li>
+    <li>Warm the oil in a pot over medium heat. Cook the onion, carrot and celery for 6–8 minutes until softened.</li>
+    <li>Add the garlic and thyme and stir for 1 minute.</li>
+    <li>Add the potatoes, tomatoes, stock and salt. Bring to a boil, then simmer for 15 minutes.</li>
+    <li>Add the green beans and simmer for 8–10 minutes, until all the vegetables are tender.</li>
+    <li>Taste, season with more salt and pepper if needed, and serve.</li>
+  </ol>
+  <p><em>Larger batches need a bigger pot and take longer to come to a boil.</em></p>
+</main>
+<script>
+// [amount for 4 servings, unit, singular, plural]
+const items = [
+  [2,'tbsp','olive oil'],
+  [1,'','onion','onions'],
+  [2,'','carrot','carrots'],
+  [2,'','celery stalk','celery stalks'],
+  [2,'','garlic clove','garlic cloves'],
+  [2,'','medium potato','medium potatoes'],
+  [400,'g','canned chopped tomatoes'],
+  [1,'litre','vegetable stock'],
+  [150,'g','green beans, cut into short lengths'],
+  [1,'tsp','dried thyme'],
+  [1,'tsp','salt, plus more to taste (use less if your stock is salty)']
+];
+function fmt(x, unit){
+  if(unit==='g') return String(Math.round(x/5)*5);
+  if(unit==='litre') return String(+x.toFixed(2));
+  const q = Math.max(1, Math.round(x*4)), w = Math.floor(q/4), f = ['','¼','½','¾'][q%4];
+  return (w || '') + f;
+}
+const n = document.getElementById('n'), minus = document.getElementById('minus'), plus = document.getElementById('plus');
+function render(s){
+  document.getElementById('list').innerHTML = items.map(([a,u,one,many])=>{
+    const v = a*s/4;
+    const name = many && v>1 ? many : one;
+    const unit = u==='litre' && v>1 ? 'litres' : u;
+    return `<li><strong>${fmt(v,u)}${unit?' '+unit:''}</strong> ${name}</li>`;
+  }).join('');
+  minus.disabled = s<=1; plus.disabled = s>=12;
+}
+let current = 4;
+function set(v){
+  current = Math.min(12, Math.max(1, Math.round(v) || current));
+  n.value = current; render(current);
+}
+minus.onclick = ()=>set(current-1);
+plus.onclick = ()=>set(current+1);
+n.onchange = ()=>set(+n.value);
+set(4);
+</script>
+</body>
+</html>

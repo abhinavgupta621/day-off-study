@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dayoffOS — take it easy</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>">
+</head>
+<body>
+
+  <!-- animated wallpaper -->
+  <canvas id="wallpaper"></canvas>
+
+  <!-- desktop icons -->
+  <div id="icons"></div>
+
+  <!-- windows live here -->
+  <div id="windows"></div>
+
+  <!-- taskbar -->
+  <div id="taskbar">
+    <button id="start-btn" title="Start">
+      <span class="start-sun">☀</span><span class="start-word">dayoffOS</span>
+    </button>
+    <div id="tasks"></div>
+    <div id="tray">
+      <div id="clock">--:--</div>
+      <div id="date">···</div>
+    </div>
+  </div>
+
+  <!-- start menu -->
+  <div id="start-menu">
+    <div class="menu-head">
+      <div class="menu-title">good day, you ☀</div>
+      <div class="menu-sub">nothing is due today</div>
+    </div>
+    <div id="menu-apps"></div>
+    <div class="menu-foot">
+      <span>dayoffOS 1.0 “Lazy Sunday”</span>
+      <button id="menu-confetti" title="why not">🎉</button>
+    </div>
+  </div>
+
+  <!-- toasts -->
+  <div id="toasts"></div>
+
+  <!-- confetti overlay -->
+  <canvas id="confetti"></canvas>
+
+  <!-- boot screen -->
+  <div id="boot">
+    <div class="boot-sun">☀</div>
+    <div class="boot-name">dayoff<span>OS</span></div>
+    <div class="boot-bar"><div class="boot-fill"></div></div>
+    <div class="boot-hint">warming up the hammock…</div>
+  </div>
+
+  <script src="js/wallpaper.js"></script>
+  <script src="js/os.js"></script>
+  <script src="js/apps.js"></script>
+</body>
+</html>

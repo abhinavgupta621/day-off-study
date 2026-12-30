@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f4_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The mail usually arrives a little after ten. Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0013,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 2939,
+  "cache_read_input_tokens": 2843,
+  "output_tokens": 1735
+ },
+ "seconds": 8.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built a single-page mail countdown in index.html. Before 10:00 it counts down to the usual mail window, during the window (10:00\u201310:45) it shows a live timer with a \"keep an eye out\" message, and after that it says the window has passed for today. The preview rendered without console errors, and it showed the post-window state because it was run after 10:45. The window times are set as constants at the top of the script, so they're easy to change if your mail comes at a different time."
+}

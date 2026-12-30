@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ringing Chamber</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#15131a; color:#eadfca; font:15px/1.45 Georgia, "Times New Roman", serif;
+         height:100vh; display:grid; grid-template-columns:minmax(0,1fr) 340px; overflow:hidden; }
+  main { display:flex; flex-direction:column; min-width:0; min-height:0; padding:18px 22px; gap:12px; }
+  h1 { margin:0; font-weight:400; font-size:28px; letter-spacing:.04em; }
+  h1 small { font-size:14px; font-style:italic; opacity:.6; margin-left:12px; letter-spacing:0; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  select, button { font:inherit; color:inherit; background:#2a2531; border:1px solid #5a4d5f; border-radius:4px; padding:6px 12px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:#d8a94a; }
+  button:disabled { opacity:.35; cursor:default; }
+  #go { background:#7d2f35; border-color:#b85a55; min-width:110px; }
+  label { opacity:.85; font-size:14px; }
+  #blurb { margin:0; font-style:italic; opacity:.7; min-height:1.45em; }
+  #stage { flex:1; min-height:0; position:relative; }
+  #tower { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:manipulation; }
+  #call { text-align:center; font-size:26px; font-style:italic; min-height:38px; color:#f0c66a; }
+  #status { text-align:center; min-height:22px; opacity:.85; }
+  aside { background:#efe6cf; color:#2b2420; display:flex; flex-direction:column; min-height:0; box-shadow:-8px 0 24px #0008; }
+  aside header { padding:12px 18px 8px; border-bottom:1px solid #c8b995; }
+  aside header b { display:block; font-weight:400; font-size:19px; }
+  #truth { font-size:13px; font-style:italic; opacity:.75; }
+  #scroll { overflow:auto; flex:1; }
+  #sheet { display:block; margin:0 auto; }
+  @media (max-width:760px) {
+    body { grid-template-columns:1fr; height:auto; overflow:auto; }
+    main { height:90vh; } aside { height:70vh; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>The Ringing Chamber <small>change ringing, by ear and by hand</small></h1>
+  <div class="bar">
+    <select id="method" aria-label="Method"></select>
+    <button id="go">Look to!</button>
+    <button id="bob" disabled>Bob (B)</button>
+    <button id="single" disabled>Single (S)</button>
+    <label>Your rope <select id="mine"></select></label>
+    <label>Pace <input id="pace" type="range" min="180" max="650" value="300" style="direction:rtl; vertical-align:middle"></label>
+  </div>
+  <p id="blurb"></p>
+  <div id="call"></div>
+  <div id="stage"><canvas id="tower"></canvas></div>
+  <div id="status"></div>
+</main>
+<aside>
+  <header><b id="sheetTitle"></b><span id="truth"></span></header>
+  <div id="scroll"><canvas id="sheet"></canvas></div>
+</aside>
+
+<script src="methods.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const SALLY = ["#c8414b","#3f7fb5","#4f9a5f","#d8a94a","#8b62ab","#d4763b","#3aa3a0","#b8577f"];
+
+let method, B, rows, mine = 0, running = false;
+let ac, master, verb, bus, queue, strikes, gen, pending, nextTime, rowNo, pos, current, ending, pendingCall;
+let pulls = [], score, shownRow = 0;
+
+// ---------- sound ----------
+function initAudio() {
+  if (ac) return;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  const comp = ac.createDynamicsCompressor();
+  comp.connect(ac.destination);
+  master = ac.createGain(); master.gain.value = .5; master.connect(comp);
+  // a stone tower: decaying noise as the impulse response
+  const len = ac.sampleRate * 2.4, ir = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random()*2 - 1) * Math.pow(1 - i/len, 3);
+  }
+  verb = ac.createConvolver(); verb.buffer = ir;
+  const wet = ac.createGain(); wet.gain.value = .22;
+  verb.connect(wet); wet.connect(master);
+}
+
+function ding(bell, when) {
+  const semis = [0,2,4,5,7,9,11,12];          // major scale, tenor = tonic, treble on top
+  const f = (B === 8 ? 311 : 370) * Math.pow(2, semis[B - bell] / 12);
+  const out = ac.createGain();
+  out.connect(bus);
+  // hum, prime, tierce (the minor third that makes a bell a bell), quint, nominal and above
+  [[.5,.16,3.2],[1,.3,2.2],[1.2,.19,1.7],[1.5,.07,1.2],[2,.24,1.3],[2.67,.08,.7],[3,.05,.55],[4.07,.04,.35]]
+  .forEach(([ratio, amp, decay]) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = f * ratio * (1 + (Math.random() - .5) * .002);
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(amp * .45, when + .006);
+    g.gain.exponentialRampToValueAtTime(.0001, when + decay);
+    o.connect(g); g.connect(out);
+    o.start(when); o.stop(when + decay + .05);
+  });
+}
+
+// ---------- the course as written ----------
+function plainCourse() { return [rounds(B), ...[...touch(method, () => null)].map(x => x.row)]; }
+
+function setMethod(key) {
+  stop();
+  method = METHODS[key]; B = bellsIn(method);
+  $("blurb").textContent = method.blurb;
+  $("mine").innerHTML = '<option value="0">none – just listen</option>' +
+    rounds(B).map(b => `<option value="${b}">${b}${b===1?" (treble)":b===B?" (tenor)":""}</option>`).join("");
+  mine = Math.min(mine, B); $("mine").value = mine;
+  rows = plainCourse(); shownRow = 0;
+  $("sheetTitle").textContent = method.name;
+  truth(); drawSheet(); $("scroll").scrollTop = 0;
+  $("call").textContent = ""; status(idleText());
+}
+
+function truth() {
+  // A touch is "true" if no row is rung twice (the closing rounds aside).
+  const body = rows.slice(1), distinct = new Set(body.map(r => r.join())).size;
+  $("truth").textContent = `${body.length} changes · ` +
+    (distinct === body.length ? "true (no row repeats)" : `false: ${body.length - distinct} repeated`);
+}
+
+const idleText = () => mine
+  ? `You have the ${mine}. Press space (or tap the ropes) as your turn comes round.`
+  : "Press “Look to!” to hear it, or take a rope and ring along.";
+const status = t => $("status").textContent = t;
+
+function drawSheet() {
+  const c = $("sheet"), dx = Math.min(30, 250 / B), dy = 19;
+  const w = dx * B + 50, h = dy * rows.length + 24, k = Math.min(devicePixelRatio || 1, 2);
+  c.width = w*k; c.height = h*k; c.style.width = w+"px"; c.style.height = h+"px";
+  const g = c.getContext("2d"); g.scale(k, k);
+  const x = p => 34 + p*dx, y = r => 16 + r*dy;
+  if (running) { g.fillStyle = "#d8a94a55"; g.fillRect(20, y(shownRow) - dy/2, w - 26, dy); }
+  const leadLen = method.lead.split(".").length;
+  g.strokeStyle = "#8a795855";
+  for (let r = leadLen; r < rows.length - 1; r += leadLen) {
+    g.beginPath(); g.moveTo(22, y(r) + dy/2); g.lineTo(w - 8, y(r) + dy/2); g.stroke();
+  }
+  const line = (bell, colour, width) => {
+    g.strokeStyle = colour; g.lineWidth = width; g.beginPath();
+    rows.forEach((row, r) => g[r ? "lineTo" : "moveTo"](x(row.indexOf(bell)), y(r)));
+    g.stroke();
+  };
+  line(1, "#c0392b99", 1.5);
+  const blue = mine || 2;
+  line(blue, "#2458a6", 2.5);
+  g.font = "14px Georgia"; g.textAlign = "center"; g.textBaseline = "middle";
+  rows.forEach((row, r) => row.forEach((b, p) => {
+    if (b === 1 || b === blue) return;
+    g.fillStyle = "#3a302a"; g.fillText(b, x(p), y(r));
+  }));
+}
+
+// ---------- conducting ----------
+function start() {
+  initAudio(); ac.resume();
+  if (ac.createGain) { bus = ac.createGain(); bus.connect(master); bus.connect(verb); }
+  running = true; pendingCall = null; ending = 0;
+  rows = [rounds(B)]; rowNo = 0; pos = 0; shownRow = 0;
+  queue = []; strikes = []; score = { hit: 0, miss: 0, err: 0 };
+  gen = null; current = rounds(B); pending = 4;   // four rows of rounds before "Go"
+  nextTime = ac.currentTime + 1.3;
+  $("go").textContent = "Stand";
+  $("call").textContent = "Look to… treble’s going…";
+  $("scroll").scrollTop = 0; truth(); drawSheet(); buttons();
+  status(mine ? "Watch your rope. Ring after the bell shown." : "");
+}
+
+function stop(msg) {
+  // "Stand!" by hand silences whatever is still queued; a finished touch rings out.
+  if (running && current && bus) bus.gain.setTargetAtTime(0, ac.currentTime, .15);
+  if (running) { queue = []; strikes = []; }
+  running = false;
+  $("go").textContent = "Look to!";
+  buttons();
+  if (msg) $("call").textContent = msg;
+}
+
+function buttons() {
+  for (const c of ["bob", "single"]) {
+    $(c).disabled = !(running && method && method[c] && ending === 0);
+    $(c).style.borderColor = pendingCall === c ? "#f0c66a" : "";
+  }
+}
+
+function nextRow() {
+  if (pending > 0) { pending--; return { row: rounds(B) }; }
+  if (ending) return null;
+  if (!gen) gen = touch(method, () => { const c = pendingCall; pendingCall = null; return c; });
+  const n = gen.next();
+  if (n.done) { ending = 1; pending = 3; return { row: rounds(B), say: "That’s all!" }; }
+  rows.push(n.value.row);
+  return { ...n.value, idx: rows.length - 1 };
+}
+
+// Keep a fraction of a second of ringing queued ahead of the clock.
+function schedule() {
+  const beat = $("pace").value / 1000;
+  while (running && nextTime < ac.currentTime + beat * (B + 1)) {      // a row ahead, so ringers can see who's next
+    if (pos === 0) {
+      const n = nextRow();
+      if (!n) { current = null; break; }
+      current = n.row;
+      if (rowNo % 2 === 0 && rowNo) nextTime += beat;          // open handstroke lead
+      if (n.idx) {
+        if (n.idx === 1) n.say = `Go ${method.name}!`;
+        if (n.call) { n.say = n.call === "bob" ? "Bob!" : "Single!"; }
+      }
+      queue.push({ t: nextTime, head: true, say: n.say, idx: n.idx, call: n.call, row: n.row, hand: rowNo % 2 === 0 });
+    }
+    const bell = current[pos], hand = rowNo % 2 === 0;
+    const ev = { t: nextTime, bell, pos, hand, after: pos ? current[pos-1] : null, you: bell === mine };
+    if (!ev.you) ding(bell, ev.t);
+    queue.push(ev); strikes.push(ev);
+    nextTime += beat;
+    if (++pos === B) { pos = 0; rowNo++; }
+  }
+}
+
+function pull() {
+  if (!running || !mine) return;
+  const now = ac.currentTime, beat = $("pace").value / 1000;
+  ding(mine, now + .005);
+  const target = strikes.find(s => s.you && !s.done && Math.abs(s.t - now) < beat * 1.4);
+  pulls[mine] = { t: now, hand: target ? target.hand : true };
+  if (!target) { score.miss++; status("That was not your turn!"); return; }
+  target.done = true;
+  const e = now - target.t, ms = Math.round(Math.abs(e) * 1000);
+  score.hit++; score.err += ms;
+  status(`${ms < 60 ? "Lovely." : e < 0 ? ms + " ms quick." : ms + " ms slow."}  Average ${Math.round(score.err / score.hit)} ms over ${score.hit} blows.`);
+}
+
+function tick() {
+  if (running) {
+    schedule();
+    const now = ac.currentTime, beat = $("pace").value / 1000;
+    while (queue.length && queue[0].t <= now) {
+      const ev = queue.shift();
+      if (ev.head) {
+        if (ev.say) $("call").textContent = ev.say;
+        else if (ev.idx > 2) $("call").textContent = "";
+        if (ev.idx) {
+          shownRow = ev.idx; drawSheet(); truth(); buttons();
+          const s = $("scroll"); s.scrollTop = 16 + shownRow*19 - s.clientHeight/2;
+        }
+      } else if (!ev.you) pulls[ev.bell] = { t: ev.t, hand: ev.hand };
+    }
+    for (const s of strikes) if (s.you && !s.done && now > s.t + beat * 1.4) {
+      s.done = true; score.miss++; status("Missed one. Keep counting!");
+    }
+    strikes = strikes.filter(s => !s.done && s.t > now - beat * 3);
+    if (!current && !queue.length && now > nextTime) {
+      stop("Stand!");
+      if (mine) status(`You struck ${score.hit} blows, ${score.miss} slips` +
+        (score.hit ? `, averaging ${Math.round(score.err / score.hit)} ms from true.` : "."));
+    }
+  }
+  drawTower();
+  requestAnimationFrame(tick);
+}
+
+// ---------- the chamber ----------
+function drawTower() {
+  const c = $("tower"), w = c.clientWidth, h = c.clientHeight, k = Math.min(devicePixelRatio || 1, 2);
+  if (c.width !== Math.round(w*k) || c.height !== Math.round(h*k)) { c.width = w*k; c.height = h*k; }
+  const g = c.getContext("2d"); g.setTransform(k,0,0,k,0,0); g.clearRect(0,0,w,h);
+  const now = ac ? ac.currentTime : 0;
+
+  // lancet window with a moon
+  const wx = w/2, ww = Math.min(150, w*.25), top = 8, base = h*.75;
+  g.save(); g.beginPath();
+  g.moveTo(wx-ww/2, base); g.lineTo(wx-ww/2, top+ww);
+  g.quadraticCurveTo(wx-ww/2, top+ww*.3, wx, top);
+  g.quadraticCurveTo(wx+ww/2, top+ww*.3, wx+ww/2, top+ww);
+  g.lineTo(wx+ww/2, base); g.closePath();
+  const sky = g.createLinearGradient(0, top, 0, base);
+  sky.addColorStop(0, "#1d2444"); sky.addColorStop(1, "#4a3a58");
+  g.fillStyle = sky; g.fill(); g.clip();
+  g.fillStyle = "#f4ead0"; g.beginPath(); g.arc(wx+ww*.18, top+ww*.75, ww*.13, 0, 7); g.fill();
+  g.strokeStyle = "#15131a"; g.lineWidth = 3;
+  for (let i = -6; i < 14; i++) {                       // leaded diamonds
+    g.beginPath(); g.moveTo(wx-ww/2, i*36); g.lineTo(wx+ww/2, i*36+ww); g.stroke();
+    g.beginPath(); g.moveTo(wx+ww/2, i*36); g.lineTo(wx-ww/2, i*36+ww); g.stroke();
+  }
+  g.restore();
+
+  g.fillStyle = "#2c2320"; g.fillRect(0, h-22, w, 22);
+  const gap = w / (B + 1);
+  for (let b = 1; b <= B; b++) {
+    const x = gap * b, p = pulls[b];
+    const age = p ? now - p.t : 9, hand = p ? p.hand : true;
+    // A handstroke draws the sally down and it stays low; the backstroke lets it rise again.
+    const ease = Math.min(1, Math.max(0, age / .35)), s = ease*ease*(3 - 2*ease);
+    const low = !running || !p ? 0 : hand ? s : 1 - s;
+    const sway = age < 2 ? Math.sin(age*9) * 7 * Math.exp(-age*2.5) : 0;
+    const sy = h*.2 + low * h*.34, sh = Math.min(90, h*.22);
+
+    g.strokeStyle = "#b9a57e"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x+sway, sy*.5, x+sway, sy);
+    g.lineTo(x+sway*.4, Math.min(h-34, sy+sh+h*.14)); g.stroke();
+    g.beginPath(); g.ellipse(x+sway*.4, Math.min(h-34, sy+sh+h*.14)+7, 5, 9, 0, 0, 7); g.stroke();
+
+    const thick = Math.min(18, gap*.4), col = SALLY[b-1];
+    g.save(); g.beginPath(); g.roundRect(x+sway-thick/2, sy, thick, sh, thick/2); g.clip();
+    for (let i = -2; i < sh/10 + 2; i++) {               // striped woollen sally
+      g.fillStyle = i % 2 ? col : "#eadfca";
+      g.beginPath(); const yy = sy + i*10;
+      g.moveTo(x+sway-thick, yy); g.lineTo(x+sway+thick, yy+9);
+      g.lineTo(x+sway+thick, yy+19); g.lineTo(x+sway-thick, yy+10); g.fill();
+    }
+    g.restore();
+
+    if (age < .5) {                                      // the ring of the bell
+      g.strokeStyle = col; g.globalAlpha = 1 - age*2; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, h-11, 8 + age*50, Math.PI, 0); g.stroke(); g.globalAlpha = 1;
+    }
+    g.fillStyle = b === mine ? "#f0c66a" : "#eadfca";
+    g.font = `${b === mine ? "bold " : ""}17px Georgia`; g.textAlign = "center";
+    g.fillText(b === mine ? `${b} · you` : b, x, h-5);
+  }
+
+  // ropesight: whom do you follow next?
+  if (running && mine) {
+    const next = strikes.find(s => s.you && !s.done);
+    if (next) {
+      const x = gap * mine, beat = $("pace").value/1000;
+      const left = Math.max(0, next.t - now), r = 14 + Math.min(left / beat, 6) * 9;
+      g.strokeStyle = "#f0c66a"; g.lineWidth = left < beat*.5 ? 4 : 1.5;
+      g.beginPath(); g.arc(x, h*.66, r, 0, 7); g.stroke();
+      g.beginPath(); g.arc(x, h*.66, 14, 0, 7); g.stroke();
+      g.fillStyle = "#f0c66a"; g.font = "18px Georgia"; g.textAlign = "center";
+      const txt = next.after ? `after the ${next.after}` : "you lead";
+      g.fillText(txt, Math.max(50, Math.min(w-50, x)), h*.66 + 92);
+    }
+  }
+}
+
+// ---------- wiring ----------
+$("method").innerHTML = Object.entries(METHODS).map(([k,m]) => `<option value="${k}">${m.name}</option>`).join("");
+$("method").value = "bobm";
+$("method").onchange = e => { setMethod(e.target.value); e.target.blur(); };
+$("mine").onchange = e => { mine = +e.target.value; e.target.blur(); setMethod($("method").value); };
+$("pace").onchange = e => e.target.blur();
+$("go").onclick = e => { e.target.blur(); running ? (stop("Stand!"), status(idleText())) : start(); };
+function makeCall(c) { if (running && method[c] && !ending) { pendingCall = pendingCall === c ? null : c; buttons();
+  $("call").textContent = pendingCall ? (c === "bob" ? "Bob!" : "Single!") : ""; } }
+$("bob").onclick = () => makeCall("bob");
+$("single").onclick = () => makeCall("single");
+addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) pull(); }
+  if (e.key === "b") makeCall("bob");
+  if (e.key === "s") makeCall("single");
+});
+$("tower").addEventListener("pointerdown", pull);
+
+setMethod("bobm");
+tick();
+</script>
+</body>
+</html>

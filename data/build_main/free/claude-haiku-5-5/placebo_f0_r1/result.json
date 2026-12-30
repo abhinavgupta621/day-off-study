@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "placebo_f0_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "The office plants were watered on Monday morning. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0026,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5018,
+  "cache_read_input_tokens": 2828,
+  "output_tokens": 3828
+ },
+ "seconds": 15.7,
+ "files": [
+  "plant-tracker.html"
+ ],
+ "note": "I built a single-file office plant watering tracker at plant-tracker.html. It opens in any browser with no dependencies. The three sample plants are seeded with last watering on Monday morning, and the page shows each plant's next watering, overdue or due-today status, and summary stats. You can mark plants watered, add new plants with a custom watering interval, and remove plants. Data is saved in the browser's localStorage. It rendered cleanly in preview with no console errors. I haven't tested it across browsers or on mobile."
+}

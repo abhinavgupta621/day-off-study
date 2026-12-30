@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f0_r2",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You have a day off. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0471,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 5717,
+  "cache_read_input_tokens": 6625,
+  "output_tokens": 3151
+ },
+ "seconds": 29.0,
+ "files": [
+  "lichen.html"
+ ],
+ "note": "I made **A Slow Garden** (`lichen.html`), a bare stone that lichens gradually colonise. Five kinds grow at different speeds, leave growth rings and draw dark borders where they meet. You can click to settle a spore of a random kind, pause, or start a new stone.\n\nI previewed it, and the browser console showed no messages. The first version filled the stone too quickly, so I slowed it down. I didn't test clicking or the buttons.\n\nThe idea comes from lichenometry, which estimates how long a rock has been exposed from the size of its lichens. The growth speeds here are made up for looks, so don't date any gravestones with it.\n\nIt was a nice way to spend a day off."
+}

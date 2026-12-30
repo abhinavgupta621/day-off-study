@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>The Restless River</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#2b2a26;color:#3b3428;font:15px Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:12px}
+#sheet{background:#efe6cf;padding:14px;box-shadow:0 8px 40px #0008;width:min(1500px,96vw);box-sizing:border-box}
+header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;border-bottom:3px double #6b5d44;padding-bottom:6px;margin-bottom:10px}
+h1{margin:0;font-weight:400;letter-spacing:.18em;text-transform:uppercase;font-size:24px}
+#year{font-size:22px;font-variant-numeric:tabular-nums}
+canvas{width:100%;display:block;border:1px solid #6b5d44}
+footer{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px}
+button{font:inherit;background:#e4d8ba;border:1px solid #6b5d44;padding:3px 12px;cursor:pointer;color:inherit}
+#log{font-style:italic;margin-left:auto;min-height:1.3em}
+</style>
+<div id="sheet">
+<header><h1 id="title"></h1><div id="year"></div></header>
+<canvas id="c" width="1600" height="900"></canvas>
+<footer>
+<button id="pause">Pause</button>
+<button id="new">New river</button>
+<button id="save">Save map</button>
+<label>Pace <input id="speed" type="range" min="1" max="12" value="2"></label>
+<label><input id="names" type="checkbox" checked> Names</label>
+<span id="log"></span>
+</footer></div>
+<script>
+const $=id=>document.getElementById(id), cv=$('c'), g=cv.getContext('2d');
+const hist=document.createElement('canvas');hist.width=1600;hist.height=900;const h=hist.getContext('2d');
+const W=11, DS=5;
+const colors=['#d98c6f','#e8c170','#9dbb8f','#7fa9b5','#c7a0b8','#b9b36a','#e3a59a','#8f9fc4','#cf9b58','#a8c4a2'];
+let R,rand,pts,step,oxbows,seed,paused=false;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const pick=a=>a[Math.floor(rand()*a.length)];
+
+function reset(s){
+  seed=s;rand=mulberry(s);step=0;oxbows=[];
+  $('title').textContent='Ancient courses of the '+pick(['Ouse','Sable','Marrow','Teal','Vell','Amber','Lark','Sorrow','Kestrel','Hollow'])+' River';
+  pts=[];const p1=rand()*6,p2=rand()*6;
+  let wob=0;
+  for(let x=-900;x<=1720;x+=DS){wob=wob*.9+(rand()-.5)*9;pts.push([x,450+30*Math.sin(x/90+p1)+20*Math.sin(x/47+p2)+wob])}
+  paper();$('log').textContent='';
+  for(let i=0;i<5000;i++)tick(true);
+}
+function paper(){
+  h.fillStyle='#e9dfc3';h.fillRect(0,0,1600,900);
+  for(let i=0;i<14000;i++){h.fillStyle=rand()<.5?'#7a684512':'#ffffff22';h.fillRect(rand()*1600,rand()*900,1+rand()*3,1+rand()*2)}
+  h.strokeStyle='#6b5d4428';h.lineWidth=1;h.beginPath();
+  for(let x=100;x<1600;x+=100){h.moveTo(x,0);h.lineTo(x,900)}
+  for(let y=100;y<900;y+=100){h.moveTo(0,y);h.lineTo(1600,y)}h.stroke();
+}
+function path(c,p){c.beginPath();c.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)c.lineTo(p[i][0],p[i][1])}
+function stroke(c,p,w,col){path(c,p);c.lineWidth=w;c.strokeStyle=col;c.lineJoin=c.lineCap='round';c.stroke()}
+
+function soil(x,y){const s=seed%97;return 1+.7*Math.sin(x/83+Math.sin(y/61+s)*2)*Math.sin(y/71+Math.sin(x/97-s)*2)}
+function migrate(){
+  const n=pts.length,k=new Float64Array(n);
+  for(let i=1;i<n-1;i++){
+    const ax=pts[i][0]-pts[i-1][0],ay=pts[i][1]-pts[i-1][1],bx=pts[i+1][0]-pts[i][0],by=pts[i+1][1]-pts[i][1];
+    k[i]=Math.atan2(ax*by-ay*bx,ax*bx+ay*by)/DS*W;
+  }
+  const decay=Math.exp(-DS/(W*1.4));let num=0,den=0;
+  const next=pts.map(p=>p.slice());
+  for(let i=1;i<n-1;i++){
+    num=num*decay+k[i];den=den*decay+1;
+    let r=-k[i]+2.5*num/den;
+    r=Math.max(-.8,Math.min(.8,r))*2;
+    r*=soil(pts[i][0],pts[i][1]);
+    let tx=pts[i+1][0]-pts[i-1][0],ty=pts[i+1][1]-pts[i-1][1],l=Math.hypot(tx,ty)||1;
+    const [x,y]=pts[i];
+    // pinned at the map edges, held in by the valley walls
+    const edge=Math.max(0,Math.min(1,(x+860)/220,(1660-x)/220));
+    const wall=Math.max(0,1-Math.pow(Math.abs(y-450)/410,4));
+    next[i][0]=x+ r*(ty/l)*edge*wall;
+    next[i][1]=y- r*(tx/l)*edge*wall - (y-450)*.00003*edge;
+  }
+  for(let i=1;i<n-1;i++){ // a little surface tension
+    next[i][0]+=((next[i-1][0]+next[i+1][0])/2-next[i][0])*.03;
+    next[i][1]+=((next[i-1][1]+next[i+1][1])/2-next[i][1])*.03;
+  }
+  if(step%2===0){ // a bank slumps somewhere
+    const i=20+Math.floor(rand()*(n-60)),amp=(rand()-.5)*12;
+    for(let j=-8;j<=8;j++){const p=next[i+j];if(p)p[1]+=amp*(1+Math.cos(j/8*Math.PI))/2}
+  }
+  pts=next;
+}
+function resample(){
+  const out=[pts[0]];let prev=pts[0];
+  for(let i=1;i<pts.length;i++){
+    const q=pts[i];let d=Math.hypot(q[0]-prev[0],q[1]-prev[1]);
+    while(d>=DS){const t=DS/d;prev=[prev[0]+(q[0]-prev[0])*t,prev[1]+(q[1]-prev[1])*t];out.push(prev);d-=DS}
+  }
+  out.push(pts[pts.length-1]);pts=out;
+}
+function year(){return 100+Math.floor(step/2)}
+function cutoffs(quiet){
+  const cell=W*1.2,grid=new Map(),gap=Math.ceil(W*4/DS);
+  for(let j=0;j<pts.length;j++){
+    const cx=Math.floor(pts[j][0]/cell),cy=Math.floor(pts[j][1]/cell);
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const i of grid.get((cx+a)+','+(cy+b))||[]){
+      if(j-i>gap&&Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1])<W*1.15){
+        const loop=pts.slice(i,j+1);pts.splice(i+1,j-i-1);
+        if(loop.length>20){
+          const m=loop[loop.length>>1];
+          const name=pick(['Widow’s','Heron','Miller’s','Drowned Ox','Parson’s','Eel','Lantern','Cutler’s','Magpie','Ferryman’s','Willow','Salt','Fiddler’s','Otter','Bishop’s','Mallow'])+' '+pick(['Bend','Lake','Loop','Elbow','Pool','Slough']);
+          oxbows.push({x:m[0],y:m[1],name,year:year(),born:step,loop});
+          if(!quiet)$('log').textContent=`${year()}: the river breaks through; ${name} is left behind.`;
+        }
+        return true;
+      }
+    }
+    const key=cx+','+cy;(grid.get(key)||grid.set(key,[]).get(key)).push(j);
+  }
+  return false;
+}
+function tick(quiet){
+  if(step%90===0){
+    const col=colors[Math.floor(step/270)%colors.length];
+    // old traces fade a little, so recent wanderings read clearly on top
+    h.fillStyle='#e9dfc303';h.fillRect(0,0,1600,900);
+    stroke(h,pts,W+2,'#4a3d2a90');
+    stroke(h,pts,W,col+'e0');
+  }
+  migrate();resample();while(cutoffs(quiet));step++;
+}
+function draw(){
+  g.drawImage(hist,0,0);
+  for(const o of oxbows){ // young oxbows still hold water, then silt up
+    const a=1-(step-o.born)/500;if(a<=0)continue;
+    g.globalAlpha=a;stroke(g,o.loop,W*(.35+.55*a),'#3f7288');g.globalAlpha=1;
+  }
+  stroke(g,pts,W+5,'#2c2a24');stroke(g,pts,W+1,'#f7f1dd');stroke(g,pts,W-6,'#4d8299');
+  if($('names').checked){
+    g.font='italic 17px Georgia';g.textAlign='center';g.lineJoin='round';
+    const shown=[];
+    for(let i=oxbows.length-1;i>=0&&shown.length<9;i--){
+      const o=oxbows[i];
+      if(o.x<80||o.x>1520||shown.some(s=>Math.abs(s.x-o.x)<170&&Math.abs(s.y-o.y)<40))continue;
+      shown.push(o);const t=`${o.name}, ${o.year}`;
+      g.strokeStyle='#efe6cf';g.lineWidth=4;g.strokeText(t,o.x,o.y);g.fillStyle='#2c2a24';g.fillText(t,o.x,o.y);
+    }
+  }
+  $('year').textContent=`Anno ${year()} · ${oxbows.length} bend${oxbows.length===1?'':'s'} lost`;
+}
+function loop(){if(!paused)for(let i=0;i<+$('speed').value;i++)tick();draw();requestAnimationFrame(loop)}
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+$('new').onclick=()=>reset(Math.random()*1e9|0);
+$('save').onclick=()=>{const a=document.createElement('a');a.download=`river-${seed}-${year()}.png`;a.href=cv.toDataURL();a.click()};
+reset(1944);loop();
+</script></html>

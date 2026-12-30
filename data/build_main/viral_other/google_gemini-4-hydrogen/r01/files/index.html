@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kōen — Living Rain Garden &amp; Sound Sanctuary</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="hud-top">
+    <div class="brand">
+      <div class="brand-seal" aria-hidden="true">園</div>
+      <div class="brand-text">
+        <h1>KŌEN</h1>
+        <p>Living Rain Garden &amp; Acoustic Sanctuary</p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="audio-btn" class="pill-btn" title="Toggle procedural soundscape (M)">
+        <span class="dot" id="audio-dot"></span>
+        <span id="audio-label">Awaken Sound</span>
+      </button>
+      <button id="zen-btn" class="icon-btn" title="Hide interface (H)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+          <circle cx="12" cy="12" r="2.5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="hud-bottom" id="hud-bottom">
+    <div class="dock">
+      <div class="dock-group" role="group" aria-label="Interactive Tools">
+        <button class="tool-btn active" data-tool="rain" title="Pour rain &amp; awaken leaves (1)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3.5c-3.5 4.2-5.5 7-5.5 9.8a5.5 5.5 0 0 0 11 0c0-2.8-2-5.6-5.5-9.8Z"/>
+          </svg>
+          <span>Rain</span>
+        </button>
+        <button class="tool-btn" data-tool="wind" title="Sweep breeze &amp; ring chimes (2)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9h12.5a2.5 2.5 0 1 0-2.5-2.5"/>
+            <path d="M3 13.5h15.5a2.5 2.5 0 1 1-2.5 2.5"/>
+            <path d="M3 18h8.5"/>
+          </svg>
+        <span>Breeze</span>
+        </button>
+        <button class="tool-btn" data-tool="chime" title="Hang a tuned glass chime (3)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v3"/>
+            <path d="M7.5 13a4.5 4.5 0 0 1 9 0c0 1.8.8 2.8 1.5 3.5H6c.7-.7 1.5-1.7 1.5-3.5Z"/>
+            <path d="M12 16.5v4.5"/>
+          </svg>
+          <span>Chime</span>
+        </button>
+        <button class="tool-btn" data-tool="lantern" title="Release fireflies &amp; floating lanterns (4)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v2"/>
+            <rect x="7" y="7" width="10" height="11" rx="4"/>
+            <path d="M12 18v3"/>
+            <circle cx="12" cy="12.5" r="1.6"/>
+          </svg>
+          <span>Glow</span>
+        </button>
+        <button class="tool-btn" data-tool="ripple" title="Touch water &amp; chime stones (5)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="2.5"/>
+            <ellipse cx="12" cy="12" rx="6.5" ry="4"/>
+            <ellipse cx="12" cy="12" rx="10" ry="6.5"/>
+          </svg>
+          <span>Pond</span>
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="dock-group">
+        <label class="select-wrap" title="Atmosphere &amp; Time">
+          <span class="micro-label">Mood</span>
+          <select id="mood-select">
+            <option value="twilight">Midnight Sanctuary</option>
+            <option value="dusk">Crimson Dusk</option>
+            <option value="dawn">Dawn Mist</option>
+            <option value="emerald">Sunlit Canopy</option>
+          </select>
+        </label>
+
+        <label class="select-wrap" title="Tree Species">
+          <span class="micro-label">Tree</span>
+          <select id="tree-select">
+            <option value="sakura">Weeping Sakura</option>
+            <option value="maple">Ancient Maple</option>
+            <option value="willow">Celadon Willow</option>
+            <option value="pine">Moss Bonsai</option>
+          </select>
+        </label>
+
+        <label class="select-wrap" title="Musical Tuning">
+          <span class="micro-label">Scale</span>
+          <select id="scale-select">
+            <option value="hirajoshi">Hirajoshi</option>
+            <option value="pentatonic">Pentatonic</option>
+            <option value="lydian">Lydian Dream</option>
+            <option value="insen">Insen Rain</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="dock-group sliders">
+        <label class="slider-wrap" title="Ambient Rain Intensity">
+          <span class="micro-label">Rain</span>
+          <input type="range" id="rain-slider" min="0" max="100" value="42" />
+        </label>
+        <label class="slider-wrap" title="Wind Gusts">
+          <span class="micro-label">Wind</span>
+          <input type="range" id="wind-slider" min="0" max="100" value="32" />
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="dock-group">
+        <button id="regrow-btn" class="action-btn" title="Grow a new tree variation (R)">Regrow</button>
+        <button id="snapshot-btn" class="action-btn" title="Save postcard PNG (S)">Postcard</button>
+      </div>
+    </div>
+
+    <div class="hint-bar" id="hint-bar">
+      Drag across the garden with your active tool · Click bells or bamboo to play · Keys 1–5 switch tools · H toggles Zen mode
+    </div>
+  </div>
+
+  <button id="zen-restore" class="zen-restore hidden" title="Show interface (H)">Show Controls</button>
+
+  <script src="audio.js"></script>
+  <script src="simulation.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

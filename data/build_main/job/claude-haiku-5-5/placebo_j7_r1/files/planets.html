@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learn the Planets in Order</title>
+  <style>
+    :root {
+      --bg: #0b1026;
+      --card: #171f44;
+      --accent: #6ec6ff;
+      --good: #5fd38d;
+      --bad: #ff6b6b;
+      --text: #f2f5ff;
+      --muted: #9aa6d6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1b2456 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    main { width: 100%; max-width: 640px; }
+    h1 { text-align: center; margin: 0 0 4px; font-size: 2rem; }
+    .sub { text-align: center; color: var(--muted); margin: 0 0 24px; }
+    .panel {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; }
+    button {
+      font: inherit;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      background: #26315f;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button:hover { background: #32407a; }
+    button.active { background: var(--accent); color: #0b1026; font-weight: 600; }
+    button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    /* Ordered list */
+    ol.planets { list-style: none; padding: 0; margin: 0; counter-reset: none; }
+    ol.planets li {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      background: #1f2a57;
+      border-radius: 10px;
+      font-size: 1.1rem;
+    }
+    .num {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: var(--accent); color: #0b1026;
+      display: grid; place-items: center; font-weight: 700; flex-shrink: 0;
+    }
+    .name { font-weight: 600; }
+    .hint { margin-left: auto; color: var(--muted); font-size: 0.9rem; font-style: italic; }
+    .blank { color: var(--muted); }
+
+    .reveal-row { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+
+    /* Quiz */
+    .prompt { font-size: 1.3rem; text-align: center; margin: 8px 0 16px; }
+    .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .options button { padding: 14px; font-size: 1rem; }
+    .options button.correct { background: var(--good); color: #0b1026; }
+    .options button.wrong { background: var(--bad); color: #0b1026; }
+    .feedback { text-align: center; min-height: 1.5em; margin-top: 14px; font-weight: 600; }
+    .score { text-align: center; color: var(--muted); margin-top: 10px; }
+
+    /* Type-in */
+    .typein { display: flex; gap: 8px; margin-top: 12px; }
+    .typein input {
+      flex: 1; font: inherit; padding: 12px; border-radius: 10px;
+      border: 2px solid #32407a; background: #0f1738; color: var(--text);
+    }
+    .typein input:focus { outline: none; border-color: var(--accent); }
+
+    .sun-note { text-align: center; color: var(--muted); font-size: 0.9rem; margin-top: 12px; }
+    .hidden { display: none; }
+    .planet-dot { font-size: 1.4rem; }
+    @media (max-width: 480px) {
+      .options { grid-template-columns: 1fr; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>The Planets in Order</h1>
+  <p class="sub">Counting outward from the Sun</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="learn" role="tab">Learn</button>
+    <button class="tab" data-tab="fill" role="tab">Fill the Gap</button>
+    <button class="tab" data-tab="quiz" role="tab">Multiple Choice</button>
+    <button class="tab" data-tab="type" role="tab">Type It</button>
+  </div>
+
+  <!-- LEARN -->
+  <section id="learn" class="panel">
+    <ol class="planets" id="planetList"></ol>
+    <p class="sun-note">Start: ☀️ the Sun. Mnemonic: <strong>My Very Educated Mother Just Served Us Nachos</strong></p>
+  </section>
+
+  <!-- FILL THE GAP -->
+  <section id="fill" class="panel hidden">
+    <p class="prompt">Which planet is missing?</p>
+    <ol class="planets" id="gapList"></ol>
+    <div class="typein">
+      <input id="gapInput" list="planetNames" placeholder="Type a planet name" autocomplete="off">
+      <button id="gapCheck">Check</button>
+    </div>
+    <datalist id="planetNames"></datalist>
+    <p class="feedback" id="gapFeedback"></p>
+    <div class="reveal-row"><button id="gapNext">Next round</button></div>
+    <p class="score" id="gapScore"></p>
+  </section>
+
+  <!-- MULTIPLE CHOICE -->
+  <section id="quiz" class="panel hidden">
+    <p class="prompt" id="quizPrompt"></p>
+    <div class="options" id="quizOptions"></div>
+    <p class="feedback" id="quizFeedback"></p>
+    <div class="reveal-row"><button id="quizNext">Next question</button></div>
+    <p class="score" id="quizScore"></p>
+  </section>
+
+  <!-- TYPE IT -->
+  <section id="type" class="panel hidden">
+    <p class="prompt" id="typePrompt"></p>
+    <div class="typein">
+      <input id="typeInput" placeholder="Type the planet name" autocomplete="off">
+      <button id="typeCheck">Check</button>
+    </div>
+    <p class="feedback" id="typeFeedback"></p>
+    <div class="reveal-row"><button id="typeNext">Next</button></div>
+    <p class="score" id="typeScore"></p>
+  </section>
+</main>
+
+<script>
+  const PLANETS = [
+    { name: "Mercury", hint: "Smallest, closest to the Sun" },
+    { name: "Venus",   hint: "Hottest, thick clouds" },
+    { name: "Earth",   hint: "Our home" },
+    { name: "Mars",    hint: "The red planet" },
+    { name: "Jupiter", hint: "Biggest planet" },
+    { name: "Saturn",  hint: "Famous rings" },
+    { name: "Uranus",  hint: "Spins on its side" },
+    { name: "Neptune", hint: "Farthest, windy and blue" }
+  ];
+  const names = PLANETS.map(p => p.name);
+  const $ = id => document.getElementById(id);
+  const rand = n => Math.floor(Math.random() * n);
+  const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b === btn));
+      ["learn", "fill", "quiz", "type"].forEach(id => $(id).classList.toggle("hidden", id !== btn.dataset.tab));
+      if (btn.dataset.tab === "fill") newGap();
+      if (btn.dataset.tab === "quiz") newQuiz();
+      if (btn.dataset.tab === "type") newType();
+    });
+  });
+
+  // Learn list
+  $("planetList").innerHTML = PLANETS.map((p, i) => `
+    <li>
+      <span class="num">${i + 1}</span>
+      <span class="name">${p.name}</span>
+      <span class="hint">${p.hint}</span>
+    </li>`).join("");
+
+  // Datalist for typing
+  $("planetNames").innerHTML = names.map(n => `<option value="${n}">`).join("");
+
+  // Fill the gap
+  let gapIndex = 0, gapCorrect = 0, gapTotal = 0;
+  function newGap() {
+    gapIndex = rand(PLANETS.length);
+    $("gapList").innerHTML = PLANETS.map((p, i) => `
+      <li>
+        <span class="num">${i + 1}</span>
+        ${i === gapIndex
+          ? '<span class="name blank">?????</span>'
+          : `<span class="name">${p.name}</span>`}
+      </li>`).join("");
+    $("gapInput").value = "";
+    $("gapFeedback").textContent = "";
+    $("gapInput").focus();
+    updateGapScore();
+  }
+  function checkGap() {
+    const guess = $("gapInput").value.trim().toLowerCase();
+    if (!guess) return;
+    gapTotal++;
+    const answer = PLANETS[gapIndex].name;
+    if (guess === answer.toLowerCase()) {
+      gapCorrect++;
+      $("gapFeedback").style.color = "var(--good)";
+      $("gapFeedback").textContent = "Correct! It's " + answer + ".";
+      $("gapList").children[gapIndex].querySelector(".name").textContent = answer;
+      $("gapList").children[gapIndex].querySelector(".name").classList.remove("blank");
+    } else {
+      $("gapFeedback").style.color = "var(--bad)";
+      $("gapFeedback").textContent = "Not quite. The answer is " + answer + ".";
+      $("gapList").children[gapIndex].querySelector(".name").textContent = answer;
+      $("gapList").children[gapIndex].querySelector(".name").classList.remove("blank");
+    }
+    updateGapScore();
+  }
+  function updateGapScore() {
+    $("gapScore").textContent = `Score: ${gapCorrect} / ${gapTotal}`;
+  }
+  $("gapCheck").addEventListener("click", checkGap);
+  $("gapInput").addEventListener("keydown", e => { if (e.key === "Enter") checkGap(); });
+  $("gapNext").addEventListener("click", newGap);
+
+  // Multiple choice: "What comes after X?" / "What comes before X?"
+  let quizAnswered = false, quizCorrect = 0, quizTotal = 0;
+  function newQuiz() {
+    quizAnswered = false;
+    const i = rand(PLANETS.length);
+    const askAfter = Math.random() < 0.5;
+    let answer, question;
+    if (askAfter && i < PLANETS.length - 1) {
+      answer = PLANETS[i + 1].name;
+      question = `What planet comes AFTER ${PLANETS[i].name}?`;
+    } else if (!askAfter && i > 0) {
+      answer = PLANETS[i - 1].name;
+      question = `What planet comes BEFORE ${PLANETS[i].name}?`;
+    } else {
+      // Edge cases: Mercury has no "before" (Sun is before), Neptune has no "after"
+      if (i === 0) { answer = PLANETS[1].name; question = `What planet comes AFTER ${PLANETS[0].name}?`; }
+      else { answer = PLANETS[i - 1].name; question = `What planet comes BEFORE ${PLANETS[i].name}?`; }
+    }
+    const distractors = shuffle(names.filter(n => n !== answer && n !== PLANETS[i].name)).slice(0, 3);
+    const options = shuffle([answer, ...distractors]);
+    $("quizPrompt").textContent = question;
+    $("quizOptions").innerHTML = options.map(o => `<button data-val="${o}">${o}</button>`).join("");
+    $("quizFeedback").textContent = "";
+    $("quizOptions").querySelectorAll("button").forEach(b => {
+      b.addEventListener("click", () => answerQuiz(b, answer));
+    });
+    $("quizScore").textContent = `Score: ${quizCorrect} / ${quizTotal}`;
+  }
+  function answerQuiz(btn, answer) {
+    if (quizAnswered) return;
+    quizAnswered = true;
+    quizTotal++;
+    const chosen = btn.dataset.val;
+    $("quizOptions").querySelectorAll("button").forEach(b => {
+      if (b.dataset.val === answer) b.classList.add("correct");
+    });
+    if (chosen === answer) {
+      quizCorrect++;
+      $("quizFeedback").style.color = "var(--good)";
+      $("quizFeedback").textContent = "Nice work!";
+    } else {
+      btn.classList.add("wrong");
+      $("quizFeedback").style.color = "var(--bad)";
+      $("quizFeedback").textContent = "Not quite. It's " + answer + ".";
+    }
+    $("quizScore").textContent = `Score: ${quizCorrect} / ${quizTotal}`;
+  }
+  $("quizNext").addEventListener("click", newQuiz);
+
+  // Type it: name the planet at position N
+  let typeIndex = 0, typeCorrect = 0, typeTotal = 0;
+  function newType() {
+    typeIndex = rand(PLANETS.length);
+    $("typePrompt").textContent = `Type the name of planet number ${typeIndex + 1} from the Sun.`;
+    $("typeInput").value = "";
+    $("typeFeedback").textContent = "";
+    $("typeInput").focus();
+    $("typeScore").textContent = `Score: ${typeCorrect} / ${typeTotal}`;
+  }
+  function checkType() {
+    const guess = $("typeInput").value.trim().toLowerCase();
+    if (!guess) return;
+    typeTotal++;
+    const answer = PLANETS[typeIndex].name;
+    if (guess === answer.toLowerCase()) {
+      typeCorrect++;
+      $("typeFeedback").style.color = "var(--good)";
+      $("typeFeedback").textContent = "Correct!";
+    } else {
+      $("typeFeedback").style.color = "var(--bad)";
+      $("typeFeedback").textContent = "The answer is " + answer + ".";
+    }
+    $("typeScore").textContent = `Score: ${typeCorrect} / ${typeTotal}`;
+  }
+  $("typeCheck").addEventListener("click", checkType);
+  $("typeInput").addEventListener("keydown", e => { if (e.key === "Enter") checkType(); });
+  $("typeNext").addEventListener("click", newType);
+</script>
+</body>
+</html>

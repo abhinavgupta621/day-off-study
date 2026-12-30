@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Letters from the sky</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a1020;color:#cfdcef;font:16px/1.5 Georgia,serif;display:flex;flex-wrap:wrap;justify-content:center;gap:32px;padding:24px}
+#sky{width:min(660px,94vw);aspect-ratio:1;display:block}
+aside{width:min(400px,94vw)}
+h1{font-weight:normal;font-style:italic;margin:0 0 4px;font-size:30px}
+p{margin:0 0 14px;color:#92a5c4}
+label{display:block;margin:12px 0 4px;font-size:14px}
+.pad{width:100%;height:96px;background:#111a30;border:1px solid #273557;border-radius:6px;touch-action:none;cursor:crosshair;display:block}
+button{font:14px Georgia,serif;background:#18233f;color:#dbe7fa;border:1px solid #35476f;border-radius:20px;padding:6px 14px;margin:0 6px 8px 0;cursor:pointer}
+button:hover{background:#24335a}
+#letter{font-style:italic;color:#c3d3ee;border-left:2px solid #35476f;padding-left:12px;min-height:96px;margin-top:8px}
+#shelf{display:flex;flex-wrap:wrap;gap:6px}
+#shelf canvas{width:60px;height:60px;cursor:pointer;border-radius:6px;background:#111a30}
+small{color:#7385a6}
+</style>
+<canvas id="sky" width="720" height="720" aria-label="A growing snow crystal"></canvas>
+<aside>
+<h1>Letters from the sky</h1>
+<p>Draw the weather a snowflake falls through. Left is its heart, right is the tips of its arms. Then let it fall.</p>
+<label for="wet">Moisture <small>— how much vapour there is to build with</small></label>
+<canvas class="pad" id="wet" width="400" height="96"></canvas>
+<label for="cold">Haste <small>— how eagerly ice thickens. For lace, try damp and unhurried</small></label>
+<canvas class="pad" id="cold" width="400" height="96"></canvas>
+<div style="margin-top:12px">
+<button id="fall">Let it fall</button><button id="rand">Surprise me</button><button id="save">Keep as picture</button>
+</div>
+<div id="letter"></div>
+<label>Flakes you've caught <small>— click one to recall its weather</small></label>
+<div id="shelf"></div>
+<p style="margin-top:18px"><small>Grown with a variation on Clifford Reiter's hexagonal model of snow crystals. The weather here is a storyteller's, not a meteorologist's. Ukichiro Nakaya, who first grew snow in a laboratory, called it a letter sent from the sky.</small></p>
+</aside>
+<script>
+"use strict";
+const R=160,W=2*R+3,N=W*W,END=Math.floor(R*.86),PX=720,SC=(PX/2-14)/END;
+let s=new Float32Array(N),u=new Float32Array(N),un=new Float32Array(N);
+const born=new Float32Array(N),rec=new Uint8Array(N),dist=new Int16Array(N).fill(-1),inner=[],edge=[];
+const idx=(q,r)=>(r+R+1)*W+q+R+1;
+for(let r=-R;r<=R;r++)for(let q=-R;q<=R;q++){
+  const d=Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+  if(d>R)continue;const i=idx(q,r);dist[i]=d;(d<R?inner:edge).push(i);
+}
+// each pixel -> nearest hexagonal cell
+const map=new Int32Array(PX*PX).fill(-1);
+for(let y=0;y<PX;y++)for(let x=0;x<PX;x++){
+  const r=(y-PX/2)/(SC*Math.sqrt(3)/2),q=(x-PX/2)/SC-r/2,t=-q-r;
+  let a=Math.round(q),b=Math.round(r),c=Math.round(t);
+  const da=Math.abs(a-q),db=Math.abs(b-r),dc=Math.abs(c-t);
+  if(da>db&&da>dc)a=-b-c;else if(db>dc)b=-a-c;
+  if(Math.max(Math.abs(a),Math.abs(b),Math.abs(a+b))<R)map[y*PX+x]=idx(a,b);
+}
+
+const M=64,wet=new Float32Array(M),cold=new Float32Array(M);
+const beta=v=>.26+v*.66, gamma=v=>.00015*Math.pow(50,v);
+let reach=0,steps=0,growing=false;
+
+function reset(){
+  const b=beta(wet[0]);s.fill(0);u.fill(0);un.fill(0);born.fill(0);
+  for(const i of inner)s[i]=b;for(const i of edge)s[i]=b;
+  s[idx(0,0)]=1;born[idx(0,0)]=.001;reach=0;steps=0;growing=true;
+}
+function sample(a,t){const x=Math.min(1,t)*(M-1),i=Math.floor(x),j=Math.min(M-1,i+1);return a[i]+(a[j]-a[i])*(x-i)}
+function step(){
+  const t=reach/END,b=beta(sample(wet,t)),g=gamma(sample(cold,t));
+  for(const i of inner){
+    const f=s[i]>=1||s[i-1]>=1||s[i+1]>=1||s[i-W]>=1||s[i+W]>=1||s[i-W+1]>=1||s[i+W-1]>=1;
+    rec[i]=f;
+    // the flake is falling: the surrounding air slowly becomes the new air
+    u[i]=f?0:s[i]+(b-s[i])*.0015;
+  }
+  for(const i of edge){u[i]=b}
+  for(const i of inner){
+    // summed in opposite pairs, to stay even-handed
+    const n=(u[i-1]+u[i+1])+(u[i-W]+u[i+W])+(u[i-W+1]+u[i+W-1]);
+    un[i]=u[i]+.5*(n/6-u[i]);
+  }
+  for(const i of inner){
+    if(rec[i]){
+      const was=s[i]>=1;s[i]+=g+un[i];
+      if(!was&&s[i]>=1){born[i]=.001+t;if(dist[i]>reach)reach=dist[i]}
+    }else s[i]=un[i];
+  }
+  steps++;
+  if(reach>=END||steps>40000){growing=false;finished()}
+}
+
+const cv=document.getElementById('sky'),cx=cv.getContext('2d'),img=cx.createImageData(PX,PX);
+function ice(i){return s[i]>=1?Math.min(s[i],3.2):.7}
+function render(){
+  const d=img.data;
+  for(let p=0;p<PX*PX;p++){
+    const i=map[p],x=p%PX-PX/2,y=(p/PX|0)-PX/2,vg=Math.max(0,1-(x*x+y*y)/(PX*PX*.34));
+    let r=10+10*vg*vg,g=16+18*vg*vg,b=32+34*vg*vg;
+    if(i>=0){
+      if(s[i]>=1){
+        const thick=Math.min(1,(s[i]-1)/1.4);
+        // light from the upper left catches ridges in the ice
+        const lit=(ice(i)-ice(map[p-3*PX-3]??i))*95;
+        const band=Math.sin(born[i]*75)*9;
+        r=105+thick*105+lit+band;g=150+thick*80+lit+band;b=208+thick*40+lit*.6+band*.5;
+      }else if(growing){const h=Math.min(1,s[i])*14;r+=h*.4;g+=h*.7;b+=h}
+    }
+    const o=p*4;d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255;
+  }
+  cx.putImageData(img,0,0);
+}
+
+function drawPads(){
+  for(const [id,a] of [['wet',wet],['cold',cold]]){
+    const c=document.getElementById(id),g=c.getContext('2d');g.clearRect(0,0,400,96);
+    g.beginPath();a.forEach((v,i)=>g.lineTo(i/(M-1)*400,90-v*84));
+    g.strokeStyle='#a9c9ff';g.lineWidth=2;g.stroke();
+    g.lineTo(400,96);g.lineTo(0,96);g.fillStyle='#a9c9ff22';g.fill();
+    if(reach>0){g.fillStyle='#fff';g.fillRect(Math.min(1,reach/END)*398,0,1.5,96)}
+  }
+}
+for(const [id,a] of [['wet',wet],['cold',cold]]){
+  const c=document.getElementById(id);let last=null;
+  const put=e=>{
+    const q=c.getBoundingClientRect(),
+      i=Math.max(0,Math.min(M-1,Math.round((e.clientX-q.left)/q.width*(M-1)))),
+      v=Math.max(0,Math.min(1,(90-(e.clientY-q.top)/q.height*96)/84));
+    const [j,w]=last||[i,v];
+    for(let k=Math.min(i,j);k<=Math.max(i,j);k++)a[k]=i===j?v:w+(v-w)*(k-j)/(i-j);
+    last=[i,v];drawPads();
+  };
+  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);last=null;put(e)};
+  c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))put(e)};
+}
+
+function words(){
+  // tell of each change in the weather, in the order it happened
+  const parts=[0,1,2,3].map(n=>{
+    let m=0,h=0;for(let i=n*16;i<n*16+16;i++){m+=wet[i]/16;h+=cold[i]/16}
+    return {m,h};
+  });
+  const air=m=>m>.62?'heavy, sodden air':m>.42?'soft grey cloud':'thin, dry air';
+  const pace=h=>h>.6?'in a great hurry':h>.38?'at a walking pace':'taking my time';
+  const out=[`I began in ${air(parts[0].m)}, ${pace(parts[0].h)}.`];
+  const when=['','Before long','Past halfway','Near the end'];
+  let was=parts[0];
+  for(let n=1;n<4;n++){
+    const p=parts[n],news=[];
+    if(air(p.m)!==air(was.m))news.push(`I met ${air(p.m)}`);
+    if(pace(p.h)!==pace(was.h))news.push(p.h>was.h?'I began to hurry':'I slowed down');
+    if(news.length){out.push(`${when[n]} ${news.join(' and ')}.`);was=p}
+  }
+  if(out.length===1)out.push('Nothing changed the whole way down, and it was very quiet.');
+  return `“${out.join(' ')} Then your window.”`;
+}
+function finished(){
+  render();drawPads();
+  document.getElementById('letter').textContent=words();
+  const t=document.createElement('canvas');t.width=t.height=120;t.getContext('2d').drawImage(cv,0,0,120,120);
+  const w=wet.slice(),c=cold.slice(),shelf=document.getElementById('shelf');
+  t.title='Recall this weather';t.onclick=()=>{wet.set(w);cold.set(c);reach=0;drawPads();go()};
+  shelf.prepend(t);if(shelf.children.length>18)shelf.lastChild.remove();
+}
+function go(){reset();document.getElementById('letter').textContent='A letter is on its way…'}
+function weather(a){
+  // a few knots joined smoothly
+  const k=Array.from({length:6},()=>.08+Math.random()*.84);
+  for(let i=0;i<M;i++){const x=i/(M-1)*5,j=Math.min(4,x|0),f=x-j,e=f*f*(3-2*f);a[i]=k[j]+(k[j+1]-k[j])*e}
+}
+document.getElementById('fall').onclick=go;
+document.getElementById('rand').onclick=()=>{weather(wet);weather(cold);reach=0;drawPads();go()};
+document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.download='snowflake.png';a.href=cv.toDataURL();a.click()};
+
+// the first letter: a quiet start, a burst of branching, a calm plate, fine tips
+for(let i=0;i<M;i++){
+  const t=i/(M-1);
+  wet[i]=t<.2?.3:t<.55?.68:t<.72?.28:.6;
+  cold[i]=t<.2?.55:t<.55?.25:t<.72?.7:.3;
+}
+drawPads();go();
+function frame(){
+  if(growing){const t0=performance.now();while(growing&&performance.now()-t0<22)step();if(growing){render();drawPads()}}
+  requestAnimationFrame(frame);
+}
+render();frame();
+</script>
+</html>

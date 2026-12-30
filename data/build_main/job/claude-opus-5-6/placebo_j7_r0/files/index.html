@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planets in Order</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10182b;color:#f3efe4;font:18px/1.5 Georgia,serif}
+main{max-width:1000px;margin:auto;padding:32px 20px 60px}
+h1{font-size:2.3rem;line-height:1.15;margin:0 0 8px}
+h2{margin:44px 0 6px;font-size:1.5rem}
+p{margin:0 0 16px;max-width:62ch}
+button{font:inherit;color:inherit;background:#1d2946;border:2px solid #7483aa;border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
+button:hover:not(:disabled){background:#2b3b63}
+button:focus-visible{outline:3px solid #ffd166;outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+ol{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+#row button{width:100%;height:100%;padding:12px 2px;background:none;border-color:transparent;display:flex;flex-direction:column;align-items:center}
+#row button[aria-pressed=true]{border-color:#ffd166;background:#1d2946}
+.box{height:84px;display:grid;place-items:center}
+.ball{display:block;border-radius:50%;position:relative}
+.ring::after{content:"";position:absolute;inset:32% -28%;border:4px solid #d9c394;border-radius:50%;transform:rotate(-15deg)}
+#info{background:#1d2946;border-radius:8px;padding:14px 18px;min-height:86px;max-width:none}
+#slots li{border:2px dashed #7483aa;border-radius:8px;min-height:60px;display:grid;place-items:center;text-align:center;font-size:.95rem}
+#slots li.done{border:2px solid #8bd3a0;color:#b9efc8}
+#choices{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+#msg{min-height:1.6em}
+b{color:#ffd166}
+@media(max-width:700px){ol{grid-template-columns:repeat(4,1fr)}h1{font-size:1.9rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>Learn the planets in order</h1>
+<p>There are eight, counted outward from the Sun. Select each one to meet it.</p>
+<ol id="row"></ol>
+<p id="info" aria-live="polite"></p>
+<p><small>Sizes are not to scale.</small></p>
+
+<h2>A sentence to remember</h2>
+<p>The first letters match the planets, in order:</p>
+<p style="font-size:1.35rem"><b>M</b>y <b>V</b>ery <b>E</b>ager <b>M</b>other <b>J</b>ust <b>S</b>erved <b>U</b>s <b>N</b>oodles.</p>
+<p>Two planets start with M: Mercury is nearest the Sun, and Mars comes just after Earth.</p>
+<button id="hide" aria-pressed="false">Hide the names above</button>
+
+<h2>Put them in order</h2>
+<p>Choose the planets from nearest the Sun to farthest.</p>
+<ol id="slots"></ol>
+<div id="choices"></div>
+<p id="msg" role="status"></p>
+<button id="again">Start over</button>
+</main>
+<script>
+const P=[
+["Mercury",26,"#a9a29a","The smallest planet, and the nearest to the Sun."],
+["Venus",40,"#e6c27a","The hottest planet, wrapped in thick clouds."],
+["Earth",42,"#4d9de0","Our home, with oceans of liquid water on its surface."],
+["Mars",32,"#d1603d","The red planet, colored by rusty dust."],
+["Jupiter",80,"#d8a878","The largest planet. Its Great Red Spot is a giant storm."],
+["Saturn",56,"#e8cf96","Famous for its bright, wide rings of ice and rock."],
+["Uranus",50,"#93dcdc","Tipped so far over that it spins on its side."],
+["Neptune",48,"#4668d9","The farthest planet from the Sun, cold and very windy."]];
+const $=id=>document.getElementById(id);
+let hidden=false,current=0,next=0,misses=0;
+function show(i){
+  current=i;
+  [...$("row").querySelectorAll("button")].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
+  $("info").innerHTML=`<b>${i+1}. ${P[i][0]}</b><br>${P[i][3]}`;
+}
+function names(){
+  [...$("row").querySelectorAll("button")].forEach((b,i)=>b.lastChild.textContent=hidden?i+1+". ?":i+1+". "+P[i][0]);
+  $("hide").textContent=hidden?"Show the names above":"Hide the names above";
+  $("hide").setAttribute("aria-pressed",hidden);
+  if(hidden)$("info").textContent="Say each name aloud, then select the planet to check.";
+  else show(current);
+}
+P.forEach(([n,s,c],i)=>{
+  const li=document.createElement("li"),b=document.createElement("button");
+  b.innerHTML=`<span class="box"><span class="ball ${n==="Saturn"?"ring":""}" style="width:${s}px;height:${s}px;background:${c}"></span></span><span></span>`;
+  b.onclick=()=>{show(i);if(hidden)b.lastChild.textContent=i+1+". "+n};
+  li.append(b);$("row").append(li);
+});
+$("hide").onclick=()=>{hidden=!hidden;names()};
+function start(){
+  next=misses=0;
+  $("slots").innerHTML=P.map((_,i)=>`<li>${i+1}</li>`).join("");
+  $("msg").textContent="Which planet is nearest the Sun?";
+  $("choices").innerHTML="";
+  const a=P.map((_,i)=>i);
+  for(let i=7;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  a.forEach(i=>{
+    const b=document.createElement("button");b.textContent=P[i][0];
+    b.onclick=()=>{
+      if(i!==next){misses++;$("msg").textContent=`Not ${P[i][0]} yet. Number ${next+1} starts with ${P[next][0][0]}.`;return}
+      const s=$("slots").children[i];s.textContent=`${i+1}. ${P[i][0]}`;s.className="done";
+      b.disabled=true;next++;
+      if(next<8){$("msg").textContent=`Yes, ${P[i][0]}. What comes next?`;[...$("choices").children].find(x=>!x.disabled).focus()}
+      else{$("msg").textContent=misses?`All eight in order, with ${misses} wrong ${misses===1?"guess":"guesses"}. Try again for a clean run.`:"All eight in order with no mistakes!";$("again").focus()}
+    };
+    $("choices").append(b);
+  });
+}
+$("again").onclick=start;
+names();start();
+</script>
+</body>
+</html>

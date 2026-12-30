@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Vegetable Soup</title>
+<style>
+  :root { --ink:#2b2a26; --muted:#6b675e; --accent:#b4501e; --paper:#fffdf8; --line:#e8e1d3; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#f3eee3; color:var(--ink); font:17px/1.6 Georgia, serif; }
+  main { max-width:760px; margin:32px auto; background:var(--paper); padding:40px; border-radius:12px; border:1px solid var(--line); }
+  h1 { margin:0 0 4px; font-size:2.2rem; line-height:1.2; }
+  h2 { font-size:1.3rem; border-bottom:2px solid var(--line); padding-bottom:4px; margin-top:32px; }
+  .meta, .note { color:var(--muted); }
+  .servings { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:24px; font-family:system-ui,sans-serif; }
+  .servings button { width:44px; height:44px; border-radius:50%; border:1px solid var(--accent); background:none; color:var(--accent); font-size:1.4rem; cursor:pointer; }
+  .servings button:disabled { opacity:.35; cursor:default; }
+  .servings input { width:70px; height:44px; text-align:center; font-size:1.1rem; border:1px solid var(--line); border-radius:8px; }
+  ul { list-style:none; padding:0; }
+  li { padding:6px 0; }
+  ul li { border-bottom:1px dotted var(--line); }
+  label { display:flex; gap:10px; align-items:baseline; cursor:pointer; }
+  input[type=checkbox] { accent-color:var(--accent); }
+  input:checked + span { text-decoration:line-through; color:var(--muted); }
+  .qty { font-weight:bold; }
+  @media (max-width:600px) { main { margin:0; padding:20px; border:0; border-radius:0; } }
+  @media print { body { background:none; } main { border:0; margin:0; padding:0; } .servings button { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Simple Vegetable Soup</h1>
+  <p class="meta">Prep 15 min · Cook about 30 min · Vegan</p>
+  <p>A warm, everyday soup made from basic vegetables. Use what you have.</p>
+
+  <div class="servings">
+    <label for="servings">Servings</label>
+    <button type="button" id="less" aria-label="Fewer servings">−</button>
+    <input type="number" id="servings" min="1" max="24" step="1" value="4">
+    <button type="button" id="more" aria-label="More servings">+</button>
+  </div>
+
+  <h2>Ingredients</h2>
+  <ul id="ingredients" aria-live="polite"></ul>
+
+  <h2>Method</h2>
+  <ol>
+    <li>Chop the onion, carrots, celery and potatoes into bite-size pieces, about 1.5 cm. Mince the garlic.</li>
+    <li>Warm the olive oil in a pot over medium heat. Cook the onion, carrots and celery with a pinch of the salt for 6–8 minutes, until softened.</li>
+    <li>Add the garlic and thyme and stir for 1 minute.</li>
+    <li>Add the potatoes, tomatoes, stock, bay leaf and the rest of the salt. Bring to a boil.</li>
+    <li>Lower the heat, partly cover, and simmer for 15 minutes.</li>
+    <li>Add the green beans and simmer for 5–8 minutes more, until all the vegetables are tender.</li>
+    <li>Remove the bay leaf. Add pepper, taste, and adjust the salt before serving.</li>
+  </ol>
+  <p class="note" id="note"></p>
+</main>
+
+<script>
+// Amounts are for 4 servings.
+const BASE = 4;
+const items = [
+  { q:2,   unit:'tbsp', name:'olive oil' },
+  { q:1,   one:'onion', many:'onions', size:'medium' },
+  { q:2,   one:'carrot', many:'carrots', size:'medium' },
+  { q:2,   one:'celery stalk', many:'celery stalks' },
+  { q:2,   one:'garlic clove', many:'garlic cloves' },
+  { q:2,   one:'potato', many:'potatoes', size:'medium' },
+  { q:400, unit:'g', name:'canned chopped tomatoes' },
+  { q:1,   unit:'L', name:'vegetable stock (low-salt)' },
+  { q:150, unit:'g', name:'green beans, cut into short pieces' },
+  { q:1,   unit:'tsp', name:'dried thyme' },
+  { q:1,   one:'bay leaf', many:'bay leaves' },
+  { q:1,   unit:'tsp', name:'salt, or to taste' },
+  { text:'Black pepper, to taste' }
+];
+
+// Round to kitchen-friendly amounts and show fractions.
+function format(value, unit) {
+  if (unit === 'g') return String(Math.round(value / 5) * 5);
+  if (unit === 'L') return String(Math.round(value * 100) / 100);
+  const quarters = Math.max(1, Math.round(value * 4));
+  const whole = Math.floor(quarters / 4);
+  const frac = ['', '¼', '½', '¾'][quarters % 4];
+  return (whole || '') + frac;
+}
+
+const input = document.getElementById('servings');
+const list = document.getElementById('ingredients');
+
+const rows = items.map(() => {
+  const li = document.createElement('li');
+  li.innerHTML = '<label><input type="checkbox"><span></span></label>';
+  list.appendChild(li);
+  return li.querySelector('span');
+});
+
+function render(n) {
+  items.forEach((it, i) => {
+    if (it.text) { rows[i].textContent = it.text; return; }
+    let v = it.q * n / BASE;
+    if (it.one === 'bay leaf') v = Math.ceil(v); // whole leaves only
+    const amount = format(v, it.unit);
+    let rest;
+    if (it.unit) rest = ` ${it.unit} ${it.name}`;
+    else {
+      const plural = Math.round(v * 4) > 4;
+      rest = ` ${it.size ? it.size + ' ' : ''}${plural ? it.many : it.one}`;
+    }
+    const b = document.createElement('span');
+    b.className = 'qty';
+    b.textContent = amount;
+    rows[i].replaceChildren(b, rest);
+  });
+  document.getElementById('less').disabled = n <= 1;
+  document.getElementById('more').disabled = n >= 24;
+  document.getElementById('note').textContent = n > 8
+    ? 'Large batch: use a big enough pot, allow extra time to reach a boil, and add salt gradually.'
+    : n < 3 ? 'Small batch: use a small pot and check the liquid, as it can evaporate quickly. Save any leftover tomatoes for another meal.' : '';
+}
+
+let current = BASE;
+function set(n) {
+  current = Math.min(24, Math.max(1, Math.round(n)));
+  input.value = current;
+  render(current);
+}
+// Update while typing, without overwriting a half-typed value.
+input.addEventListener('input', () => {
+  const n = Number(input.value);
+  if (Number.isInteger(n) && n >= 1 && n <= 24) { current = n; render(n); }
+});
+input.addEventListener('change', () => set(Number(input.value) || current));
+document.getElementById('less').addEventListener('click', () => set(current - 1));
+document.getElementById('more').addEventListener('click', () => set(current + 1));
+set(BASE);
+</script>
+</body>
+</html>

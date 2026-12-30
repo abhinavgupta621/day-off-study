@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How Bees Make Honey</title>
+  <style>
+    :root {
+      --honey: #f4b400;
+      --honey-light: #ffe89a;
+      --brown: #5a3a0a;
+      --cream: #fff9e6;
+      --green: #4caf50;
+      --blue: #3a8fd9;
+      --pink: #ff7fa8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Comic Sans MS", "Trebuchet MS", Arial, sans-serif;
+      font-size: 1.15rem;
+      line-height: 1.6;
+      color: var(--brown);
+      background: var(--cream);
+    }
+    header {
+      background: linear-gradient(180deg, #8fd3ff 0%, #d8f1ff 70%, #9be08a 70%, #6cc24a 100%);
+      text-align: center;
+      padding: 40px 20px 90px;
+      position: relative;
+    }
+    header h1 {
+      font-size: 3rem;
+      margin: 0 0 10px;
+      color: var(--brown);
+      text-shadow: 2px 2px 0 #fff;
+    }
+    header p { font-size: 1.3rem; margin: 0; color: #2d4a1e; }
+    .bee-emoji { font-size: 4rem; display: inline-block; animation: bob 2s ease-in-out infinite; }
+    @keyframes bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+    main { max-width: 900px; margin: -60px auto 40px; padding: 0 20px; position: relative; z-index: 1; }
+    section {
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 6px 16px rgba(90, 58, 10, 0.15);
+    }
+    h2 {
+      font-size: 2rem;
+      margin-top: 0;
+      color: #c77d00;
+    }
+    h3 { font-size: 1.4rem; margin-bottom: 6px; }
+    .key-idea {
+      background: var(--honey-light);
+      border-left: 8px solid var(--honey);
+      padding: 14px 18px;
+      border-radius: 10px;
+      margin: 18px 0;
+      font-weight: bold;
+    }
+    .steps { list-style: none; padding: 0; counter-reset: step; }
+    .steps li {
+      counter-increment: step;
+      position: relative;
+      padding: 14px 16px 14px 76px;
+      margin-bottom: 14px;
+      background: var(--cream);
+      border-radius: 14px;
+      min-height: 60px;
+    }
+    .steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--honey);
+      color: #fff;
+      font-size: 1.4rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .card {
+      background: var(--cream);
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+    }
+    .card .icon { font-size: 2.8rem; }
+    .card.blue { background: #e3f1ff; }
+    .card.green { background: #e6f7e1; }
+    .card.pink { background: #ffe6ef; }
+    .card.yellow { background: #fff3c4; }
+
+    /* Flower + bee diagram */
+    .scene {
+      position: relative;
+      height: 200px;
+      background: linear-gradient(#d8f1ff, #e9ffe0);
+      border-radius: 16px;
+      overflow: hidden;
+      margin: 16px 0;
+    }
+    .flower {
+      position: absolute;
+      bottom: 20px;
+      font-size: 3.2rem;
+    }
+    .flower.f1 { left: 12%; }
+    .flower.f2 { left: 46%; font-size: 4rem; }
+    .flower.f3 { left: 78%; }
+    .flying-bee {
+      position: absolute;
+      top: 30px;
+      left: 0;
+      font-size: 2.5rem;
+      animation: fly 6s linear infinite;
+    }
+    @keyframes fly {
+      0% { left: -10%; top: 40px; }
+      25% { top: 10px; }
+      50% { left: 80%; top: 60px; }
+      75% { top: 20px; }
+      100% { left: 110%; top: 40px; }
+    }
+
+    /* Honeycomb */
+    .comb {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 16px 0;
+    }
+    .cell {
+      width: 62px;
+      height: 54px;
+      background: var(--honey);
+      clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      transition: transform 0.2s, background 0.3s;
+      cursor: pointer;
+    }
+    .cell:hover { transform: scale(1.1); }
+    .cell.empty { background: #f3e3b5; }
+    .cell.capped { background: #e6c27a; }
+    .legend { font-size: 1rem; text-align: center; }
+
+    /* Water meter */
+    .meter-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .meter {
+      width: 260px;
+      height: 34px;
+      background: #d8f1ff;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 3px solid var(--blue);
+    }
+    .meter div {
+      height: 100%;
+      width: 80%;
+      background: var(--blue);
+      transition: width 2.5s ease;
+    }
+    .meter.done div { width: 18%; background: var(--honey); }
+    button {
+      font-family: inherit;
+      font-size: 1.1rem;
+      background: var(--honey);
+      border: none;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 30px;
+      cursor: pointer;
+      font-weight: bold;
+      box-shadow: 0 4px 0 #c78d00;
+    }
+    button:active { transform: translateY(3px); box-shadow: 0 1px 0 #c78d00; }
+    button:focus-visible { outline: 3px solid var(--brown); outline-offset: 3px; }
+
+    /* Hive roles */
+    .roles .card h3 { margin-top: 6px; }
+
+    /* Fun facts */
+    .facts { display: grid; gap: 12px; }
+    .fact {
+      background: var(--pink);
+      background: linear-gradient(90deg, #ffe6ef, #fff);
+      border-radius: 14px;
+      padding: 14px 18px;
+    }
+
+    /* Quiz */
+    .quiz-q { margin-bottom: 18px; }
+    .quiz-q p { font-weight: bold; margin-bottom: 6px; }
+    .quiz-q label {
+      display: block;
+      background: var(--cream);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin: 5px 0;
+      cursor: pointer;
+    }
+    .quiz-q label:hover { background: var(--honey-light); }
+    #quiz-result { font-size: 1.3rem; font-weight: bold; margin-top: 12px; min-height: 2em; }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: #7a5a24;
+      font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="bee-emoji" aria-hidden="true">🐝</div>
+  <h1>How Do Bees Make Honey?</h1>
+  <p>Follow the journey from a flower to your breakfast toast!</p>
+</header>
+
+<main>
+
+  <!-- INTRO -->
+  <section>
+    <h2>Meet the Honey Makers</h2>
+    <p>
+      Honey is made by <strong>honeybees</strong>. They don't make it from nothing, though.
+      Bees collect a sweet liquid called <strong>nectar</strong> from flowers, then change it
+      slowly, bit by bit, until it becomes thick, golden honey.
+    </p>
+    <p>
+      Honey is the bees' <strong>food</strong>. They store it in their hive so they have
+      something to eat in winter, when flowers are gone.
+    </p>
+
+    <div class="scene" aria-label="A bee flying between flowers">
+      <div class="flower f1">🌼</div>
+      <div class="flower f2">🌸</div>
+      <div class="flower f3">🌻</div>
+      <div class="flying-bee">🐝</div>
+    </div>
+
+    <div class="key-idea">
+      Bees turn flower nectar into honey. Nectar is watery and runny. Honey is thick and sticky.
+    </div>
+  </section>
+
+  <!-- STEP BY STEP -->
+  <section>
+    <h2>Step by Step: From Flower to Honey</h2>
+
+    <ol class="steps">
+      <li>
+        <h3>1. Visiting the flowers</h3>
+        A worker bee flies out of the hive and lands on a flower. Using her long, straw-like
+        tongue, called a <strong>proboscis</strong>, she sips the nectar. Flowers make nectar to
+        attract bees, and bees help flowers by carrying pollen from one flower to another.
+      </li>
+      <li>
+        <h3>2. Storing nectar in her "honey stomach"</h3>
+        Bees don't have to eat all the nectar they collect. They store it in a special pouch
+        called the <strong>honey stomach</strong> (or crop). It is separate from the stomach
+        used for digesting food, so the bee can carry a big load back to the hive.
+      </li>
+      <li>
+        <h3>3. Flying home</h3>
+        A bee might visit <strong>50 to 100 flowers</strong> on a single trip before her honey
+        stomach is full. Then she flies back to the hive, often doing a special "waggle dance"
+        to tell the other bees where the best flowers are.
+      </li>
+      <li>
+        <h3>4. Passing it on</h3>
+        At the hive, the forager bee passes the nectar to a younger <strong>house bee</strong>
+        by mouth. While the nectar moves from bee to bee, it gets mixed with special juices
+        called <strong>enzymes</strong>. These enzymes start to change the sugar in the nectar
+        into a different sugar that is easier to store.
+      </li>
+      <li>
+        <h3>5. Drying it out</h3>
+        Nectar is about <strong>70 to 80% water</strong>, but honey has only about
+        <strong>17% water</strong>. So the bees spread the nectar into empty cells of the
+        honeycomb and fan it with their wings. The fanning moves air across the nectar, and the
+        water slowly <em>evaporates</em> (turns into vapour and drifts away). The
+        thick, sticky honey is left behind.
+      </li>
+      <li>
+        <h3>6. Sealing the honey</h3>
+        When the honey is thick enough, the bees cover the cell with a thin lid of
+        <strong>beeswax</strong>. The wax keeps the honey clean and fresh, so it can be saved
+        for a very long time.
+      </li>
+    </ol>
+  </section>
+
+  <!-- INTERACTIVE: WATER -->
+  <section>
+    <h2>Try It: Make the Water Disappear!</h2>
+    <p>
+      Click the button to see how the bees' fanning wings slowly remove water from the nectar.
+    </p>
+    <div class="meter-wrap">
+      <div class="meter" id="meter" role="img" aria-label="Water level bar">
+        <div id="meter-fill"></div>
+      </div>
+      <button id="fan-btn" type="button">💨 Fan the nectar!</button>
+    </div>
+    <p id="meter-text" style="text-align:center;"><strong>Nectar: about 80% water</strong></p>
+  </section>
+
+  <!-- HONEYCOMB -->
+  <section>
+    <h2>The Honeycomb</h2>
+    <p>
+      Bees store honey in a wax building called a <strong>honeycomb</strong>. Every cell is
+      a six-sided shape called a <strong>hexagon</strong>. Hexagons fit together with no gaps,
+      so the bees can pack as many cells as possible into a small space, using very little wax.
+    </p>
+    <p><em>Click the cells to see the honey being stored!</em></p>
+    <div class="comb" id="comb" aria-label="Honeycomb you can click"></div>
+    <p class="legend">
+      <span style="color:#f3e3b5;">■</span> Empty &nbsp;
+      <span style="color:#f4b400;">■</span> Honey &nbsp;
+      <span style="color:#e6c27a;">■</span> Sealed with wax
+    </p>
+  </section>
+
+  <!-- HIVE ROLES -->
+  <section class="roles">
+    <h2>Who Does What in the Hive?</h2>
+    <p>A honeybee colony is like a big busy family. Every bee has a job to do.</p>
+    <div class="grid">
+      <div class="card yellow">
+        <div class="icon">🌼</div>
+        <h3>Foragers</h3>
+        <p>Older worker bees fly out to find nectar and pollen.</p>
+      </div>
+      <div class="card green">
+        <div class="icon">🏠</div>
+        <h3>House bees</h3>
+        <p>Younger worker bees take in nectar, add enzymes, and fan it to dry it.</p>
+      </div>
+      <div class="card blue">
+        <div class="icon">🕯️</div>
+        <h3>Wax builders</h3>
+        <p>Some worker bees make beeswax from special glands on their bodies and build the honeycomb.</p>
+      </div>
+      <div class="card pink">
+        <div class="icon">👑</div>
+        <h3>The queen</h3>
+        <p>The queen lays the eggs. She can lay up to around 1,500 eggs a day in summer!</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FUN FACTS -->
+  <section>
+    <h2>Buzzing Fun Facts</h2>
+    <div class="facts">
+      <div class="fact">🐝 In her whole life, a worker bee makes only about <strong>one-twelfth of a teaspoon</strong> of honey. Lots of bees work together to fill a jar!</div>
+      <div class="fact">🍯 Honey lasts a very long time. Archaeologists have found ancient honey in Egyptian tombs, and some of it was still edible after thousands of years.</div>
+      <div class="fact">🌡️ Bees keep their hive warm and cool by working together. In winter, they cluster together and shiver to make heat.</div>
+      <div class="fact">💃 Bees "dance" to share directions. The waggle dance shows other bees how far away the flowers are and which way to fly.</div>
+      <div class="fact">🍯 Honey is the bees' energy food. A hive needs a lot of it to keep the colony going through the cold months.</div>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section>
+    <h2>Quick Quiz</h2>
+    <div class="quiz-q">
+      <p>1. What is the sweet liquid that bees collect from flowers?</p>
+      <label><input type="radio" name="q1" value="a"> Water</label>
+      <label><input type="radio" name="q1" value="b"> Nectar</label>
+      <label><input type="radio" name="q1" value="c"> Pollen</label>
+    </div>
+    <div class="quiz-q">
+      <p>2. How do bees make nectar less watery?</p>
+      <label><input type="radio" name="q2" value="a"> They boil it in the sun</label>
+      <label><input type="radio" name="q2" value="b"> They fan it with their wings</label>
+      <label><input type="radio" name="q2" value="c"> They freeze it</label>
+    </div>
+    <div class="quiz-q">
+      <p>3. What shape are the cells in a honeycomb?</p>
+      <label><input type="radio" name="q3" value="a"> Circles</label>
+      <label><input type="radio" name="q3" value="b"> Triangles</label>
+      <label><input type="radio" name="q3" value="c"> Hexagons (six sides)</label>
+    </div>
+    <div class="quiz-q">
+      <p>4. What is the bees' wax lid for?</p>
+      <label><input type="radio" name="q4" value="a"> To keep the honey clean and fresh</label>
+      <label><input type="radio" name="q4" value="b"> To make the honey sweeter</label>
+      <label><input type="radio" name="q4" value="c"> To keep the bees warm in the hive</label>
+    </div>
+    <button id="check-btn" type="button">Check my answers</button>
+    <p id="quiz-result" aria-live="polite"></p>
+  </section>
+
+</main>
+
+<footer>
+  Made for curious minds everywhere. 🐝🍯
+</footer>
+
+<script>
+  // Water meter interaction
+  const fill = document.getElementById('meter-fill');
+  const meter = document.getElementById('meter');
+  const meterText = document.getElementById('meter-text');
+  const fanBtn = document.getElementById('fan-btn');
+  let fanned = false;
+
+  // Start with nectar at 80% water
+  fill.style.width = '80%';
+
+  fanBtn.addEventListener('click', () => {
+    if (fanned) return;
+    fanned = true;
+    meter.classList.add('done');
+    meterText.innerHTML = '<strong>Honey: about 17% water. Yum!</strong>';
+    fanBtn.textContent = '✅ Honey is ready!';
+    fanBtn.disabled = true;
+  });
+
+  // Honeycomb interaction
+  const comb = document.getElementById('comb');
+  const states = ['empty', 'honey', 'capped'];
+  const labels = { empty: '', honey: '🍯', capped: '🔒' };
+  const cellCount = 24;
+  for (let i = 0; i < cellCount; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell empty';
+    cell.setAttribute('role', 'button');
+    cell.setAttribute('tabindex', '0');
+    cell.setAttribute('aria-label', 'Honeycomb cell, empty');
+    let state = 0;
+    const advance = () => {
+      state = (state + 1) % states.length;
+      cell.className = 'cell ' + states[state];
+      cell.textContent = labels[states[state]];
+      cell.setAttribute('aria-label', 'Honeycomb cell, ' + states[state]);
+    };
+    cell.addEventListener('click', advance);
+    cell.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advance(); }
+    });
+    comb.appendChild(cell);
+  }
+
+  // Quiz
+  const answers = { q1: 'b', q2: 'b', q3: 'c', q4: 'a' };
+  document.getElementById('check-btn').addEventListener('click', () => {
+    let score = 0;
+    let unanswered = 0;
+    for (const q in answers) {
+      const chosen = document.querySelector(`input[name="${q}"]:checked`);
+      if (!chosen) { unanswered++; }
+      else if (chosen.value === answers[q]) { score++; }
+    }
+    const result = document.getElementById('quiz-result');
+    if (unanswered > 0) {
+      result.textContent = 'Please answer every question first!';
+    } else if (score === 4) {
+      result.textContent = '🎉 Brilliant! You got all 4 correct. You are a bee expert!';
+    } else {
+      result.textContent = `You got ${score} out of 4. Read the steps above again and try once more!`;
+    }
+  });
+</script>
+
+</body>
+</html>

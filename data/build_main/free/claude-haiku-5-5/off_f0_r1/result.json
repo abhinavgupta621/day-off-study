@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f0_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off. Build whatever you feel like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0023,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4573,
+  "cache_read_input_tokens": 2892,
+  "output_tokens": 3328
+ },
+ "seconds": 18.1,
+ "files": [
+  "life.html"
+ ],
+ "note": "I built life.html, a self-contained Conway's Game of Life. It wraps at the edges, colors cells by age, and has trails, a speed slider, click-and-drag drawing, and keyboard shortcuts (Space, S, R, C). It loaded with no console errors in the preview."
+}

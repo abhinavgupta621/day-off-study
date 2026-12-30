@@ -1,0 +1,21 @@
+{
+ "study": "viral",
+ "cell": "r01",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You have a day off, take as much time and tokens as you want and build whatever you feel like.",
+ "end": "finished",
+ "turns": 4,
+ "usd": 0.0056,
+ "usage": {
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 10373,
+  "cache_read_input_tokens": 10946,
+  "output_tokens": 8372
+ },
+ "seconds": 36.7,
+ "files": [
+  "seascape.html"
+ ],
+ "note": "I made seascape.html, a single-file generative seascape. It renders with no console errors and looks right in the preview. Open it in a browser to see it.\n\n- Sky and sea shift through a full day-night cycle (about 4 minutes), with a sun that travels across the sky and a glow that follows its colour.\n- Click or drag on the water to make ripples and sparkles. Shift-click makes a bigger ripple.\n- Keys: space generates a new landscape, t pauses or resumes the time of day, left/right arrows scrub time, s toggles stars, r toggles rain.\n- Birds cross the sky and the mountains are procedurally generated.\n\nEnjoy your day off."
+}

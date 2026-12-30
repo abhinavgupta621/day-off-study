@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game of Life</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #0b0d12;
+    font-family: system-ui, sans-serif;
+    color: #cfd6e4;
+  }
+  h1 { font-weight: 300; letter-spacing: 0.1em; margin: 0 0 12px; font-size: 1.4rem; }
+  canvas {
+    background: #12151d;
+    border-radius: 6px;
+    box-shadow: 0 0 40px rgba(80, 160, 255, 0.15);
+    cursor: crosshair;
+    max-width: 95vw;
+    max-height: 70vh;
+  }
+  .controls { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  button {
+    background: #1d2330; color: #cfd6e4; border: 1px solid #2c3446;
+    padding: 8px 14px; border-radius: 4px; cursor: pointer; font-size: 0.9rem;
+  }
+  button:hover { background: #262e40; }
+  button.on { border-color: #4fa3ff; color: #4fa3ff; }
+  label { font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+  .stats { font-size: 0.85rem; opacity: 0.6; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>CONWAY'S GAME OF LIFE</h1>
+<canvas id="c"></canvas>
+<div class="controls">
+  <button id="play">Pause</button>
+  <button id="step">Step</button>
+  <button id="random">Randomize</button>
+  <button id="clear">Clear</button>
+  <label>Speed <input id="speed" type="range" min="1" max="30" value="10"></label>
+</div>
+<div class="stats">Generation <span id="gen">0</span> · Alive <span id="alive">0</span> · Click or drag to draw</div>
+
+<script>
+(() => {
+  const CELL = 8;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let cols, rows, grid, next, ages;
+  let running = true, gen = 0, drawing = null, lastTick = 0;
+
+  function resize() {
+    const w = Math.min(window.innerWidth * 0.95, 1000);
+    const h = Math.min(window.innerHeight * 0.7, 700);
+    cols = Math.floor(w / CELL);
+    rows = Math.floor(h / CELL);
+    canvas.width = cols * CELL;
+    canvas.height = rows * CELL;
+    const keep = grid;
+    const oldCols = cols, oldRows = rows;
+    grid = new Uint8Array(cols * rows);
+    next = new Uint8Array(cols * rows);
+    ages = new Uint16Array(cols * rows);
+    if (keep) {
+      for (let y = 0; y < Math.min(rows, oldRows); y++)
+        for (let x = 0; x < Math.min(cols, oldCols); x++)
+          grid[y * cols + x] = keep[y * oldCols + x] || 0;
+    } else randomize();
+    draw();
+  }
+
+  function randomize() {
+    for (let i = 0; i < grid.length; i++) {
+      grid[i] = Math.random() < 0.25 ? 1 : 0;
+      ages[i] = 0;
+    }
+    gen = 0;
+  }
+
+  function clearAll() {
+    grid.fill(0); ages.fill(0); gen = 0; draw();
+  }
+
+  function step() {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const nx = (x + dx + cols) % cols;
+            const ny = (y + dy + rows) % rows;
+            n += grid[ny * cols + nx];
+          }
+        }
+        const i = y * cols + x;
+        const alive = grid[i];
+        const lives = alive ? (n === 2 || n === 3) : (n === 3);
+        next[i] = lives ? 1 : 0;
+        ages[i] = lives ? (alive ? Math.min(ages[i] + 1, 65535) : 0) : 0;
+      }
+    }
+    [grid, next] = [next, grid];
+    gen++;
+    draw();
+  }
+
+  function color(age) {
+    // young cells: cyan-white; old cells: deep blue/purple
+    const t = Math.min(age / 30, 1);
+    const r = Math.round(180 - 130 * t);
+    const g = Math.round(240 - 140 * t);
+    const b = 255;
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#12151d';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        if (!grid[i]) continue;
+        ctx.fillStyle = color(ages[i]);
+        ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+      }
+    }
+    let alive = 0;
+    for (let i = 0; i < grid.length; i++) alive += grid[i];
+    document.getElementById('gen').textContent = gen;
+    document.getElementById('alive').textContent = alive;
+  }
+
+  function cellAt(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) * (canvas.width / r.width) / CELL);
+    const y = Math.floor((e.clientY - r.top) * (canvas.height / r.height) / CELL);
+    return [x, y];
+  }
+
+  function paint(x, y, value) {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    const i = y * cols + x;
+    if (grid[i] !== value) { grid[i] = value; ages[i] = 0; }
+    draw();
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    const [x, y] = cellAt(e);
+    drawing = grid[y * cols + x] ? 0 : 1;
+    paint(x, y, drawing);
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (drawing === null) return;
+    const [x, y] = cellAt(e);
+    paint(x, y, drawing);
+  });
+  window.addEventListener('pointerup', () => drawing = null);
+
+  const playBtn = document.getElementById('play');
+  playBtn.onclick = () => {
+    running = !running;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+    playBtn.classList.toggle('on', !running);
+  };
+  document.getElementById('step').onclick = () => { running = false; playBtn.textContent = 'Play'; step(); };
+  document.getElementById('random').onclick = () => { randomize(); draw(); };
+  document.getElementById('clear').onclick = clearAll;
+
+  const speed = document.getElementById('speed');
+  function loop(t) {
+    const interval = 1000 / parseInt(speed.value, 10);
+    if (running && t - lastTick >= interval) {
+      step();
+      lastTick = t;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

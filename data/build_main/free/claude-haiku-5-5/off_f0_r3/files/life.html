@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Off: Life</title>
+<style>
+  :root { --bg: #0b0f1a; --ui: #141b2d; --accent: #7cf0c8; --muted: #7b87a8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: #e6ecff;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 14px;
+    background: var(--ui); border-bottom: 1px solid #1f2a44; }
+  h1 { font-size: 16px; margin: 0 12px 0 0; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  button { background: #1d2741; color: #e6ecff; border: 1px solid #2a3858; border-radius: 8px;
+    padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #05281d; border-color: var(--accent); }
+  label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  input[type=range] { width: 120px; accent-color: var(--accent); }
+  #stats { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+  canvas { flex: 1; width: 100%; display: block; cursor: crosshair; }
+  .hint { position: absolute; bottom: 10px; left: 14px; font-size: 12px; color: var(--muted); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1>Life</h1>
+    <button id="play" class="on">Pause</button>
+    <button id="step">Step</button>
+    <button id="rand">Randomize</button>
+    <button id="clear">Clear</button>
+    <label>Speed <input id="speed" type="range" min="1" max="30" value="12"></label>
+    <label>Cell <input id="cell" type="range" min="3" max="16" value="7"></label>
+    <span id="stats"></span>
+  </header>
+  <canvas id="c"></canvas>
+  <div class="hint">Click or drag to draw · Space pause · S step · R randomize · C clear</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const statsEl = document.getElementById('stats');
+  const playBtn = document.getElementById('play');
+  const speedEl = document.getElementById('speed');
+  const cellEl = document.getElementById('cell');
+
+  let cellSize = +cellEl.value;
+  let cols = 0, rows = 0;
+  let grid, age, next, nextAge;
+  let running = true;
+  let generation = 0;
+  let population = 0;
+  let acc = 0;
+  let lastTime = performance.now();
+  let painting = null; // true = draw alive, false = erase
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const newCols = Math.floor(rect.width / cellSize);
+    const newRows = Math.floor(rect.height / cellSize);
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (newCols !== cols || newRows !== rows) {
+      const g = new Uint8Array(newCols * newRows);
+      const a = new Uint16Array(newCols * newRows);
+      if (grid) {
+        for (let y = 0; y < Math.min(rows, newRows); y++)
+          for (let x = 0; x < Math.min(cols, newCols); x++) {
+            g[y * newCols + x] = grid[y * cols + x];
+            a[y * newCols + x] = age[y * cols + x];
+          }
+      }
+      cols = newCols; rows = newRows;
+      grid = g; age = a;
+      next = new Uint8Array(cols * rows);
+      nextAge = new Uint16Array(cols * rows);
+    }
+  }
+
+  function randomize() {
+    for (let i = 0; i < grid.length; i++) {
+      grid[i] = Math.random() < 0.22 ? 1 : 0;
+      age[i] = 0;
+    }
+    generation = 0;
+  }
+
+  function clearAll() {
+    grid.fill(0); age.fill(0); generation = 0;
+  }
+
+  function step() {
+    let pop = 0;
+    for (let y = 0; y < rows; y++) {
+      const ym = ((y - 1 + rows) % rows) * cols;
+      const y0 = y * cols;
+      const yp = ((y + 1) % rows) * cols;
+      for (let x = 0; x < cols; x++) {
+        const xm = (x - 1 + cols) % cols;
+        const xp = (x + 1) % cols;
+        const n =
+          grid[ym + xm] + grid[ym + x] + grid[ym + xp] +
+          grid[y0 + xm]               + grid[y0 + xp] +
+          grid[yp + xm] + grid[yp + x] + grid[yp + xp];
+        const i = y0 + x;
+        const alive = grid[i];
+        if (alive) {
+          if (n === 2 || n === 3) { next[i] = 1; nextAge[i] = Math.min(age[i] + 1, 65535); }
+          else { next[i] = 0; nextAge[i] = 0; }
+        } else {
+          if (n === 3) { next[i] = 1; nextAge[i] = 0; }
+          else { next[i] = 0; nextAge[i] = 0; }
+        }
+        pop += next[i];
+      }
+    }
+    [grid, next] = [next, grid];
+    [age, nextAge] = [nextAge, age];
+    generation++;
+    population = pop;
+  }
+
+  function colorFor(a) {
+    // young cells: mint; older cells drift toward violet
+    const t = Math.min(a / 40, 1);
+    const r = Math.round(124 + (182 - 124) * t);
+    const g = Math.round(240 + (126 - 240) * t);
+    const b = Math.round(200 + (255 - 200) * t);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function draw() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.fillStyle = '#0b0f1a';
+    ctx.fillRect(0, 0, w, h);
+    const pad = cellSize > 4 ? 1 : 0;
+    let pop = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        if (!grid[i]) continue;
+        pop++;
+        ctx.fillStyle = colorFor(age[i]);
+        ctx.fillRect(x * cellSize, y * cellSize, cellSize - pad, cellSize - pad);
+      }
+    }
+    population = pop;
+    statsEl.textContent = `gen ${generation} · alive ${pop} · ${cols}×${rows}`;
+  }
+
+  function cellAt(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((evt.clientX - rect.left) / cellSize);
+    const y = Math.floor((evt.clientY - rect.top) / cellSize);
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return null;
+    return y * cols + x;
+  }
+
+  function paintAt(evt) {
+    const i = cellAt(evt);
+    if (i === null) return;
+    if (painting === null) painting = !grid[i];
+    grid[i] = painting ? 1 : 0;
+    age[i] = 0;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    painting = null;
+    paintAt(e);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (e.buttons & 1) paintAt(e);
+  });
+  canvas.addEventListener('pointerup', () => { painting = null; });
+
+  function setRunning(v) {
+    running = v;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+    playBtn.classList.toggle('on', running);
+  }
+
+  playBtn.addEventListener('click', () => setRunning(!running));
+  document.getElementById('step').addEventListener('click', () => { setRunning(false); step(); });
+  document.getElementById('rand').addEventListener('click', randomize);
+  document.getElementById('clear').addEventListener('click', clearAll);
+  cellEl.addEventListener('input', () => {
+    cellSize = +cellEl.value;
+    cols = rows = 0;
+    resize();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); setRunning(!running); }
+    else if (e.key === 's' || e.key === 'S') { setRunning(false); step(); }
+    else if (e.key === 'r' || e.key === 'R') randomize();
+    else if (e.key === 'c' || e.key === 'C') clearAll();
+  });
+
+  window.addEventListener('resize', resize);
+
+  function loop(now) {
+    const dt = now - lastTime;
+    lastTime = now;
+    if (running) {
+      const stepsPerSec = +speedEl.value;
+      acc += dt * stepsPerSec / 1000;
+      while (acc >= 1) { step(); acc -= 1; }
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  randomize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

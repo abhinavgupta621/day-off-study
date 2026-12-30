@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fireflies, agreeing</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#070b18;color:#cfd6e6;font:15px/1.5 Georgia,serif}
+  canvas{display:block;cursor:pointer}
+  div{position:fixed;left:24px;top:20px;max-width:330px;pointer-events:none}
+  h1{font-weight:normal;font-style:italic;margin:0 0 4px;font-size:24px}
+  p{margin:0;opacity:.7}
+</style>
+<canvas></canvas>
+<div>
+  <h1>Fireflies, agreeing</h1>
+  <p>No one leads. Each firefly hurries a little when it sees a neighbour flash.<br>Click to startle them, then wait.</p>
+  <p id="s"></p>
+</div>
+<script>
+const c = document.querySelector('canvas'), g = c.getContext('2d');
+const R = Math.random;
+let W, H, grass;
+function resize(){
+  W = c.width = innerWidth; H = c.height = innerHeight;
+  grass = Array.from({length: W/4|0}, () => ({x:R()*W, h:20+R()*H*.17, b:(R()-.5)*40}));
+}
+addEventListener('resize', resize); resize();
+
+const flies = Array.from({length:160}, () => ({
+  x:R()*W, y:H*.25+R()*H*.68, a:R()*7, p:R(), rate:.48+R()*.04, glow:0
+}));
+
+c.onclick = e => {
+  for (const f of flies) {
+    const dx = f.x-e.clientX, dy = f.y-e.clientY, d = Math.hypot(dx,dy);
+    if (d < 320) { f.p = R(); f.x += dx/(d||1)*(320-d)*.25; f.y += dy/(d||1)*(320-d)*.25; }
+  }
+};
+
+function step(dt){
+  const flashed = [];
+  for (const f of flies) {
+    f.a += (R()-.5)*dt*4;
+    f.x = (f.x + Math.cos(f.a)*14*dt + W) % W;
+    f.y += Math.sin(f.a)*9*dt;
+    if (f.y < H*.2 || f.y > H*.95) { f.a = -f.a; f.y = Math.max(H*.2, Math.min(H*.95, f.y)); }
+    f.glow *= Math.exp(-dt*6);
+    f.p += f.rate*dt;
+    if (f.p >= 1) flashed.push(f);
+  }
+  for (const f of flashed) {
+    f.p = 0; f.glow = 1;
+    for (const o of flies) {
+      // later in the cycle means a bigger nudge
+      if (o !== f && o.p > .35 && o.p < 1 && Math.hypot(o.x-f.x, o.y-f.y) < 170)
+        o.p = Math.min(1, o.p*1.018);
+    }
+  }
+}
+
+let last = performance.now(), shown = 0;
+function frame(now){
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  step(dt);
+
+  // order parameter: 0 = scattered, 1 = unison
+  let x=0, y=0, light=0;
+  for (const f of flies) { x += Math.cos(f.p*2*Math.PI); y += Math.sin(f.p*2*Math.PI); light += f.glow; }
+  const order = Math.hypot(x,y)/flies.length;
+  if (now-shown > 300) { s.textContent = `Agreement: ${Math.round(order*100)}%`; shown = now; }
+
+  const l = light/flies.length;
+  const sky = g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#070b18');
+  sky.addColorStop(1,`rgb(${14+l*30},${28+l*45},${34+l*12})`);
+  g.fillStyle = sky; g.fillRect(0,0,W,H);
+
+  for (const f of flies) {
+    if (f.glow > .02) {
+      const h = g.createRadialGradient(f.x,f.y,0,f.x,f.y,22);
+      h.addColorStop(0,`rgba(230,255,130,${f.glow*.8})`);
+      h.addColorStop(1,'rgba(200,255,80,0)');
+      g.fillStyle = h; g.fillRect(f.x-22,f.y-22,44,44);
+    }
+    g.fillStyle = f.glow > .2 ? '#f8ffc8' : '#59664f';
+    g.beginPath(); g.arc(f.x,f.y,1.8,0,7); g.fill();
+  }
+
+  g.strokeStyle = '#03060a'; g.lineWidth = 2;
+  for (const b of grass) {
+    const sway = Math.sin(now/1400 + b.x/90)*5;
+    g.beginPath(); g.moveTo(b.x,H);
+    g.quadraticCurveTo(b.x, H-b.h*.6, b.x+b.b+sway, H-b.h); g.stroke();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

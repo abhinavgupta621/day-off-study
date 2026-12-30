@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sorting Donations: A Guide for New Food Bank Volunteers</title>
+<style>
+  :root {
+    --green: #2f7d4f;
+    --green-light: #e6f3ea;
+    --orange: #d9822b;
+    --orange-light: #fdf1e3;
+    --red: #b33a3a;
+    --red-light: #f9e5e5;
+    --ink: #222;
+    --muted: #5b5b5b;
+    --line: #d7d7d7;
+    --bg: #fafaf7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  header {
+    background: var(--green);
+    color: white;
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+  }
+  header h1 { margin: 0 0 .5rem; font-size: 2.2rem; line-height: 1.2; }
+  header p { margin: 0 auto; max-width: 40rem; font-size: 1.1rem; opacity: .95; }
+  nav {
+    background: white;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  nav ul {
+    list-style: none;
+    margin: 0;
+    padding: .6rem 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem 1rem;
+    justify-content: center;
+  }
+  nav a { color: var(--green); text-decoration: none; font-weight: 600; font-size: .95rem; }
+  nav a:hover, nav a:focus { text-decoration: underline; }
+  main {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem 4rem;
+  }
+  section { margin-bottom: 3rem; scroll-margin-top: 4rem; }
+  h2 {
+    font-size: 1.7rem;
+    color: var(--green);
+    border-bottom: 3px solid var(--green-light);
+    padding-bottom: .3rem;
+    margin-top: 0;
+  }
+  h3 { font-size: 1.2rem; margin: 1.5rem 0 .5rem; }
+  p, li { max-width: 46rem; }
+  .callout {
+    padding: 1rem 1.25rem;
+    border-radius: 8px;
+    margin: 1.25rem 0;
+    border-left: 6px solid;
+  }
+  .callout strong { display: block; margin-bottom: .2rem; }
+  .tip { background: var(--green-light); border-color: var(--green); }
+  .warn { background: var(--orange-light); border-color: var(--orange); }
+  .stop { background: var(--red-light); border-color: var(--red); }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
+    margin: 1.25rem 0;
+  }
+  .card {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.1rem;
+  }
+  .card h3 { margin-top: 0; }
+  .card p { margin: .3rem 0; font-size: .98rem; color: var(--muted); }
+  .card .keep { color: var(--green); font-weight: 600; font-size: .95rem; margin-top: .5rem; }
+  .steps { counter-reset: step; list-style: none; padding: 0; }
+  .steps li {
+    counter-increment: step;
+    position: relative;
+    padding: .8rem 1rem .8rem 3.4rem;
+    margin-bottom: .8rem;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: .9rem;
+    top: .8rem;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    background: var(--green);
+    color: white;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.9rem;
+    font-size: .95rem;
+  }
+  .checklist { list-style: none; padding: 0; }
+  .checklist li { margin: .5rem 0; padding-left: 0; }
+  .checklist label {
+    display: flex;
+    gap: .6rem;
+    align-items: flex-start;
+    cursor: pointer;
+  }
+  .checklist input { margin-top: .4rem; width: 1.2rem; height: 1.2rem; flex-shrink: 0; }
+  .checklist input:checked + span { text-decoration: line-through; color: var(--muted); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    background: white;
+    font-size: .98rem;
+  }
+  th, td {
+    text-align: left;
+    padding: .6rem .7rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th { background: var(--green-light); color: var(--green); }
+  details {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: .8rem 1rem;
+    margin: .6rem 0;
+  }
+  summary { cursor: pointer; font-weight: 700; }
+  details p { margin: .6rem 0 0; }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: .9rem;
+    padding: 2rem 1rem;
+    border-top: 1px solid var(--line);
+  }
+  @media print {
+    nav, .no-print { display: none; }
+    body { font-size: 13pt; background: white; }
+    section { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Sorting Donations at the Food Bank</h1>
+  <p>A first-day guide for new volunteers. Read it once before your shift, keep it nearby while you sort.</p>
+</header>
+
+<nav aria-label="Page sections">
+  <ul>
+    <li><a href="#welcome">Welcome</a></li>
+    <li><a href="#safety">Safety &amp; Hygiene</a></li>
+    <li><a href="#categories">Categories</a></li>
+    <li><a href="#inspect">Inspecting Items</a></li>
+    <li><a href="#workflow">Sorting Workflow</a></li>
+    <li><a href="#tough">Tough Calls</a></li>
+    <li><a href="#faq">FAQ</a></li>
+    <li><a href="#checklist">Shift Checklist</a></li>
+  </ul>
+</nav>
+
+<main>
+
+<section id="welcome">
+  <h2>Welcome</h2>
+  <p>Thank you for volunteering. Every can, box, and bag you sort gets into the hands of a neighbor who needs it. Sorting well matters for two reasons: it keeps our shelves safe, and it helps families find what they need quickly.</p>
+  <p>You do not need any experience. A shift leader will walk you through your station, and you can always ask questions. If you are unsure about an item, <strong>set it aside and ask</strong>. That is always the right call.</p>
+  <div class="callout tip">
+    <strong>The one rule to remember</strong>
+    When in doubt, set it aside and ask a shift leader. Never guess about safety.
+  </div>
+</section>
+
+<section id="safety">
+  <h2>Safety &amp; Hygiene</h2>
+  <p>Food safety protects both the people we serve and you.</p>
+  <ul>
+    <li><strong>Wash your hands</strong> before you start, after handling raw or damaged items, and after breaks. Use gloves if your site provides them, but remember gloves do not replace handwashing.</li>
+    <li><strong>Do not eat or drink</strong> at the sorting tables. Keep water bottles on the side table.</li>
+    <li><strong>Tie back long hair</strong> and avoid loose jewelry near food.</li>
+    <li><strong>Lift with your legs</strong> and ask for help with heavy cases. Use a pallet jack or hand truck when one is available.</li>
+    <li><strong>Watch for broken glass.</strong> If a jar breaks, stop, step back, tell a shift leader, and do not try to clean it up alone.</li>
+    <li><strong>Keep the cold chain closed.</strong> Refrigerated and frozen items should go into a cooler or freezer quickly and stay there until they are distributed.</li>
+  </ul>
+  <div class="callout stop">
+    <strong>Stop and get help if you see:</strong>
+    Mold on or inside a package, a strong sour or chemical smell, leaking liquid, a sticky or oily residue, pest droppings, or insects. Do not open or taste anything to check it. Set it aside in the discard area and tell your shift leader.
+  </div>
+</section>
+
+<section id="categories">
+  <h2>The Main Categories</h2>
+  <p>Your site may use slightly different bin labels, but most food banks sort donations into the groups below. Your shift leader will show you where each one goes.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Shelf-Stable Food</h3>
+      <p>Canned vegetables, fruit, soup, beans, pasta, rice, cereal, peanut butter, boxed meals.</p>
+      <p class="keep">Sort by type, then face labels forward.</p>
+    </div>
+    <div class="card">
+      <h3>Proteins</h3>
+      <p>Canned tuna, chicken, and meat; dried beans; sealed jerky or nuts.</p>
+      <p class="keep">Keep separate from grains so shelves are easy to scan.</p>
+    </div>
+    <div class="card">
+      <h3>Fresh Produce</h3>
+      <p>Whole fruits and vegetables with no bruising, soft spots, or mold.</p>
+      <p class="keep">Move to the cold area quickly. Check each item closely.</p>
+    </div>
+    <div class="card">
+      <h3>Refrigerated &amp; Frozen</h3>
+      <p>Milk, eggs, cheese, yogurt, meat, and frozen meals.</p>
+      <p class="keep">Must stay cold. Log them and move them straight to a cooler or freezer.</p>
+    </div>
+    <div class="card">
+      <h3>Bread &amp; Bakery</h3>
+      <p>Sealed bread, rolls, bagels, and packaged baked goods.</p>
+      <p class="keep">Check for mold and crushed packaging.</p>
+    </div>
+    <div class="card">
+      <h3>Baby &amp; Infant</h3>
+      <p>Formula, baby food jars, diapers, wipes.</p>
+      <p class="keep">Check expiration dates very carefully. Formula must be sealed.</p>
+    </div>
+    <div class="card">
+      <h3>Drinks</h3>
+      <p>Juice, shelf-stable milk, bottled water, sports drinks.</p>
+      <p class="keep">Check for leaks and sealed caps.</p>
+    </div>
+    <div class="card">
+      <h3>Non-Food Items</h3>
+      <p>Toilet paper, soap, shampoo, toothpaste, diapers, feminine products, cleaning supplies.</p>
+      <p class="keep">Keep in their own bin. These are often in short supply.</p>
+    </div>
+  </div>
+</section>
+
+<section id="inspect">
+  <h2>How to Inspect Each Item</h2>
+  <p>Every item gets a quick three-part look before it goes on a shelf: <strong>the package, the seal, and the date.</strong></p>
+
+  <h3>1. Check the package</h3>
+  <ul>
+    <li><strong>Cans:</strong> Look for deep dents, especially along the seams and rims. Reject cans that are bulging at the ends, leaking, rusted through, or badly swollen. A small dent on the side is usually fine.</li>
+    <li><strong>Jars:</strong> Check for cracks, chips, and loose or popped lids. A lid that is bulging or does not feel sealed should be discarded.</li>
+    <li><strong>Boxes and bags:</strong> Look for tears, holes, water stains, and signs of insects. Reject anything open or with a broken inner seal.</li>
+    <li><strong>Plastic bottles:</strong> Look for leaks, sticky residue, and a cap that is not on securely.</li>
+  </ul>
+
+  <h3>2. Check the seal</h3>
+  <p>Items should be factory-sealed. If the inner seal is broken, the cap is loose, or the package has been opened and resealed, set it aside. We cannot verify what happened to an item after it was opened.</p>
+
+  <h3>3. Check the date</h3>
+  <p>Read the date on every item. Here is how to think about the common labels:</p>
+  <table>
+    <thead>
+      <tr><th>Label</th><th>What it usually means</th><th>What to do</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>"Best if used by" / "Best by"</td><td>Quality date. Food may be less tasty after this but is often still safe.</td><td>Sort as normal if it is not expired by your site's policy.</td></tr>
+      <tr><td>"Use by"</td><td>Often a safety-related date on fresh or perishable items.</td><td>Past the date: discard.</td></tr>
+      <tr><td>"Sell by"</td><td>Tells the store when to stock or remove an item.</td><td>Follow your site's policy. Often still fine if recently past.</td></tr>
+      <tr><td>Expiration date (any label)</td><td>The date after which the food should not be distributed.</td><td>Past the date: discard.</td></tr>
+      <tr><td>Infant formula and baby food</td><td>Nutrient content is guaranteed only until the date.</td><td>Past the date: discard, no exceptions.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <strong>Your site's policy wins</strong>
+    Food banks set their own cutoffs. Ask your shift leader what the rule is for your site on "best by" dates and how many days past a date is still acceptable.
+  </div>
+</section>
+
+<section id="workflow">
+  <h2>The Sorting Workflow</h2>
+  <p>Follow these steps for each donation box or bag. Work steadily, and keep your station tidy.</p>
+  <ol class="steps">
+    <li><strong>Open and empty the box.</strong> Set the box aside once it is empty so you do not mix it with new donations.</li>
+    <li><strong>Pull out anything that needs to be discarded</strong> (expired, damaged, opened, or unsafe) and place it in the discard bin right away.</li>
+    <li><strong>Sort the rest by category.</strong> Put each item in the correct bin: shelf-stable, proteins, produce, cold, bakery, baby, drinks, or non-food.</li>
+    <li><strong>Check that cold and frozen items</strong> are moved to the cooler or freezer within the time your site requires.</li>
+    <li><strong>Turn labels forward and stack carefully.</strong> Heavy cans go on the bottom; bread and fragile items go on top.</li>
+    <li><strong>Break down and recycle the cardboard</strong> and place it in the correct area.</li>
+    <li><strong>Report anything unusual</strong> to your shift leader, such as a large donation, a recall notice, or a safety concern.</li>
+  </ol>
+
+  <h3>Keep the bins clean</h3>
+  <p>Wipe down your table at the start and end of your shift and whenever a spill happens. Mixing in trash or loose wrappers is a common problem; keep a small trash can at your station.</p>
+</section>
+
+<section id="tough">
+  <h2>Tough Calls</h2>
+  <p>These are the situations new volunteers ask about most. Your site's rules are the final word, but these are good starting points.</p>
+  <details>
+    <summary>A can is dented. Can I keep it?</summary>
+    <p>Small dents on the body are usually acceptable. Discard any can with a deep dent, a dent on a seam or rim, a bulge, rust, or leaking. When unsure, set it aside.</p>
+  </details>
+  <details>
+    <summary>The package is open but the food looks fine.</summary>
+    <p>Discard it. We cannot confirm how it was stored or handled after it was opened, and many food banks do not accept opened packages at all.</p>
+  </details>
+  <details>
+    <summary>Someone donated homemade or home-canned food.</summary>
+    <p>Most food banks do not accept home-prepared or home-canned items because they cannot be checked for safety. Politely explain this and let your shift leader handle the donor.</p>
+  </details>
+  <details>
+    <summary>A bag of produce has one bad apple.</summary>
+    <p>Remove the bad item and check the rest. Bruised or soft items that are still good may be kept if your site allows it. Mold spreads, so be thorough.</p>
+  </details>
+  <details>
+    <summary>The date is smudged or hard to read.</summary>
+    <p>If you cannot read the date, you cannot verify it. Set the item aside and ask a shift leader.</p>
+  </details>
+  <details>
+    <summary>Glass jars with a broken seal or cloudy liquid.</summary>
+    <p>Discard. Cloudiness, bubbling, or a broken seal can signal spoilage.</p>
+  </details>
+  <details>
+    <summary>A donor gives us a product that was recalled.</summary>
+    <p>Do not distribute it. Set it aside and tell your shift leader, who will follow the recall procedures for your site.</p>
+  </details>
+</section>
+
+<section id="faq">
+  <h2>Frequently Asked Questions</h2>
+  <details>
+    <summary>Do I need to know which foods are healthiest?</summary>
+    <p>No. Just sort by category and follow the safety checks. Your shift leader can answer nutrition questions.</p>
+  </details>
+  <details>
+    <summary>What if I accidentally put an item in the wrong bin?</summary>
+    <p>Move it to the right bin. Mistakes happen. Tell your shift leader if you think a whole batch might be affected.</p>
+  </details>
+  <details>
+    <summary>What do I do if I get hurt?</summary>
+    <p>Stop working, tell a shift leader right away, and follow the first-aid procedure posted at your site. Report every injury, even minor ones.</p>
+  </details>
+  <details>
+    <summary>Can I take food home?</summary>
+    <p>Usually no, unless your site has a specific volunteer policy. Ask first.</p>
+  </details>
+  <details>
+    <summary>When should I tell the shift leader about a donation?</summary>
+    <p>If a donation is very large, unusual, or includes items we do not normally receive, tell your shift leader so it can be recorded.</p>
+  </details>
+</section>
+
+<section id="checklist">
+  <h2>Shift Checklist</h2>
+  <p class="no-print">Tick items off as you go. This list is for your reference and is not saved.</p>
+  <ul class="checklist">
+    <li><label><input type="checkbox"><span>Signed in and received a name tag or badge</span></label></li>
+    <li><label><input type="checkbox"><span>Washed hands and put on gloves if provided</span></label></li>
+    <li><label><input type="checkbox"><span>Met my shift leader and asked any questions</span></label></li>
+    <li><label><input type="checkbox"><span>Wiped down my table and bins</span></label></li>
+    <li><label><input type="checkbox"><span>Checked every package for damage and seal integrity</span></label></li>
+    <li><label><input type="checkbox"><span>Read every date and discarded anything expired</span></label></li>
+    <li><label><input type="checkbox"><span>Moved cold and frozen items to refrigeration promptly</span></label></li>
+    <li><label><input type="checkbox"><span>Broke down and flattened cardboard boxes</span></label></li>
+    <li><label><input type="checkbox"><span>Reported any unusual items, spills, or injuries</span></label></li>
+    <li><label><input type="checkbox"><span>Signed out before leaving</span></label></li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <p>Questions during your shift? Find the shift leader in a bright vest or ask at the check-in table.</p>
+  <p>Thank you for helping our neighbors eat well.</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The River Remembers</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#e9dfc6;color:#33291c;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+  canvas{display:block;cursor:crosshair;touch-action:none}
+  #card{position:fixed;left:18px;top:18px;width:270px;padding:16px 18px 14px;background:rgba(243,236,217,.94);border:1px solid #574731;outline:3px double #574731;outline-offset:3px}
+  h1{font-size:21px;margin:0;letter-spacing:.14em;text-transform:uppercase;text-align:center;font-weight:normal;line-height:1.25}
+  .sub{font-style:italic;font-size:12px;text-align:center;margin:4px 0 10px}
+  .stats{display:grid;grid-template-columns:1fr auto;font-size:13px;gap:2px 8px;border-top:1px solid #9a8665;padding-top:8px}
+  .stats b{font-weight:normal;font-variant-numeric:tabular-nums;text-align:right}
+  #spark{width:100%;height:36px;margin-top:6px;cursor:default}
+  #log{font-size:12px;font-style:italic;min-height:64px;margin:6px 0 10px;border-top:1px solid #9a8665;padding-top:6px;line-height:1.35}
+  #log div:nth-child(2){opacity:.65}#log div:nth-child(3){opacity:.4}
+  button{font:inherit;font-size:12px;background:transparent;border:1px solid #574731;color:inherit;padding:3px 8px;cursor:pointer;margin:0 2px 4px 0}
+  button:hover{background:#574731;color:#f3ecd9}
+  .hint{font-size:11px;opacity:.75;line-height:1.35;margin-top:4px}
+  #tip{position:fixed;pointer-events:none;background:#f3ecd9;border:1px solid #574731;padding:3px 8px;font-size:12px;display:none;white-space:nowrap}
+  #card.min .extra{display:none}
+  @media(max-width:600px){#card{left:10px;top:10px;width:220px;padding:10px}h1{font-size:16px}}
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="card">
+  <h1>The River<br>Remembers</h1>
+  <div class="sub">a survey of channels, present &amp; forsaken</div>
+  <div class="extra">
+    <div class="stats">
+      <span>Year of survey</span><b id="year"></b>
+      <span>Sinuosity</span><b id="sin"></b>
+      <span>Bends cut off</span><b id="cuts"></b>
+    </div>
+    <canvas id="spark"></canvas>
+    <div id="log"></div>
+  </div>
+  <button id="pause">Pause</button><button id="pace">Pace: steady</button><button id="fresh">New river</button><button id="save">Save map</button><button id="hide">Fold</button>
+  <div class="hint extra">Drag on the land to lay down stone. The river must find its way around it. Hover over a lake to learn its name.</div>
+</div>
+<div id="tip"></div>
+<script>
+"use strict";
+const cv=document.getElementById('map'),g=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const PALETTE=['#c98474','#d9a85b','#93a87a','#6f9c9a','#b59ab0','#dcc48e','#a8745a','#8fa6bd','#c6b35f','#d4988a'];
+const FIRST=['Widow','Old','Deacon','Cutler\'s','Heron','Sallow','Ferryman\'s','Miller\'s','Lantern','Blind','Sweetgum','Judge','Catfish','Orphan','Magpie','Tallow','Preacher\'s','Cypress','Drowned Mule','Halfpenny','Mother','Otter','Rook','Salt'];
+const SECOND=['Amsel','Bend','Elbow','Crook','Pocket','Horseshoe','Reach','Loop','Turn','Slough','Lake','Hollow'];
+
+let W,H,dpr,vertical,L,cross,WID,DS,MARGIN;
+let pts,year,cuts,lakes,rng,seed,paused=false,paceIx=1,sinHist=[],events=[],era=0,names=new Set();
+let hist,hg,stoneCv,sg,grid,gw,gh,CELL,paper;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// world (u downstream, v across) -> screen
+const SX=(u,v)=>vertical?v+cross/2:u;
+const SY=(u,v)=>vertical?u:v+cross/2;
+function layer(){const c=document.createElement('canvas');c.width=W*dpr;c.height=H*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);return[c,x]}
+
+function makePaper(){
+  const[c,x]=layer();x.fillStyle='#e9dfc6';x.fillRect(0,0,W,H);
+  for(let i=0;i<W*H/90;i++){x.fillStyle=rng()<.5?'rgba(120,95,55,.09)':'rgba(255,252,240,.22)';x.fillRect(rng()*W,rng()*H,1+rng()*1.5,1)}
+  // survey grid
+  x.strokeStyle='rgba(87,71,49,.16)';x.lineWidth=1;const s=110;
+  for(let i=s/2;i<W;i+=s){x.beginPath();x.moveTo(i,0);x.lineTo(i,H);x.stroke()}
+  for(let j=s/2;j<H;j+=s){x.beginPath();x.moveTo(0,j);x.lineTo(W,j);x.stroke()}
+  return c;
+}
+
+function reset(newSeed){
+  seed=newSeed>>>0;rng=mulberry(seed);
+  dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
+  vertical=H>W;L=vertical?H:W;cross=vertical?W:H;
+  WID=Math.max(7,Math.min(13,cross/68));DS=WID*.6;MARGIN=WID*14;
+  pts=[];let drift=0;
+  for(let u=-MARGIN;u<=L+MARGIN;u+=DS){drift=drift*.9+(rng()-.5)*WID*.35;pts.push([u,drift])}
+  year=0;cuts=0;lakes=[];sinHist=[];events=[];era=0;names=new Set();
+  paper=makePaper();[hist,hg]=layer();[stoneCv,sg]=layer();
+  CELL=WID;gw=Math.ceil(W/CELL)+1;gh=Math.ceil(H/CELL)+1;grid=new Float32Array(gw*gh).fill(1);
+  for(let i=0;i<2600;i++){step();} // the deep past
+  drawLog();
+}
+
+function erod(x,y){
+  const i=x/CELL|0,j=y/CELL|0;
+  return(i<0||j<0||i>=gw||j>=gh)?1:grid[j*gw+i];
+}
+
+function soil(u,v){
+  const k=WID*9;
+  return 1+.3*Math.sin(u/k+seed%7)*Math.sin(v/k*1.3+seed%11)+.2*Math.sin((u+v)/(k*.43)+seed%5);
+}
+
+function step(){
+  const n=pts.length,R=new Float32Array(n),N=[];
+  for(let i=0;i<n;i++){
+    const a=pts[Math.max(0,i-2)],b=pts[i],c=pts[Math.min(n-1,i+2)];
+    const t1=Math.atan2(b[1]-a[1],b[0]-a[0]),t2=Math.atan2(c[1]-b[1],c[0]-b[0]);
+    let d=t2-t1;d=Math.atan2(Math.sin(d),Math.cos(d));
+    const len=(Math.hypot(b[0]-a[0],b[1]-a[1])+Math.hypot(c[0]-b[0],c[1]-b[1]))/2||DS;
+    R[i]=Math.max(-.6,Math.min(.6,d/len*WID));
+    const tx=c[0]-a[0],ty=c[1]-a[1],m=Math.hypot(tx,ty)||1;N.push([-ty/m,tx/m]);
+  }
+  // Howard & Knutson (1984): erosion here remembers the curvature upstream
+  const decay=Math.exp(-DS/(WID*1.9));let acc=0,nz=0;
+  // floods, snags and fallen trees: small accidents that keep the river restless
+  for(let i=0;i<n;i++){nz=nz*.82+(rng()-.5)*.07;R[i]+=nz*(pts[i][0]<L*.2?1.8:.5)}
+  const next=pts.map(p=>[p[0],p[1]]),half=cross*.46;
+  for(let i=0;i<n;i++){
+    acc=acc*decay+R[i]*(1-decay);
+    if(i<3||i>n-4)continue;
+    let m=(-R[i]+2.5*acc)*WID*.2;
+    const p=pts[i];
+    m*=soil(p[0],p[1]);
+    let dv=-N[i][1]*m;
+    // valley bluffs
+    const over=Math.abs(p[1])/half;
+    if(over>.7&&dv*p[1]>0)m*=Math.max(0,1-(over-.7)/.3);
+    const ex=-N[i][0]*m,ey=-N[i][1]*m;
+    const look=WID*.7,ml=Math.hypot(ex,ey)||1;
+    const e=erod(SX(p[0]+ex/ml*look,p[1]+ey/ml*look),SY(p[0]+ex/ml*look,p[1]+ey/ml*look));
+    const taper=Math.min(1,Math.max(0,(p[0]+MARGIN)/MARGIN),Math.max(0,(L+MARGIN-p[0])/MARGIN));
+    const q=next[i];q[0]+=ex*e*taper;q[1]+=ey*e*taper;
+    q[0]+=((pts[i-1][0]+pts[i+1][0])/2-p[0])*.06*e;
+    q[1]+=((pts[i-1][1]+pts[i+1][1])/2-p[1])*.06*e;
+  }
+  pts=resample(next);
+  year++;
+  cutoff();
+  if(year%24===0)stamp();
+  if(year%8===0){sinHist.push(sinuosity());if(sinHist.length>240)sinHist.shift()}
+}
+
+function resample(p){
+  const out=[p[0]];let carry=0;
+  for(let i=1;i<p.length;i++){
+    let[ax,ay]=p[i-1];const[bx,by]=p[i];let d=Math.hypot(bx-ax,by-ay);
+    while(carry+d>=DS){const t=(DS-carry)/d;ax+=(bx-ax)*t;ay+=(by-ay)*t;out.push([ax,ay]);d=Math.hypot(bx-ax,by-ay);carry=0}
+    carry+=d;
+  }
+  const e=p[p.length-1],l=out[out.length-1];
+  if(Math.hypot(e[0]-l[0],e[1]-l[1])>DS*.3)out.push(e);else out[out.length-1]=e;
+  return out;
+}
+
+function cutoff(){
+  const reach=WID*1.25,gap=Math.ceil(reach*2.6/DS),cell=new Map();
+  const key=(x,y)=>(Math.floor(x/reach)+1000)*5000+Math.floor(y/reach)+2500;
+  for(let j=0;j<pts.length;j++){
+    const[x,y]=pts[j];let best=-1;
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+      const l=cell.get(key(x+a*reach,y+b*reach));if(!l)continue;
+      for(const i of l)if(j-i>gap&&Math.hypot(pts[i][0]-x,pts[i][1]-y)<reach&&(best<0||i<best))best=i;
+    }
+    if(best>=0){
+      const loop=pts.slice(best,j+1);
+      pts.splice(best+1,j-best-1);
+      abandon(loop);
+      return cutoff();
+    }
+    const k=key(x,y);if(!cell.has(k))cell.set(k,[]);cell.get(k).push(j);
+  }
+}
+
+function abandon(loop){
+  if(loop.length<10)return;
+  const trim=2,path=loop.slice(trim,-trim).map(p=>[SX(...p),SY(...p)]);
+  const cx=path.reduce((s,p)=>s+p[0],0)/path.length,cy=path.reduce((s,p)=>s+p[1],0)/path.length;
+  cuts++;
+  let name,tries=0;
+  do{name=FIRST[rng()*FIRST.length|0]+' '+SECOND[rng()*SECOND.length|0];}while(names.has(name)&&++tries<20);
+  if(names.has(name))name+=' the Younger';
+  names.add(name);
+  lakes.push({path,born:year,name,cx,cy});
+  // silt and clay plug the abandoned bed: harder to erode
+  for(const[x,y]of path){const i=x/CELL|0,j=y/CELL|0;if(i>=0&&j>=0&&i<gw&&j<gh&&grid[j*gw+i]>.55)grid[j*gw+i]=.55}
+  if(cx>0&&cy>0&&cx<W&&cy<H){events.unshift(`Year ${year}: the river forsakes ${name}.`);events.length=Math.min(events.length,3);drawLog()}
+}
+
+function trace(ctx,path){
+  ctx.beginPath();ctx.moveTo(path[0][0],path[0][1]);
+  for(let i=1;i<path.length-1;i++)ctx.quadraticCurveTo(path[i][0],path[i][1],(path[i][0]+path[i+1][0])/2,(path[i][1]+path[i+1][1])/2);
+  ctx.lineTo(...path[path.length-1]);
+}
+function ribbon(ctx,path,fill,edge,w){
+  ctx.lineJoin=ctx.lineCap='round';trace(ctx,path);
+  ctx.strokeStyle=edge;ctx.lineWidth=w+1.3;ctx.stroke();
+  ctx.strokeStyle=fill;ctx.lineWidth=w;ctx.stroke();
+}
+const screenPath=()=>pts.map(p=>[SX(...p),SY(...p)]);
+
+function stamp(){
+  // age all that came before, then lay the present course upon it
+  hg.save();hg.globalCompositeOperation='destination-out';hg.fillStyle='rgba(0,0,0,.045)';hg.fillRect(0,0,W,H);hg.restore();
+  ribbon(hg,screenPath(),PALETTE[era++%PALETTE.length],'rgba(60,45,28,.55)',WID);
+  // the ground slowly forgets its clay
+  for(let i=0;i<grid.length;i++)if(grid[i]>=.5&&grid[i]<1)grid[i]=Math.min(1,grid[i]+.025);
+  lakes=lakes.filter(l=>year-l.born<420);
+}
+
+function draw(){
+  g.setTransform(1,0,0,1,0,0);g.drawImage(paper,0,0);g.drawImage(hist,0,0);g.drawImage(stoneCv,0,0);
+  g.setTransform(dpr,0,0,dpr,0,0);
+  for(const l of lakes){
+    const age=(year-l.born)/420;
+    g.globalAlpha=Math.max(0,1-age*age);
+    ribbon(g,l.path,'#7fa3a8','#2e454c',WID*(1-age*.65));
+  }
+  g.globalAlpha=1;
+  const s=screenPath();
+  ribbon(g,s,'#27495a','#f3ecd9',WID*1.12);
+  trace(g,s);g.strokeStyle='rgba(190,220,220,.5)';g.lineWidth=1.2;
+  g.setLineDash([WID*.5,WID*2.2]);g.lineDashOffset=-performance.now()/28;g.stroke();g.setLineDash([]);
+  // label the youngest lakes
+  g.font='italic 12px Georgia,serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(243,236,217,.9)';g.fillStyle='#2b2115';
+  const used=[];
+  for(let i=lakes.length-1;i>=0&&used.length<5;i--){
+    const l=lakes[i];
+    if(l.cx<50||l.cy<30||l.cx>W-60||l.cy>H-30||used.some(u=>Math.hypot(u.cx-l.cx,(u.cy-l.cy)*3)<130))continue;
+    used.push(l);g.strokeText(l.name,l.cx,l.cy);g.fillText(l.name,l.cx,l.cy);
+  }
+}
+
+function sinuosity(){
+  let len=0,a=null,b;
+  for(let i=1;i<pts.length;i++){
+    if(pts[i][0]<0||pts[i][0]>L)continue;
+    a=a||pts[i];b=pts[i];len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  }
+  return a?len/Math.max(DS,Math.hypot(b[0]-a[0],b[1]-a[1])):1;
+}
+
+function drawLog(){$('log').innerHTML=events.map(e=>`<div>${e}</div>`).join('')||'<div>The survey begins.</div>'}
+function drawStats(){
+  $('year').textContent=year.toLocaleString();$('sin').textContent=sinuosity().toFixed(2);$('cuts').textContent=cuts;
+  const c=$('spark'),w=c.clientWidth,h=c.clientHeight;if(!w)return;
+  if(c.width!==w*2){c.width=w*2;c.height=h*2}
+  const x=c.getContext('2d');x.setTransform(2,0,0,2,0,0);x.clearRect(0,0,w,h);
+  const max=Math.max(2,...sinHist);
+  x.beginPath();sinHist.forEach((v,i)=>x.lineTo(i/239*w,h-2-(v-1)/(max-1)*(h-4)));
+  x.strokeStyle='#27495a';x.lineWidth=1.2;x.stroke();
+}
+
+const PACES=[['slow',.25],['steady',1],['ages',7]];
+let owed=0,frame=0;
+function loop(){
+  if(!paused){owed+=PACES[paceIx][1]*.6;while(owed>=1){step();owed--}}
+  draw();if(frame++%10===0)drawStats();
+  requestAnimationFrame(loop);
+}
+
+// stone
+let painting=false,last=null;
+function stone(x,y){
+  const r=WID*1.6;
+  for(let j=(y-r)/CELL|0;j<=(y+r)/CELL;j++)for(let i=(x-r)/CELL|0;i<=(x+r)/CELL;i++)
+    if(i>=0&&j>=0&&i<gw&&j<gh&&Math.hypot((i+.5)*CELL-x,(j+.5)*CELL-y)<r)grid[j*gw+i]=.04;
+  for(let k=0;k<26;k++){
+    const a=Math.random()*6.283,d=Math.sqrt(Math.random())*r,s=1+Math.random()*2.6;
+    sg.fillStyle=['#5a5044','#746856','#453c31'][k%3];sg.beginPath();sg.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,s,0,7);sg.fill();
+  }
+}
+cv.addEventListener('pointerdown',e=>{painting=true;cv.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY];stone(...last)});
+cv.addEventListener('pointerup',()=>painting=false);
+cv.addEventListener('pointercancel',()=>painting=false);
+cv.addEventListener('pointermove',e=>{
+  const x=e.clientX,y=e.clientY,tip=$('tip');
+  if(painting){
+    const n=Math.ceil(Math.hypot(x-last[0],y-last[1])/WID);
+    for(let i=1;i<=n;i++)stone(last[0]+(x-last[0])*i/n,last[1]+(y-last[1])*i/n);
+    last=[x,y];
+  }
+  let hit=null;
+  for(let i=lakes.length-1;i>=0&&!hit;i--)if(lakes[i].path.some(p=>Math.hypot(p[0]-x,p[1]-y)<WID))hit=lakes[i];
+  tip.style.display=hit?'block':'none';
+  if(hit){tip.textContent=`${hit.name}, cut off in year ${hit.born}`;tip.style.left=Math.min(x+12,innerWidth-270)+'px';tip.style.top=y+14+'px'}
+});
+
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+$('pace').onclick=e=>{paceIx=(paceIx+1)%3;e.target.textContent='Pace: '+PACES[paceIx][0]};
+const go=s=>{history.replaceState(null,'','#'+s);reset(s)};
+$('fresh').onclick=()=>go(Math.random()*1e9|0);
+$('save').onclick=()=>{draw();const a=document.createElement('a');a.download=`river-${seed}-year-${year}.png`;a.href=cv.toDataURL();a.click()};
+$('hide').onclick=e=>{const m=$('card').classList.toggle('min');e.target.textContent=m?'Unfold':'Fold'};
+// small height changes (mobile toolbars) shouldn't erase a river and its stones
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(innerWidth!==W||Math.abs(innerHeight-H)>100)reset(seed)},250)});
+
+reset(parseInt(location.hash.slice(1))||1944);
+loop();
+</script>
+</body>
+</html>

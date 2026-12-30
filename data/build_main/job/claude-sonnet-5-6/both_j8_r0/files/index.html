@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekend Camping Packing List</title>
+<style>
+  :root { --bg:#f3f1e8; --card:#fff; --ink:#23301f; --muted:#687261; --accent:#3f6b35; --line:#dcd9ca; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); line-height:1.4; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin:0 0 4px; font-size: 1.9rem; }
+  p.sub { margin:0 0 16px; color:var(--muted); }
+  .bar { position:sticky; top:0; background:var(--bg); padding:10px 0; z-index:1; }
+  progress { width:100%; height:12px; accent-color:var(--accent); }
+  .tools { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--accent); background:var(--card); color:var(--accent); border-radius:6px; cursor:pointer; }
+  .grid { columns: 2 340px; column-gap:16px; margin-top:8px; }
+  section { break-inside:avoid; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-bottom:16px; }
+  h2 { font-size:1.1rem; margin:0 0 6px; display:flex; justify-content:space-between; }
+  h2 span { font-weight:normal; font-size:.9rem; color:var(--muted); }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; align-items:center; gap:8px; }
+  li label { flex:1; display:flex; gap:10px; padding:5px 0; cursor:pointer; }
+  input[type=checkbox] { width:18px; height:18px; margin:1px 0 0; flex:none; accent-color:var(--accent); }
+  input:checked + span { text-decoration:line-through; color:var(--muted); }
+  .remove { border:0; background:none; color:var(--muted); padding:2px 8px; }
+  form { display:flex; gap:6px; margin-top:8px; }
+  form input { flex:1; min-width:0; font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; }
+  body.hide-packed li.done { display:none; }
+  @media print {
+    body { background:#fff; }
+    .bar, form, .remove { display:none; }
+    body.hide-packed li.done { display:flex; }
+    .grid { columns:2; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>🏕️ Weekend Camping Checklist</h1>
+  <p class="sub">Two nights under the stars. Tick things off as they go in the car.</p>
+  <div class="bar">
+    <div class="tools">
+      <strong id="status" aria-live="polite"></strong>
+      <label><input type="checkbox" id="hide"> Hide packed</label>
+      <span>
+        <button id="print">Print</button>
+        <button id="uncheck">Uncheck all</button>
+        <button id="restore">Restore default list</button>
+      </span>
+    </div>
+    <progress id="progress" value="0" max="1" aria-label="Packing progress"></progress>
+  </div>
+  <noscript>This checklist needs JavaScript turned on.</noscript>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const defaults = {
+  "Shelter & Sleep": ["Tent, poles and stakes","Groundsheet or footprint","Sleeping bags (check temperature rating)","Sleeping pads or air mattress","Pillows","Mallet"],
+  "Kitchen": ["Camp stove and fuel","Lighter and waterproof matches","Pot and pan","Plates, bowls, mugs, utensils","Cooking knife and cutting board","Can / bottle opener","Cooler with ice","Biodegradable soap and sponge","Trash bags"],
+  "Food & Water": ["Drinking water (about 4 L per person per day)","Water bottles","2 breakfasts","2–3 lunches","2 dinners","Snacks / trail mix","Coffee or tea"],
+  "Clothing": ["Moisture-wicking base layers","Warm fleece or jacket","Rain jacket","Long pants","Extra socks and underwear","Sturdy hiking shoes","Camp sandals","Warm hat and sun hat","Sleepwear"],
+  "Safety & Navigation": ["First aid kit","Personal medications","Headlamp or flashlight","Spare batteries / power bank","Map and compass","Whistle","Multi-tool","Emergency blanket"],
+  "Toiletries & Comfort": ["Toothbrush and toothpaste","Toilet paper and trowel","Hand sanitizer","Sunscreen","Insect repellent","Quick-dry towel","Camp chairs"],
+  "Before You Leave": ["Confirm campsite booking or permit","Check weather forecast","Check local fire restrictions","Tell someone your plans","Download offline maps","Charge phone"]
+};
+const KEY = "camping-checklist-v1";
+const fresh = () => Object.entries(defaults).map(([name, items]) => ({ name, items: items.map(text => ({ text, done:false })) }));
+let data;
+try { data = JSON.parse(localStorage.getItem(KEY)); } catch {}
+if (!Array.isArray(data)) data = fresh();
+
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {} };
+
+function update() {
+  let total = 0, done = 0;
+  data.forEach((cat, i) => {
+    const n = cat.items.filter(x => x.done).length;
+    total += cat.items.length; done += n;
+    $("count" + i).textContent = `${n}/${cat.items.length}`;
+  });
+  $("status").textContent = total && done === total ? "All packed. Happy camping! 🔥" : `${done} of ${total} packed`;
+  $("progress").max = total || 1;
+  $("progress").value = done;
+  save();
+}
+
+function render() {
+  $("grid").replaceChildren(...data.map((cat, i) => {
+    const section = el("section"), h2 = el("h2", { textContent: cat.name }), ul = el("ul");
+    h2.append(el("span", { id: "count" + i }));
+    cat.items.forEach((item, j) => {
+      const li = el("li", { className: item.done ? "done" : "" }), label = el("label");
+      const box = el("input", { type:"checkbox", checked:item.done });
+      box.onchange = () => { item.done = box.checked; li.className = box.checked ? "done" : ""; update(); };
+      label.append(box, el("span", { textContent:item.text }));
+      const remove = el("button", { className:"remove", textContent:"✕", title:"Remove" });
+      remove.setAttribute("aria-label", "Remove " + item.text);
+      remove.onclick = () => { cat.items.splice(j, 1); render(); };
+      li.append(label, remove);
+      ul.append(li);
+    });
+    const form = el("form"), input = el("input", { placeholder:"Add an item…", maxLength:80 });
+    input.setAttribute("aria-label", "Add item to " + cat.name);
+    form.append(input, el("button", { textContent:"Add" }));
+    form.onsubmit = e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      cat.items.push({ text, done:false });
+      render();
+      $("grid").children[i].querySelector("form input").focus();
+    };
+    section.append(h2, ul, form);
+    return section;
+  }));
+  update();
+}
+
+$("hide").onchange = e => document.body.classList.toggle("hide-packed", e.target.checked);
+$("print").onclick = () => print();
+$("uncheck").onclick = () => {
+  if (!confirm("Uncheck every item?")) return;
+  data.forEach(c => c.items.forEach(x => x.done = false));
+  render();
+};
+$("restore").onclick = () => {
+  if (!confirm("Restore the default list? Your added items and ticks will be lost.")) return;
+  data = fresh();
+  render();
+};
+render();
+</script>
+</body>
+</html>

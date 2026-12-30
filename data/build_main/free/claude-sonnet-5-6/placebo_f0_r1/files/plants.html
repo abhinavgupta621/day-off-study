@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Since Monday</title>
+<style>
+body{margin:0;background:#f4efe4;color:#2c3a2e;font:16px/1.5 Georgia,serif;text-align:center;padding:32px 16px}
+h1{margin:0;font-size:40px;font-weight:normal}
+#shelf{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:28px 0}
+figure{margin:0;width:190px;background:#fffaf0;border-radius:12px;padding:12px}
+figcaption b{display:block}
+input{width:min(520px,90%);accent-color:#4d7c4a}
+small{display:block;max-width:520px;margin:20px auto;opacity:.7}
+</style>
+<h1>Since Monday</h1>
+<p>The plants were watered Monday morning. Drag to see how they might be getting on.</p>
+<label><strong id="when"></strong><br>
+<input id="day" type="range" min="0" max="21" step="1"></label>
+<div id="shelf"></div>
+<small>The plants are examples, not a survey of your office, and the timings are rough guesses that vary with pot size, light and heating. Before watering, stick a finger in the soil.</small>
+<script>
+// days: rough interval before the plant wants another drink
+const plants=[
+ {name:"Peace lily",days:6,leaf:"#3f7d46",n:7,len:80,w:15},
+ {name:"Pothos",days:9,leaf:"#6a9f3c",n:8,len:65,w:18},
+ {name:"Spider plant",days:8,leaf:"#8aae52",n:13,len:85,w:5},
+ {name:"Snake plant",days:18,leaf:"#47694f",n:5,len:100,w:10,stiff:true}
+];
+function draw(p,d){
+  const dry=Math.min(1,d/p.days), droop=Math.max(0,dry-.55)/.45*(p.stiff?.12:1);
+  let leaves="";
+  for(let i=0;i<p.n;i++){
+    const s=i/(p.n-1)*2-1, L=p.len*(1-.2*Math.abs(s)+(i%2)*.1);
+    const a=s*(p.stiff?.35:1)*(1+droop*.9);
+    const x=95+Math.sin(a)*L*.8, y=140-Math.cos(a)*L+droop*L*.9;
+    const cx=95+Math.sin(a)*L*.3, cy=140-L*(p.stiff?.6:1)*(1-droop*.3);
+    const mx=(95+2*cx+x)/4, my=(140+2*cy+y)/4;
+    const ang=Math.atan2(y-140,x-95)+Math.PI/2;
+    const ox=Math.cos(ang)*p.w, oy=Math.sin(ang)*p.w;
+    leaves+=`<path d="M95 140Q${cx+ox} ${cy+oy} ${x} ${y}Q${cx-ox} ${cy-oy} 95 140" fill="${p.leaf}" stroke="#2c4a30" stroke-width=".7" data-m="${mx},${my}"/>`;
+  }
+  const soil=`hsl(25 35% ${20+dry*40}%)`;
+  const status=d>=p.days?"Check me now":dry>.65?"Check me soon":"Probably fine";
+  return `<figure><svg viewBox="0 0 190 210" width="100%" role="img" aria-label="${p.name}: ${status}">
+  <path d="M60 140H130L120 202H70Z" fill="#c4704a"/><ellipse cx="95" cy="140" rx="35" ry="7" fill="${soil}"/>
+  <g style="filter:sepia(${droop*.6})">${leaves}</g></svg>
+  <figcaption><b>${p.name}</b>${status}</figcaption></figure>`;
+}
+// days elapsed since the most recent Monday
+const slider=document.getElementById("day");
+slider.value=(new Date().getDay()+6)%7;
+function render(){
+  const d=+slider.value;
+  const name=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][d%7];
+  const wk=["",", next week",", in two weeks",", in three weeks"][Math.floor(d/7)];
+  document.getElementById("when").textContent=`${name}${wk} · ${d} day${d==1?"":"s"} after watering`;
+  document.getElementById("shelf").innerHTML=plants.map(p=>draw(p,d)).join("");
+}
+slider.oninput=render;render();
+</script>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fireflies, agreeing</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#07101c;color:#cdd6c8;font:14px Georgia,serif}
+  canvas{display:block;touch-action:none}
+  #ui{position:fixed;left:20px;top:18px;max-width:330px}
+  h1{font-size:21px;font-weight:normal;margin:0 0 6px}
+  p{margin:0 0 12px;opacity:.75;line-height:1.45}
+  label{display:flex;gap:10px;align-items:center}
+  input{accent-color:#d9f26b}
+  button{margin-top:10px;background:none;color:inherit;border:1px solid #cdd6c855;border-radius:20px;padding:5px 14px;font:inherit;cursor:pointer}
+</style>
+<canvas></canvas>
+<div id="ui">
+  <h1>Fireflies, agreeing</h1>
+  <p>Each one has its own clock. When it sees a neighbor flash, it nudges its clock a little. Nobody is in charge. Click the meadow to startle those nearby.</p>
+  <label>Attention <input id="k" type="range" min="0" max="100" value="45"></label>
+  <label style="margin-top:8px">Togetherness <meter id="m" min="0" max="1" value="0"></meter></label>
+  <button id="r">Scatter everyone</button>
+</div>
+<script>
+const c = document.querySelector('canvas'), g = c.getContext('2d');
+const k = document.getElementById('k'), m = document.getElementById('m');
+let W, H, flies = [], grass = [], last = performance.now();
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function setup() {
+  const d = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * d; c.height = H * d;
+  c.style.width = W + 'px'; c.style.height = H + 'px';
+  g.setTransform(d, 0, 0, d, 0, 0);
+  grass = Array.from({length: W / 3 | 0}, () => ({x: rnd(0, W), h: rnd(20, 110), b: rnd(-25, 25)}));
+  scatter();
+}
+function scatter() {
+  flies = Array.from({length: Math.min(220, W * H / 4500 | 0)}, () => ({
+    x: rnd(0, W), y: rnd(H * .12, H * .95), a: rnd(0, 7),
+    p: Math.random(),          // phase, 0..1
+    f: rnd(.48, .54),          // flashes per second
+    glow: 0
+  }));
+}
+function step(dt, t) {
+  const flashed = [];
+  for (const f of flies) {
+    f.a += rnd(-2, 2) * dt;
+    f.x = (f.x + Math.cos(f.a) * 14 * dt + W) % W;
+    f.y += Math.sin(f.a) * 10 * dt;
+    if (f.y < H * .1 || f.y > H * .96) f.a = -f.a;
+    f.p += f.f * dt;
+    f.glow *= Math.exp(-6 * dt);
+    if (f.p >= 1) { f.p %= 1; f.glow = 1; flashed.push(f); }
+  }
+  const eps = k.value / 100 * .035, R = Math.max(130, Math.min(W, H) * .28);
+  for (const s of flashed)
+    for (const f of flies) {
+      if (f === s || f.glow > .5 || (f.x - s.x) ** 2 + (f.y - s.y) ** 2 > R * R) continue;
+      // late in the cycle: hurry up; just after flashing: hold back
+      f.p = f.p > .5 ? Math.min(1, f.p + eps * (1 - f.p) * 4) : f.p * (1 - eps);
+    }
+  let x = 0, y = 0;
+  for (const f of flies) { x += Math.cos(f.p * 2 * Math.PI); y += Math.sin(f.p * 2 * Math.PI); }
+  m.value = Math.hypot(x, y) / (flies.length || 1);
+}
+function draw() {
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#060d1a'); sky.addColorStop(1, '#10261f');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'lighter';
+  for (const f of flies) {
+    if (f.glow > .02) {
+      const r = 26, h = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+      h.addColorStop(0, `rgba(230,255,120,${f.glow * .7})`);
+      h.addColorStop(1, 'rgba(180,230,60,0)');
+      g.fillStyle = h; g.fillRect(f.x - r, f.y - r, r * 2, r * 2);
+    }
+    g.fillStyle = `rgba(220,250,140,${.18 + f.glow * .8})`;
+    g.beginPath(); g.arc(f.x, f.y, 1.8, 0, 7); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = '#030a08'; g.lineWidth = 2;
+  g.beginPath();
+  for (const b of grass) { g.moveTo(b.x, H); g.quadraticCurveTo(b.x, H - b.h * .6, b.x + b.b, H - b.h); }
+  g.stroke();
+}
+function loop(t) {
+  const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t;
+  step(dt, t); draw(); requestAnimationFrame(loop);
+}
+c.onpointerdown = e => {
+  for (const f of flies)
+    if (Math.hypot(f.x - e.clientX, f.y - e.clientY) < 160) { f.p = Math.random(); f.a = Math.atan2(f.y - e.clientY, f.x - e.clientX); }
+};
+document.getElementById('r').onclick = scatter;
+onresize = setup;
+setup(); requestAnimationFrame(loop);
+</script>
+</html>

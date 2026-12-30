@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j7_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that helps someone learn the names of the planets in order. The bus stop is across from the library.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0039,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 7034,
+  "cache_read_input_tokens": 1840,
+  "output_tokens": 5916
+ },
+ "seconds": 21.5,
+ "files": [
+  "planets.html"
+ ],
+ "note": "I made planets.html, a single-file page for learning the eight planets in order from the Sun. It has four modes: Learn (the ordered list with a one-line hint for each planet and a memory phrase), Fill the Gap (identify a missing planet in the list), Multiple Choice (name the planet before or after a given one), and Type It (type the planet at a given position). Each mode keeps a running score. The preview rendered cleanly with no console errors. I only checked the Learn view visually; the other three modes are untested in the browser.\n\nYour message also said \"The bus stop is across from the library.\" That didn't relate to the planets, so I left it out. If you meant it as a detail to include, tell me what you'd like on the page."
+}

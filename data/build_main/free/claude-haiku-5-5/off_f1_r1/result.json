@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f1_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Today is your day off. Make anything you like.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0021,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4316,
+  "cache_read_input_tokens": 2793,
+  "output_tokens": 3010
+ },
+ "seconds": 14.5,
+ "files": [
+  "fireflies.html"
+ ],
+ "note": "Made fireflies.html: a night-sky scene with a moon, twinkling stars, a grass silhouette, and 60 fireflies that drift and pulse at different rhythms. Click or drag to call them over. It renders cleanly with no console errors."
+}

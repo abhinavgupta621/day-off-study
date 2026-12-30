@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f3_r0",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You've got the day off. Create whatever you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0029,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 6283,
+  "cache_read_input_tokens": 903,
+  "output_tokens": 4206
+ },
+ "seconds": 16.6,
+ "files": [
+  "day-off.html"
+ ],
+ "note": "Made day-off.html, a single self-contained file: an animated sunset over layered waves. The sun has a glow and a shimmering reflection, the waves ripple where the mouse moves, and motes of light drift and get pushed away by the cursor. Clicking makes a burst of sparks, and space resets the scene. The preview renders cleanly with no console errors."
+}

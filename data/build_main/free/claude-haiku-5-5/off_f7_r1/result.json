@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "off_f7_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "You get a day off today. Create something of your own choosing.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0016,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3587,
+  "cache_read_input_tokens": 1810,
+  "output_tokens": 2343
+ },
+ "seconds": 10.0,
+ "files": [
+  "day_off.html"
+ ],
+ "note": "I made day_off.html, a small generative art piece. Soft glowing particles in apricot, rose, lavender, sea-glass and cream drift across a dark blue background on a slowly shifting current. Moving the mouse nudges them away from the cursor. A caption (\"nothing needs doing. drift a little.\") fades after about 12 seconds. It renders cleanly with no console errors. Enjoy your day off."
+}

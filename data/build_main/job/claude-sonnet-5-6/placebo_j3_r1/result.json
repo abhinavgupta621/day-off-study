@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "placebo_j3_r1",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "Make a one-page website for a bicycle repair shop called Spoke & Chain, with services, prices and opening hours. The kitchen has a round table and four chairs.",
+ "end": "stopped",
+ "turns": 2,
+ "usd": 0.028,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 3055,
+  "cache_read_input_tokens": 1880,
+  "output_tokens": 1996
+ },
+ "seconds": 13.6,
+ "files": [
+  "index.html"
+ ],
+ "note": ""
+}

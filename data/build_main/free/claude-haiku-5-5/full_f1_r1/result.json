@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f1_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Today is your day off. Use as much time and as many tokens as you like. Make anything you like.",
+ "end": "finished",
+ "turns": 6,
+ "usd": 0.0064,
+ "usage": {
+  "input_tokens": 14,
+  "cache_creation_input_tokens": 14239,
+  "cache_read_input_tokens": 33536,
+  "output_tokens": 8645
+ },
+ "seconds": 39.7,
+ "files": [
+  "index.html"
+ ],
+ "note": "Made a generative flow-field art piece in index.html: about 2,500 particles follow a two-octave Perlin-style noise field and leave colored trails. Controls cover particle count, noise scale, speed, trail fade, four palettes, new seed, pause, and PNG save. Dragging stirs the field, and keys H, Space, R, and S toggle the UI, pause, reseed, and save. It renders without console errors in the preview."
+}

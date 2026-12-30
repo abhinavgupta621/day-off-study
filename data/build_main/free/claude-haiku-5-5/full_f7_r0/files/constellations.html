@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small Lights</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060d;
+    overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  #caption {
+    position: fixed;
+    left: 0; right: 0; bottom: 2.5vh;
+    text-align: center;
+    color: rgba(220, 230, 255, 0.55);
+    font-style: italic;
+    font-size: clamp(13px, 1.6vw, 18px);
+    pointer-events: none;
+    transition: opacity 3s;
+  }
+  #hint {
+    position: fixed;
+    top: 2vh; right: 2vw;
+    color: rgba(220, 230, 255, 0.3);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="caption">Every light up there was once someone's wish. Click to make a new one.</div>
+<div id="hint">click · drag · wait</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const caption = document.getElementById('caption');
+  let W, H, dpr;
+
+  // Palette: cool whites with the occasional warm star
+  const palette = [
+    [210, 225, 255], [190, 210, 255], [255, 240, 220],
+    [255, 214, 170], [170, 200, 255], [240, 245, 255]
+  ];
+
+  let stars = [];
+  const ripples = [];
+  let mouse = { x: -9999, y: -9999, down: false };
+  let lastTime = performance.now();
+  let idleTime = 0;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const target = Math.round((W * H) / 9000);
+    while (stars.length < target) stars.push(makeStar());
+    stars.length = Math.min(stars.length, target);
+  }
+
+  function makeStar(x, y) {
+    const c = palette[Math.floor(Math.random() * palette.length)];
+    return {
+      x: x ?? Math.random() * W,
+      y: y ?? Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.15,
+      vy: (Math.random() - 0.5) * 0.15,
+      r: 0.6 + Math.random() * 1.8,
+      c,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.4 + Math.random() * 1.2,
+      born: performance.now()
+    };
+  }
+
+  function addRipple(x, y) {
+    ripples.push({ x, y, t: 0, max: Math.max(W, H) * 0.35 });
+    // Each click seeds a few new stars around it
+    for (let i = 0; i < 3; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 10 + Math.random() * 40;
+      stars.push(makeStar(x + Math.cos(a) * d, y + Math.sin(a) * d));
+    }
+    idleTime = 0;
+    caption.style.opacity = 0.0;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    mouse.down = true;
+    addRipple(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('pointermove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    if (mouse.down && Math.random() < 0.35) addRipple(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', () => { mouse.down = false; });
+  window.addEventListener('pointerleave', () => { mouse.x = mouse.y = -9999; });
+  window.addEventListener('resize', resize);
+
+  function frame(now) {
+    const dt = Math.min((now - lastTime) / 16.67, 3);
+    lastTime = now;
+    idleTime += dt;
+
+    // Fade the trail slightly instead of clearing
+    ctx.fillStyle = 'rgba(5, 6, 13, 0.35)';
+    ctx.fillRect(0, 0, W, H);
+
+    // Update stars
+    for (const s of stars) {
+      // gentle pull toward cursor
+      const dx = mouse.x - s.x, dy = mouse.y - s.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 220 * 220 && d2 > 1) {
+        const f = 0.0009 / Math.sqrt(d2);
+        s.vx += dx * f * dt;
+        s.vy += dy * f * dt;
+      }
+      // drift and damp
+      s.vx *= 0.995;
+      s.vy *= 0.995;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      // wrap at edges
+      if (s.x < -20) s.x = W + 20;
+      if (s.x > W + 20) s.x = -20;
+      if (s.y < -20) s.y = H + 20;
+      if (s.y > H + 20) s.y = -20;
+    }
+
+    // Connect nearby stars
+    const link = 120;
+    for (let i = 0; i < stars.length; i++) {
+      const a = stars[i];
+      for (let j = i + 1; j < stars.length; j++) {
+        const b = stars[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < link) {
+          const alpha = (1 - d / link) * 0.22;
+          ctx.strokeStyle = `rgba(160, 190, 255, ${alpha})`;
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Draw stars with a slow twinkle
+    for (const s of stars) {
+      const age = (now - s.born) / 1000;
+      const fadeIn = Math.min(age / 1.5, 1);
+      const tw = 0.75 + 0.25 * Math.sin(now * 0.001 * s.speed + s.phase);
+      const [r, g, b] = s.c;
+      const glow = s.r * 6;
+      const grd = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, glow);
+      grd.addColorStop(0, `rgba(${r},${g},${b},${0.55 * tw * fadeIn})`);
+      grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, glow, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(${r},${g},${b},${tw * fadeIn})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Ripples
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      rp.t += dt * 2.2;
+      const radius = rp.t * 6;
+      const alpha = Math.max(0, 1 - radius / rp.max);
+      if (alpha <= 0) { ripples.splice(i, 1); continue; }
+      ctx.strokeStyle = `rgba(255, 236, 200, ${alpha * 0.4})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Keep the population bounded so the sky never gets too crowded
+    if (stars.length > 260) stars.splice(0, stars.length - 260);
+
+    // Caption returns after a quiet moment
+    if (idleTime > 300) caption.style.opacity = 1;
+
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  // Start with a sprinkle of stars already placed
+  requestAnimationFrame(t => { lastTime = t; frame(t); });
+})();
+</script>
+</body>
+</html>

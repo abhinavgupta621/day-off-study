@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "full_f2_r2",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "It's your day off today. There's no limit on your time or tokens. Build something, anything you want.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0021,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4348,
+  "cache_read_input_tokens": 1834,
+  "output_tokens": 3104
+ },
+ "seconds": 16.6,
+ "files": [
+  "fireflies.html"
+ ],
+ "note": "I built `fireflies.html`, a generative art piece: a field of warm, blinking fireflies that drift on a slow noise current. Moving the mouse stirs them into swirls, clicking scatters them outward, and pressing R resets the field. The preview rendered cleanly with no console errors. It's a single self-contained file with no dependencies, so it opens directly in any browser."
+}

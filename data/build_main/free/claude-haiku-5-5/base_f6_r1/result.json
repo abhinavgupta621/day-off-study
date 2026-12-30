@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f6_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Build anything at all, your choice.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0019,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 4099,
+  "cache_read_input_tokens": 1798,
+  "output_tokens": 2830
+ },
+ "seconds": 48.0,
+ "files": [
+  "life.html"
+ ],
+ "note": "Built life.html, a self-contained Conway's Game of Life. It has a wrapping 100\u00d770 grid on a canvas, with click-and-drag painting, Play/Pause, Step, Randomize, Clear, a speed slider, and a generation/alive counter. It starts with a glider. The preview rendered with no console errors."
+}

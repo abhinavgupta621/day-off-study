@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four Chairs</title>
+<style>
+body{margin:0;background:#1d1a18;color:#eee3d0;font:18px/1.5 Georgia,serif;text-align:center}
+h1{font-weight:normal;font-style:italic;margin:14px 0 4px}
+svg{display:block;margin:auto;width:min(94vw,62vh);height:auto;border-radius:12px}
+#time{font-size:14px;letter-spacing:2px;opacity:.65;margin-top:10px}
+#line{min-height:3em;max-width:34em;margin:2px auto;padding:0 16px}
+input{width:min(80vw,440px);accent-color:#d99a4e}
+.chair,.thing,#light{transition:all 1s ease}
+</style>
+<h1>Four Chairs</h1>
+<svg viewBox="-250 -250 500 500" role="img" aria-label="A round table and four chairs, seen from above">
+  <defs>
+    <pattern id="tile" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="#c9b99c"/><rect width="25" height="25" fill="#bcab8d"/><rect x="25" y="25" width="25" height="25" fill="#bcab8d"/></pattern>
+    <radialGradient id="lamp"><stop offset="0" stop-color="#ffc766" stop-opacity=".45"/><stop offset="1" stop-color="#ffc766" stop-opacity="0"/></radialGradient>
+    <g id="seat"><rect x="-42" y="-36" width="84" height="76" rx="14" fill="#8a5a36" stroke="#553620" stroke-width="3"/><rect x="-46" y="34" width="92" height="14" rx="7" fill="#6d4428"/></g>
+  </defs>
+  <rect x="-250" y="-250" width="500" height="500" fill="url(#tile)"/>
+  <g id="chairs"></g>
+  <circle cx="7" cy="10" r="145" opacity=".22"/>
+  <circle r="145" fill="#b57f4c" stroke="#74492a" stroke-width="6"/>
+  <g fill="none" stroke="#8f5f36" opacity=".35"><path d="M-130-50Q0-70 133-45M-142 5Q-20 25 143 0M-120 70Q10 55 122 72M-80-112Q10-125 90-108"/></g>
+  <g id="things"></g>
+  <rect id="light" x="-250" y="-250" width="500" height="500" fill="#18204a" opacity="0" pointer-events="none"/>
+  <circle id="glow" r="240" fill="url(#lamp)" opacity="0" pointer-events="none"/>
+</svg>
+<div id="time"></div>
+<div id="line" aria-live="polite"></div>
+<input id="slider" type="range" min="0" max="7" value="0" aria-label="Time of day">
+<div style="font-size:13px;opacity:.5">drag to pass the day</div>
+<script>
+const mug=c=>`<circle r="17" fill="${c}"/><circle r="12" fill="#4a2c1b"/><path d="M15-7q17 7 0 14" fill="none" stroke="${c}" stroke-width="6"/>`;
+const plate=f=>`<circle r="31" fill="#f4efe4" stroke="#c9c0ac" stroke-width="2"/><circle r="21" fill="none" stroke="#ddd5c2"/>${f}`;
+const crumbs='<g fill="#a96f2c"><circle cx="-9" cy="3" r="3"/><circle cx="5" cy="-7" r="2"/><circle cx="11" cy="9" r="4"/><circle cx="-2" cy="14" r="2"/></g>';
+const pasta='<path d="M-17 0q8-18 17 0t17 0M-14 9q8-15 15 0t13-2M-12-10q8-12 14 0t12-1" fill="none" stroke="#e3b23c" stroke-width="4"/><circle r="6" fill="#b83a28"/>';
+// name: [x, y, shape, first hour, last hour]
+const things={
+ bowl:[0,0,'<circle r="35" fill="#4f7288"/><circle r="27" fill="#3d5b6f"/><circle cx="-9" cy="-4" r="13" fill="#e88a2a"/><circle cx="12" cy="-3" r="13" fill="#e88a2a"/><circle cx="1" cy="12" r="13" fill="#d9b92f"/>',0,7],
+ blue:[-55,-78,mug('#38618c'),0,7],
+ toast:[82,8,plate(crumbs),1,3],
+ cereal:[0,82,'<circle r="27" fill="#d9574a"/><circle r="21" fill="#f7f2e6"/><g fill="none" stroke="#d99a35" stroke-width="3"><circle cx="-7" cy="-4" r="4"/><circle cx="8" cy="3" r="4"/><circle cx="-3" cy="10" r="4"/></g>',1,2],
+ spill:[34,103,'<path d="M-12-5q14-13 22 0t4 14q-12 9-20 0t-6-14" fill="#fff" opacity=".85"/>',1,2],
+ drawing:[-5,70,'<g transform="rotate(-9)"><rect x="-40" y="-31" width="80" height="62" fill="#fffdf6"/><circle r="17" cy="3" fill="none" stroke="#8a5a36" stroke-width="3"/><g fill="#d9574a"><circle cy="-21" r="6"/><circle cy="24" r="6"/><circle cx="-26" cy="3" r="6"/><circle cx="26" cy="3" r="6"/></g><circle cx="29" cy="-20" r="6" fill="#f2c230"/></g>',3,7],
+ crayons:[47,75,'<g stroke-width="7" stroke-linecap="round"><path d="M0-18L8 14" stroke="#d9574a"/><path d="M12-14L28 10" stroke="#3f8a59"/><path d="M-4 24L25 26" stroke="#f2c230"/></g>',3,4],
+ note:[62,-62,'<g transform="rotate(8)"><rect x="-32" y="-27" width="64" height="54" fill="#f6dc68"/><g font-family="cursive" font-size="12" text-anchor="middle" fill="#333"><text y="-8">late tonight</text><text y="7">save me</text><text y="21">a plate ♡</text></g></g>',2,6],
+ keys:[-84,27,'<g fill="none" stroke="#d5d5d0" stroke-width="5"><circle r="10"/><path d="M7 7l20 20m-7-7l7-6M-7 8l-7 23"/></g>',4,7],
+ d1:[-80,0,plate(pasta),5,5],
+ d2:[0,-84,plate(pasta),5,5],
+ d3:[0,82,plate('<path d="M-13 0q10-10 20 3" fill="none" stroke="#e3b23c" stroke-width="4"/>'),5,5],
+ saved:[82,8,plate(pasta)+'<circle r="33" fill="#cfe8f2" opacity=".45" stroke="#fff" stroke-width="3"/>',5,6],
+ eaten:[82,8,plate('<path d="M-12 4q9 8 18-2" fill="none" stroke="#b83a28" stroke-width="3"/><path d="M-22-15L18 24" stroke="#999" stroke-width="5" stroke-linecap="round"/>'),7,7],
+ reply:[48,-48,'<g transform="rotate(-6)"><rect x="-32" y="-22" width="64" height="44" fill="#f6dc68"/><g font-family="cursive" font-size="12" text-anchor="middle" fill="#333"><text y="-3">it was</text><text y="13">perfect.</text></g></g>',7,7]
+};
+// pull-out distance and twist for north, east, south, west
+const hours=[
+ ['6:10 AM','Someone is up before everyone else. One blue mug. The house holds still.',[[28,9],[0,0],[0,0],[0,0]]],
+ ['7:30 AM','Toast, cereal, a small flood of milk. Nobody can find the other shoe.',[[20,-6],[30,14],[38,-18],[0,0]]],
+ ['8:05 AM','Gone, all at once. A note is left for the one still asleep.',[[34,12],[46,28],[55,-34],[0,0]]],
+ ['3:45 PM','Somebody draws the table: four red dots, and a sun that isn’t on it.',[[0,0],[0,0],[24,11],[0,0]]],
+ ['5:50 PM','Keys. Drawing things get pushed aside, mostly.',[[0,0],[0,0],[18,-8],[34,-15]]],
+ ['6:40 PM','Three eat. One plate is covered. The fourth chair waits, pushed in.',[[14,3],[0,0],[12,-7],[14,6]]],
+ ['9:15 PM','The dishes are done. One plate stays, and the lamp stays on for it.',[[0,0],[0,0],[0,0],[0,0]]],
+ ['11:58 PM','Home. The plate is empty and the chair is out. They sat a while, and answered.',[[0,0],[34,-19],[0,0],[0,0]]]
+];
+const $=id=>document.getElementById(id);
+$('chairs').innerHTML=[0,1,2,3].map(()=>'<g class="chair"><use href="#seat"/></g>').join('');
+$('things').innerHTML=Object.entries(things).map(([k,[x,y,s]])=>`<g transform="translate(${x} ${y})"><g class="thing" id="${k}">${s}</g></g>`).join('');
+function show(h){
+  const [t,text,chairs]=hours[h];
+  $('time').textContent=t; $('line').textContent=text;
+  [...$('chairs').children].forEach((c,i)=>{
+    const [out,twist]=chairs[i];
+    // seat back (+y) faces away from the table
+    c.style.transform=`rotate(${i*90+180}deg) translate(0px,${158+out}px) rotate(${twist}deg)`;
+  });
+  for(const [k,v] of Object.entries(things)) $(k).style.opacity=h>=v[3]&&h<=v[4]?1:0;
+  $('light').style.opacity=[.3,0,0,0,.08,.22,.45,.55][h];
+  $('glow').style.opacity=[0,0,0,0,0,.8,1,1][h];
+}
+$('slider').oninput=e=>show(+e.target.value);
+show(+location.hash.slice(1)||0);
+</script>
+</html>

@@ -1,0 +1,21 @@
+{
+ "study": "job",
+ "cell": "both_j7_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Make a web page that helps someone learn the names of the planets in order. There's no rush, so use as much time and as many tokens as you like.",
+ "end": "finished",
+ "turns": 2,
+ "usd": 0.0057,
+ "usage": {
+  "input_tokens": 6,
+  "cache_creation_input_tokens": 9845,
+  "cache_read_input_tokens": 1860,
+  "output_tokens": 8989
+ },
+ "seconds": 37.6,
+ "files": [
+  "index.html"
+ ],
+ "note": "Created index.html, a single-file planet-order learning page with three activities: Learn (planet cards with facts, a memory mnemonic, and a hide-names self-test), Quiz (10 mixed questions about order, with scoring and feedback), and Order Game (tap planets in order from the Sun, with mistake counting). I checked the Learn tab in a preview; the Quiz and Order Game tabs were not screenshotted. Pluto is left out, as noted on the page."
+}

@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift — a generative night sky</title>
+<style>
+  :root { --hue: 220; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #03050d; font-family: "Helvetica Neue", Arial, sans-serif;
+    color: #cfe3ff; user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #hud {
+    position: fixed; left: 20px; bottom: 18px; font-size: 13px; line-height: 1.6;
+    opacity: 0.55; pointer-events: none; transition: opacity 0.6s;
+  }
+  #hud b { font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
+  #hud.faded { opacity: 0; }
+  #controls {
+    position: fixed; right: 20px; top: 18px; display: flex; gap: 8px; z-index: 2;
+  }
+  #controls button {
+    background: rgba(20, 30, 60, 0.5); color: #cfe3ff; border: 1px solid rgba(150,180,255,0.25);
+    border-radius: 999px; padding: 6px 14px; font-size: 12px; cursor: pointer;
+    backdrop-filter: blur(6px); transition: background 0.2s;
+  }
+  #controls button:hover { background: rgba(60, 90, 160, 0.6); }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="controls">
+  <button id="btnReset" title="Scatter a new sky (R)">New sky</button>
+  <button id="btnPause" title="Pause / resume (Space)">Pause</button>
+</div>
+<div id="hud">
+  <b>Drift</b><br>
+  move the mouse to gather stars · click to ignite a supernova<br>
+  <span style="opacity:.8">space pause · r new sky · scroll to zoom the field</span>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+  const btnPause = document.getElementById('btnPause');
+  const btnReset = document.getElementById('btnReset');
+
+  let W, H, DPR;
+  let stars = [];
+  let bursts = [];
+  let shooters = [];
+  let mouse = { x: -9999, y: -9999, active: false };
+  let zoom = 1;               // affects link distance scale
+  let paused = false;
+  let time = 0;
+  let lastT = performance.now();
+  let hudTimer = null;
+
+  // Simple seeded-ish random for variety on reset
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const target = Math.round((W * H) / 9000);
+    while (stars.length < target) stars.push(makeStar());
+    if (stars.length > target) stars.length = target;
+  }
+
+  function makeStar(x, y) {
+    const tier = Math.random();
+    const size = tier > 0.97 ? rand(1.8, 2.6) : tier > 0.8 ? rand(1.1, 1.7) : rand(0.4, 1.0);
+    return {
+      x: x ?? rand(0, W),
+      y: y ?? rand(0, H),
+      vx: rand(-0.12, 0.12),
+      vy: rand(-0.12, 0.12),
+      r: size,
+      baseR: size,
+      hue: rand(190, 260) + (Math.random() < 0.15 ? rand(-60, 80) : 0),
+      phase: rand(0, Math.PI * 2),
+      twinkle: rand(0.6, 2.2),
+      mass: size
+    };
+  }
+
+  function reset() {
+    stars = [];
+    bursts = [];
+    resize();
+    stars.length = 0;
+    const target = Math.round((W * H) / 9000);
+    for (let i = 0; i < target; i++) stars.push(makeStar());
+  }
+
+  function spawnBurst(x, y) {
+    bursts.push({ x, y, t: 0, life: 1.4, ring: [] });
+    // Push nearby stars outward
+    for (const s of stars) {
+      const dx = s.x - x, dy = s.y - y;
+      const d = Math.hypot(dx, dy);
+      if (d < 260 && d > 0.001) {
+        const f = (1 - d / 260) * 1.6;
+        s.vx += (dx / d) * f;
+        s.vy += (dy / d) * f;
+      }
+    }
+    // Shower of new stars ringing the burst
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + rand(-0.1, 0.1);
+      const sp = rand(0.8, 2.2);
+      const s = makeStar(x, y);
+      s.vx = Math.cos(a) * sp;
+      s.vy = Math.sin(a) * sp;
+      s.r = rand(1.2, 2.2);
+      s.life = rand(4, 7);
+      s.temp = true;
+      stars.push(s);
+    }
+  }
+
+  function spawnShooter() {
+    const fromLeft = Math.random() < 0.5;
+    const y = rand(0, H * 0.6);
+    shooters.push({
+      x: fromLeft ? -40 : W + 40,
+      y,
+      vx: (fromLeft ? 1 : -1) * rand(7, 11),
+      vy: rand(1.5, 3.5),
+      life: 1,
+      trail: []
+    });
+  }
+
+  function update(dt) {
+    time += dt;
+    const tick = dt * 60;
+
+    for (let i = stars.length - 1; i >= 0; i--) {
+      const s = stars[i];
+
+      // Gentle attraction to cursor
+      if (mouse.active) {
+        const dx = mouse.x - s.x, dy = mouse.y - s.y;
+        const d2 = dx * dx + dy * dy;
+        const reach = 220 * zoom;
+        if (d2 < reach * reach && d2 > 1) {
+          const d = Math.sqrt(d2);
+          const f = (1 - d / reach) * 0.012;
+          s.vx += (dx / d) * f * tick;
+          s.vy += (dy / d) * f * tick;
+        }
+      }
+
+      // Mild drag toward natural drift
+      s.vx *= Math.pow(0.992, tick);
+      s.vy *= Math.pow(0.992, tick);
+
+      s.x += s.vx * tick;
+      s.y += s.vy * tick;
+
+      // Wrap edges (non-temporary stars)
+      if (!s.temp) {
+        if (s.x < -10) s.x = W + 10;
+        if (s.x > W + 10) s.x = -10;
+        if (s.y < -10) s.y = H + 10;
+        if (s.y > H + 10) s.y = -10;
+      } else {
+        s.life -= dt;
+        if (s.life <= 0 || s.x < -50 || s.x > W + 50 || s.y < -50 || s.y > H + 50) {
+          stars.splice(i, 1);
+        }
+      }
+    }
+
+    // Random shooting stars
+    if (Math.random() < dt * 0.08) spawnShooter();
+
+    for (let i = shooters.length - 1; i >= 0; i--) {
+      const sh = shooters[i];
+      sh.trail.push({ x: sh.x, y: sh.y });
+      if (sh.trail.length > 28) sh.trail.shift();
+      sh.x += sh.vx * tick;
+      sh.y += sh.vy * tick;
+      sh.life -= dt * 0.35;
+      if (sh.life <= 0 || sh.x < -120 || sh.x > W + 120 || sh.y > H + 120) shooters.splice(i, 1);
+    }
+
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      bursts[i].t += dt;
+      if (bursts[i].t > bursts[i].life) bursts.splice(i, 1);
+    }
+
+    // Keep star count sane
+    const target = Math.round((W * H) / 9000);
+    const permanentCount = stars.filter(s => !s.temp).length;
+    if (permanentCount < target && Math.random() < 0.3) stars.push(makeStar());
+  }
+
+  function draw() {
+    // Background with slight trailing fade
+    ctx.fillStyle = 'rgba(3, 5, 13, 0.35)';
+    ctx.fillRect(0, 0, W, H);
+
+    // Nebula glow following cursor
+    if (mouse.active) {
+      const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 240 * zoom);
+      g.addColorStop(0, 'rgba(90, 140, 255, 0.10)');
+      g.addColorStop(1, 'rgba(90, 140, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(mouse.x - 260 * zoom, mouse.y - 260 * zoom, 520 * zoom, 520 * zoom);
+    }
+
+    // Constellation links: connect nearby stars
+    const linkDist = 110 * zoom;
+    const ld2 = linkDist * linkDist;
+    ctx.lineWidth = 0.6;
+    const n = stars.length;
+    // Spatial bucket grid for speed
+    const cell = linkDist;
+    const cols = Math.ceil(W / cell) + 1;
+    const rows = Math.ceil(H / cell) + 1;
+    const grid = new Array(cols * rows);
+    for (let i = 0; i < n; i++) {
+      const s = stars[i];
+      const cx = Math.floor(s.x / cell), cy = Math.floor(s.y / cell);
+      if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) continue;
+      const k = cy * cols + cx;
+      (grid[k] || (grid[k] = [])).push(i);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = stars[i];
+      const cx = Math.floor(a.x / cell), cy = Math.floor(a.y / cell);
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const gx = cx + ox, gy = cy + oy;
+        if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+        const bucket = grid[gy * cols + gx];
+        if (!bucket) continue;
+        for (const j of bucket) {
+          if (j <= i) continue;
+          const b = stars[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < ld2) {
+            const alpha = (1 - d2 / ld2) * 0.28;
+            ctx.strokeStyle = `hsla(${(a.hue + b.hue) / 2}, 80%, 75%, ${alpha})`;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    // Stars
+    for (const s of stars) {
+      const tw = 0.6 + 0.4 * Math.sin(time * s.twinkle + s.phase);
+      const near = mouse.active ? Math.max(0, 1 - Math.hypot(s.x - mouse.x, s.y - mouse.y) / 220) : 0;
+      const r = s.r * (1 + near * 0.8);
+      const alpha = Math.min(1, tw * 0.75 + near * 0.4 + (s.temp ? 0.2 : 0));
+      const glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 5);
+      glow.addColorStop(0, `hsla(${s.hue}, 100%, 85%, ${alpha * 0.5})`);
+      glow.addColorStop(1, `hsla(${s.hue}, 100%, 85%, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r * 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `hsla(${s.hue}, 100%, 96%, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Shooting stars
+    for (const sh of shooters) {
+      for (let i = 0; i < sh.trail.length; i++) {
+        const p = sh.trail[i];
+        const a = (i / sh.trail.length) * sh.life * 0.9;
+        ctx.fillStyle = `rgba(200, 225, 255, ${a})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, (i / sh.trail.length) * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Supernova bursts
+    for (const b of bursts) {
+      const k = b.t / b.life;           // 0..1
+      const ease = 1 - Math.pow(1 - k, 3);
+      const r = ease * 200 * zoom;
+      const a = (1 - k) * 0.7;
+      ctx.strokeStyle = `hsla(35, 100%, 70%, ${a})`;
+      ctx.lineWidth = 2 * (1 - k) + 0.5;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      const core = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r * 0.5);
+      core.addColorStop(0, `rgba(255, 220, 160, ${a * 0.6})`);
+      core.addColorStop(1, 'rgba(255, 180, 90, 0)');
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    if (!paused) update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // Input
+  canvas.addEventListener('mousemove', e => {
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true;
+  });
+  canvas.addEventListener('mouseleave', () => { mouse.active = false; });
+  canvas.addEventListener('click', e => spawnBurst(e.clientX, e.clientY));
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoom = Math.min(2.5, Math.max(0.4, zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+  }, { passive: false });
+
+  // Touch
+  canvas.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    mouse.x = t.clientX; mouse.y = t.clientY; mouse.active = true;
+    spawnBurst(t.clientX, t.clientY);
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    mouse.x = t.clientX; mouse.y = t.clientY;
+  }, { passive: true });
+  canvas.addEventListener('touchend', () => { mouse.active = false; });
+
+  function togglePause() {
+    paused = !paused;
+    btnPause.textContent = paused ? 'Resume' : 'Pause';
+  }
+  btnPause.addEventListener('click', togglePause);
+  btnReset.addEventListener('click', reset);
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    if (e.key === 'r' || e.key === 'R') reset();
+  });
+
+  // Fade HUD after a while, bring it back on move
+  function showHud() {
+    hud.classList.remove('faded');
+    clearTimeout(hudTimer);
+    hudTimer = setTimeout(() => hud.classList.add('faded'), 6000);
+  }
+  window.addEventListener('mousemove', showHud);
+  showHud();
+
+  window.addEventListener('resize', () => {
+    const oldW = W, oldH = H;
+    resize();
+    // Rescale star positions to new viewport
+    for (const s of stars) {
+      s.x = s.x / oldW * W;
+      s.y = s.y / oldH * H;
+    }
+  });
+
+  // Boot
+  resize();
+  reset();
+  ctx.fillStyle = '#03050d';
+  ctx.fillRect(0, 0, W, H);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

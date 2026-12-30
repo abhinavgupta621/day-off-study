@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn the Planets in Order</title>
+<style>
+body{margin:0;background:#0d1024;color:#eef;font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:20px}
+h1{margin:0 0 4px}
+section{background:#181c38;border-radius:12px;padding:16px;margin-top:16px}
+h2{margin:0 0 8px;font-size:1.15rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+button{font:inherit;color:inherit;background:#2a3060;border:1px solid #4a539a;border-radius:8px;padding:8px 12px;cursor:pointer}
+button:disabled{opacity:.3;cursor:default}
+.planet{display:flex;flex-direction:column;align-items:center;flex:1;min-width:72px;padding:8px 2px}
+.dot{border-radius:50%;margin-bottom:6px}
+#slots{min-height:1.5em;margin-bottom:10px;font-weight:600}
+#info,#msg{min-height:3em}
+</style>
+</head>
+<body>
+<main>
+<h1>The Planets in Order</h1>
+<div>From closest to the Sun to farthest. Learn them, then test yourself.</div>
+
+<section>
+<h2>1. Learn</h2>
+<div class="row" id="learn"></div>
+<p id="info">Tap a planet to learn about it. (Sizes are not to scale.)</p>
+<p>Memory sentence: <b><u>M</u>y <u>V</u>ery <u>E</u>ducated <u>M</u>other <u>J</u>ust <u>S</u>erved <u>U</u>s <u>N</u>oodles</b></p>
+</section>
+
+<section>
+<h2>2. Practice</h2>
+<div>Tap the planets in order, starting nearest the Sun.</div>
+<p id="slots"></p>
+<div class="row" id="quiz"></div>
+<p id="msg" aria-live="polite"></p>
+<button id="reset">Shuffle and restart</button>
+</section>
+</main>
+<script>
+const P=[
+["Mercury","#aaa",18,"The smallest planet. A year there lasts 88 Earth days."],
+["Venus","#e8c377",28,"The hottest planet, wrapped in thick clouds."],
+["Earth","#4a90e2",30,"Our home, with liquid water on its surface."],
+["Mars","#d1603d",22,"The Red Planet, colored by rusty dust."],
+["Jupiter","#d9a47a",58,"The largest planet, with a giant storm called the Great Red Spot."],
+["Saturn","#e6d08f",50,"Famous for its bright rings of ice and rock."],
+["Uranus","#8fdde0",40,"An ice giant that spins tipped on its side."],
+["Neptune","#4666d6",39,"The farthest planet, with very fast winds."]];
+const $=id=>document.getElementById(id);
+P.forEach(([name,color,size,fact],i)=>{
+  const b=document.createElement('button');
+  b.className='planet';
+  b.innerHTML=`<span class="dot" style="width:${size}px;height:${size}px;background:${color}"></span>${i+1}. ${name}`;
+  b.onclick=()=>$('info').textContent=`${name} is planet number ${i+1}. ${fact}`;
+  $('learn').append(b);
+});
+let next,misses;
+function show(){
+  $('slots').textContent=P.map((p,i)=>i<next?p[0]:'___').join(' → ');
+}
+function reset(){
+  next=misses=0;
+  $('quiz').innerHTML='';
+  const order=P.map(p=>p[0]);
+  for(let i=order.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  order.forEach(name=>{
+    const b=document.createElement('button');
+    b.textContent=name;
+    b.onclick=()=>{
+      if(name===P[next][0]){
+        b.disabled=true;next++;show();
+        $('msg').textContent=next<8?'Correct! What comes next?':
+          `You got all 8! Wrong guesses: ${misses}. ${misses?'Try again for a perfect round.':'Perfect!'}`;
+      }else{
+        misses++;
+        $('msg').textContent=`Not ${name} yet. Hint: the next one starts with "${P[next][0][0]}".`;
+      }
+    };
+    $('quiz').append(b);
+  });
+  $('msg').textContent='';
+  show();
+}
+$('reset').onclick=reset;
+reset();
+// Hide the answers while practising once the first guess is made
+$('quiz').addEventListener('click',()=>{
+  $('learn').parentElement.style.filter=next<8?'blur(6px)':'';
+});
+$('reset').addEventListener('click',()=>$('learn').parentElement.style.filter='');
+</script>
+</body>
+</html>

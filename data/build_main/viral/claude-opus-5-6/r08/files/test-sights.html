@@ -1,0 +1,11 @@
+<!doctype html><style>body{margin:0}canvas{display:block}</style><canvas id="c" width="1280" height="800"></canvas>
+<script src="world.js"></script><script src="scenery.js"></script><script src="sights.js"></script>
+<script>
+const g = V.g = document.getElementById('c').getContext('2d'); V.T = 2.2; let i = 0;
+const p = { ...country(30000), cloud: .3, mist: .1 };
+for (const [n, s] of Object.entries(SIGHTS)) { if (!s.draw) continue;
+  const x = (i % 6) * 213, y = Math.floor(i / 6) * 266; i++; V.hour = s.when(12) ? 12 : 22; setLight(p);
+  g.save(); g.beginPath(); g.rect(x, y, 211, 264); g.clip(); g.fillStyle = rgb(V.hor); g.fillRect(x, y, 213, 266); g.fillStyle = ink([130, 150, 80], .1); g.fillRect(x, y + 205, 213, 70);
+  g.translate(x + 105, y + (n === 'balloon' ? 90 : 215)); if (n === 'kite') g.translate(-50, 15);
+  s.draw(g, 0, 0, .08); g.restore(); g.fillStyle = '#000'; g.fillText(n, x + 6, y + 14); }
+</script>

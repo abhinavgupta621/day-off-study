@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekend Camping Checklist</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#f2f4ee;color:#223;max-width:760px;margin:0 auto;padding:20px}
+  h1{color:#2f5d3a;margin-bottom:4px}
+  progress{width:100%;height:14px;accent-color:#2f5d3a}
+  #lists{columns:2 300px;column-gap:16px;margin-top:16px}
+  section{break-inside:avoid;background:#fff;border-radius:10px;padding:12px 16px;margin-bottom:16px}
+  h2{font-size:1.05rem;margin:0 0 6px;color:#2f5d3a}
+  label{display:flex;gap:10px;padding:5px 0;cursor:pointer}
+  input:checked+span{text-decoration:line-through;color:#888}
+  button{padding:8px 14px;cursor:pointer}
+  @media print{button,progress,#status{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<h1>⛺ Weekend Camping Checklist</h1>
+<p id="status" aria-live="polite"></p>
+<progress id="bar" value="0" aria-label="Packing progress"></progress>
+<div id="lists"></div>
+<button id="reset">Uncheck all</button>
+<button onclick="print()">Print</button>
+<script>
+const data = {
+  "Shelter & sleep": ["Tent, poles and stakes","Groundsheet","Sleeping bags","Sleeping pads","Pillows"],
+  "Cooking": ["Camp stove and fuel","Lighter or matches","Pot and pan","Plates, mugs and utensils","Cooler with ice","Trash bags","Dish soap and sponge"],
+  "Food & water": ["Drinking water","2 breakfasts","2 lunches","2 dinners","Snacks","Coffee or tea"],
+  "Clothing": ["Warm layer","Rain jacket","Sturdy shoes","Extra socks","Sleepwear","Hat"],
+  "Safety & tools": ["First aid kit","Headlamp or flashlight","Spare batteries","Multi-tool","Map","Phone and power bank"],
+  "Personal": ["Toothbrush and toothpaste","Toilet paper","Sunscreen","Insect repellent","Medications","Towel"]
+};
+const KEY = "camping-checklist";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const lists = document.getElementById("lists");
+for (const [title, items] of Object.entries(data)) {
+  const s = document.createElement("section");
+  s.innerHTML = `<h2>${title}</h2>` + items.map(i =>
+    `<label><input type="checkbox" value="${i}"><span>${i}</span></label>`).join("");
+  lists.append(s);
+}
+const boxes = [...lists.querySelectorAll("input")];
+function update() {
+  const n = boxes.filter(b => b.checked).length;
+  bar.max = boxes.length; bar.value = n;
+  status.textContent = `${n} of ${boxes.length} packed`;
+  try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(boxes.map(b => [b.value, b.checked])))); } catch (e) {}
+}
+const status = document.getElementById("status"), bar = document.getElementById("bar");
+boxes.forEach(b => b.checked = !!saved[b.value]);
+lists.addEventListener("change", update);
+document.getElementById("reset").onclick = () => {
+  if (confirm("Uncheck everything?")) { boxes.forEach(b => b.checked = false); update(); }
+};
+update();
+</script>
+</body>
+</html>

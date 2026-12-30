@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Unvisited Isles</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#1d2427;color:#e9dfc8;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;display:flex;gap:24px;padding:24px;min-height:100vh;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+  #sheet{position:relative;width:min(1100px,100%);flex:1 1 640px;max-width:1100px}
+  canvas{width:100%;height:auto;display:block;box-shadow:0 18px 50px #0009}
+  #over{position:absolute;inset:0;box-shadow:none;cursor:crosshair}
+  aside{flex:0 1 320px;min-width:260px}
+  h1{font-weight:normal;font-style:italic;margin:0 0 4px;font-size:26px}
+  p.sub{margin:0 0 16px;color:#a9a28e;font-size:14px;line-height:1.45}
+  button{font:inherit;font-size:14px;background:none;color:inherit;border:1px solid #8b836c;padding:6px 12px;cursor:pointer;margin:0 6px 8px 0}
+  button:hover,button:focus-visible{background:#e9dfc8;color:#1d2427}
+  #readout{font-size:13px;color:#c9b98f;min-height:20px;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+  ol{list-style:none;padding:0;margin:0}
+  li{border-top:1px solid #ffffff1c;padding:9px 6px;font-size:14px;line-height:1.45;cursor:default}
+  li b{font-weight:normal;font-size:17px;color:#f4e7c4;display:block}
+  li:hover,li.on,li:focus{background:#ffffff10;outline:none}
+</style>
+</head>
+<body>
+<div id="sheet">
+  <canvas id="map" width="1400" height="1050" aria-label="Chart of an imaginary island"></canvas>
+  <canvas id="over" width="1400" height="1050"></canvas>
+</div>
+<aside>
+  <h1>The Unvisited Isles</h1>
+  <p class="sub">Every number is an island nobody has been to. Point at the chart to take a reading, or at a name below to find it.</p>
+  <button id="next">Sail onward</button><button id="prev">Turn back</button><button id="save">Keep this chart</button>
+  <div id="readout"></div>
+  <ol id="gaz"></ol>
+</aside>
+<script>
+"use strict";
+const W=1400,H=1050,C=4,GW=W/C+1|0,GH=(H/C|0)+1,N=GW*GH;
+const INK="#3b2d1f",RED="#8c3424",SEA="#d9d3bb",LAND="#ecdfba";
+const map=document.getElementById('map'),g=map.getContext('2d'),over=document.getElementById('over'),o=over.getContext('2d');
+let seed,world;
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function noise(r){
+  const p=new Float32Array(65536);for(let i=0;i<p.length;i++)p[i]=r();
+  const at=(x,y)=>p[((y&255)<<8)|(x&255)],s=t=>t*t*(3-2*t);
+  const n=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),u=s(x-xi),v=s(y-yi);
+    const a=at(xi,yi),b=at(xi+1,yi),c=at(xi,yi+1),d=at(xi+1,yi+1);
+    return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v};
+  return(x,y,oct=5)=>{let t=0,a=.5,f=1,m=0;for(let i=0;i<oct;i++){t+=a*n(x*f+i*17,y*f+i*31);m+=a;a*=.52;f*=2.03}return t/m};
+}
+class Heap{constructor(){this.a=[]}push(k,v){const a=this.a;let i=a.length;a.push([k,v]);while(i){const p=(i-1)>>1;if(a[p][0]<=k)break;a[i]=a[p];i=p}a[i]=[k,v]}
+  pop(){const a=this.a,top=a[0],l=a.pop();if(a.length){let i=0;for(;;){let c=2*i+1;if(c>=a.length)break;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[c][0]>=l[0])break;a[i]=a[c];i=c}a[i]=l}return top}
+  get size(){return this.a.length}}
+function nb(i,f){const x=i%GW,y=i/GW|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<GW&&Y<GH)f(Y*GW+X,dx&&dy?1.414:1)}}
+const px=i=>(i%GW)*C, py=i=>(i/GW|0)*C;
+
+/* ---------- names ---------- */
+function tongue(r){
+  const pick=a=>a[r()*a.length|0];
+  const sub=(a,n)=>{const c=[...a],out=[];while(out.length<n)out.push(c.splice(r()*c.length|0,1)[0]);return out};
+  const on=sub(['b','br','c','d','dr','f','g','gl','h','k','l','m','n','p','r','s','sk','st','t','th','v','w','y'],9);
+  const vo=sub(['a','e','i','o','u','a','e','o','ae','ei','ou','ia'],5);
+  const co=sub(['l','m','n','r','s','th','rn','ld','sk','nd',''],5);
+  const used=new Set();
+  return()=>{let w;do{w=pick(on)+pick(vo)+pick(co);if(r()<.7)w+=pick(vo)+pick(co);if(w.length<4)w+=pick(on)+pick(vo)}
+    while(used.has(w)||w.length>10);used.add(w);return w[0].toUpperCase()+w.slice(1)};
+}
+
+/* ---------- survey ---------- */
+function survey(seed){
+  const r=rng(seed*2654435761),fbm=noise(r),warp=noise(r),wet=noise(r),name=tongue(r);
+  const blobs=[{x:.5+(r()-.5)*.1,y:.53+(r()-.5)*.08,rx:.27+r()*.08,ry:.25+r()*.08}];
+  for(let k=0,n=2+(r()*3|0);k<n;k++){const a=r()*6.283;blobs.push({x:.5+Math.cos(a)*.22,y:.53+Math.sin(a)*.2,rx:.08+r()*.13,ry:.07+r()*.12})}
+  const E=new Float32Array(N),M=new Float32Array(N);
+  for(let i=0;i<N;i++){
+    const u=px(i)/W,v=py(i)/H;
+    const wu=u+(warp(u*5,v*5)-.5)*.16,wv=v+(warp(u*5+40,v*5+9)-.5)*.16;
+    let m=-1;for(const b of blobs){const d=Math.hypot((wu-b.x)/b.rx,(wv-b.y)/b.ry);m=Math.max(m,1-d)}
+    let e=m*.5+(fbm(u*9,v*7)-.5)*.85+.01;
+    const edge=Math.min(u,1-u,v,1-v);if(edge<.09)e-=(.09-edge)*8;
+    if(e>0){const ridge=1-Math.abs(fbm(u*6+7,v*6+3,4)-.5)*5;e+=Math.max(0,ridge)*Math.min(1,e*4)*.13;e*=.86}
+    E[i]=e;M[i]=wet(u*8,v*8,4);
+  }
+  // open sea = water reachable from the border
+  const ocean=new Uint8Array(N),st=[0];ocean[0]=1;
+  while(st.length)nb(st.pop(),j=>{if(!ocean[j]&&E[j]<=0){ocean[j]=1;st.push(j)}});
+  // priority flood: every land cell gets a way down to the sea
+  const down=new Int32Array(N).fill(-1),seen=new Uint8Array(N),order=[],q=new Heap();
+  for(let i=0;i<N;i++)if(ocean[i]){seen[i]=1;q.push(E[i],i)}
+  while(q.size){const[h,i]=q.pop();order.push(i);nb(i,j=>{if(!seen[j]){seen[j]=1;down[j]=i;q.push(Math.max(E[j],h+1e-5),j)}})}
+  const flow=new Float32Array(N).fill(1);
+  for(let k=order.length-1;k>=0;k--){const i=order[k];if(down[i]>=0)flow[down[i]]+=flow[i]}
+  // distance out from any land
+  const dist=new Float64Array(N).fill(1e9),dq=new Heap();
+  for(let i=0;i<N;i++)if(!ocean[i]){dist[i]=0;dq.push(0,i)}
+  while(dq.size){const[d,i]=dq.pop();if(d>dist[i])continue;nb(i,(j,w)=>{if(d+w<dist[j]){dist[j]=d+w;dq.push(d+w,j)}})}
+  // main island = largest landmass
+  const comp=new Int32Array(N),sizes=[0];
+  for(let i=0;i<N;i++)if(!ocean[i]&&!comp[i]){const id=sizes.length,s=[i];comp[i]=id;let n=0;while(s.length){const k=s.pop();n++;nb(k,j=>{if(!ocean[j]&&!comp[j]){comp[j]=id;s.push(j)}})}sizes.push(n)}
+  const main=sizes.indexOf(Math.max(...sizes));
+  const riverAt=i=>!ocean[i]&&E[i]>0&&flow[i]>70;
+
+  // summits
+  const summits=[];
+  const high=[...Array(N).keys()].filter(i=>E[i]>.3).sort((a,b)=>E[b]-E[a]);
+  for(const i of high){if(summits.every(s=>Math.hypot(px(i)-px(s),py(i)-py(s))>190))summits.push(i);if(summits.length>2)break}
+
+  // settlements
+  const cand=[];
+  for(let i=0;i<N;i++){if(comp[i]!==main||E[i]>.26)continue;
+    let coast=false,river=0;nb(i,j=>{if(ocean[j])coast=true;if(riverAt(j))river=Math.max(river,flow[j])});
+    let s=r()*1.2+(coast?1.6:0)+(river?1+Math.min(2,river/600):0)-E[i]*3;
+    cand.push({i,s,coast,river})}
+  cand.sort((a,b)=>b.s-a.s);
+  const towns=[],want=5+(r()*3|0);
+  for(const c of cand){if(towns.every(t=>Math.hypot(px(c.i)-px(t.i),py(c.i)-py(t.i))>150))towns.push(c);if(towns.length>=want)break}
+  towns.forEach(t=>t.name=name());
+
+  // roads: join each town to the growing network by the easiest ground
+  const roads=[],net=new Set(towns.length?[towns[0].i]:[]);
+  const left=towns.slice(1);
+  while(left.length){
+    const d=new Float64Array(N).fill(1e9),from=new Int32Array(N).fill(-1),h=new Heap();
+    for(const i of net){d[i]=0;h.push(0,i)}
+    let hit=null;
+    while(h.size){const[k,i]=h.pop();if(k>d[i])continue;const t=left.find(t=>t.i===i);if(t){hit=t;break}
+      nb(i,(j,w)=>{if(ocean[j])return;const c=k+w*(1+Math.abs(E[j]-E[i])*90+Math.max(0,E[j]-.2)*14+(riverAt(j)?2.5:0));if(c<d[j]){d[j]=c;from[j]=i;h.push(c,j)}})}
+    if(!hit)break;
+    const path=[];for(let i=hit.i;i>=0;i=from[i]){path.push(i);if(net.has(i))break}
+    path.forEach(i=>net.add(i));roads.push(path);left.splice(left.indexOf(hit),1);
+  }
+  const island=name();
+  return{seed,r,name,E,M,ocean,flow,down,dist,comp,main,sizes,towns,summits,roads,riverAt,island};
+}
+
+/* ---------- engraving ---------- */
+function contour(ctx,F,level){
+  ctx.beginPath();
+  for(let y=0;y<GH-1;y++)for(let x=0;x<GW-1;x++){
+    const i=y*GW+x,v=[F[i],F[i+1],F[i+GW+1],F[i+GW]],c=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]],pts=[];
+    for(let k=0;k<4;k++){const a=v[k],b=v[(k+1)%4];if((a>level)!==(b>level)){const t=(level-a)/(b-a),p=c[k],n=c[(k+1)%4];pts.push([(p[0]+(n[0]-p[0])*t)*C,(p[1]+(n[1]-p[1])*t)*C])}}
+    for(let k=0;k+1<pts.length;k+=2){ctx.moveTo(...pts[k]);ctx.lineTo(...pts[k+1])}
+  }
+  ctx.stroke();
+}
+function text(s,x,y,size,style='',color=INK,align='center',spacing=0){
+  g.font=`${style} ${size}px "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif`;
+  g.letterSpacing=spacing+'px';g.textAlign=align;g.textBaseline='middle';
+  g.lineJoin='round';g.lineWidth=5;g.strokeStyle=LAND+'e0';g.strokeText(s,x,y);g.fillStyle=color;g.fillText(s,x,y);g.letterSpacing='0px';
+}
+function line(pts,w,c=INK){g.strokeStyle=c;g.lineWidth=w;g.beginPath();pts.forEach((p,k)=>k?g.lineTo(...p):g.moveTo(...p));g.stroke()}
+
+function draw(w){
+  const{E,M,ocean,flow,down,dist,towns,summits,roads,r}=w;
+  g.lineCap='round';g.lineJoin='round';
+  // paper and tint
+  const low=document.createElement('canvas');low.width=GW;low.height=GH;const lg=low.getContext('2d'),im=lg.createImageData(GW,GH);
+  for(let i=0;i<N;i++){const land=E[i]>0;let c=land?[236,223,186]:[216,212,188];
+    if(land){const h=Math.min(1,E[i]*1.8);c=[c[0]-h*34,c[1]-h*40,c[2]-h*44];
+      const sh=(i%GW>0&&i>=GW)?(E[i]-E[i-GW-1])*420:0;const s=Math.max(-22,Math.min(16,sh));c=c.map(v=>v+s)}
+    im.data.set([...c,255],i*4)}
+  lg.putImageData(im,0,0);g.drawImage(low,0,0,GW*C,GH*C);
+  // rhumb lines
+  g.save();g.globalAlpha=.11;for(let k=0;k<32;k++){const a=k*Math.PI/16;line([[1230,885],[1230+Math.cos(a)*2000,885+Math.sin(a)*2000]],1)}g.restore();
+  // repaint land over rhumb lines
+  g.save();g.globalCompositeOperation='source-over';
+  const landOnly=lg.getImageData(0,0,GW,GH);for(let i=0;i<N;i++)if(E[i]<=0)landOnly.data[i*4+3]=0;lg.putImageData(landOnly,0,0);g.drawImage(low,0,0,GW*C,GH*C);g.restore();
+  // water lines
+  const D=new Float32Array(N);for(let i=0;i<N;i++)D[i]=ocean[i]?dist[i]-Math.min(.9,-E[i]*3):-1;
+  [[1.3,.55],[3,.42],[5.2,.3],[8,.2],[11.5,.11]].forEach(([l,a])=>{g.strokeStyle=`rgba(59,45,31,${a})`;g.lineWidth=1;contour(g,D,l)});
+  g.strokeStyle=INK;g.lineWidth=2.2;contour(g,E,0);
+  // rivers (a gentle wander hides the survey grid; it depends only on position, so joins still meet)
+  const bend=noise(rng(w.seed+99)),wob=([x,y])=>[x+(bend(x/28,y/28,2)-.5)*18,y+(bend(x/28+60,y/28+60,2)-.5)*18];
+  for(let i=0;i<N;i++)if(w.riverAt(i)&&down[i]>=0){
+    const j=down[i],mid=k=>{const n=down[k]>=0?down[k]:k;return[(px(k)+px(n))/2,(py(k)+py(n))/2]};
+    g.strokeStyle='#4d6670';g.lineWidth=Math.min(5,.7+Math.sqrt(flow[i])/15);g.beginPath();g.moveTo(...wob(mid(i)));g.quadraticCurveTo(...wob([px(j),py(j)]),...wob(mid(j)));g.stroke();
+  }
+  // roads
+  g.setLineDash([7,6]);roads.forEach(p=>line(p.filter((_,k)=>k%3===0||k===p.length-1).map(i=>wob([px(i),py(i)])),1.8,RED));g.setLineDash([]);
+  // relief and woods, back to front
+  const glyphs=[];
+  const clear=(x,y,d)=>towns.every(t=>Math.hypot(px(t.i)-x,py(t.i)-y)>d);
+  for(let y=30;y<H-30;y+=13)for(let x=30;x<W-30;x+=15){
+    const X=x+(r()-.5)*10,Y=y+(r()-.5)*8,i=(Y/C|0)*GW+(X/C|0);
+    if(E[i]<=.02||w.riverAt(i)||!clear(X,Y,24))continue;
+    let wetRiver=false;nb(i,j=>{if(w.riverAt(j)||ocean[j])wetRiver=true});if(wetRiver)continue;
+    if(E[i]>.27){if(glyphs.every(q=>q.t!=='m'||Math.hypot(q.x-X,(q.y-Y)*1.7)>31))glyphs.push({t:'m',x:X,y:Y,s:7+Math.min(19,(E[i]-.27)*65)+r()*3})}
+    else if(E[i]>.18){if(r()<.13)glyphs.push({t:'h',x:X,y:Y,s:6+r()*4})}
+    else if(M[i]>.57&&r()<.85)glyphs.push({t:'f',x:X,y:Y,s:4+r()*2});
+    else if(M[i]<.36&&r()<.12)glyphs.push({t:'g',x:X,y:Y,s:4});
+  }
+  summits.forEach(i=>glyphs.push({t:'m',x:px(i),y:py(i)+8,s:30}));
+  glyphs.sort((a,b)=>a.y-b.y);
+  for(const{t,x,y,s}of glyphs){
+    if(t==='m'){
+      g.fillStyle=LAND;g.beginPath();g.moveTo(x-s,y);g.quadraticCurveTo(x-s*.35,y-s*.5,x,y-s*1.15);g.quadraticCurveTo(x+s*.3,y-s*.55,x+s,y);g.fill();
+      g.strokeStyle=INK;g.lineWidth=1.4;g.stroke();
+      for(let k=1;k<6;k++){const f=k/6;line([[x+s*.04*f,y-s*1.15*(1-f*.8)],[x+s*(.12+f*.55),y-s*(1-f)*.45]],.9)}
+    }else if(t==='h'){g.strokeStyle=INK;g.lineWidth=1.1;g.beginPath();g.arc(x,y,s,Math.PI*1.08,Math.PI*1.92);g.stroke()}
+    else if(t==='f'){line([[x,y],[x,y+s*.7]],1);g.fillStyle='#8f9268';g.beginPath();g.ellipse(x,y-s*.3,s*.75,s,0,0,7);g.fill();g.lineWidth=1;g.strokeStyle=INK;g.stroke()}
+    else for(let k=-1;k<2;k++)line([[x+k*3,y],[x+k*4.5,y-s]],.8);
+  }
+  // soundings
+  // the compass takes whichever free corner has the most sea
+  const room=([X,Y])=>{let n=0;for(let y=-110;y<=110;y+=10)for(let x=-100;x<=100;x+=10)n+=Math.min(12,dist[((Y+y)/C|0)*GW+((X+x)/C|0)]);return n};
+  const[cx,cy]=[[1230,885],[1230,190],[150,870]].sort((a,b)=>room(b)-room(a))[0];
+  serpent(w,cx,cy);
+  const taken=[[cx,cy]],b=w.beast;
+  if(b)for(const dx of[-100,-50,0,50,100])taken.push([b.x+dx,b.y],[b.x+dx,b.y+40]);
+  for(let k=0,n=0;k<900&&n<60;k++){const x=50+r()*(W-100),y=50+r()*(H-100),i=(y/C|0)*GW+(x/C|0);
+    if(ocean[i]&&dist[i]>14&&dist[i]<45&&Math.hypot(x-cx,y-cy)>140&&taken.every(p=>Math.hypot(x-p[0],y-p[1])>48)&&!(x<550&&y<200)&&!(x<450&&y>930)){taken.push([x,y]);g.fillStyle='#3b2d1f99';g.font='italic 13px Georgia';g.textAlign='center';g.fillText(Math.max(2,Math.round(-E[i]*60+dist[i]/4+r()*5)),x,y);n++}}
+  compass(cx,cy,88);
+  // settlements and labels
+  const boxes=[[40,40,540,190],[cx-100,cy-125,cx+100,cy+105],[40,940,420,1010],...towns.map(t=>[px(t.i)-9,py(t.i)-9,px(t.i)+9,py(t.i)+9])];
+  const place=(s,x,y,size,style,color,offs)=>{
+    g.font=`${style} ${size}px Palatino,Georgia,serif`;const tw=g.measureText(s).width+6,th=size+2;
+    let best,bs=1e9;
+    for(const[dx,dy]of offs){const X=x+dx*(tw/2+10),Y=y+dy,b=[X-tw/2,Y-th/2,X+tw/2,Y+th/2];
+      let sc=boxes.reduce((a,c)=>a+Math.max(0,Math.min(b[2],c[2])-Math.max(b[0],c[0]))*Math.max(0,Math.min(b[3],c[3])-Math.max(b[1],c[1])),0);
+      if(b[0]<40||b[2]>W-40)sc+=1e6;if(sc<bs){bs=sc;best=[X,Y,b]}if(!sc)break}
+    boxes.push(best[2]);text(s,best[0],best[1],size,style,color);
+  };
+  towns.forEach((t,k)=>{const x=px(t.i),y=py(t.i);g.fillStyle=LAND;g.strokeStyle=INK;g.lineWidth=2;
+    g.beginPath();g.arc(x,y,k?5:8,0,7);g.fill();g.stroke();g.fillStyle=RED;g.beginPath();g.arc(x,y,k?2:4,0,7);g.fill()});
+  const around=[[1,0],[-1,0],[0,-18],[0,19],[1,-15],[1,15],[-1,-15],[-1,15],[0,-34],[0,34]];
+  towns.forEach((t,k)=>place(t.name,px(t.i),py(t.i),k?20:27,k?'':'bold',INK,around));
+  w.peaks=summits.map(i=>({i,name:'Mount '+w.name(),h:Math.round(E[i]*2900/10)*10}));
+  w.peaks.forEach(p=>place(p.name,px(p.i),py(p.i),18,'italic',INK,[[0,22],[0,-48],[1,0],[-1,0],[0,40]]));
+  // chief river
+  let mouth=-1;for(let i=0;i<N;i++)if(w.riverAt(i)&&ocean[down[i]]&&(mouth<0||flow[i]>flow[mouth]))mouth=i;
+  w.river=null;
+  if(mouth>=0){let i=mouth;const path=[i];for(;;){let up=-1;nb(i,j=>{if(down[j]===i&&w.riverAt(j)&&(up<0||flow[j]>flow[up]))up=j});if(up<0)break;i=up;path.push(i)}
+    if(path.length>12){const m=path[path.length*.5|0];w.river={i:m,mouth,name:w.name(),len:(path.length*C*1.15)/28};place('R. '+w.river.name,px(m),py(m),17,'italic','#31505c',around)}}
+  // title
+  g.fillStyle=LAND;g.strokeStyle=INK;g.lineWidth=2;g.fillRect(48,48,480,132);g.strokeRect(48,48,480,132);g.lineWidth=.8;g.strokeRect(55,55,466,118);
+  text('A CHART OF THE ISLE OF',288,79,14,'',INK,'center',4);
+  text(w.island.toUpperCase(),288,118,w.island.length>8?38:46,'',RED,'center',6);
+  text(`surveyed from no ship, No. ${w.seed}`,288,156,15,'italic');
+  // scale and frame
+  for(let k=0;k<4;k++){g.fillStyle=k%2?LAND:INK;g.fillRect(60+k*70,976,70,8)}g.lineWidth=1;g.strokeStyle=INK;g.strokeRect(60,976,280,8);
+  [0,5,10].forEach((v,k)=>text(v,60+k*140,962,14));text('miles',372,980,15,'italic');
+  g.strokeStyle=INK;g.lineWidth=3;g.strokeRect(16,16,W-32,H-32);g.lineWidth=1;g.strokeRect(27,27,W-54,H-54);
+  for(let x=27;x<W-40;x+=56){g.fillStyle=INK;g.fillRect(x,16,28,11);g.fillRect(x,H-27,28,11)}
+  for(let y=27;y<H-40;y+=56){g.fillRect(16,y,11,28);g.fillRect(W-27,y,11,28)}
+  // grain and foxing
+  for(let k=0;k<14000;k++){g.fillStyle=`rgba(90,60,20,${r()*.12})`;g.fillRect(r()*W,r()*H,1.5,1.5)}
+  const v=g.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.66);v.addColorStop(0,'#0000');v.addColorStop(1,'rgba(110,70,20,.26)');g.fillStyle=v;g.fillRect(0,0,W,H);
+}
+function serpent(w,cx,cy){
+  const{dist,r}=w;let best=null;
+  for(let k=0;k<500;k++){const x=170+r()*(W-340),y=240+r()*(H-360);let m=1e9;
+    for(let dx=-100;dx<=100;dx+=25)for(const dy of[-30,0,25])m=Math.min(m,dist[((y+dy)/C|0)*GW+((x+dx)/C|0)]);
+    if(Math.hypot(x-cx,y-cy)<260||x<600&&y<240||x<550&&y>880)m=0;if(!best||m>best.m)best={x,y,m}}
+  w.beast=null;if(best.m<12)return;
+  const{x,y}=best;w.beast={x,y,name:w.name()};
+  g.save();g.translate(x,y);g.strokeStyle=INK;g.lineWidth=2;g.fillStyle='#a9a77f';
+  for(const[cx,s]of[[-55,26],[5,32],[60,20]]){g.beginPath();g.arc(cx,10,s,Math.PI,0);g.arc(cx,10,s*.45,0,Math.PI,true);g.closePath();g.fill();g.stroke();
+    for(let a=3.5;a<6;a+=.4){g.beginPath();g.arc(cx+Math.cos(a)*s*.72,10+Math.sin(a)*s*.72,4,.2,2.9);g.stroke()}
+    line([[cx-s-8,12],[cx-s*.2,13]],1);line([[cx+s*.3,16],[cx+s+10,15]],1)}
+  g.beginPath();g.moveTo(-100,12);g.bezierCurveTo(-92,-45,-118,-48,-125,-34);g.lineTo(-108,-30);g.lineTo(-122,-22);g.bezierCurveTo(-105,-22,-112,-10,-116,12);g.closePath();g.fill();g.stroke();
+  g.fillStyle=INK;g.beginPath();g.arc(-108,-37,2,0,7);g.fill();
+  line([[80,10],[100,-12],[94,-24]],2);line([[100,-12],[114,-18]],2);
+  g.restore();
+  text(`here the ${w.beast.name} was not seen`,x,y+44,15,'italic');
+}
+function compass(x,y,R){
+  g.save();g.translate(x,y);g.strokeStyle=INK;g.lineWidth=1;
+  for(const s of[1,.72]){g.beginPath();g.arc(0,0,R*s*.82,0,7);g.stroke()}
+  for(const[n,len,wd]of[[8,.55,.09],[4,.72,.12],[0,1.05,.17]])for(let k=0;k<(n===8?8:4);k++){
+    g.save();g.rotate(k*Math.PI/(n===8?4:2)+(n===4?Math.PI/4:n===8?Math.PI/8:0));
+    for(const side of[-1,1]){g.fillStyle=side<0?INK:LAND;g.beginPath();g.moveTo(0,0);g.lineTo(side*R*wd,-R*wd);g.lineTo(0,-R*len);g.closePath();g.fill();g.stroke()}
+    g.restore()}
+  g.restore();text('N',x,y-R*1.2,24,'bold',RED);
+}
+
+/* ---------- gazetteer ---------- */
+const COMPASS=['east','south-east','south','south-west','west','north-west','north','north-east'];
+const bearing=(a,b)=>COMPASS[(Math.round(Math.atan2(py(b)-py(a),px(b)-px(a))/(Math.PI/4))+8)%8];
+const miles=(a,b)=>Math.hypot(px(a)-px(b),py(a)-py(b))/28;
+function gazetteer(w){
+  const{towns,r,M,E}=w,out=[],used={};
+  const pick=a=>a.splice(r()*a.length|0,1)[0];
+  const customs=['Bells are rung here only on the wrong days.','The bread is salted twice.','No one will say who built the harbour steps.','Cats are counted in the census.','Letters are answered a year late, out of politeness.','They keep one lamp lit for a ship never named.','Arguments are settled by rowing.','Every door is painted the colour of the last good summer.','Strangers are given a spoon and asked to keep it.','The clock runs slow and is much admired for it.','Children learn the tides before the alphabet.'];
+  towns.forEach((t,k)=>{
+    let facts=[];
+    const coast=t.coast,river=t.river>0;
+    const kind=coast&&river?'mouth':coast?'shore':river?'river':E[t.i]>.16?'upland':M[t.i]>.55?'wood':'inland';
+    const words={mouth:['A haven at a river mouth.','Boats tie up where the stream runs out.','An estuary village of eel traps.','A ford and a jetty, within sound of the surf.','Salt pans below, washing stones above.'],
+      shore:['A fishing place on the shore.','Nets drying on every wall.','A cove with room for six boats.','Lobster pots and a leaning chapel.','A landing for those with nowhere else to land.'],
+      river:['A mill village by the water.','A bridge, and the toll keeper’s family.','Willow cutters live along the bank.'],
+      upland:['An upland hamlet.','Shepherds winter here.'],wood:['A woodcutters’ clearing.','Charcoal smoke and little else.'],inland:['An inland market.','A crossroads with a well.']};
+    used[kind]=used[kind]??r()*words[kind].length|0;
+    facts.push(k===0?`Chief town, ${coast&&river?'where fresh water meets salt':coast?'a port on the open sea':river?'a river town':'set well inland'}.`:words[kind][used[kind]++%words[kind].length]);
+    if(k){const c=towns[0];const d=miles(t.i,c.i);facts.push(`${d<1.5?'A short walk':Math.round(d)+' miles'} ${bearing(c.i,t.i)} of ${c.name}.`)}
+    const p=w.peaks.find(p=>miles(p.i,t.i)<5.5);if(p)facts.push(`${p.name} stands to the ${bearing(t.i,p.i)}.`);
+    if(w.comp[t.i]===w.main&&customs.length)facts.push(pick(customs));
+    out.push({name:t.name,i:t.i,text:facts.join(' ')});
+  });
+  w.peaks.forEach((p,k)=>out.push({name:p.name,i:p.i,text:`${p.h.toLocaleString('en')} feet. ${['The highest ground on the island; in clear weather it can be seen from nowhere at all.','Seldom climbed, and then only by mistake.','Goats hold the summit and will not negotiate.'][k]}`}));
+  if(w.river)out.push({name:'River '+w.river.name,i:w.river.i,text:`Runs some ${Math.max(1,Math.round(w.river.len))} miles and meets the sea on the ${sideOf(w,w.river.mouth)} side.`});
+  if(w.beast)out.push({name:'The '+w.beast.name,x:w.beast.x,y:w.beast.y,text:'A serpent of the offing. Reported by three reliable persons, none of whom were there.'});
+  return out;
+}
+function sideOf(w,i){let x=0,y=0,n=0;for(let k=0;k<N;k++)if(w.comp[k]===w.main){x+=px(k);y+=py(k);n++}
+  return COMPASS[(Math.round(Math.atan2(py(i)-y/n,px(i)-x/n)/(Math.PI/4))+8)%8]+'ern'}
+
+function mark(e){o.clearRect(0,0,W,H);if(!e)return;const x=e.x??px(e.i),y=e.y??py(e.i);
+  o.strokeStyle=RED;o.lineWidth=4;o.beginPath();o.arc(x,y,e.x?140:26,0,7);o.stroke();o.lineWidth=1.5;o.beginPath();o.arc(x,y,e.x?150:36,0,7);o.stroke()}
+
+function sail(n){
+  seed=Math.max(1,n);world=survey(seed);g.clearRect(0,0,W,H);draw(world);mark(null);
+  const list=document.getElementById('gaz');list.textContent='';
+  for(const e of gazetteer(world)){const li=document.createElement('li');li.tabIndex=0;const b=document.createElement('b');b.textContent=e.name;li.append(b,e.text);
+    li.onmouseenter=li.onfocus=()=>mark(e);li.onmouseleave=li.onblur=()=>mark(null);list.append(li)}
+  try{history.replaceState(null,'','#'+seed)}catch{}
+}
+over.addEventListener('pointermove',ev=>{const b=over.getBoundingClientRect(),x=(ev.clientX-b.left)*W/b.width,y=(ev.clientY-b.top)*H/b.height;
+  const i=Math.min(GH-1,Math.max(0,y/C|0))*GW+Math.min(GW-1,Math.max(0,x/C|0)),{E,M,ocean,dist}=world;
+  let s;if(ocean[i])s=`Open water, ${Math.max(1,Math.round(-E[i]*60+dist[i]/4))} fathoms`;
+  else if(E[i]<=0)s='A still lake';else if(world.riverAt(i))s='Running water';
+  else s=`${E[i]>.27?'Mountain':E[i]>.17?'Hill country':M[i]>.57?'Woodland':M[i]<.36?'Rough grass':'Open country'}, ${Math.round(E[i]*2900)} feet`;
+  document.getElementById('readout').textContent=s;});
+over.addEventListener('pointerleave',()=>document.getElementById('readout').textContent='');
+document.getElementById('next').onclick=()=>sail(seed+1);
+document.getElementById('prev').onclick=()=>sail(seed-1);
+document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.download=`isle-of-${world.island}.png`;a.href=map.toDataURL();a.click()};
+addEventListener('hashchange',()=>{const n=parseInt(location.hash.slice(1));if(n&&n!==seed)sail(n)});
+sail(parseInt(location.hash.slice(1))||1847);
+</script>
+</body>
+</html>

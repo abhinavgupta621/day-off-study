@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simple Vegetable Soup</title>
+<style>
+body{font:17px/1.55 Georgia,serif;max-width:640px;margin:0 auto;padding:24px;color:#26301f;background:#fbfaf5}
+h1{margin-bottom:4px;color:#3d5a27}
+.servings{display:flex;gap:10px;align-items:center;background:#eef2e4;padding:12px 16px;border-radius:10px}
+.servings button{width:40px;height:40px;font-size:22px;border:1px solid #3d5a27;background:#fff;border-radius:50%;cursor:pointer}
+.servings input{width:64px;height:36px;font-size:18px;text-align:center}
+li{margin-bottom:8px}
+@media print{.servings button{display:none}}
+</style>
+</head>
+<body>
+<h1>Simple Vegetable Soup</h1>
+<p>A warm, flexible soup. About 15 minutes of prep and 30 minutes of cooking for 4 servings.</p>
+<div class="servings">
+  <label for="n"><strong>Servings</strong></label>
+  <button type="button" id="less" aria-label="Fewer servings">−</button>
+  <input id="n" type="number" min="1" max="24" step="1" value="4">
+  <button type="button" id="more" aria-label="More servings">+</button>
+</div>
+<h2>Ingredients</h2>
+<ul id="list" aria-live="polite"></ul>
+<h2>Method</h2>
+<ol>
+  <li>Chop the onion, carrots, celery and potatoes into small, even pieces. Mince the garlic.</li>
+  <li>Warm the oil in a pot over medium heat. Cook the onion, carrots and celery until softened, about 8 minutes.</li>
+  <li>Add the garlic and thyme and stir for 1 minute.</li>
+  <li>Add the potatoes, tomatoes, stock and salt. Bring to a boil, then simmer until the potatoes are nearly tender, about 15 minutes.</li>
+  <li>Add the green beans and simmer for 5 minutes more.</li>
+  <li>Season with pepper and more salt to taste.</li>
+</ol>
+<p><em>Larger batches need a bigger pot and take longer to come to a boil. Judge doneness by tenderness rather than the clock.</em></p>
+<script>
+// amounts are for 4 servings: [amount, singular unit, plural unit, name, plural name]
+const items=[
+ [2,'tbsp','tbsp','olive oil'],
+ [1,'','','onion','onions'],
+ [2,'','','carrot','carrots'],
+ [2,'','','celery stalk','celery stalks'],
+ [2,'','','garlic clove','garlic cloves'],
+ [2,'','','medium potato','medium potatoes'],
+ [1,'tsp','tsp','dried thyme'],
+ [400,'g','g','canned chopped tomatoes'],
+ [1,'liter','liters','vegetable stock'],
+ [100,'g','g','green beans, cut short'],
+ [1,'tsp','tsp','salt, plus more to taste']
+];
+const fractions={0.25:'¼',0.5:'½',0.75:'¾'};
+function format(x){
+  // metric weights stay whole; everything else rounds to quarters
+  const q=Math.round(x*4)/4, w=Math.floor(q);
+  return (w||'')+(fractions[q-w]||'');
+}
+const input=document.getElementById('n');
+function render(){
+  const n=Math.round(Number(input.value));
+  if(!(n>=1&&n<=24))return;
+  document.getElementById('list').innerHTML=items.map(([a,u,us,name,plural])=>{
+    const v=a*n/4, many=Math.round(v*4)/4>1;
+    const unit=many?us:u;
+    return `<li><strong>${format(v)}${unit?' '+unit:''}</strong> ${many&&plural?plural:name}</li>`;
+  }).join('')+'<li>Black pepper, to taste</li>';
+}
+function step(d){
+  input.value=Math.min(24,Math.max(1,(Math.round(Number(input.value))||4)+d));
+  render();
+}
+document.getElementById('less').onclick=()=>step(-1);
+document.getElementById('more').onclick=()=>step(1);
+input.oninput=render;
+input.onchange=()=>{step(0)};
+render();
+</script>
+</body>
+</html>

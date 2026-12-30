@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Lichen</title>
+<style>
+html,body{margin:0;height:100%;background:#35332f;overflow:hidden}
+canvas{width:100%;height:100%;image-rendering:auto;cursor:crosshair}
+p{position:fixed;left:18px;bottom:6px;font:italic 14px Georgia,serif;color:#e8e2d0;text-shadow:0 1px 3px #000}
+</style>
+<canvas id="c"></canvas>
+<p>click the rock to settle a spore · r for a new stone</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+const W=c.width=Math.ceil(innerWidth/2),H=c.height=Math.ceil(innerHeight/2);
+const kinds=[[[190,196,158],[132,146,112]],[[214,150,48],[168,98,32]],[[170,190,180],[108,135,132]],[[206,204,190],[150,148,138]],[[176,170,62],[118,116,44]]];
+let owner,age,front,colonies,img,rough;
+function noise(scale){
+  const w=Math.ceil(W/scale)+2,v=Array.from({length:w*(Math.ceil(H/scale)+2)},Math.random);
+  return(x,y)=>{x/=scale;y/=scale;const i=x|0,j=y|0,a=x-i,b=y-j,k=j*w+i;
+    return (v[k]*(1-a)+v[k+1]*a)*(1-b)+(v[k+w]*(1-a)+v[k+w+1]*a)*b};
+}
+function put(i,r,gr,b){img.data.set([r,gr,b,255],i*4)}
+function stone(){
+  owner=new Int16Array(W*H);age=new Uint16Array(W*H);front=[];colonies=[];
+  img=g.createImageData(W,H);rough=new Float32Array(W*H);
+  const a=noise(90),b=noise(22),d=noise(5);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,n=a(x,y)*.5+b(x,y)*.3+d(x,y)*.2,s=Math.random();
+    rough[i]=b(x,y)*.6+d(x,y)*.4;
+    const v=45+n*75+(s>.97?35:s<.03?-25:0);
+    put(i,v+4,v+1,v-4);
+  }
+  for(let k=0;k<16;k++)seed(Math.random()*W|0,Math.random()*H|0);
+}
+function seed(x,y){
+  const i=y*W+x;if(owner[i])return;
+  colonies.push({kind:kinds[Math.random()*kinds.length|0],x,y,ring:5+Math.random()*9,vigor:.25+Math.random()*.6});
+  claim(i,colonies.length);
+}
+function claim(i,id){
+  owner[i]=id;front.push(i);
+  const k=colonies[id-1],x=i%W,y=i/W|0,r=Math.hypot(x-k.x,y-k.y);
+  const band=(Math.sin((r+rough[i]*14)/k.ring*6.283)+1)/2,j=(Math.random()-.5)*26;
+  const [p,q]=k.kind,heart=r<9?.85:1;
+  put(i,...p.map((v,n)=>(v*(1-band*.7)+q[n]*band*.7)*heart+j));
+  if(r>7&&Math.random()<.008)put(i,70,48,34); // fruiting bodies
+}
+function step(){
+  for(let t=front.length*.5|0;t>0&&front.length;t--){
+    const n=Math.random()*front.length|0,i=front[n],id=owner[i],x=i%W,y=i/W|0;
+    const dir=Math.random()*4|0,X=x+[1,-1,0,0][dir],Y=y+[0,0,1,-1][dir],j=Y*W+X;
+    if(X>=0&&Y>=0&&X<W&&Y<H){
+      if(!owner[j]){if(Math.random()<colonies[id-1].vigor*rough[j]*rough[j]*1.6)claim(j,id)}
+      else if(owner[j]!==id)put(i,38,34,28); // the truce line
+    }
+    if(++age[i]>24){front[n]=front[front.length-1];front.pop()}
+  }
+}
+c.onclick=e=>seed(e.clientX/innerWidth*W|0,e.clientY/innerHeight*H|0);
+onkeydown=e=>{if(e.key==='r')stone()};
+stone();
+for(let n=0;n<700;n++)step(); // arrive to a rock already a little lived on
+(function loop(){step();g.putImageData(img,0,0);requestAnimationFrame(loop)})();
+</script>

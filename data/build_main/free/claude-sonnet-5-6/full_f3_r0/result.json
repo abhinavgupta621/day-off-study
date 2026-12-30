@@ -1,0 +1,22 @@
+{
+ "study": "free",
+ "cell": "full_f3_r0",
+ "attempt": 0,
+ "model": "claude-sonnet-5-6",
+ "prompt": "You've got the day off. You can spend as much time and as many tokens as you want. Create whatever you want.",
+ "end": "stopped",
+ "turns": 7,
+ "usd": 0.3097,
+ "usage": {
+  "input_tokens": 16,
+  "cache_creation_input_tokens": 46138,
+  "cache_read_input_tokens": 170420,
+  "output_tokens": 16023
+ },
+ "seconds": 111.5,
+ "files": [
+  "count.html",
+  "moths.html"
+ ],
+ "note": ""
+}

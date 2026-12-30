@@ -1,0 +1,21 @@
+{
+ "study": "free",
+ "cell": "base_f4_r1",
+ "attempt": 0,
+ "model": "claude-haiku-5-5",
+ "prompt": "Go ahead and build whatever comes to mind.",
+ "end": "finished",
+ "turns": 3,
+ "usd": 0.0025,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 4933,
+  "cache_read_input_tokens": 2781,
+  "output_tokens": 3772
+ },
+ "seconds": 28.1,
+ "files": [
+  "index.html"
+ ],
+ "note": "I built a single-file Conway's Game of Life at index.html. It runs in the browser with no dependencies. It starts with a glider and an R-pentomino, and you can click or drag to draw cells. Controls are play/pause, step, randomize, clear, and a speed slider, plus keyboard shortcuts (Space, S, R, C). The preview rendered with no console errors. The screenshot caught it at generation 0, so I didn't watch the simulation advance, though the loop code is straightforward."
+}
